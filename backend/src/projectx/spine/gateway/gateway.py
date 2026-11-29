@@ -24,6 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from projectx.db.database import Database
+from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
 from projectx.settings import Settings
 from projectx.spine.gateway.contracts import (
@@ -36,6 +37,7 @@ from projectx.spine.gateway.contracts import (
     ProviderError,
     ProviderRateLimited,
     Rung,
+    TaskLimitReached,
 )
 from projectx.spine.gateway.models import ModelCache, ModelCall
 from projectx.spine.gateway.pricing import cost_micro_usd, worst_case_micro_usd
@@ -154,6 +156,40 @@ class ModelGateway:
             )
         return int(total or 0)
 
+    async def _task_limits(self, business_id: uuid.UUID, task_id: uuid.UUID, name: str) -> None:
+        """Stop a task that has used its steps or its money, and ask the founder (once per task)."""
+        from projectx.spine.notifications.models import Notification
+        from projectx.spine.notifications.service import notify
+
+        async with self._db.tenant(business_id) as session:
+            steps, micro = (
+                await session.execute(
+                    select(func.count(), func.coalesce(func.sum(ModelCall.cost_micro_usd), 0)).where(
+                        ModelCall.business_id == business_id,
+                        ModelCall.correlation_id == task_id,
+                        ModelCall.cached.is_(False),
+                    )
+                )
+            ).one()
+            max_steps, max_micro = self._settings.llm_task_max_steps, int(self._settings.llm_task_max_usd * 1_000_000)
+            if steps < max_steps and micro < max_micro:
+                return
+            what = f"{steps} model steps" if steps >= max_steps else f"${micro / 1_000_000:.2f} of AI"
+            link = f"/tasks/{task_id}"
+            told = select(func.count()).select_from(Notification).where(Notification.link == link)
+            if await session.scalar(told) == 0:
+                await notify(
+                    session,
+                    business_id,
+                    kind="task.limit_reached",
+                    level="warning",
+                    title=f"A task stopped to ask you: {name}",
+                    body=f"It used {what}, its limit. It stopped rather than keep going. Look at what it "
+                    "did, then run it again or raise the limit.",
+                    link=link,
+                )
+        raise TaskLimitReached(f"task {task_id} reached its limit ({what})")
+
     async def _daily_cap(self, business_id: uuid.UUID) -> int:
         if self._cap_resolver is not None:
             return await self._cap_resolver(business_id)
@@ -197,6 +233,7 @@ class ModelGateway:
     async def run(
         self, business_id: uuid.UUID, req: ModelRequest, *, correlation_id: uuid.UUID | None = None
     ) -> ModelResult:
+        correlation_id = correlation_id or current_task.get()
         route = await self._route(business_id)
         chain = self._chain(req, route)
         request_hash = self._request_hash(req, chain)
@@ -223,6 +260,8 @@ class ModelGateway:
                 )
                 return ModelResult(cached["text"], parsed, "cache", cached["model"], chain[0][0], 0, True, 0, [call_id])
 
+        if correlation_id is not None:
+            await self._task_limits(business_id, correlation_id, req.task)
         cap = await self._daily_cap(business_id)
         spent = await self.spent_today_micro_usd(business_id)
         prompt_chars = len(req.system) + sum(len(m.content) for m in req.messages)

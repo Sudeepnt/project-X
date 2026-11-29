@@ -12,7 +12,7 @@ from sqlalchemy import select
 from projectx.api.deps import BusinessDep, OwnerDep
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import today_in, utcnow
-from projectx.spine.brain import detector, forecasts
+from projectx.spine.brain import coach, detector, forecasts
 from projectx.spine.brain.models import Forecast, Signal
 from projectx.spine.brain.scorecard import scorecard
 from projectx.spine.jobs.queue import enqueue
@@ -32,10 +32,16 @@ async def schedule_checks(services: Services, now: datetime) -> None:
     async with services.db.session() as session:
         rows = (await session.execute(select(Business.id, Business.timezone).where(Business.status == "active"))).all()
         for business_id, tz in rows:
-            day = today_in(tz).isoformat()
+            local = today_in(tz)
+            day = local.isoformat()
             await enqueue(
                 session, "spine.brain.detect", business_id=business_id, idempotency_key=f"detect:{business_id}:{day}"
             )
+            if local.weekday() == 0:  # the coach writes on Mondays
+                week = f"{local.isocalendar().year}-W{local.isocalendar().week:02d}"
+                await enqueue(
+                    session, "spine.brain.coach", business_id=business_id, idempotency_key=f"coach:{business_id}:{week}"
+                )
 
 
 @job("spine.brain.detect", max_attempts=3, timeout_s=300, priority=55)
@@ -100,3 +106,24 @@ async def get_scorecard(ctx: BusinessDep, weeks: int = 4) -> dict[str, Any]:
 
     price = float(plan_for(ctx.business.plan).price_usd_month)
     return await scorecard(ctx.session, ctx.business_id, price, utcnow(), weeks=max(1, min(weeks, 26)))
+
+
+@job("spine.brain.coach", max_attempts=3, timeout_s=300, priority=70)
+async def coach_job(ctx: JobContext) -> dict[str, Any] | None:
+    from projectx.spine.billing.plans import plan_for
+
+    business_id = ctx.require_business()
+    async with ctx.services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        if business is None:
+            return None
+        out = await coach.send(session, business_id, float(plan_for(business.plan).price_usd_month), utcnow())
+    return {"lines": len(out["lines"])}
+
+
+@router.get("/coach")
+async def coach_note(ctx: BusinessDep) -> dict[str, Any]:
+    """This week's note from the coach, as it would be sent on Monday."""
+    from projectx.spine.billing.plans import plan_for
+
+    return await coach.note(ctx.session, ctx.business_id, float(plan_for(ctx.business.plan).price_usd_month), utcnow())

@@ -97,6 +97,10 @@ class GatewayError(Exception):
     pass
 
 
+class TaskLimitReached(GatewayError):
+    """One task used its step or money limit. It stops; the founder is asked whether to let it go on."""
+
+
 class ComputeCapReached(GatewayError):
     """The business hit its daily compute cap. Work waits; it never overspends."""
 

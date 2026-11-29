@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import text
 
+from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
 from projectx.spine.jobs.registry import (
     JobContext,
@@ -159,6 +160,7 @@ class Worker:
         )
         heartbeat = asyncio.create_task(self._heartbeat(job_id))
         started = utcnow()
+        task_token = current_task.set(job_id)  # every model call in this job counts towards its limits
         try:
             result = await asyncio.wait_for(spec.handler(ctx), timeout=spec.timeout_s)
             await self._finish(job_id, "succeeded", result=result)
@@ -179,6 +181,7 @@ class Worker:
                 await self._requeue(job_id, delay=delay, error=error, refund=0)
                 bound.warning("job.retrying", error=str(exc), delay_s=round(delay, 1))
         finally:
+            current_task.reset(task_token)
             heartbeat.cancel()
 
     async def _heartbeat(self, job_id: uuid.UUID) -> None:

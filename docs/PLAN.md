@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Step and money limit on every task, and the coach. The job worker marks each job as the current task
+  (`kernel/tasks.py`); the gateway counts every model call made under it and, past `llm_task_max_steps` (30) or
+  `llm_task_max_usd` ($0.50), stops it with `TaskLimitReached` and asks the founder once. The coach
+  (`spine/brain/coach.py`, Mondays, `GET /brain/coach`) writes the week from records: best and weakest department,
+  score changes, condition shifts, forecasts that came true or missed, and the founder's own rejection reasons, with
+  a plain "what it means". (Rejections already became memory cases.)
 - 2026-11-29 — Blueprint gaps closed (checked against Project-X-Master-Blueprint.pdf, 10 Nov 2026):
   **One-step export** (`GET /export`, owner): a zip of every row the business has, ledger included, secrets left out
   on purpose. **Change detector** (`spine/brain/detector.py`, daily, code only): enquiries and deals won (Poisson

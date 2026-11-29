@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     openai_compat_base_url: str | None = None
     openai_compat_api_key: SecretStr | None = None
     llm_default_daily_cap_usd: float = 2.0
+    llm_task_max_steps: int = 30  # model calls one task (a job) may make before it stops and asks
+    llm_task_max_usd: float = 0.5  # what one task may spend on models before it stops and asks
     llm_cache_ttl_hours: int = 72
     llm_log_prompts: bool = True
 

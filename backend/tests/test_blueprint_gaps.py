@@ -380,3 +380,72 @@ async def test_a_demand_check_passes_on_signups_and_conversations(
     assert (await founder.post(url, json={"who": "Late", "outcome": "interested"})).status_code == 422
     entry = (await founder.get(b(business, "/strategy/entry"))).json()
     assert entry["admitted"] is True and entry["demand_checks_passed"] == 1
+
+
+# ---------------------------------------------------------------- step and money limits per task
+
+
+async def test_a_task_stops_and_asks_at_its_step_limit(
+    settings: Any, services: Services, business: dict[str, Any]
+) -> None:
+    from pydantic import BaseModel as Model
+
+    from projectx.kernel.tasks import current_task
+    from projectx.spine.gateway.contracts import ChatMessage, ModelRequest, TaskLimitReached
+    from projectx.spine.gateway.gateway import ModelGateway
+
+    class Line(Model):
+        text: str
+
+    bid = uuid.UUID(business["id"])
+    gw = ModelGateway(settings.model_copy(update={"llm_task_max_steps": 3}), services.db)
+    task = uuid.uuid4()
+
+    def ask() -> ModelRequest:
+        return ModelRequest(
+            task="test.loop",
+            system="s",
+            messages=[ChatMessage("user", uuid.uuid4().hex)],
+            output_schema=Line,
+            cache=False,
+        )
+
+    token = current_task.set(task)
+    try:
+        for _ in range(3):
+            await gw.run(bid, ask())
+        for _ in range(2):  # stopped, and asked once, not every time
+            with pytest.raises(TaskLimitReached):
+                await gw.run(bid, ask())
+    finally:
+        current_task.reset(token)
+    await gw.run(bid, ask())  # another task is unaffected
+    async with services.db.tenant(bid) as s:
+        notes = list((await s.execute(select(Notification).where(Notification.kind == "task.limit_reached"))).scalars())
+    assert len(notes) == 1 and "3 model steps" in notes[0].body
+
+
+# ---------------------------------------------------------------- the coach
+
+
+async def test_the_coach_writes_the_week_from_the_records(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    bid = uuid.UUID(business["id"])
+    quiet = (await founder.get(b(business, "/brain/coach"))).json()
+    assert quiet["lines"] == ["A quiet week: nothing scored, shifted or came due."]
+    async with services.db.tenant(bid) as s:
+        for _ in range(2):
+            out = await propose(s, bid, Proposal(action_type="test.forecasted", title="Salesy price post"))
+            await s.flush()
+            d = await s.get(Decision, out.decision_id)
+            assert d is not None
+            d.status, d.reason_code, d.decided_at = "rejected", "too_salesy", utcnow()
+        out = await propose(s, bid, Proposal(action_type="test.forecasted", title="Fine"))
+        d = await s.get(Decision, out.decision_id)
+        assert d is not None
+        d.status, d.decided_at = "executed", utcnow()
+    week = (await founder.get(b(business, "/brain/coach"))).json()
+    assert any("You turned down 2 cards, mostly as too salesy." in line for line in week["lines"]), week
+    assert any("lesson" in m for m in week["meaning"])
+    assert "Best-run department this week: gtm" in week["body"]
