@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.modules.product import service
 from projectx.modules.product.api import router
+from projectx.modules.product.website_api import public_router as site_public_router
+from projectx.modules.product.website_api import router as site_router
 from projectx.spine.modules import Module, register_module
 
 
@@ -20,7 +22,8 @@ MODULE = register_module(
         key="product",
         title="Product",
         description="A roadmap ranked by what customers ask for, specs, and releases.",
-        routers=[router],
+        routers=[router, site_router],
+        public_routers=[site_public_router],
         numbers=_numbers,
     )
 )

@@ -508,3 +508,45 @@ async def practice_gate(ctx: BusinessDep) -> dict[str, Any]:
     from projectx.spine import practice
 
     return await practice.gate(ctx.session, ctx.business)
+
+
+# ---------------------------------------------------------------- three ways to get anything done
+
+
+@router.get("/ways")
+async def all_ways(ctx: BusinessDep) -> dict[str, Any]:
+    """Every job, each with its free way (always the default), an advanced way and a human way where they exist."""
+    from projectx.spine import ways
+
+    style = ways.style_of(ctx.business)
+    return {
+        "money_style": style,
+        "styles": list(ways.STYLES),
+        "items": [ways.job_view(j, style) for j in ways.JOBS.values()],
+    }
+
+
+@router.get("/ways/{job}")
+async def one_way(job: str, ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.spine import ways
+
+    found = ways.JOBS.get(job)
+    if found is None:
+        raise NotFound(f"Unknown job {job!r}")
+    return ways.job_view(found, ways.style_of(ctx.business))
+
+
+class MoneyIn(BaseModel):
+    style: str = Field(pattern="^(save|balanced|best)$")
+
+
+@router.put("/money-style")
+async def money_style(body: MoneyIn, ctx: OwnerDep) -> dict[str, Any]:
+    """save: only free ways are suggested. balanced: the advanced way is suggested where it clearly helps.
+    best: the advanced way is suggested. Free stays the default either way, and nothing paid starts on its own."""
+    from projectx.spine.tenancy.models import Business
+
+    business = await ctx.session.get(Business, ctx.business_id, with_for_update=True)
+    assert business is not None
+    business.settings = {**(business.settings or {}), "money": {"style": body.style}}
+    return {"money_style": body.style}

@@ -64,6 +64,11 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         openapi_url="/api/openapi.json",
     )
     install_error_handlers(app)
+    from urllib.parse import urlparse
+
+    from projectx.modules.product.website_api import CustomDomainMiddleware
+
+    app.add_middleware(CustomDomainMiddleware, platform_host=urlparse(settings.base_url).hostname or "localhost")
     app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(RequestContextMiddleware, settings=settings)
 

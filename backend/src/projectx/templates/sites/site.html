@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'en' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page.title }} · {{ site_name }}</title>
+<meta name="description" content="{{ description }}">
+<meta property="og:title" content="{{ page.title }} · {{ site_name }}">
+<meta property="og:description" content="{{ description }}">
+<style>
+  :root {
+    --accent: {{ theme.accent or primary }}; --bg: {{ theme.bg }}; --surface: {{ theme.surface }};
+    --text: {{ theme.text }}; --muted: {{ theme.muted }}; --radius: {{ theme.radius }};
+    --font: {{ theme.font }}; --heading: {{ theme.heading }};
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--font);
+    -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  header.top .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--text);
+    text-decoration: none; font-family: var(--heading); }
+  header.top .brand svg { height: 34px; width: auto; }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
+  section { padding: 72px 0; }
+  section + section { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+  h1, h2, h3 { font-family: var(--heading); letter-spacing: -.02em; line-height: 1.1; margin: 0 0 16px; }
+  h1 { font-size: clamp(38px, 6vw, 64px); }
+  h2 { font-size: clamp(28px, 4vw, 40px); }
+  .lede { font-size: clamp(19px, 2.4vw, 23px); color: var(--muted); max-width: 40ch; margin: 0 0 30px; }
+  .button { display: inline-block; background: var(--accent); color: #fff; padding: 14px 24px;
+    border-radius: var(--radius); text-decoration: none; font-weight: 600; border: 0; font: inherit; cursor: pointer; }
+  .grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--surface); border-radius: var(--radius); padding: 26px; }
+  .card h3 { font-size: 20px; }
+  .card p, .muted { color: var(--muted); margin: 0; }
+  .price { font-weight: 650; color: var(--text); margin-top: 10px; }
+  blockquote { margin: 0; font-size: 19px; }
+  blockquote footer { color: var(--muted); font-size: 15px; margin-top: 10px; }
+  details { border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); padding: 16px 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  form.contact { display: grid; gap: 14px; max-width: 520px; }
+  form.contact input, form.contact textarea { width: 100%; padding: 13px 14px; border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); background: var(--bg); color: var(--text);
+    font: inherit; }
+  .hp { position: absolute; left: -9999px; }
+  footer.bottom { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+  @media (max-width: 640px) { nav a { margin-left: 14px; } section { padding: 52px 0; } }
+  {{ custom_css | safe }}
+</style>
+</head>
+<body class="theme-{{ theme_key }}">
+<div class="wrap">
+<header class="top">
+  <a class="brand" href="{{ base }}/">{% if logo %}{{ logo | safe }}{% endif %}<span>{{ site_name }}</span></a>
+  <nav>{% for p in pages %}<a href="{{ base }}/{{ '' if p.slug == 'home' else p.slug }}"{% if p.slug == page.slug %} aria-current="page"{% endif %}>{{ p.title }}</a>{% endfor %}</nav>
+</header>
+{% for s in page.sections %}
+<section class="s-{{ s.type }}">
+  {% if s.type == 'hero' %}
+    <h1>{{ s.title }}</h1>{% if s.text %}<p class="lede">{{ s.text }}</p>{% endif %}
+    {% if s.button %}<a class="button" href="{{ base }}/contact">{{ s.button }}</a>{% endif %}
+  {% elif s.type in ('features', 'services') %}
+    {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+    <div class="grid">{% for item in s['items'] %}<div class="card"><h3>{{ item.title }}</h3>{% if item.text %}<p>{{ item.text }}</p>{% endif %}{% if item.price %}<p class="price">{{ item.price }}</p>{% endif %}</div>{% endfor %}</div>
+  {% elif s.type == 'text' %}
+    {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}{% for para in (s.text or '').split('\n\n') %}<p>{{ para }}</p>{% endfor %}
+  {% elif s.type == 'proof' %}
+    {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+    <div class="grid">{% for item in s['items'] %}<blockquote class="card">{{ item.title }}{% if item.text %}<footer>{{ item.text }}</footer>{% endif %}</blockquote>{% endfor %}</div>
+  {% elif s.type == 'faq' %}
+    {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+    {% for item in s['items'] %}<details><summary>{{ item.title }}</summary><p class="muted">{{ item.text }}</p></details>{% endfor %}
+  {% elif s.type == 'contact' %}
+    <h2>{{ s.title or 'Get in touch' }}</h2>{% if s.text %}<p class="lede">{{ s.text }}</p>{% endif %}
+    {% if sent %}<p class="card">Thank you. We'll reply soon.</p>{% else %}
+    <form class="contact" method="post" action="{{ base }}/contact">
+      <input name="name" placeholder="Your name" required maxlength="120" autocomplete="name">
+      <input name="email" type="email" placeholder="Your email" required maxlength="200" autocomplete="email">
+      <textarea name="message" rows="5" placeholder="How can we help?" required maxlength="4000"></textarea>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="hidden" name="ts" value="{{ form_ts }}"><input type="hidden" name="tk" value="{{ form_token }}">
+      <button class="button" type="submit">Send</button>
+    </form>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
+<footer class="bottom">© {{ year }} {{ site_name }}{% if address %} · {{ address }}{% endif %}</footer>
+</div>
+</body>
+</html>

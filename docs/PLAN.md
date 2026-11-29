@@ -67,6 +67,20 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Three ways to get anything done, and websites. **Ways** (`spine/ways.py`, `GET /ways`, `PUT
+  /money-style`): 12 jobs (logo, brand kit, website, landing page, content, ads, legal pages, contracts, bookkeeping,
+  tax, payroll, support), each with a free way (always the default), an advanced way (the hard-jobs model, cost range
+  shown) and a human way (the desk) where they exist. Paid ways start only when the founder confirms the top of the
+  estimate (`confirm_cost`); the money style (save, the default / balanced / best) only changes what is suggested,
+  humans are never suggested unasked, and nothing is upsold. **Logos** (`/gtm/logos`): four free styles drawn in code;
+  an advanced one by the strongest model, cleaned (`spine/safe_design.py`: SVG and CSS can't run, load or link out).
+  **Websites** (`modules/product/website.py`, `/product/sites`, migration 0020): free = four themes with pages
+  written by code from the brand book; advanced = the strongest model writes structured sections and cleaned CSS
+  after a cost yes; agency = a desk request (kind `web`, tier 3). Publishing is a decision card with undo; visitors
+  see the approved copy at `/s/{slug}` while drafts change; a contact form (token, honeypot, timing) makes leads and
+  tells the owner. **Domains**: bring any domain (never resold or marked up): a TXT record proves ownership, a CNAME to
+  `sites_cname_target` points it; verified through DNS-over-HTTPS; `GET /api/v1/public/sites/tls-allowed` answers the
+  web server's on-demand HTTPS check; requests on a verified domain are served the site by `CustomDomainMiddleware`.
 - 2026-11-29 — The practice company (`spine/practice.py`). A business in practice mode gets one of MORPHEUS's four
   failure levels (`PUT /practice`, 5/8/15/30%, seeded so runs repeat): the mail server and the model host go down at
   that rate (the gateway climbs a rung; mail jobs retry), and the data is broken once (contacts without email, open

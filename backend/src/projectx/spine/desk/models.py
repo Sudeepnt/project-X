@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 
-KINDS = ("accounting", "tax", "payroll", "legal", "hr", "design", "engineering", "security")
+KINDS = ("accounting", "tax", "payroll", "legal", "hr", "design", "web", "engineering", "security")
 TIERS = {1: "review", 2: "managed", 3: "takeover"}
 
 
