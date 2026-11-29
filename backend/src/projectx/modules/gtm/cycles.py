@@ -16,6 +16,7 @@ from projectx.modules.gtm.crm.automations import mark_inactive_customers
 from projectx.modules.gtm.goals.metrics import churn_rate, new_customers, new_leads, new_subscribers, revenue
 from projectx.modules.gtm.goals.service import goal_view, pace_all
 from projectx.modules.gtm.models import AdCampaign, Campaign, ChannelAccount, ContentItem, Goal, Post
+from projectx.modules.gtm.powers import power_on
 from projectx.services import Services
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.modules import BriefingItem
@@ -40,7 +41,7 @@ async def daily_cycle(services: Services, business_id: uuid.UUID) -> None:
             .scalars()
             .all()
         )
-        for campaign_id in campaigns:
+        for campaign_id in campaigns if power_on(business, "content") else []:
             await enqueue(
                 session,
                 "gtm.plan_content",
@@ -48,10 +49,14 @@ async def daily_cycle(services: Services, business_id: uuid.UUID) -> None:
                 business_id=business_id,
                 idempotency_key=f"plan:{campaign_id}:{day}",
             )
-        await enqueue(
-            session, "gtm.build_newsletter", business_id=business_id, idempotency_key=f"newsletter:{business_id}:{day}"
-        )
-        if await session.scalar(
+        if power_on(business, "newsletter"):
+            await enqueue(
+                session,
+                "gtm.build_newsletter",
+                business_id=business_id,
+                idempotency_key=f"newsletter:{business_id}:{day}",
+            )
+        if power_on(business, "ads") and await session.scalar(
             select(AdCampaign.id).where(AdCampaign.business_id == business_id, AdCampaign.status == "active").limit(1)
         ):
             await enqueue(session, "gtm.ads_daily", business_id=business_id, idempotency_key=f"ads:{business_id}:{day}")
@@ -69,16 +74,24 @@ async def daily_cycle(services: Services, business_id: uuid.UUID) -> None:
 
 async def weekly_cycle(services: Services, business_id: uuid.UUID) -> None:
     async with services.db.tenant(business_id) as session:
-        week = today_in((await session.get(Business, business_id)).timezone).isocalendar()  # type: ignore[union-attr]
-        await enqueue(
-            session,
-            "gtm.weekly_report",
-            business_id=business_id,
-            idempotency_key=f"report:{business_id}:{week.year}-{week.week}",
-        )
+        owner = await session.get(Business, business_id)
+        if owner is None:
+            return
+        week = today_in(owner.timezone).isocalendar()
+        if power_on(owner, "analytics"):
+            await enqueue(
+                session,
+                "gtm.weekly_report",
+                business_id=business_id,
+                idempotency_key=f"report:{business_id}:{week.year}-{week.week}",
+            )
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
-        if business is not None and gtm_settings(business).get("benchmarks", {}).get("share"):
+        if (
+            business is not None
+            and power_on(business, "analytics")
+            and gtm_settings(business).get("benchmarks", {}).get("share")
+        ):
             week = today_in(business.timezone).isocalendar()
             await enqueue(
                 session,

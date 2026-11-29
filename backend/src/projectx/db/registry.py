@@ -25,6 +25,7 @@ MODEL_MODULES = (
     "projectx.spine.context.models",
     "projectx.spine.bus",
     "projectx.spine.integrations.models",
+    "projectx.spine.apps.models",
 )
 
 

@@ -23,6 +23,7 @@ from projectx.modules.gtm.config import gtm_settings
 from projectx.modules.gtm.content.generate import brand_system_prompt
 from projectx.modules.gtm.crm.lifecycle import Cause, record_touch, upsert_contact
 from projectx.modules.gtm.models import ChannelAccount, InboxItem
+from projectx.modules.gtm.powers import power_on
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
 from projectx.spine.decisions.service import Proposal, propose
 from projectx.spine.gateway.contracts import ChatMessage, ComputeCapReached, ModelRequest
@@ -225,6 +226,8 @@ async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
             )
             return {"category": category}
         threshold = float(gtm_settings(business)["inbox"].get("auto_reply_confidence", 0.85))
+        if not power_on(business, "inbox"):
+            threshold = 2.0  # the power is off: nothing is answered without a person
         violations: tuple[Violation, ...] = ()
         if category != "common_question" or confidence < threshold:
             violations = (

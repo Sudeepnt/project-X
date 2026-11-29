@@ -23,12 +23,14 @@ from projectx.kernel.time import utcnow
 from projectx.modules.gtm.learning.bandit import prob_best
 from projectx.modules.gtm.models import ContentItem, ContentVariant, Experiment, ExperimentVariant, Post
 from projectx.modules.gtm.platforms import PLATFORMS
+from projectx.modules.gtm.powers import power_on
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.registry import periodic
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.memory.service import remember
 from projectx.spine.notifications.service import notify
+from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm/experiments", tags=["gtm: experiments"])
 GAP = timedelta(days=2)
@@ -213,7 +215,8 @@ async def evaluate_all(services: Services, now: Any) -> None:
     for business_id, experiment_id in running:
         async with services.db.tenant(business_id) as session:
             experiment = await session.get(Experiment, experiment_id)
-            if experiment is None:
+            business = await session.get(Business, business_id)
+            if experiment is None or business is None or not power_on(business, "learning"):
                 continue
             await evaluate(session, experiment)
             if experiment.status == "running":

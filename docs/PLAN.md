@@ -67,6 +67,24 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — GTM powers and apps. **Powers** (`modules/gtm/powers.py`, `GET/PATCH /gtm/powers[/{key}]`): the
+  department's 14 parts (goals, content, publishing, ads, CRM and pipeline for business development, sequences,
+  newsletter, inbox, community, growth, payments, reports, experiments, consent) each with on/off, typed settings
+  (validated together, so a bad value changes nothing), and what it needs connected with the endpoint that connects
+  or changes each tool. Off really stops the work: daily planning, newsletter, ads, sequences, feed imports, weekly
+  report, experiments, publishing (posts stay queued) and inbox auto-replies are gated. **Apps** (`spine/apps/`,
+  `/apps`, migration 0018): 60 tools companies use (Drive, Docs, Sheets, Gmail, OneDrive, SharePoint, Outlook,
+  Dropbox, Box, Notion, Confluence, Airtable, Slack, Teams, Zoom, Calendly, HubSpot, Salesforce, Pipedrive, Zoho,
+  Asana, Jira, Linear, Trello, ClickUp, monday, GitHub, QuickBooks, Xero, Mailchimp, Typeform, Docusign, Figma,
+  Canva, Intercom, Zendesk, Shopify, WordPress and more). One-click OAuth (PKCE where supported, one callback
+  `/oauth/apps/callback`) through the platform's OAuth app or the business's own (`PUT /apps/oauth-clients/{p}`);
+  keys apps use a short form. Tokens in the vault, refreshed before expiry, "reconnect" status when revoked; the
+  ledger records connections and use, never accounts or content. The AI has 19 real actions over 11 apps (search and
+  read files, email, pages, sheets, channels, contacts, issues); writes (Slack post) become decision cards that
+  always ask first; per-connection AI access off / read / write; `POST /apps/search` searches everything at once and
+  the assistant has a `look_up` step. Provider OAuth endpoints are from their docs, not yet tried with real accounts.
+- 2026-11-29 — Fixed a race in product: two similar requests arriving together became two roadmap items. Writing now
+  holds a lock per business and kind and re-matches if an item appeared meanwhile.
 - 2026-11-29 — Simulation engine, step 1 of 8: drivers (`modules/strategy/engine/`). `read.py` copies one
   business's records (inside its tenant session) into plain dated records with no personal data; `drivers.py` fits
   every driver as known on a given day, so a later backtest can stand at any past week without seeing the future.

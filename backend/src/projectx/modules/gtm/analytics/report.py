@@ -16,6 +16,7 @@ from projectx.kernel.time import start_of_day_utc, today_in
 from projectx.modules.gtm.analytics.service import channel_table, compute_spend, leaderboard, patterns
 from projectx.modules.gtm.goals.metrics import new_customers, new_leads, new_subscribers, revenue
 from projectx.modules.gtm.models import Goal, Report
+from projectx.modules.gtm.powers import power_on
 from projectx.spine.gateway.contracts import ChatMessage, ComputeCapReached, ModelRequest, ModelsExhausted
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.jobs.registry import JobContext, job
@@ -112,7 +113,7 @@ async def weekly_report(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     async with ctx.services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
-        if business is None:
+        if business is None or not power_on(business, "analytics"):
             return None
         data = await compute_week(session, business)
     values = placeholders(data, business.currency)

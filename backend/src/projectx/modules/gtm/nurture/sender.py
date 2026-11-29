@@ -12,6 +12,7 @@ from projectx.kernel.time import utcnow
 from projectx.modules.gtm.crm.lifecycle import has_consent
 from projectx.modules.gtm.models import Message, Sequence, SequenceEnrollment
 from projectx.modules.gtm.nurture.sequences import queue_message, should_stop
+from projectx.modules.gtm.powers import power_on
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
 from projectx.spine.decisions.service import Proposal, assess, propose
 from projectx.spine.jobs.queue import enqueue
@@ -45,7 +46,7 @@ async def process_sequences(ctx: JobContext) -> dict[str, Any] | None:
     sent = waiting = stopped = 0
     async with ctx.services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
-        if business is None:
+        if business is None or not power_on(business, "sequences"):
             return None
         rows = (
             await session.execute(

@@ -26,6 +26,7 @@ from projectx.modules.gtm.models import (
     PostMetricSnapshot,
 )
 from projectx.modules.gtm.platforms import PLATFORMS
+from projectx.modules.gtm.powers import power_on
 from projectx.services import Services
 from projectx.spine.billing.plans import add_usage, remaining
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
@@ -209,6 +210,9 @@ async def publish(ctx: JobContext) -> dict[str, Any] | None:
         post = await session.get(Post, post_id)
         if post is None or post.status not in ("queued", "failed"):
             return {"skipped": post.status if post else "missing"}
+        owner = await session.get(Business, business_id)
+        if owner is not None and not power_on(owner, "publishing"):
+            return {"skipped": "publishing is off; the post stays queued until it's back on"}
         variant = await session.get(ContentVariant, post.variant_id)
         account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
         if variant is None or account is None:

@@ -18,6 +18,7 @@ from projectx.kernel.time import utcnow
 from projectx.modules.gtm.config import gtm_settings
 from projectx.modules.gtm.models import Campaign, ContentItem
 from projectx.modules.gtm.platforms import format_for
+from projectx.modules.gtm.powers import power_on
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.safe_fetch import fetch_public
@@ -155,7 +156,7 @@ async def import_feeds(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     async with ctx.services.db.session() as session:
         business = await session.get(Business, business_id)
-    if business is None:
+    if business is None or not power_on(business, "content"):
         return None
     feeds: list[str] = list(gtm_settings(business).get("feeds", []))
     total = 0

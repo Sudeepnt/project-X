@@ -21,6 +21,8 @@ from projectx.services import Services
 from projectx.settings import Settings, get_settings
 from projectx.spine.api import public_router as spine_public_router
 from projectx.spine.api import router as spine_router
+from projectx.spine.apps.api import public_router as apps_public_router
+from projectx.spine.apps.api import router as apps_router
 from projectx.spine.assistant.api import router as assistant_router
 from projectx.spine.billing.api import public_router as billing_public_router
 from projectx.spine.billing.api import router as billing_router
@@ -94,6 +96,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(assistant_router)
     app.include_router(context_router)
     app.include_router(integrations_router)
+    app.include_router(apps_router)
+    app.include_router(apps_public_router)
     for module in loaded:
         for router in module.routers:
             app.include_router(router)

@@ -142,6 +142,12 @@ class DataRequestDone(EventData):
     status: str
 
 
+class PowerChanged(EventData):
+    power: str
+    enabled: bool | None
+    settings: list[str]  # which settings changed, not their values
+
+
 for key, description, schema in (
     ("gtm.brand_book.drafted", "A brand book draft was prepared", BrandBookChanged),
     ("gtm.brand_book.approved", "The owner approved a brand book version", BrandBookChanged),
@@ -165,5 +171,6 @@ for key, description, schema in (
     ("gtm.ad.changed", "An ad campaign was created, paused or changed", AdChanged),
     ("gtm.data_request.done", "A data export or erasure finished", DataRequestDone),
     ("gtm.report.generated", "The weekly report was generated", Ref),
+    ("gtm.power.changed", "A GTM power was turned on or off, or its settings changed", PowerChanged),
 ):
     register_event(key, description, schema)

@@ -10,7 +10,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from projectx.api.deps import AdminDep, BusinessDep, EditorDep
+from projectx.api.deps import AdminDep, BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.modules.gtm.brand.check import brand_check, claims_check, find_claims
 from projectx.modules.gtm.brand.service import approve_book, audience_view, book_view, current_book, latest_draft
@@ -33,7 +33,8 @@ from projectx.modules.gtm.models import Audience, BrandBook, Campaign, Goal, Res
 from projectx.spine.billing.plans import require_feature
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.models import LedgerEvent
-from projectx.spine.ledger.service import Actor
+from projectx.spine.ledger.service import Actor, append
+from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm", tags=["gtm: strategy"])
 
@@ -604,3 +605,50 @@ async def update_campaign(campaign_id: uuid.UUID, body: CampaignPatch, ctx: Edit
             ctx.session, ctx.business, campaign, body.status, actor=Actor.user(ctx.user.id), reason=body.reason
         )
     return campaign_view(campaign)
+
+
+# ---------------------------------------------------------------- powers
+
+
+class PowerPatch(BaseModel):
+    enabled: bool | None = None
+    settings: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/powers")
+async def list_powers(ctx: BusinessDep) -> dict[str, Any]:
+    """Everything the department can do: on or off, its settings, and what it needs connected."""
+    from projectx.modules.gtm import powers
+
+    items = [await powers.view(ctx.session, ctx.services, ctx.business, p) for p in powers.POWERS.values()]
+    return {
+        "items": items,
+        "on": sum(1 for i in items if i["enabled"]),
+        "need_setup": [i["key"] for i in items if i["status"] == "needs_setup"],
+    }
+
+
+@router.get("/powers/{key}")
+async def get_power(key: str, ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.modules.gtm import powers
+
+    return await powers.view(ctx.session, ctx.services, ctx.business, powers.get_power(key))
+
+
+@router.patch("/powers/{key}")
+async def change_power(key: str, body: PowerPatch, ctx: OwnerDep) -> dict[str, Any]:
+    """Turn a power on or off and change its settings; a bad value changes nothing."""
+    from projectx.modules.gtm import powers
+
+    business = await ctx.session.get(Business, ctx.business_id, with_for_update=True)
+    assert business is not None
+    powers.change(business, key, enabled=body.enabled, settings=body.settings)
+    await append(
+        ctx.session,
+        business_id=ctx.business_id,
+        type="gtm.power.changed",
+        actor=Actor.user(ctx.user.id),
+        subject=("business", ctx.business_id),
+        data={"power": key, "enabled": body.enabled, "settings": sorted(body.settings)},
+    )
+    return await powers.view(ctx.session, ctx.services, business, powers.get_power(key))
