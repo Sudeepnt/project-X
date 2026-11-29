@@ -25,6 +25,7 @@ from projectx.spine.twin.models import Contact
 if TYPE_CHECKING:
     from projectx.services import Services
 from projectx.spine.billing.plans import add_usage, remaining
+from projectx.spine.integrations.mailing import sender_for
 
 
 @periodic("gtm.schedule_sequences", every=timedelta(minutes=5))
@@ -205,14 +206,15 @@ async def send_message(ctx: JobContext) -> dict[str, Any] | None:
         to_email, channel = contact.email, message.channel
         subject, html, text = message.subject or "", message.body_html or "", message.body_text
         reply_to = (business.settings or {}).get("reply_to_email")
-        from_addr = f"{business.name} <{ctx.services.settings.email_from.split('<')[-1].rstrip('>')}>"
+        from_name = business.name
     if channel != "email" or not to_email:
         raise PermanentFailure(f"channel {channel} not available for this contact")
     from projectx.modules.gtm.nurture.sequences import build_email  # headers for one-click unsubscribe
 
     headers = build_email(ctx.services, business, contact, subject="", body="")["headers"]
-    provider_id = await ctx.services.mailer.send(
-        to=to_email, subject=subject, html=html, text=text, from_addr=from_addr, reply_to=reply_to, headers=headers
+    mail = await sender_for(ctx.services, business_id)
+    provider_id = await mail.send(
+        from_name=from_name, to=to_email, subject=subject, html=html, text=text, reply_to=reply_to, headers=headers
     )
     async with ctx.services.db.tenant(business_id) as session:
         message = await session.get(Message, message_id)

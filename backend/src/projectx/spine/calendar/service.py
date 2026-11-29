@@ -38,6 +38,7 @@ from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult
 from projectx.spine.decisions.models import Decision
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
+from projectx.spine.integrations.mailing import sender_for
 from projectx.spine.jobs.registry import periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
@@ -444,7 +445,7 @@ async def _send_invites(ctx: ExecutionContext, method: str) -> dict[str, Any]:
         session.expunge(event)  # a detached copy: no transaction stays open while mail is sent
         snap = event
         biz_name, tz_name = business.name, business.timezone
-    organizer_name, organizer_email = parseaddr(services.settings.email_from)
+    sender = await sender_for(services, ctx.business_id)
     ics = build_invite(
         uid=f"{ctx.payload['event_id']}@projectx",
         method=method,
@@ -454,8 +455,8 @@ async def _send_invites(ctx: ExecutionContext, method: str) -> dict[str, Any]:
         location=snap.location,
         starts_at=snap.starts_at,
         ends_at=snap.ends_at,
-        organizer_email=organizer_email,
-        organizer_name=biz_name or organizer_name,
+        organizer_email=sender.address,
+        organizer_name=biz_name,
         attendees=snap.attendees,
         now=utcnow(),
     )
@@ -468,7 +469,8 @@ async def _send_invites(ctx: ExecutionContext, method: str) -> dict[str, Any]:
     html = "<p>" + "<br>".join(_html_escape(line) for line in text.strip().split("\n")) + "</p>"
     sent = 0
     for a in snap.attendees:
-        await services.mailer.send(
+        await sender.send(
+            from_name=biz_name,
             to=a["email"],
             subject=subject,
             html=html,

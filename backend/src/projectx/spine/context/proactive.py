@@ -34,6 +34,7 @@ from projectx.spine.decisions.models import Decision
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest, ModelResult
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.identity.models import User
+from projectx.spine.integrations.mailing import sender_for
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.ledger.events import EventData, register_event
@@ -101,7 +102,8 @@ async def _deliver_email(services: Services, business_id: uuid.UUID, user_id: uu
         to = user.email if user and user.is_active else None
     if to:
         html = "<p>" + "<br>".join(_esc(line) for line in body.split("\n")) + "</p>"
-        await services.mailer.send(to=to, subject=title, html=html, text=body)
+        sender = await sender_for(services, business_id)
+        await sender.send(to=to, subject=title, html=html, text=body)
 
 
 def _esc(v: str) -> str:

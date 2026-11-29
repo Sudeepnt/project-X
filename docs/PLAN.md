@@ -67,6 +67,11 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — One way out for a business's email (`spine/integrations/mailing.py`). A founder's own mail server now
+  carries everything sent on their behalf, not only queued mail: calendar invitations (the invitation also names
+  their address as organiser), the assistant's briefs and nudges, sequence steps and newsletters. Their own "send as"
+  name wins; otherwise the business name is used, with line breaks stripped. A test fails if any code calls
+  `mailer.send` around the shared sender.
 - 2026-11-28 — Simulation (base, to be tuned): `modules/strategy/simulation.py`. Calibrates from every department
   (won deals in 90 days → Poisson rate and lognormal size; open pipeline with stage odds and expected close; MRR and
   a Beta-prior churn rate; collection rate from invoice history; payroll, software and other costs with their wobble;

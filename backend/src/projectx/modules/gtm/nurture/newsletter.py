@@ -21,6 +21,7 @@ from projectx.spine.billing.plans import add_usage
 from projectx.spine.billing.plans import remaining as plan_remaining
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
 from projectx.spine.decisions.service import Proposal, propose
+from projectx.spine.integrations.mailing import sender_for
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job
 from projectx.spine.ledger.service import Actor, append
@@ -259,17 +260,18 @@ async def send_issue_batch(ctx: JobContext) -> dict[str, Any] | None:
         reply_to = (business.settings or {}).get("reply_to_email") if business else None
         from_name = business.name if business else "Newsletter"
         headers_for = {m.id: _headers(ctx.services, business, c) for m, c in queued} if business else {}
+    mail = await sender_for(ctx.services, business_id)
     sent = 0
     for message_id, email, subject, html, text in jobs:
         if not email:
             continue
-        provider_id = await ctx.services.mailer.send(
+        provider_id = await mail.send(
             to=email,
             subject=subject or "",
             html=html or "",
             text=text,
             reply_to=reply_to,
-            from_addr=f"{from_name} <{ctx.services.settings.email_from.split('<')[-1].rstrip('>')}>",
+            from_name=from_name,
             headers=headers_for.get(message_id),
         )
         async with ctx.services.db.tenant(business_id) as session:

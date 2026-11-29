@@ -9,6 +9,9 @@ import hmac
 import json
 import time
 import uuid
+from datetime import timedelta
+from email.utils import parseaddr
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -19,6 +22,7 @@ import respx
 from pydantic import SecretStr
 from sqlalchemy import select
 
+from projectx.kernel.time import utcnow
 from projectx.modules.finance import service as fin
 from projectx.modules.finance.models import Invoice
 from projectx.modules.finance.payments import CustomerSubscription, pay_url
@@ -26,6 +30,8 @@ from projectx.services import Services
 from projectx.spine.gateway.contracts import ModelRequest
 from projectx.spine.integrations import catalog
 from projectx.spine.integrations import service as integrations
+from projectx.spine.integrations.mailing import Sender
+from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.tenancy.models import Business
 
@@ -303,3 +309,83 @@ async def test_a_business_can_send_from_its_own_mail_server(
         assert await integrations.mail_server(services, None) is None
     finally:
         catalog.register_tool(tool)
+
+
+async def test_everything_a_business_mails_leaves_from_its_own_server(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    bid = uuid.UUID(business["id"])
+    tool = catalog.get_tool("smtp")
+    assert tool is not None
+    catalog.register_tool(dataclasses.replace(tool, test=None))  # no real mail server in tests
+    try:
+        own = {"host": "smtp.acme.example", "port": "587", "password": "pw", "from_address": "hi@acme.example"}
+        res = await founder.put(url(business, "/integrations/smtp"), json={"values": own})
+        assert res.status_code == 200, res.text
+    finally:
+        catalog.register_tool(tool)
+    before = len(services.sent_emails)  # type: ignore[attr-defined]
+    tag = uuid.uuid4().hex[:6]
+
+    # a welcome sequence step
+    subscriber = f"sub-{tag}@example.com"
+    consent = {"channel": "email", "purpose": "newsletter", "evidence": "signup form"}
+    res = await founder.post(
+        url(business, "/gtm/contacts"), json={"email": subscriber, "stage": "subscriber", "consent": consent}
+    )
+    assert res.status_code == 201, res.text
+    await Worker(services).run_until_idle()
+    async with services.db.session() as s:
+        await enqueue(s, "gtm.process_sequences", business_id=bid)
+    await Worker(services).run_until_idle()
+
+    # a meeting invitation and the morning brief
+    await founder.put(url(business, "/assistant/settings"), json={"quiet_start": "03:00", "quiet_end": "03:01"})
+    invited = f"guest-{tag}@example.com"
+    made = await founder.post(
+        url(business, "/calendar/events"),
+        json={
+            "title": "Own domain call",
+            "starts_at": (utcnow() + timedelta(hours=3)).isoformat(),
+            "attendees": [{"email": invited}],
+            "allow_overlap": True,
+        },
+    )
+    assert made.status_code == 201, made.text
+    assert (await founder.post(url(business, "/assistant/brief"))).json()["outcome"] == "delivered"
+    card = made.json()["invite_decision_id"]
+    assert (await founder.post(url(business, f"/decisions/{card}/approve"), json={})).status_code == 200
+    await Worker(services).run_until_idle()
+
+    mails = services.sent_emails[before:]  # type: ignore[attr-defined]
+    welcome = next(m for m in mails if m["to"] == subscriber)
+    invite = next(m for m in mails if m["to"] == invited)
+    brief = next(m for m in mails if m["subject"].startswith("Good morning"))
+    for mail in (welcome, invite, brief):
+        assert mail["server"]["host"] == "smtp.acme.example", mail["subject"]
+        assert parseaddr(mail["from_addr"])[1] == "hi@acme.example", mail["subject"]
+    name = business["name"]
+    assert parseaddr(welcome["from_addr"])[0] == name and parseaddr(invite["from_addr"])[0] == name
+    ics = invite["attachments"][0].data.replace(b"\r\n ", b"")  # unfold long calendar lines
+    assert b"mailto:hi@acme.example" in ics
+
+
+async def test_sender_names_and_addresses(services: Services) -> None:
+    platform = parseaddr(services.settings.email_from)[1]
+    sent = services.sent_emails  # type: ignore[attr-defined]
+    mail = {"to": "a@example.com", "subject": "s", "html": "h", "text": "t"}
+
+    await Sender(services, None).send(from_name="Sen, Rao\r\n& Co", **mail)
+    assert parseaddr(sent[-1]["from_addr"]) == ("Sen, Rao & Co", platform) and "server" not in sent[-1]
+    await Sender(services, None).send(**mail)
+    assert "from_addr" not in sent[-1]  # the platform's own default
+
+    named = {"host": "h", "from_address": "Acme Billing <bills@acme.example>"}
+    await Sender(services, named).send(from_name="Acme Pvt Ltd", **mail)
+    assert parseaddr(sent[-1]["from_addr"]) == ("Acme Billing", "bills@acme.example")  # their settings win
+
+
+def test_nothing_mails_around_the_shared_sender() -> None:
+    src = Path(__file__).resolve().parent.parent / "src" / "projectx"
+    direct = [str(f.relative_to(src)) for f in src.rglob("*.py") if "mailer.send(" in f.read_text()]
+    assert direct == ["spine/integrations/mailing.py"]
