@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Connectors for every tool (`spine/apps/`, list in `docs/CONNECTORS.md`): 294 tools across 35
+  departments. Three engines instead of hundreds of hand-written clients: an MCP client (`mcp.py`: Streamable HTTP,
+  sessions, tools/list and tools/call, sign-in discovered from the server with dynamic client registration, PKCE and
+  resource indicators, so most MCP servers need no app application); an OpenAPI engine (`openapi.py`: every
+  operation of a described API becomes a tool); and an `api_request` tool on every OAuth or keyed app's own API
+  (`dynamic.py`, with each API's auth style). Reads run at once; anything that changes data needs write access and
+  becomes a decision card. Tools without an API go through a hub's MCP server (Zapier, Make, Pipedream, n8n).
+  "Any MCP server" and "any API" cover the rest. Addresses typed in by a business go through a guarded client
+  (`net.py`: https only, no private or metadata addresses). Not done: the old HTTP+SSE MCP transport; the provider
+  app registrations and real-account checks (the founder will do them).
 - 2026-11-29 — The founder's ruling: the nine design laws govern the released product, not the build. `CLAUDE.md`
   and `docs/LAUNCH.md` now say so (the launch page is a draft to finalise at release, not a build gate; its test is
   gone). Product behaviour that follows the laws (public words wait for a person, the cockpit's three numbers and

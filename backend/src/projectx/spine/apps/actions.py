@@ -543,6 +543,17 @@ async def _run(
 
 @executor(WRITE)
 async def _execute_write(ctx: ExecutionContext) -> ExecutionResult:
+    if ctx.payload.get("tool"):  # a discovered tool (MCP, OpenAPI, or the app's API)
+        row = await _connection_by_id(ctx.services, ctx.business_id, uuid.UUID(ctx.payload["connection_id"]))
+        if row.ai_access != "write":
+            return ExecutionResult(
+                data={"skipped": "AI write access was turned off"}, summary="Not done: access changed."
+            )
+        out = await _call_tool(ctx.services, ctx.business_id, row, ctx.payload["tool"], ctx.payload["arguments"])
+        return ExecutionResult(
+            data=out,
+            summary=f"{ctx.payload['tool']} in {row.account}: " + ("failed" if out.get("is_error") else "done") + ".",
+        )
     a = get_action(ctx.payload["action"])
     row = await _connection(ctx.services, ctx.business_id, a.app, uuid.UUID(ctx.payload["connection_id"]))
     if row.ai_access != "write":
@@ -582,4 +593,89 @@ async def search_everywhere(
         "problems": problems,
         "searched": sorted({r.app for r in rows}),
         "untrusted": True,
+    }
+
+
+# ---------------------------------------------------------------- discovered tools
+
+
+async def _connection_by_id(services: Services, business_id: uuid.UUID, connection_id: uuid.UUID) -> AppConnection:
+    async with services.db.tenant(business_id) as session:
+        row = await session.get(AppConnection, connection_id)
+        if row is None or row.status != "connected":
+            raise ValidationFailed("That connection isn't connected", code="app_not_connected")
+        session.expunge(row)
+    return row
+
+
+async def _call_tool(
+    services: Services, business_id: uuid.UUID, row: AppConnection, name: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    from projectx.spine.apps import dynamic
+
+    out = await dynamic.call(services, business_id, row, name, arguments)
+    async with services.db.tenant(business_id) as session:
+        live = await session.get(AppConnection, row.id)
+        if live is not None:
+            live.last_used_at = utcnow()
+        await append(
+            session,
+            business_id=business_id,
+            type="spine.app.used",
+            actor=AGENT,
+            subject=("app_connection", row.id),
+            data={"app": row.app, "action": f"{row.app}.{name}"[:100], "results": 0 if out.get("is_error") else 1},
+        )
+    return out
+
+
+async def run_tool(
+    services: Services,
+    business_id: uuid.UUID,
+    connection_id: uuid.UUID,
+    name: str,
+    arguments: dict[str, Any],
+    *,
+    requested_by: str = "assistant",
+) -> dict[str, Any]:
+    """A discovered tool: reads run now; anything that changes data becomes a decision card."""
+    from projectx.spine.apps import dynamic
+    from projectx.spine.decisions import service as decisions
+
+    row = await _connection_by_id(services, business_id, connection_id)
+    tool = dynamic.tool_of(row, name)
+    read = dynamic.is_read(tool, arguments)
+    if row.ai_access == "off" or (not read and row.ai_access != "write"):
+        allowed = "turned off" if row.ai_access == "off" else "set to read only"
+        raise ValidationFailed(f"AI access to {row.account} is {allowed}", code="app_access_denied")
+    if read:
+        return {
+            "tool": name,
+            "account": row.account,
+            "untrusted": True,
+            **await _call_tool(services, business_id, row, name, arguments),
+        }
+    async with services.db.tenant(business_id) as session:
+        outcome = await decisions.propose(
+            session,
+            business_id,
+            decisions.Proposal(
+                action_type=WRITE,
+                title=f"{name.replace('_', ' ')} in {row.account}"[:200],
+                summary=(tool.get("description") or "")[:300],
+                payload={"tool": name, "connection_id": str(row.id), "arguments": arguments},
+                preview={
+                    "app": row.app,
+                    "tool": name,
+                    "arguments": arguments,
+                    "destructive": bool(tool.get("destructive")),
+                },
+                subject=("app_connection", row.id),
+                requested_by=requested_by,
+            ),
+        )
+    return {
+        "tool": name,
+        "status": outcome.status,
+        "decision_id": str(outcome.decision_id) if outcome.decision_id else None,
     }

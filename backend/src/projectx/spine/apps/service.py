@@ -215,6 +215,10 @@ async def finish(services: Services, state: str, code: str) -> tuple[uuid.UUID, 
     async with services.db.session() as session:
         row = await consume_email_token(session, state, STATE_PURPOSE)
         payload, user_id = dict(row.payload), row.user_id
+    if payload.get("kind") == "mcp":  # an MCP server's own sign-in, discovered when connecting
+        from projectx.spine.apps.dynamic import finish_mcp
+
+        return await finish_mcp(services, payload, code, user_id)
     business_id = uuid.UUID(payload["business_id"])
     app = app_or_404(payload["app"])
     assert app.provider is not None

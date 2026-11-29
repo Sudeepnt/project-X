@@ -16,6 +16,7 @@ exercised against the real service from here yet: check each with a real account
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from projectx.spine.integrations.catalog import KeyField
 
@@ -43,10 +44,22 @@ class App:
     scopes: tuple[str, ...] = ()
     fields: tuple[KeyField, ...] = ()
     actions: tuple[str, ...] = ()  # action keys, filled in by actions.py
+    mcp_url: str | None = None  # the maker's own MCP server: tools discovered, sign-in discovered
+    api: dict[str, Any] | None = None  # {"base", "auth", "auth_name", "prefix", "openapi_url"} for direct API calls
+    bridge: bool = False  # no public API or MCP: reached through an automation hub (Zapier, Make, Pipedream, n8n)
+    mcp_paste: bool = False  # an MCP server whose address is personal (Zapier, Pipedream): the business pastes it
 
     @property
     def connect(self) -> str:
-        return "oauth" if self.provider else "keys"
+        if self.provider:
+            return "oauth"
+        if self.mcp_url or self.mcp_paste:
+            return "mcp"
+        if self.fields:
+            return "keys"
+        if self.api and self.api.get("openapi_url"):
+            return "api"
+        return "bridge" if self.bridge else "custom"
 
 
 P = OAuthProvider
@@ -547,7 +560,7 @@ _APPS = (
 )
 
 APPS: dict[str, App] = {a.key: a for a in _APPS}
-CATEGORIES = (
+CATEGORIES: tuple[str, ...] = (
     "files",
     "docs",
     "email",
@@ -564,3 +577,7 @@ CATEGORIES = (
     "store",
     "website",
 )
+
+from projectx.spine.apps.directory import extend as _extend  # noqa: E402 - the directory adds to the lists above
+
+_extend()

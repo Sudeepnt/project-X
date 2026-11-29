@@ -43,6 +43,19 @@ def _app_view(app: App, connections: list[AppConnection], own: set[str], service
             {"key": a.key, "title": a.title, "kind": a.kind} for a in app_actions.all_actions() if a.app == app.key
         ],
         "connections": [apps.connection_view(c) for c in connections if c.app == app.key],
+        "ways_to_connect": [
+            w
+            for w, ok in (
+                ("oauth", bool(app.provider)),
+                ("mcp", bool(app.mcp_url or app.mcp_paste or app.key == "custom_mcp")),
+                ("keys", bool(app.fields)),
+                ("api", app.key == "custom_api" or bool((app.api or {}).get("openapi_url"))),
+                ("bridge", app.bridge),
+            )
+            if ok
+        ],
+        "mcp_url": app.mcp_url,
+        "generic_api": bool((app.api or {}).get("base")),
     }
 
 
@@ -129,10 +142,32 @@ async def get_app(app_key: str, ctx: BusinessDep) -> dict[str, Any]:
     return _app_view(apps.app_or_404(app_key), connections, own, ctx.services)
 
 
+class ConnectIn(BaseModel):
+    via: str | None = Field(default=None, pattern="^(oauth|mcp)$")
+    url: str | None = Field(default=None, max_length=500, description="An MCP server's address (custom or personal)")
+    token: str | None = Field(default=None, max_length=4000, description="For MCP servers that take a token")
+
+
 @router.post("/{app_key}/connect")
-async def connect(app_key: str, ctx: OwnerDep) -> dict[str, Any]:
-    """One click: returns the provider's page to open. Keys apps answer with the fields to fill in instead."""
+async def connect(app_key: str, ctx: OwnerDep, body: ConnectIn | None = None) -> dict[str, Any]:
+    """One click: returns the sign-in page to open. MCP apps sign in through their own server (no app to apply for);
+    keys apps answer with the fields to fill in; hub apps say how to reach them."""
+    from projectx.spine.apps import dynamic
+
+    body = body or ConnectIn()
     app = apps.app_or_404(app_key)
+    if body.via == "mcp" or (body.via is None and app.connect == "mcp") or app.key == "custom_mcp":
+        return await dynamic.connect_mcp(
+            ctx.session, ctx.services, ctx.business, ctx.user.id, app_key=app.key, url=body.url, token=body.token
+        )
+    if app.connect == "bridge":
+        return {
+            "connect": "bridge",
+            "how": "Connect Zapier, Make, Pipedream or n8n (one connection reaches "
+            f"thousands of apps), then use {app.title} there. A direct connector can be added later.",
+        }
+    if app.key == "custom_api":
+        return {"connect": "api", "submit": "PUT /apps/custom_api/api"}
     if app.provider is None:
         return {
             "connect": "keys",
@@ -208,3 +243,68 @@ async def callback(request: Request) -> RedirectResponse:
         log.warning("apps.connect_failed", exc_info=True)
         return RedirectResponse(f"{back}?error=connect_failed", status_code=303)
     return RedirectResponse(f"{back}?connected={app_key}", status_code=303)
+
+
+class ApiIn(BaseModel):
+    spec_url: str | None = Field(default=None, max_length=1000)
+    spec_text: str | None = Field(default=None, max_length=12_000_000)
+    base_url: str | None = Field(default=None, max_length=500)
+    auth: dict[str, Any] = Field(default_factory=lambda: {"kind": "bearer"})
+    secrets: dict[str, Any] = Field(default_factory=dict)
+    only_tags: list[str] | None = None
+
+
+@router.put("/{app_key}/api")
+async def connect_api(app_key: str, body: ApiIn, ctx: OwnerDep) -> dict[str, Any]:
+    """Any API with an OpenAPI or Swagger description: every operation becomes a tool (reads now, writes wait)."""
+    from projectx.spine.apps import dynamic
+
+    row = await dynamic.connect_api(
+        ctx.session,
+        ctx.services,
+        ctx.business,
+        ctx.user.id,
+        app_key=app_key,
+        spec_url=body.spec_url,
+        spec_text=body.spec_text,
+        base_url=body.base_url,
+        auth=body.auth,
+        secrets_in=body.secrets,
+        only_tags=body.only_tags,
+    )
+    return {**apps.connection_view(row), "tools": len(row.settings.get("tools", []))}
+
+
+@router.get("/connections/{connection_id}/tools")
+async def connection_tools(connection_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.spine.apps import dynamic
+
+    row = await apps.get_connection(ctx.session, connection_id)
+    tools = dynamic.connection_tools(row)
+    return {
+        "connection_id": str(row.id),
+        "account": row.account,
+        "tools": [
+            {**t, "needs_approval": None if t.get("read_only") is None else not t.get("read_only")} for t in tools
+        ],
+    }
+
+
+@router.post("/connections/{connection_id}/tools/refresh")
+async def refresh_tools(connection_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
+    from projectx.spine.apps import dynamic
+
+    row = await apps.get_connection(ctx.session, connection_id)
+    return {"tools": len(await dynamic.refresh_tools(ctx.services, ctx.business_id, row))}
+
+
+class ToolIn(BaseModel):
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/connections/{connection_id}/tools/{name}")
+async def call_tool(connection_id: uuid.UUID, name: str, body: ToolIn, ctx: EditorDep) -> dict[str, Any]:
+    """Run one tool: reads return results now; anything that changes data returns a decision card."""
+    return await app_actions.run_tool(
+        ctx.services, ctx.business_id, connection_id, name, body.arguments, requested_by="person"
+    )

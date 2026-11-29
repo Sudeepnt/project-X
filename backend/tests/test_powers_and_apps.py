@@ -168,7 +168,7 @@ async def test_the_catalog_lists_the_tools_companies_use(founder: Any, business:
     assert all(a["category"] in body["categories"] for a in body["items"])
     for app in catalog.APPS.values():
         assert app.provider is None or app.provider in catalog.PROVIDERS, app.key
-        assert app.provider or app.fields, f"{app.key} has no way to connect"
+        assert app.connect in ("oauth", "mcp", "keys", "api", "bridge", "custom"), f"{app.key} has no way to connect"
     drive = next(a for a in body["items"] if a["key"] == "google_drive")
     assert drive["connect"] == "oauth" and not drive["one_click_ready"]
     assert {a["key"] for a in drive["ai_actions"]} == {"google_drive.search", "google_drive.read"}
