@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound, ValidationFailed
@@ -93,23 +94,29 @@ async def rerank(session: AsyncSession, item: Item) -> None:
 
 @on("ops.feedback.received", "product.link_feedback")
 async def on_feedback(ctx: BusContext) -> dict[str, Any] | None:
+    """Link a customer's request to the roadmap item it asks for, or start a new one.
+
+    Two similar requests can arrive together. Writing holds a lock per business and kind, and if an item appeared
+    while the model was matching, the request is matched again against the fresh list, so one feature never
+    becomes two items."""
+    for attempt in range(3):
+        outcome = await _link_feedback(ctx, last_try=attempt == 2)
+        if outcome is not None:
+            return outcome
+    return None  # unreachable: the last try always writes
+
+
+async def _link_feedback(ctx: BusContext, *, last_try: bool) -> dict[str, Any] | None:
     from projectx.modules.ops.models import Ticket
 
+    open_kind = (Item.kind == ctx.data["kind"], Item.status.in_(("idea", "planned", "building")))
     async with ctx.services.db.tenant(ctx.business_id) as session:
         ticket = await session.get(Ticket, uuid.UUID(ctx.data["ticket_id"]))
         if ticket is None:
             return {"skipped": "ticket gone"}
         if await session.scalar(select(FeedbackLink.id).where(FeedbackLink.ticket_id == ticket.id)):
             return {"skipped": "already linked"}
-        open_items = list(
-            (
-                await session.execute(
-                    select(Item)
-                    .where(Item.kind == ctx.data["kind"], Item.status.in_(("idea", "planned", "building")))
-                    .limit(60)
-                )
-            ).scalars()
-        )
+        open_items = list((await session.execute(select(Item).where(*open_kind).limit(60))).scalars())
         listing = "\n".join(f"- {i.id}: {i.title} ({i.description[:200]})" for i in open_items) or "- (none yet)"
         ask = ticket.body[:1500].strip()
         text = f"{ticket.subject}\n{ask}"
@@ -133,12 +140,19 @@ async def on_feedback(ctx: BusContext) -> dict[str, Any] | None:
     except GatewayError:
         match = Match(item_id="", new_title=ticket.subject[:200])
     async with ctx.services.db.tenant(ctx.business_id) as session:
+        await session.execute(
+            sql_text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+            {"key": f"product.match:{ctx.business_id}:{ctx.data['kind']}"},
+        )
         valid = {str(i.id) for i in open_items}
         created = False
         if match.item_id in valid:
             item = await session.get(Item, uuid.UUID(match.item_id), with_for_update=True)
             assert item is not None
         else:  # an unknown id is never trusted: it becomes a new item instead
+            seen = [i.id for i in open_items]
+            if not last_try and await session.scalar(select(Item.id).where(*open_kind, Item.id.not_in(seen)).limit(1)):
+                return None  # an item appeared while matching: match again against it
             title = (match.new_title or ask.split("\n", maxsplit=1)[0] or ticket.subject)[:200]
             item = Item(business_id=ctx.business_id, title=title, kind=ctx.data["kind"], description=ask[:2000])
             session.add(item)
