@@ -67,6 +67,18 @@ class ConditionsChanged(EventData):
     active: bool
 
 
+class BusinessExported(EventData):
+    tables: int
+    rows: int
+
+
+class ForecastChecked(EventData):
+    forecast_id: str
+    metric: str
+    outcome: str
+    confidence: float
+
+
 class CredentialChanged(EventData):
     secret_id: str
     kind: str
@@ -108,3 +120,6 @@ class UsageReported(EventData):
 register_event("spine.billing.changed", "The plan or subscription status changed", BillingChanged)
 register_event("spine.billing.usage", "Metered usage (like the ad-spend share) was reported", UsageReported)
 register_event("spine.credential.changed", "A credential was stored, rotated or removed", CredentialChanged)
+
+register_event("spine.business.exported", "The owner downloaded everything the business has", BusinessExported)
+register_event("spine.forecast.checked", "A forecast was compared with what happened", ForecastChecked)

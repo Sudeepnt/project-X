@@ -67,6 +67,25 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Blueprint gaps closed (checked against Project-X-Master-Blueprint.pdf, 10 Nov 2026):
+  **One-step export** (`GET /export`, owner): a zip of every row the business has, ledger included, secrets left out
+  on purpose. **Change detector** (`spine/brain/detector.py`, daily, code only): enquiries and deals won (Poisson
+  tail), days to get paid and weekly costs (robust z), email clicks (two-proportion z), forecast misses; a shift puts
+  the department in careful mode (autonomy one level down via `degraded_modules`), tells the founder in plain words,
+  and replans; it is said once, and lifts only when the founder marks it reviewed. The simulation drivers remember
+  half as long while conditions are changed. **Forecast and check** (`spine/brain/forecasts.py`): a proposal's
+  forecast (metric, expected or % change, days, confidence) is registered when the action runs, checked from the
+  departments' numbers when due, hit or miss, misses saved as memory cases, calibration by confidence
+  (`/brain/forecasts`). **Scorekeeper** (`/brain/scorecard`): per department per week, 0.5 x (1 - failures) + 0.25 x
+  money + 0.25 x throughput, with override rate, cost per closed loop, gap to perfect and stability. **Professional
+  desk** (`spine/desk/`, tiers review/managed/takeover): the seven-step handshake; professionals apply with a licence,
+  staff verify, they see kind/tier/country only until they accept, every note logged, sign-off with name and licence
+  number, edits become memory cases, businesses rate them; owners can require a signature before chosen actions
+  (e.g. `finance.file_tax`) are approved. **Demand check and entry rule** (`/strategy/demand-checks`,
+  `/strategy/entry`): a landing page's sign-ups plus logged conversations against targets and a deadline; admitted
+  when earning in the last 90 days or a check passed. Migration 0019. Not built yet from the blueprint: the coach's
+  weekly note, one-tap rejection reasons as memory, step and money limits per task, the practice company with
+  injected failures, the village's member cards / mandates / market hours / matching, the professional fee.
 - 2026-11-29 — GTM powers and apps. **Powers** (`modules/gtm/powers.py`, `GET/PATCH /gtm/powers[/{key}]`): the
   department's 14 parts (goals, content, publishing, ads, CRM and pipeline for business development, sequences,
   newsletter, inbox, community, growth, payments, reports, experiments, consent) each with on/off, typed settings

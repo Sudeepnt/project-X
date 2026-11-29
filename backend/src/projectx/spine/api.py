@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
@@ -469,3 +469,16 @@ async def plans() -> list[dict[str, Any]]:
         }
         for p in (PLANS[k] for k in PLAN_ORDER)
     ]
+
+
+@router.get("/export")
+async def export_everything(ctx: OwnerDep) -> Response:
+    """Everything the business has on the platform, in one zip: leave any time, with all of it."""
+    from projectx.spine.export import build
+
+    name, data = await build(ctx.services, ctx.business_id, Actor.user(ctx.user.id))
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )

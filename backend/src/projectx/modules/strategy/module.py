@@ -2,9 +2,28 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from projectx.modules.strategy import ask, service  # noqa: F401  (ask registers its offline parser)
 from projectx.modules.strategy.api import router
 from projectx.spine.modules import Module, register_module
+
+if TYPE_CHECKING:
+    import uuid
+
+    from projectx.services import Services
+
+
+async def daily(services: Services, business_id: uuid.UUID) -> None:
+    """Running demand checks pass or fail on their own, once a day."""
+    from projectx.modules.strategy import demand
+    from projectx.spine.tenancy.models import Business
+
+    async with services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        if business is not None:
+            await demand.daily(session, business)
+
 
 MODULE = register_module(
     Module(
@@ -13,5 +32,6 @@ MODULE = register_module(
         description="The company in one view: numbers from every department, objectives, risks, weekly review.",
         routers=[router],
         weekly_cycle=service.weekly,
+        daily_cycle=daily,
     )
 )

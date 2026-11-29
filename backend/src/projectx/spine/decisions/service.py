@@ -246,6 +246,13 @@ async def approve(
     if d.expires_at is not None and d.expires_at < utcnow():
         d.status = "expired"
         raise Conflict("This decision has expired")
+    if d.kind != "promotion":
+        from projectx.spine.desk.service import require_sign_off
+        from projectx.spine.tenancy.models import Business
+
+        business = await session.get(Business, business_id)
+        if business is not None:
+            await require_sign_off(session, business, d)  # some actions wait for a professional's signature
     d.decided_by, d.decided_at, d.note = user_id, utcnow(), note
     actor = Actor.user(user_id)
     event = {"decision_id": str(d.id), "action_type": d.action_type, "kind": d.kind}

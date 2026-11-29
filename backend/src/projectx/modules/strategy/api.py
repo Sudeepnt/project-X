@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from projectx.api.deps import BusinessDep, OwnerDep
+from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.modules.strategy import ask as asking
 from projectx.modules.strategy import service as strategy
@@ -79,8 +79,15 @@ async def drivers(ctx: BusinessDep) -> dict[str, Any]:
     from projectx.modules.strategy.engine.read import read_history
 
     history = await read_history(ctx.session, ctx.business)
+    from projectx.spine.policy.models import PolicySettings
+
     end_of_today = today_in(ctx.business.timezone) + timedelta(days=1)  # today's records count
-    return extract(history, end_of_today).view()
+    policy = await ctx.session.get(PolicySettings, ctx.business_id)
+    changed = bool(policy and policy.degraded_modules)
+    # When the change detector says conditions shifted, older weeks say less about today: remember half as long.
+    view = extract(history, end_of_today, half_life_weeks=4.0 if changed else 8.0).view()
+    view["conditions_changed"] = sorted(policy.degraded_modules) if changed and policy else []
+    return view
 
 
 @router.post("/simulate")
@@ -120,3 +127,77 @@ async def simulation(run_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     if r is None:
         raise NotFound("Simulation not found")
     return {"id": str(r.id), "asked": r.asked, "summary": r.summary, "question": r.question, **r.result}
+
+
+# ---------------------------------------------------------------- demand check and the entry rule
+
+
+class DemandIn(BaseModel):
+    idea: str = Field(min_length=3, max_length=300)
+    promise: str = Field(min_length=3, max_length=300)
+    landing_page_id: uuid.UUID | None = None
+    target_signups: int = Field(default=100, ge=1, le=100_000)
+    target_conversations: int = Field(default=3, ge=0, le=100)
+    days: int = 30
+
+
+@router.post("/demand-checks", status_code=201)
+async def start_demand_check(body: DemandIn, ctx: OwnerDep) -> dict[str, Any]:
+    from projectx.modules.strategy import demand
+
+    c = await demand.start(
+        ctx.session,
+        ctx.business,
+        idea=body.idea,
+        promise=body.promise,
+        page_id=body.landing_page_id,
+        target_signups=body.target_signups,
+        target_conversations=body.target_conversations,
+        days=body.days,
+        user_id=ctx.user.id,
+    )
+    return demand.view(c)
+
+
+@router.get("/demand-checks")
+async def demand_checks(ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.kernel.time import today_in
+    from projectx.modules.strategy import demand
+    from projectx.modules.strategy.models import DemandCheck
+
+    rows = (await ctx.session.execute(select(DemandCheck).order_by(DemandCheck.created_at.desc()))).scalars()
+    today = today_in(ctx.business.timezone)
+    return {"items": [{**demand.view(c), "progress": await demand.progress(ctx.session, c, today)} for c in rows]}
+
+
+@router.get("/demand-checks/{check_id}")
+async def demand_check(check_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.modules.strategy import demand
+
+    c = await demand.get(ctx.session, check_id)
+    progress = await demand.evaluate(ctx.session, ctx.business, c)  # may pass or fail it: before the view
+    return {**demand.view(c), "progress": progress}
+
+
+class ConversationIn(BaseModel):
+    who: str = Field(min_length=1, max_length=200)
+    outcome: str
+    note: str = Field(default="", max_length=2000)
+
+
+@router.post("/demand-checks/{check_id}/conversations")
+async def log_conversation(check_id: uuid.UUID, body: ConversationIn, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.modules.strategy import demand
+
+    c = await demand.get(ctx.session, check_id)
+    await demand.log_conversation(ctx.session, c, who=body.who, outcome=body.outcome, note=body.note)
+    progress = await demand.evaluate(ctx.session, ctx.business, c)  # may pass or fail it: before the view
+    return {**demand.view(c), "progress": progress}
+
+
+@router.get("/entry")
+async def entry_rule(ctx: BusinessDep) -> dict[str, Any]:
+    """Is this business admitted: already earning, or passed a demand check?"""
+    from projectx.modules.strategy import demand
+
+    return await demand.entry(ctx.session, ctx.business)

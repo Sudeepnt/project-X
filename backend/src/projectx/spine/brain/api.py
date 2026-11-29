@@ -1,0 +1,102 @@
+"""The brain: is the world still the one we planned for, did our forecasts come true, and how is each department
+scoring?"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from typing import TYPE_CHECKING, Any
+
+from fastapi import APIRouter
+from sqlalchemy import select
+
+from projectx.api.deps import BusinessDep, OwnerDep
+from projectx.kernel.errors import NotFound
+from projectx.kernel.time import today_in, utcnow
+from projectx.spine.brain import detector, forecasts
+from projectx.spine.brain.models import Forecast, Signal
+from projectx.spine.brain.scorecard import scorecard
+from projectx.spine.jobs.queue import enqueue
+from projectx.spine.jobs.registry import JobContext, job, periodic
+from projectx.spine.policy.models import PolicySettings
+from projectx.spine.tenancy.models import Business
+
+if TYPE_CHECKING:
+    from projectx.services import Services
+
+router = APIRouter(prefix="/api/v1/b/{business_id}/brain", tags=["brain"])
+
+
+@periodic("spine.brain.schedule_checks", every=timedelta(hours=6))
+async def schedule_checks(services: Services, now: datetime) -> None:
+    """Once a day per business, in its own morning: code only, no model, so it's cheap to run for everyone."""
+    async with services.db.session() as session:
+        rows = (await session.execute(select(Business.id, Business.timezone).where(Business.status == "active"))).all()
+        for business_id, tz in rows:
+            day = today_in(tz).isoformat()
+            await enqueue(
+                session, "spine.brain.detect", business_id=business_id, idempotency_key=f"detect:{business_id}:{day}"
+            )
+
+
+@job("spine.brain.detect", max_attempts=3, timeout_s=300, priority=55)
+async def detect_job(ctx: JobContext) -> dict[str, Any] | None:
+    result = await detector.check(ctx.services, ctx.require_business())
+    return {"new_shifts": result.get("new_shifts", {})}
+
+
+@router.get("/conditions")
+async def conditions(ctx: BusinessDep) -> dict[str, Any]:
+    """The change detector's latest reading of every signal, and which departments are being careful."""
+    policy = await ctx.session.get(PolicySettings, ctx.business_id)
+    rows = (await ctx.session.execute(select(Signal).order_by(Signal.module, Signal.key))).scalars()
+    return {
+        "careful_in": dict(policy.degraded_modules) if policy else {},
+        "signals": [
+            {
+                "key": s.key,
+                "module": s.module,
+                "status": s.status,
+                "recent": s.recent,
+                "usual": s.usual,
+                "since": s.since.isoformat() if s.since else None,
+                "detail": s.detail,
+            }
+            for s in rows
+        ],
+    }
+
+
+@router.post("/conditions/check")
+async def check_now(ctx: OwnerDep) -> dict[str, Any]:
+    return await detector.check(ctx.services, ctx.business_id)
+
+
+@router.post("/conditions/{module}/reviewed")
+async def mark_reviewed(module: str, ctx: OwnerDep) -> dict[str, Any]:
+    """You've looked at what changed: autonomy in this department can climb again."""
+    if not await detector.reviewed(ctx.services, ctx.business_id, module, ctx.user.id):
+        raise NotFound(f"{module} isn't in careful mode")
+    return {"module": module, "careful": False}
+
+
+@router.get("/forecasts")
+async def list_forecasts(ctx: BusinessDep, status: str | None = None) -> dict[str, Any]:
+    stmt = select(Forecast).order_by(Forecast.created_at.desc()).limit(200)
+    if status:
+        stmt = stmt.where(Forecast.status == status)
+    rows = list((await ctx.session.execute(stmt)).scalars())
+    every = list((await ctx.session.execute(select(Forecast))).scalars())
+    return {"items": [forecasts.forecast_view(f) for f in rows], "track_record": forecasts.calibration(every)}
+
+
+@router.post("/forecasts/check")
+async def check_forecasts(ctx: OwnerDep) -> dict[str, Any]:
+    return {"checked": await forecasts.check_due(ctx.services, ctx.business_id, utcnow())}
+
+
+@router.get("/scorecard")
+async def get_scorecard(ctx: BusinessDep, weeks: int = 4) -> dict[str, Any]:
+    from projectx.spine.billing.plans import plan_for
+
+    price = float(plan_for(ctx.business.plan).price_usd_month)
+    return await scorecard(ctx.session, ctx.business_id, price, utcnow(), weeks=max(1, min(weeks, 26)))

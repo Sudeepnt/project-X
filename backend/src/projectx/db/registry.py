@@ -26,6 +26,8 @@ MODEL_MODULES = (
     "projectx.spine.bus",
     "projectx.spine.integrations.models",
     "projectx.spine.apps.models",
+    "projectx.spine.brain.models",
+    "projectx.spine.desk.models",
 )
 
 

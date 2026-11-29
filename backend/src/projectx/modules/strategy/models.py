@@ -48,3 +48,19 @@ class SimulationRun(IdMixin, TenantMixin, TimestampMixin, Base):
     result: Mapped[dict[str, Any]] = mapped_column(default=dict)
     summary: Mapped[str] = mapped_column(String(2000), default="")
     created_by: Mapped[uuid.UUID | None]
+
+
+class DemandCheck(IdMixin, TenantMixin, TimestampMixin, Base):
+    """Does anyone want this, before anything is built? A simple page, a sign-up target and real conversations."""
+
+    __tablename__ = "strategy_demand_checks"
+
+    idea: Mapped[str] = mapped_column(String(300))
+    promise: Mapped[str] = mapped_column(String(300))
+    landing_page_id: Mapped[uuid.UUID | None]
+    target_signups: Mapped[int] = mapped_column(default=100)
+    target_conversations: Mapped[int] = mapped_column(default=3)
+    deadline: Mapped[date]
+    status: Mapped[str] = mapped_column(String(10), default="running")  # running | passed | failed | stopped
+    conversations: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
+    result: Mapped[dict[str, Any] | None]
