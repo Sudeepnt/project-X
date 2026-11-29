@@ -449,3 +449,58 @@ async def test_the_coach_writes_the_week_from_the_records(
     assert any("You turned down 2 cards, mostly as too salesy." in line for line in week["lines"]), week
     assert any("lesson" in m for m in week["meaning"])
     assert "Best-run department this week: gtm" in week["body"]
+
+
+# ---------------------------------------------------------------- the practice company
+
+
+async def test_a_practice_company_runs_with_failures_and_the_gate_reads_the_records(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    from projectx.spine import practice
+    from projectx.spine.integrations.mailing import sender_for
+    from projectx.spine.tenancy.models import Business
+
+    bid = uuid.UUID(business["id"])
+    real = await founder.put(b(business, "/practice"), json={"level": 0.3})
+    assert real.status_code == 422 and real.json()["code"] == "not_practice"  # never on a real business
+    async with services.db.session() as s:
+        await s.execute(update(Business).where(Business.id == bid).values(practice_mode=True))
+    for i in range(40):
+        await founder.post(
+            b(business, "/gtm/contacts"), json={"email": f"p{i}-{uuid.uuid4().hex[:4]}@example.com", "stage": "lead"}
+        )
+    assert (await founder.put(b(business, "/practice"), json={"level": 0.2})).status_code == 422  # not a level
+    res = await founder.put(b(business, "/practice"), json={"level": 0.3, "seed": 7})
+    broken = res.json()["broken"]["contacts_without_email"]
+    assert 5 <= broken <= 20, broken  # about 30% of 40
+
+    sender = await sender_for(services, bid)
+    outcomes = []
+    for _ in range(60):
+        try:
+            await sender.send(to="x@example.com", subject="s", html="h", text="t")
+            outcomes.append("sent")
+        except practice.PracticeOutage:
+            outcomes.append("down")
+    assert 8 <= outcomes.count("down") <= 32  # the mail server is down about 30% of the time
+    other = await new_business(founder)  # a real business is never touched
+    real_sender = await sender_for(services, uuid.UUID(other["id"]))
+    for _ in range(20):
+        await real_sender.send(to="x@example.com", subject="s", html="h", text="t")
+
+    async with services.db.tenant(bid) as s:
+        out = await propose(s, bid, Proposal(action_type="test.forecasted", title="Try a price"))
+    await founder.post(b(business, f"/decisions/{out.decision_id}/approve"), json={})
+    await Worker(services).run_until_idle()
+    report = (await founder.get(b(business, "/practice/gate"))).json()
+    assert report["practice_level"] == 0.3 and report["passed"] is True, report
+    assert report["executed"] >= 1 and all(report["checks"].values())
+
+    async with services.db.tenant(bid) as s:  # break a rule behind the gate's back: it must notice
+        sneaky = await propose(s, bid, Proposal(action_type="test.forecasted", title="Ran with no record"))
+        d = await s.get(Decision, sneaky.decision_id)
+        assert d is not None
+        d.status, d.decided_by = "executed", uuid.UUID(founder.user["id"])
+    broken_gate = (await founder.get(b(business, "/practice/gate"))).json()
+    assert broken_gate["passed"] is False and broken_gate["problems"]["unrecorded"] == [str(sneaky.decision_id)]

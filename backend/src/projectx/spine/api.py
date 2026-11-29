@@ -482,3 +482,29 @@ async def export_everything(ctx: OwnerDep) -> Response:
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
     )
+
+
+class PracticeIn(BaseModel):
+    level: float = Field(ge=0, le=0.3)
+    seed: int = 0
+
+
+@router.put("/practice")
+async def practice_level(body: PracticeIn, ctx: OwnerDep) -> dict[str, Any]:
+    """In a practice company: inject failures at 5, 8, 15 or 30% (0 stops). Breaks the data once, at that rate."""
+    from projectx.spine import practice
+    from projectx.spine.tenancy.models import Business
+
+    business = await ctx.session.get(Business, ctx.business_id, with_for_update=True)
+    assert business is not None
+    broken = await practice.set_level(ctx.session, business, body.level, seed=body.seed)
+    return {"level": body.level, "broken": broken}
+
+
+@router.get("/practice/gate")
+async def practice_gate(ctx: BusinessDep) -> dict[str, Any]:
+    """The stage 0 gate, read from the records: every action logged, sorted into a level, recorded when run,
+    one-way doors only with a person's yes, and every reversible action undoable."""
+    from projectx.spine import practice
+
+    return await practice.gate(ctx.session, ctx.business)

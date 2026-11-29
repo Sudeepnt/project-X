@@ -27,6 +27,7 @@ from projectx.db.database import Database
 from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
 from projectx.settings import Settings
+from projectx.spine import practice
 from projectx.spine.gateway.contracts import (
     RUNG_ORDER,
     ComputeCapReached,
@@ -276,6 +277,8 @@ class ModelGateway:
             provider = (route.providers.get(provider_name) if route else None) or self._providers[provider_name]
             started = time.perf_counter()
             try:
+                if await practice.is_down(self._db, business_id, "model host"):  # practice companies only
+                    raise ProviderError("practice: the model host is down")
                 resp = await provider.complete(model=model, req=req)
             except ProviderRateLimited as exc:
                 rate_limited_for = max(rate_limited_for or 0.0, exc.retry_after)

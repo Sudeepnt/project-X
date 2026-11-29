@@ -23,6 +23,7 @@ class Sender:
 
     services: Services
     server: dict[str, Any] | None  # the business's own SMTP settings, or None for the platform's
+    business_id: uuid.UUID | None = None
 
     @property
     def address(self) -> str:
@@ -33,6 +34,9 @@ class Sender:
     async def send(self, *, from_name: str | None = None, **message: Any) -> str:
         """`from_name` is who the mail is from when the business's own settings don't already name someone.
         The address is never the caller's choice: a server only accepts its own."""
+        from projectx.spine.practice import maybe_fail
+
+        await maybe_fail(self.services.db, self.business_id, "mail server")  # practice companies only
         name = " ".join((from_name or "").split())  # no line breaks in a header
         if self.server:
             own_name = parseaddr(self.server.get("from_address") or "")[0]
@@ -44,4 +48,4 @@ class Sender:
 
 
 async def sender_for(services: Services, business_id: uuid.UUID | None) -> Sender:
-    return Sender(services, await mail_server(services, business_id))
+    return Sender(services, await mail_server(services, business_id), business_id)

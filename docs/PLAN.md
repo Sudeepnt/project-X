@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — The practice company (`spine/practice.py`). A business in practice mode gets one of MORPHEUS's four
+  failure levels (`PUT /practice`, 5/8/15/30%, seeded so runs repeat): the mail server and the model host go down at
+  that rate (the gateway climbs a rung; mail jobs retry), and the data is broken once (contacts without email, open
+  deals without value, late-paying invoices). Real businesses are never touched. `GET /practice/gate` reads the stage
+  0 gate from the records: every action logged, sorted into a level (also enforced by the database), recorded when
+  run, no one-way door without a person's yes, every reversible action undoable, and dead jobs listed.
 - 2026-11-29 — Step and money limit on every task, and the coach. The job worker marks each job as the current task
   (`kernel/tasks.py`); the gateway counts every model call made under it and, past `llm_task_max_steps` (30) or
   `llm_task_max_usd` ($0.50), stops it with `TaskLimitReached` and asks the founder once. The coach
