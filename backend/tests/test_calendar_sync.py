@@ -61,7 +61,10 @@ async def test_connect_flow_stores_tokens_in_the_vault(
     assert "calendar.events" in url.params["scope"] and url.params["access_type"] == "offline"
     with respx.mock(assert_all_called=False) as mock:
         mock.post("https://oauth2.googleapis.com/token").mock(
-            return_value=httpx.Response(200, json={"access_token": "a1", "refresh_token": "r1", "expires_in": 3600})
+            return_value=httpx.Response(
+                200,
+                json={"access_token": "tok-access-secret", "refresh_token": "tok-refresh-secret", "expires_in": 3600},
+            )
         )
         mock.get(f"{GOOGLE_API}/calendars/primary").mock(
             return_value=httpx.Response(200, json={"id": "founder@example.com"})
@@ -82,7 +85,8 @@ async def test_connect_flow_stores_tokens_in_the_vault(
         ("google", "founder@example.com", "connected")
     ], items
     assert items[0]["last_synced_at"] is not None, items
-    assert "a1" not in json.dumps(items) and "r1" not in json.dumps(items)
+    # Long, distinctive values: a short one like "a1" can turn up inside a random id by chance.
+    assert "tok-access-secret" not in json.dumps(items) and "tok-refresh-secret" not in json.dumps(items)
 
 
 async def test_google_busy_time_blocks_free_slots_and_events_go_out(
