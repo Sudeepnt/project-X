@@ -1,8 +1,8 @@
-# Launch page (written before the code, kept true to the code)
+# Launch page (draft, finalised at release)
 
-Design law 1: work backwards from the founder. This is the announcement as if Project X had shipped, and the ten
-questions a sceptical founder would ask. **Build only what this page promises.** When the product changes, this
-page changes in the same commit, and anything here that isn't built yet says so.
+Design law 1, work backwards from the founder, applies at release: this is the draft announcement and the ten
+questions a sceptical founder would ask. It guides the product; it doesn't limit what we build now. Before release,
+check every line against what's built.
 
 ---
 

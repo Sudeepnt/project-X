@@ -67,6 +67,10 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — The founder's ruling: the nine design laws govern the released product, not the build. `CLAUDE.md`
+  and `docs/LAUNCH.md` now say so (the launch page is a draft to finalise at release, not a build gate; its test is
+  gone). Product behaviour that follows the laws (public words wait for a person, the cockpit's three numbers and
+  inputs, the cost rule) stays.
 - 2026-11-29 — Held to the nine design laws (blueprint section 2). Law 2 had a hole: public statements (posts,
   public replies, newsletters, landing pages, the website) could run alone once autonomy was earned in "auto" or
   "approve new" mode. The policy engine now caps every public action at ask-first unless a person approved the exact

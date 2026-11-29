@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import update
@@ -16,7 +15,6 @@ from projectx.spine.policy.engine import PolicyInput, evaluate
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.models import AutonomyState, PolicySettings
 
-ROOT = Path(__file__).resolve().parents[2]
 ONE_WAY_WORDS = re.compile(r"pay_|payroll|sign|file_tax|contract|terminate|fire|demand_letter|apps\.write")
 
 
@@ -77,11 +75,3 @@ async def test_the_cockpit_leads_with_three_numbers_and_the_inputs_behind_them(
     }
     assert inputs["compute_within_rule"] is True  # a new business has spent nothing
     assert "decisions" in cockpit and "briefing" in cockpit  # one queue, one briefing
-
-
-def test_the_launch_page_exists_and_keeps_its_promises_honest() -> None:
-    page = (ROOT / "docs" / "LAUNCH.md").read_text()
-    questions = re.findall(r"^\*\*\d+\. ", page, flags=re.MULTILINE)
-    assert len(questions) == 10
-    assert "## Not promised yet" in page  # what isn't built says so
-    assert "always waits for your yes" in page and "free way" in page
