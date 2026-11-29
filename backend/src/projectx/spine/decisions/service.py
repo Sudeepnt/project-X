@@ -68,6 +68,7 @@ class Proposal:
     expires_at: datetime | None = None
     options: list[dict[str, Any]] | None = None
     correlation_id: uuid.UUID | None = None
+    content_approved: bool = False  # set only when a person approved these exact public words earlier
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,7 @@ async def assess(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> 
             new_kind=p.new_kind,
             degraded=bool(action and action.module in policy.degraded_modules),
             violations=p.violations,
+            content_approved=p.content_approved,
         )
     )
 

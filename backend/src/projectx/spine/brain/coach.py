@@ -100,6 +100,12 @@ async def note(session: AsyncSession, business_id: uuid.UUID, plan_price_usd: fl
     elif edited:
         meaning.append("You edited cards this week: your edits are kept as lessons too.")
 
+    from projectx.spine.brain.steer import inputs
+
+    steer_in = await inputs(session, business_id, plan_price_usd, now)
+    if not steer_in["compute_within_rule"]:
+        lines.append(f"AI cost ${steer_in['compute_usd_30d']:.2f} in 30 days, over 20% of your plan.")
+        meaning.append("The ten costliest tasks are listed under usage: those are the ones to move to cheaper models.")
     if not lines:
         lines.append("A quiet week: nothing scored, shifted or came due.")
     title = "Your week, in short"

@@ -403,6 +403,11 @@ async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
 
 @router.get("/cockpit")
 async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.kernel.time import utcnow
+    from projectx.spine.billing.plans import plan_for
+    from projectx.spine.brain import steer
+
+    price = float(plan_for(ctx.business.plan).price_usd_month)
     numbers: dict[str, Any] = {}
     briefing: list[dict[str, Any]] = []
     for module in modules():
@@ -445,7 +450,10 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
             "practice_mode": ctx.business.practice_mode,
         },
         "user": {"name": ctx.user.name},
-        "numbers": numbers,
+        # One screen: the three numbers, the inputs behind them, the briefing and one queue of decisions.
+        "three_numbers": steer.three_numbers(numbers),
+        "inputs": await steer.inputs(ctx.session, ctx.business_id, price, utcnow()),
+        "numbers": numbers,  # the departments' detail, for drilling in
         "briefing": briefing,
         "decisions": {"count": int(pending_count or 0), "items": [decision_view(d) for d in pending]},
     }

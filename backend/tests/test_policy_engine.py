@@ -77,9 +77,17 @@ def test_approval_modes_apply_to_public_actions_only() -> None:
         evaluate(PolicyInput(action=POST, earned_level=Level.RUN, approval_mode="approve_new", new_kind=True)).level
         == Level.ASK_FIRST
     )
-    assert evaluate(PolicyInput(action=POST, earned_level=Level.RUN, approval_mode="approve_new")).level == Level.RUN
+    # Design law: a public statement runs on its own only when a person already approved the exact words.
+    assert evaluate(PolicyInput(action=POST, earned_level=Level.RUN, approval_mode="approve_new")).level == (
+        Level.ASK_FIRST
+    )
+    assert evaluate(PolicyInput(action=POST, earned_level=Level.RUN, approval_mode="auto")).level == Level.ASK_FIRST
+    approved = {"content_approved": True}
+    assert evaluate(
+        PolicyInput(action=POST, earned_level=Level.RUN, approval_mode="approve_new", **approved)
+    ).level == (Level.RUN)
     assert (
-        evaluate(PolicyInput(action=POST, earned_level=Level.RUN_AND_TELL, approval_mode="auto")).level
+        evaluate(PolicyInput(action=POST, earned_level=Level.RUN_AND_TELL, approval_mode="auto", **approved)).level
         == Level.RUN_AND_TELL
     )
 

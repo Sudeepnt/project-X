@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Held to the nine design laws (blueprint section 2). Law 2 had a hole: public statements (posts,
+  public replies, newsletters, landing pages, the website) could run alone once autonomy was earned in "auto" or
+  "approve new" mode. The policy engine now caps every public action at ask-first unless a person approved the exact
+  words (`content_approved`). Laws 3, 4 and 9: the cockpit leads with `three_numbers` (revenue, profit, churn) and
+  `inputs` (loops closed, cost per closed loop, founder override rate, AI cost against the 20%-of-price rule); the
+  coach says when the rule is broken. Law 1: `docs/LAUNCH.md` (announcement, ten sceptical questions, what isn't
+  promised). The laws are in `CLAUDE.md` for every agent, and `tests/test_design_laws.py` checks the ones software
+  can hold.
 - 2026-11-29 — Three ways to get anything done, and websites. **Ways** (`spine/ways.py`, `GET /ways`, `PUT
   /money-style`): 12 jobs (logo, brand kit, website, landing page, content, ads, legal pages, contracts, bookkeeping,
   tax, payroll, support), each with a free way (always the default), an advanced way (the hard-jobs model, cost range

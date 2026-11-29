@@ -48,6 +48,7 @@ class PolicyInput:
     new_kind: bool = False
     degraded: bool = False
     violations: tuple[Violation, ...] = ()
+    content_approved: bool = False  # a person already approved this exact public content
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +102,16 @@ def evaluate(inp: PolicyInput) -> PolicyVerdict:
         lowered = Level(max(int(inp.earned_level) - 1, int(Level.ASK_FIRST)))
         caps.append(
             Reason("conditions_changed", "Conditions changed recently, so the system is being careful.", lowered)
+        )
+    if action.public and not inp.content_approved:
+        # Design law: public statements are one-way doors. However much autonomy has been earned, saying something
+        # in public for the business waits for a person, unless a person already approved these exact words.
+        caps.append(
+            Reason(
+                "public_statement",
+                "Public statements wait for you unless you approved the exact words.",
+                Level.ASK_FIRST,
+            )
         )
     if action.public:
         if inp.approval_mode == "approve_all":
