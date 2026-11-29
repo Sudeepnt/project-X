@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-11-29 — Simulation engine, step 1 of 8: drivers (`modules/strategy/engine/`). `read.py` copies one
+  business's records (inside its tenant session) into plain dated records with no personal data; `drivers.py` fits
+  every driver as known on a given day, so a later backtest can stand at any past week without seeing the future.
+  Rates are Beta from Beta(1/2, 1/2); weekly counts are Gamma-Poisson with negative-binomial spread when weeks swing;
+  amounts and durations are robust lognormal (one huge deal can't move the typical one), resampled from 12 data
+  points up; costs are normal by 30-day period. Recent data counts more (half-life 8 weeks, adjustable for the
+  change detector). Each driver has a quality score (volume, span, recency, long silences) and a status (measured,
+  thin, missing); missing drivers have no distribution, so nothing is invented. Read-only `GET /strategy/drivers`.
+  NumPy added. Waiting for approval before step 2 (Monte Carlo for the revenue goal).
 - 2026-11-29 — One way out for a business's email (`spine/integrations/mailing.py`). A founder's own mail server now
   carries everything sent on their behalf, not only queued mail: calendar invitations (the invitation also names
   their address as organiser), the assistant's briefs and nudges, sequence steps and newsletters. Their own "send as"

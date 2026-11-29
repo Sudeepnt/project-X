@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter
@@ -68,6 +68,19 @@ async def baseline(ctx: BusinessDep) -> dict[str, Any]:
     """What the simulation believes about the business today, and where each number came from."""
     b = await sim.calibrate(ctx.session, ctx.business)
     return {"currency": b.currency, "assumptions": [a.__dict__ for a in b.assumptions]}
+
+
+@router.get("/drivers")
+async def drivers(ctx: BusinessDep) -> dict[str, Any]:
+    """Every driver of the business measured from its own records: a distribution, a quality score, and what's
+    missing. Read-only: nothing is stored or changed."""
+    from projectx.kernel.time import today_in
+    from projectx.modules.strategy.engine.drivers import extract
+    from projectx.modules.strategy.engine.read import read_history
+
+    history = await read_history(ctx.session, ctx.business)
+    end_of_today = today_in(ctx.business.timezone) + timedelta(days=1)  # today's records count
+    return extract(history, end_of_today).view()
 
 
 @router.post("/simulate")

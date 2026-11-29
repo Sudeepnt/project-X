@@ -28,6 +28,7 @@ dependencies = [
   "selectolax>=0.3.21",
   "defusedxml>=0.7.1",
   "boto3>=1.40",
+  "numpy>=2.1",
 ]
 
 [project.optional-dependencies]
