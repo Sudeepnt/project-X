@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
-import { DecisionRow, DecisionSheet } from "@/components/decision";
+import { DecisionList } from "@/components/decision";
 import { Card, EmptyState, PageHeader, Segmented, StatusBadge } from "@/components/ui";
 import { bpath, useApi, useBid } from "@/lib/queries";
 import type { Decision, Page } from "@/lib/types";
@@ -51,18 +51,19 @@ export function Decisions() {
       ) : (
         <Card className="overflow-hidden">
           {items?.length ? (
-            <div className="divide-y divide-[var(--hairline)]">
-              {items.map((d) => (
-                <div key={d.id} className="relative">
-                  <DecisionRow d={d} onOpen={() => open(d.id)} />
-                  {filter === "history" ? (
-                    <span className="pointer-events-none absolute top-4 right-12">
-                      <StatusBadge status={d.status} />
-                    </span>
-                  ) : null}
-                </div>
-              ))}
-            </div>
+            <DecisionList
+              bid={bid}
+              items={items}
+              openId={id ?? null}
+              onToggle={open}
+              trailing={(d) =>
+                filter === "history" ? (
+                  <span className="pointer-events-none absolute top-4 right-12">
+                    <StatusBadge status={d.status} />
+                  </span>
+                ) : null
+              }
+            />
           ) : (
             <EmptyState
               icon={<CheckCircle2 className="size-6" />}
@@ -72,7 +73,6 @@ export function Decisions() {
           )}
         </Card>
       )}
-      <DecisionSheet bid={bid} id={id ?? null} onClose={() => open(null)} />
     </div>
   );
 }

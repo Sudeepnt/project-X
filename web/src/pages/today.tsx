@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, BookOpen, CheckCircle2, Circle, Info, Plug, Sparkles, Target } from "lucide-react";
 import { useState } from "react";
 import { StatTile } from "@/components/charts";
-import { DecisionRow, DecisionSheet } from "@/components/decision";
+import { DecisionList } from "@/components/decision";
 import { Badge, Button, Card, CardHeader, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCompact, formatMoney, formatNumber, formatPercent } from "@/lib/format";
@@ -226,10 +226,8 @@ export function Today() {
               }
             />
             {c.decisions.items.length ? (
-              <div className="divide-y divide-[var(--hairline)] pb-2">
-                {c.decisions.items.slice(0, 6).map((d) => (
-                  <DecisionRow key={d.id} d={d} onOpen={() => setOpen(d.id)} />
-                ))}
+              <div className="pb-2">
+                <DecisionList bid={bid} items={c.decisions.items.slice(0, 6)} openId={open} onToggle={setOpen} />
               </div>
             ) : (
               <EmptyState
@@ -282,7 +280,6 @@ export function Today() {
           </Card>
         </div>
       </div>
-      <DecisionSheet bid={bid} id={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

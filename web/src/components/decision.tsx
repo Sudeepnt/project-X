@@ -1,7 +1,7 @@
 /** Decision cards: the single place a founder says yes, no, or "yes, with this change". */
 import { AlertTriangle, Check, ChevronRight, Clock, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { aiLabelText, Badge, Button, LevelBadge, PlatformMark, platformLabel, Sheet, Textarea } from "@/components/ui";
+import { type ReactNode, useEffect, useState } from "react";
+import { aiLabelText, Badge, Button, LevelBadge, PlatformMark, platformLabel, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
@@ -66,7 +66,7 @@ export function ChecksList({ checks }: { checks: Record<string, CheckT | string 
   );
 }
 
-export function DecisionRow({ d, onOpen }: { d: Decision; onOpen: () => void }) {
+export function DecisionRow({ d, onOpen, open = false }: { d: Decision; onOpen: () => void; open?: boolean }) {
   const platform =
     (d.preview?.variants as PreviewVariant[] | undefined)?.[0]?.platform ??
     (d.action_type.includes("reply") ? undefined : undefined);
@@ -74,6 +74,7 @@ export function DecisionRow({ d, onOpen }: { d: Decision; onOpen: () => void }) 
     <button
       type="button"
       onClick={onOpen}
+      aria-expanded={open}
       className="group flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-fill-2"
     >
       <div className="flex -space-x-1.5">
@@ -94,13 +95,16 @@ export function DecisionRow({ d, onOpen }: { d: Decision; onOpen: () => void }) 
         <span className="tabular text-[13px] text-text-2">{formatMoney(d.cost_minor, d.currency ?? "USD")}</span>
       ) : null}
       <span className="hidden text-[12px] text-faint sm:block">{timeAgo(d.created_at)}</span>
-      <ChevronRight className="size-4 text-faint transition-transform group-hover:translate-x-0.5" />
+      <ChevronRight
+        className={cn("size-4 text-faint transition-transform", open ? "rotate-90" : "group-hover:translate-x-0.5")}
+      />
     </button>
   );
 }
 
-export function DecisionSheet({ bid, id, onClose }: { bid: string; id: string | null; onClose: () => void }) {
-  const { data: d } = useApi<Decision>(id ? bpath(bid, `/decisions/${id}`) : null);
+/** The full decision, shown in place under its row: details, edits, and the buttons. No drawer. */
+export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; onClose: () => void }) {
+  const { data: d } = useApi<Decision>(bpath(bid, `/decisions/${id}`));
   const { data: reasons } = useApi<{ code: string; label: string }[]>(bpath(bid, "/decisions/reasons"));
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [reply, setReply] = useState<string | null>(null);
@@ -149,86 +153,78 @@ export function DecisionSheet({ bid, id, onClose }: { bid: string; id: string | 
   const incoming = d?.preview?.incoming as string | undefined;
   const pending = d?.status === "pending";
 
-  return (
-    <Sheet
-      open={!!id}
-      onOpenChange={(o) => !o && onClose()}
-      title={d?.title ?? "Loading…"}
-      subtitle={
-        d ? (
-          <span className="flex flex-wrap items-center gap-2">
-            <LevelBadge level={d.level} label={d.level_label} />{" "}
-            <span>{sentence(d.action_type.split(".").pop() ?? "")}</span> · <span>{timeAgo(d.created_at)}</span>
-          </span>
-        ) : null
-      }
-      footer={
-        d && pending ? (
-          rejecting ? (
-            <div className="w-full space-y-3">
-              <Textarea
-                rows={2}
-                placeholder="Optional note: what should change next time?"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <div className="flex flex-wrap gap-2">
-                {reasons?.map((r) => (
-                  <Button
-                    key={r.code}
-                    size="sm"
-                    onClick={() => reject.mutate(r.code)}
-                    loading={reject.isPending && reject.variables === r.code}
-                  >
-                    {r.label}
-                  </Button>
-                ))}
-                <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          ) : d.kind === "choice" && d.options ? (
-            d.options.map((o) => (
+  const footer: ReactNode =
+    d && pending ? (
+      rejecting ? (
+        <div className="w-full space-y-3">
+          <Textarea
+            rows={2}
+            placeholder="Optional note: what should change next time?"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            {reasons?.map((r) => (
               <Button
-                key={o.key}
-                variant="secondary"
-                onClick={() => approve.mutate(o.key)}
-                loading={approve.isPending && approve.variables === o.key}
+                key={r.code}
+                size="sm"
+                onClick={() => reject.mutate(r.code)}
+                loading={reject.isPending && reject.variables === r.code}
               >
-                {o.label}
+                {r.label}
               </Button>
-            ))
-          ) : (
-            <>
-              <Button variant="ghost" icon={<X className="size-4" />} onClick={() => setRejecting(true)}>
-                {d.kind === "manual_task" ? "Skip" : "Decline"}
-              </Button>
-              <Button
-                variant="primary"
-                icon={<Check className="size-4" />}
-                onClick={() => approve.mutate(undefined)}
-                loading={approve.isPending}
-              >
-                {d.kind === "manual_task"
-                  ? "Mark done"
-                  : Object.keys(edits).length || reply != null
-                    ? "Approve with edits"
-                    : d.kind === "promotion"
-                      ? "Promote"
-                      : "Approve"}
-              </Button>
-            </>
-          )
-        ) : d?.can_undo ? (
-          <Button icon={<RotateCcw className="size-4" />} onClick={() => undo.mutate()} loading={undo.isPending}>
-            Undo
+            ))}
+            <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : d.kind === "choice" && d.options ? (
+        d.options.map((o) => (
+          <Button
+            key={o.key}
+            variant="secondary"
+            onClick={() => approve.mutate(o.key)}
+            loading={approve.isPending && approve.variables === o.key}
+          >
+            {o.label}
           </Button>
-        ) : null
-      }
-    >
+        ))
+      ) : (
+        <>
+          <Button variant="ghost" icon={<X className="size-4" />} onClick={() => setRejecting(true)}>
+            {d.kind === "manual_task" ? "Skip" : "Decline"}
+          </Button>
+          <Button
+            variant="primary"
+            icon={<Check className="size-4" />}
+            onClick={() => approve.mutate(undefined)}
+            loading={approve.isPending}
+          >
+            {d.kind === "manual_task"
+              ? "Mark done"
+              : Object.keys(edits).length || reply != null
+                ? "Approve with edits"
+                : d.kind === "promotion"
+                  ? "Promote"
+                  : "Approve"}
+          </Button>
+        </>
+      )
+    ) : d?.can_undo ? (
+      <Button icon={<RotateCcw className="size-4" />} onClick={() => undo.mutate()} loading={undo.isPending}>
+        Undo
+      </Button>
+    ) : null;
+
+  return (
+    <div className="bg-fill-2/40 px-5 pt-1 pb-5">
       {!d ? null : (
-        <div className="space-y-6">
+        <div className="space-y-6 pt-4">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+            <LevelBadge level={d.level} label={d.level_label} />
+            <span>{sentence(d.action_type.split(".").pop() ?? "")}</span>
+          </div>
           {d.summary ? <p className="text-[15px] leading-relaxed text-text-2">{d.summary}</p> : null}
           <dl className="grid grid-cols-1 gap-3 rounded-[14px] bg-fill-2 p-4 text-[13px] sm:grid-cols-2">
             {d.why_now ? (
@@ -351,6 +347,37 @@ export function DecisionSheet({ bid, id, onClose }: { bid: string; id: string | 
           ) : null}
         </div>
       )}
-    </Sheet>
+      {footer ? <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div> : null}
+    </div>
+  );
+}
+
+/** A list of decisions where a row opens in place. One open at a time; answering closes it. */
+export function DecisionList({
+  bid,
+  items,
+  openId,
+  onToggle,
+  trailing,
+}: {
+  bid: string;
+  items: Decision[];
+  openId: string | null;
+  onToggle: (id: string | null) => void;
+  trailing?: (d: Decision) => ReactNode;
+}) {
+  return (
+    <div className="divide-y divide-[var(--hairline)]">
+      {items.map((d) => {
+        const open = openId === d.id;
+        return (
+          <div key={d.id} className="relative">
+            <DecisionRow d={d} open={open} onOpen={() => onToggle(open ? null : d.id)} />
+            {trailing ? trailing(d) : null}
+            {open ? <DecisionPanel bid={bid} id={d.id} onClose={() => onToggle(null)} /> : null}
+          </div>
+        );
+      })}
+    </div>
   );
 }
