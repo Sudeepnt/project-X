@@ -463,6 +463,22 @@ async def _send_demand(ctx: ExecutionContext) -> ExecutionResult:
 # ---------------------------------------------------------------- a person did the task
 
 
+async def mark_signed(session: AsyncSession, business: Business, c: Contract) -> None:
+    """The contract is in force: record it, set its reminders, and close the signing task if it's still open."""
+    c.status, c.signed_at = "active", utcnow()
+    await append(
+        session,
+        business_id=business.id,
+        type="legal.contract.signed",
+        actor=AGENT,
+        subject=("contract", c.id),
+        data=_c(c),
+    )
+    await _contract_reminders(session, business, c)
+    if c.decision_id is not None:
+        await decisions.cancel(session, business.id, c.decision_id, reason="Signed")
+
+
 async def on_task_done(services: Services, business_id: uuid.UUID, decision: Any) -> None:
     payload = decision.payload or {}
     async with services.db.tenant(business_id) as session:
@@ -473,16 +489,7 @@ async def on_task_done(services: Services, business_id: uuid.UUID, decision: Any
             c = await session.get(Contract, uuid.UUID(payload["contract_id"]), with_for_update=True)
             if c is None or c.status != "draft":
                 return
-            c.status, c.signed_at = "active", utcnow()
-            await append(
-                session,
-                business_id=business_id,
-                type="legal.contract.signed",
-                actor=AGENT,
-                subject=("contract", c.id),
-                data=_c(c),
-            )
-            await _contract_reminders(session, business, c)
+            await mark_signed(session, business, c)
         elif decision.action_type in (GRANT.key, REVOKE.key):
             access = await session.get(Access, uuid.UUID(payload["access_id"]), with_for_update=True)
             if access is None:

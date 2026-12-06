@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Legal packs (`modules/legal/drafting.py`). Clause library (preferred and acceptable wordings) pulled
+  into templates with `{{clause:key}}`; every contract version kept, the other side's redline diffed line by line and
+  each library clause judged kept / acceptable / flagged / removed; accepting a version makes it the text. Built-in
+  e-signature as the free default: SHA-256 fingerprint, sending asks first, each signer types their name and agrees
+  on a signed link, audit trail (name, time, address, fingerprint), everyone signed puts the contract in force and
+  closes the signing task (`service.mark_signed`). IP register with renewal tasks 90 days ahead and lapses. Privacy
+  policy, terms and cookie notice written from the business's facts and connected tools (sub-processors), versioned
+  and served publicly. Packs `legal.contracts`, `legal.esign`, `legal.ip`, `legal.privacy`.
 - 2026-12-06 — Product reliability (`modules/product/reliability.py`). Monitors fetched every few minutes through
   the public-only fetcher (a periodic job); two failures mark one down, open an incident and notify, the first
   success marks it up with minutes down; 30-day uptime. Bugs get a severity (guessed from the words and requesters,
