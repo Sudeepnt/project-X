@@ -6,15 +6,22 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.modules.finance import books, service
+from projectx.modules.finance import bank, books, service
 from projectx.modules.finance.api import router
+from projectx.modules.finance.bank_api import router as bank_router
 from projectx.modules.finance.payments import public_router
+from projectx.services import Services
 from projectx.spine.modules import Module, register_module
 from projectx.spine.tenancy.models import Business
 
 
 async def _created(session: AsyncSession, business: Business) -> None:
     await books.setup(session, business)
+
+
+async def _daily(services: Services, business_id: Any) -> None:
+    await service.daily(services, business_id)
+    await bank.daily(services, business_id)  # feeds, matching, and last month's close when it's ready
 
 
 async def _numbers(session: AsyncSession, business_id: Any) -> dict[str, Any]:
@@ -26,10 +33,10 @@ MODULE = register_module(
         key="finance",
         title="Finance",
         description="Billing and collections, double-entry accounting, and tax.",
-        routers=[router],
+        routers=[router, bank_router],
         public_routers=[public_router],
         on_business_created=_created,
-        daily_cycle=service.daily,
+        daily_cycle=_daily,
         on_manual_task_done=service.tax_filed,
         numbers=_numbers,
     )

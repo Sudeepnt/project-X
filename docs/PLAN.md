@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Bank feeds, bank matching and the month-end close (blueprint §6, §9, §13; `modules/finance/bank.py`,
+  pack `finance.books`). Read-only: the free default is the bank's own CSV or OFX export (deduplicated per line);
+  licensed data providers plug in as feeds. Matching is code: money in by invoice number, a single exact open
+  invoice, or a payment already recorded (a card payout); money out by a single exact bill. Certain lines match at
+  once, the rest get suggestions; a person can match, put a line to an account, or set it aside. Bank-found
+  payments are booked on the bank's date. The close checks every line matched and the books equal the bank's own
+  balance, then is a decision (undo reopens); a closed month takes no more entries (`fin_settings.locked_through`),
+  later entries go to the first open day. The daily cycle syncs, matches, and proposes last month's close once
+  ready. Also fixed: stage gate 1 named packs that don't exist.
 - 2026-12-06 — Open agent standards (blueprint §9): A2A and AP2-style mandates. Each listed village member
   publishes an A2A agent card (`/a2a/{member}/.well-known/agent-card.json`) and a JSON-RPC endpoint
   (`message/send`, `tasks/get`, `tasks/cancel`): inbound text is information, offers only as a structured form,

@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
-from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.time import today_in, utcnow, zone
 from projectx.modules.finance import books
 from projectx.modules.finance.models import Bill, FinanceSettings, Invoice, TaxFiling
 from projectx.services import Services
@@ -361,10 +361,14 @@ async def apply_payment(
     currency: str,
     cause: dict[str, Any],
     invoice_id: uuid.UUID | None = None,
+    paid_on: date | None = None,
 ) -> dict[str, Any]:
-    """Match money received to the oldest open invoices of the same customer; book any remainder as a cash sale."""
-    await books.setup(session, business)
-    today = today_in(business.timezone)
+    """Match money received to the oldest open invoices of the same customer; book any remainder as a cash sale.
+    It's booked on the day the money arrived (a bank line's date), or the first open day after a closed month."""
+    settings = await books.setup(session, business)
+    today = min(paid_on, today_in(business.timezone)) if paid_on else today_in(business.timezone)
+    if settings.locked_through and today <= settings.locked_through:
+        today = settings.locked_through + timedelta(days=1)
     left = amount_minor
     applied: list[str] = []
     open_states = ("sent", "partially_paid", "overdue")
@@ -492,6 +496,7 @@ async def on_payment(ctx: BusContext) -> dict[str, Any] | None:
         assert business is not None
         payment = await session.get(Payment, uuid.UUID(ctx.data["payment_id"]))
         target = (payment.meta or {}).get("invoice_id") if payment else None
+        paid_on = payment.paid_at.astimezone(zone(business.timezone)).date() if payment else None
         return await apply_payment(
             session,
             business,
@@ -501,6 +506,7 @@ async def on_payment(ctx: BusContext) -> dict[str, Any] | None:
             amount_minor=int(ctx.data["amount_minor"]),
             currency=ctx.data["currency"],
             cause=ctx.cause,
+            paid_on=paid_on,
         )
 
 

@@ -25,6 +25,7 @@ class FinanceSettings(TimestampMixin, Base):
     tax_due_day: Mapped[int] = mapped_column(Integer, default=20)  # day of the month after the period
     dunning_days: Mapped[list[Any]] = mapped_column(default=lambda: [1, 7, 14])  # days overdue to remind
     escalate_after_days: Mapped[int] = mapped_column(Integer, default=30)
+    locked_through: Mapped[date | None]  # the last day of the last closed month: no entries on or before it
 
 
 class Account(IdMixin, TenantMixin, Base):

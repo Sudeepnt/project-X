@@ -28,7 +28,7 @@ FOUNDER_MINUTES_TARGET = 20
 ONBOARDING_MINUTES_TARGET = 60
 FIRST_CUSTOMERS = 10  # outside businesses onboarded in under an hour
 STAGE1_LOOPS = ("stranger_to_lead", "lead_to_deal", "invoice_to_cash")
-STAGE1_PACKS = ("gtm.content", "gtm.sponsor_sales", "finance.billing")
+STAGE1_PACKS = ("gtm.publisher", "gtm.nurture", "finance.billing")  # content and newsletter, sponsor sales, billing
 FACTS = {
     "company_zero": "The business id of Company Zero, the platform's own business",
     "security_audit": "An outside security audit was done (reference), required before stage 3",

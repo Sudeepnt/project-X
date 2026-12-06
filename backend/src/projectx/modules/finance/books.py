@@ -79,6 +79,11 @@ async def post(
     )
     if existing is not None:
         return existing
+    locked = await session.scalar(
+        select(FinanceSettings.locked_through).where(FinanceSettings.business_id == business_id)
+    )
+    if locked is not None and entry_date <= locked:
+        raise ValidationFailed(f"The books are closed through {locked.isoformat()}; reopen that month first")
     lines = [(code, d, c) for code, d, c in lines if d or c]
     debit, credit = sum(d for _, d, _ in lines), sum(c for _, _, c in lines)
     if not lines or debit != credit:

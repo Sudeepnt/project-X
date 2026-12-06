@@ -36,6 +36,7 @@ MODEL_MODULES = (
     "projectx.spine.gateway.own_models",
     "projectx.spine.mandates",
     "projectx.modules.network.a2a",
+    "projectx.modules.finance.bank",
 )
 
 
