@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The public dashboard (`spine/dashboard.py`, blueprint §13, Company Zero): six numbers computed from
+  the records — revenue, profit, subscriber churn, founder minutes per day, compute cost per day, and the share of
+  agent actions approved without edits. Off until the owner publishes it at an address
+  (`/public-dashboard`; read at `/api/v1/public/dashboards/{slug}`). Founder minutes are measured: every
+  business request counts active time when it comes within 5 minutes of the last (`founder_activity`); a
+  background refresh sends `X-PX-Background: 1` to stay out of the count.
 - 2026-12-06 — The browser agent (`spine/browser/`, blueprint §6 and §9) for websites with no connector. A script
   is fixed, reviewed steps (go to, fill, click, select, wait, read, expect, screenshot) on a list of allowed https
   sites; landing anywhere else, or on a private network, stops the run. Sign-in details live in the vault, are filled

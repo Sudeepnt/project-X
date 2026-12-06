@@ -93,7 +93,7 @@ class BusinessContext:
 
 
 async def business_context(
-    business_id: uuid.UUID, auth: AuthDep, services: ServicesDep
+    business_id: uuid.UUID, auth: AuthDep, services: ServicesDep, request: Request
 ) -> AsyncIterator[BusinessContext]:
     async with services.db.sessionmaker() as session, session.begin():
         membership = await get_membership(session, auth.user.id, business_id)
@@ -101,6 +101,11 @@ async def business_context(
         if membership is None or business is None or business.status == "deleted":
             raise NotFound("Business not found")
         await set_tenant(session, business_id)
+        if request.headers.get("x-px-background") != "1":  # founder minutes: time active in the product
+            from projectx.kernel.time import today_in
+            from projectx.spine.dashboard import touch
+
+            await touch(session, business_id, auth.user.id, today_in(business.timezone))
         yield BusinessContext(
             session=session, business=business, user=auth.user, role=membership.role, services=services
         )
