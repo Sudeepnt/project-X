@@ -98,6 +98,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.lifecycle
         import projectx.spine.mandates  # signed mandates (events)
         import projectx.spine.marketplace.service  # partner packs: runtime, charges, signals
+        import projectx.spine.playbooks  # weekly playbook update for every pack
         import projectx.spine.tracing  # noqa: F401
 
         for package in MODULE_PACKAGES:

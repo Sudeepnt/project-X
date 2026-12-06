@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Weekly playbook update for every pack (`spine/playbooks.py`, blueprint §7 "every week: playbooks, instructions,
+  routing rules"; registers pack `gtm.learning`, gives `gtm.update_playbook` its executor and undoer). Per business, once
+  per ISO week (job idempotency key): read 90 days of each pack's decisions (win = ran as proposed; miss = rejected with
+  the founder's reason, edited, undone or failed), keep a lesson only when the same miss is at least 20% of that action,
+  happened 2+ times in 2+ weeks and shows in both halves of the window (the test against past cases), version the
+  set per pack, and put the whole week on one decision card. A yes ships the lessons to the memory playbook shelf
+  (`lessons_for` feeds them into prompts; content generation uses them now), undo restores the version before, a
+  rejected set isn't proposed again until it changes. No model needed; wording comes from the founder's own reasons.
+  Migration 0048.
 - 2026-12-06 — Onboarding import of history (`spine/history_import.py`, blueprint §14 stage 3): CSV of contacts,
   invoices or bills. `preview` validates every row (typed, dated, no future or 25-year-old dates, row-level reasons) and
   writes nothing, with counts, totals and date range; the owner's `commit` runs it as a background job in batches of 100.

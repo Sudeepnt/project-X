@@ -1487,6 +1487,28 @@ PACKS: dict[str, Pack] = {
             ("test_village_referrals.py::test_an_introduction_leads_to_a_paid_deal_and_counts_for_the_referrer",),
         ),
         Pack(
+            "gtm.learning",
+            "gtm",
+            "Weekly playbook update",
+            "plan_to_learn",
+            (
+                "Each week read 90 days of a pack's decisions: wins, edits, rejections with reasons, undos, failures",
+                "Keep a lesson only if the miss repeats in both halves of the window, in different weeks, 20%+ of it",
+                "Put every changed playbook on one card; a yes ships it, a no is not asked again until history changes",
+                "Undo restores the version before",
+            ),
+            ("memory", "decisions"),
+            (Proof("spine.playbook.changed", (("status", "shipped"),)),),
+            "Lessons shipped that cut the misses they came from",
+            "1.0.0",
+            V1,
+            (
+                "test_playbooks.py::test_a_lesson_needs_a_recurring_miss_in_both_halves_and_different_weeks",
+                "test_playbooks.py::test_a_week_of_history_becomes_one_card_and_a_yes_ships_the_lessons",
+                "test_playbooks.py::test_a_rejected_set_is_not_proposed_again_until_it_changes",
+            ),
+        ),
+        Pack(
             "product.website",
             "product",
             "Website build and release",

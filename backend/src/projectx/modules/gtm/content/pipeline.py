@@ -131,6 +131,10 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
         campaign = await session.get(Campaign, item.campaign_id) if item.campaign_id else None
         theme = await session.get(ContentTheme, item.theme_id) if item.theme_id else None
         lessons = as_prompt_notes(await recall(session, business_id, shelf="cases", kind="decision_rejected", limit=5))
+        from projectx.spine.playbooks import lessons_for  # lessons shipped by the weekly playbook update
+
+        learned = await lessons_for(session, business_id, "gtm.publisher")
+        lessons = "\n".join(x for x in (lessons, learned) if x)
         source = item.source_ref or {}
         slot = {
             "theme_name": theme.name if theme else source.get("theme_name", "General"),
