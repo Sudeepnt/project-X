@@ -83,6 +83,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.context.proactive
         import projectx.spine.context.store
         import projectx.spine.decisions.jobs
+        import projectx.spine.desk.service
         import projectx.spine.events
         import projectx.spine.integrations.stripe
         import projectx.spine.integrations.tools

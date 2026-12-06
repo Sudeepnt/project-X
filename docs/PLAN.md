@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The professional handshake, finished (`spine/desk/`, blueprint §10): the founder's rules now send a
+  held action to the desk by themselves when it needs a licence, its amount passes a line, or the agent's
+  confidence is low; the founder can withdraw the request and decide alone. A professional may quote their own fee,
+  and nothing starts until the founder accepts it. A missed response time sends the case back to the queue and
+  counts against the professional. Tier 2 (managed) is an engagement: the professional owns a pack's sign-off and
+  new cases of their kind go straight to them until either side ends it. Under tiers 2 and 3 they can propose
+  actions of their own modules, which arrive signed and still pass the policy engine. Step 6 stores proof: once a
+  signed action runs, its result is kept on the case. The platform's own fee per tier (`PX_DESK_FEE_*`, zero unless
+  set) is confirmed before sending and recorded once in `platform_charges`, apart from the professional's fee.
 - 2026-11-29 — Connectors for every tool (`spine/apps/`, list in `docs/CONNECTORS.md`): 294 tools across 35
   departments. Three engines instead of hundreds of hand-written clients: an MCP client (`mcp.py`: Streamable HTTP,
   sessions, tools/list and tools/call, sign-in discovered from the server with dynamic client registration, PKCE and

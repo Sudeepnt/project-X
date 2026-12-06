@@ -72,6 +72,12 @@ class Settings(BaseSettings):
     llm_cache_ttl_hours: int = 72
     llm_log_prompts: bool = True
 
+    # --- professional desk: the platform's software fee when a professional is used (blueprint §12) ---
+    # Zero means no fee. The professional's own fee is separate: they quote it and bill the business themselves.
+    desk_fee_review_usd_cents: int = 0  # per item signed (tier 1)
+    desk_fee_managed_usd_cents: int = 0  # per month a professional owns a pack (tier 2)
+    desk_fee_takeover_usd_cents: int = 0  # per matter concluded (tier 3)
+
     # --- email ---
     smtp_host: str = "localhost"
     smtp_port: int = 1025

@@ -100,6 +100,9 @@ async def execute_decision(ctx: JobContext) -> dict[str, Any] | None:
             subject=_subject(d),
             causation_id=decision_id,
         )
+        from projectx.spine.desk.service import record_proof
+
+        await record_proof(session, d)  # a professional's signed case keeps what actually happened
         policy = await get_policy(session, business_id)
         outcome: Outcome = "edited" if edited else "clean"
         if kind in ("auto", "approval"):

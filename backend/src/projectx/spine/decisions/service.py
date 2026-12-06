@@ -198,6 +198,8 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
                 session, business_id, kind="action.ran", title=p.title, body=p.summary, link=f"/decisions/{decision.id}"
             )
     elif kind in ("approval", "choice"):
+        if kind == "approval":
+            await _desk_trigger(session, business_id, decision, p)
         await notify(
             session,
             business_id,
@@ -217,6 +219,20 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
             link=f"/decisions/{decision.id}",
         )
     return ProposalOutcome(verdict, decision.id, job_id)
+
+
+async def _desk_trigger(session: AsyncSession, business_id: uuid.UUID, decision: Decision, p: Proposal) -> None:
+    """The founder's desk rules may send a held action to a professional by itself (blueprint §10, step 1)."""
+    from projectx.spine.desk.service import auto_trigger
+    from projectx.spine.tenancy.models import Business
+
+    business = await session.get(Business, business_id)
+    if business is None or not (business.settings or {}).get("desk"):
+        return
+    confidence = None
+    if p.forecast and isinstance(p.forecast.get("confidence"), int | float):
+        confidence = float(p.forecast["confidence"])
+    await auto_trigger(session, business, decision, confidence)
 
 
 async def _load(

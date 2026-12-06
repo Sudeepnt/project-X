@@ -11,6 +11,10 @@ from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 
 KINDS = ("accounting", "tax", "payroll", "legal", "hr", "design", "web", "engineering", "security")
 TIERS = {1: "review", 2: "managed", 3: "takeover"}
+# open -> (quoted ->) accepted -> signed_off -> filed     (tiers 1 and 3; a takeover's sign-off concludes the matter)
+# open -> (quoted ->) accepted -> ended                   (tier 2: owns sign-off for a pack until either side ends it)
+# returned: the professional needs more from the founder; cancelled: the founder withdrew it
+STATUSES = ("open", "quoted", "accepted", "signed_off", "filed", "returned", "ended", "cancelled")
 
 
 class Professional(IdMixin, TimestampMixin, Base):
@@ -30,6 +34,7 @@ class Professional(IdMixin, TimestampMixin, Base):
     verified_by: Mapped[uuid.UUID | None]
     rating_sum: Mapped[int] = mapped_column(Integer, default=0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
+    lapses: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # promised response times missed
 
 
 class DeskQueueItem(Base):
@@ -44,6 +49,7 @@ class DeskQueueItem(Base):
     country: Mapped[str] = mapped_column(String(2))
     status: Mapped[str] = mapped_column(String(12), default="open")  # open | taken | closed
     professional_id: Mapped[uuid.UUID | None]
+    respond_by: Mapped[datetime | None]  # when the professional promised an answer; past it, the case goes back
     created_at: Mapped[datetime]
 
 
@@ -59,7 +65,8 @@ class DeskRequest(IdMixin, TenantMixin, TimestampMixin, Base):
     trigger: Mapped[str] = mapped_column(String(20))  # founder | licence | amount | low_confidence
     packet: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     decision_id: Mapped[uuid.UUID | None]
-    status: Mapped[str] = mapped_column(String(12), default="open")  # open|accepted|signed_off|returned|cancelled
+    status: Mapped[str] = mapped_column(String(12), default="open")  # see STATUSES
+    pack: Mapped[str | None] = mapped_column(String(60))  # tier 2: the pack the professional owns sign-off for
     professional_id: Mapped[uuid.UUID | None]
     professional_name: Mapped[str | None] = mapped_column(String(200))
     accepted_at: Mapped[datetime | None]
@@ -73,3 +80,27 @@ class DeskRequest(IdMixin, TenantMixin, TimestampMixin, Base):
     rating: Mapped[int | None] = mapped_column(SmallInteger)
     rating_comment: Mapped[str | None] = mapped_column(Text)
     requested_by: Mapped[uuid.UUID | None]
+    quote_minor: Mapped[int | None]  # the professional's own fee, billed by them to the business
+    quote_currency: Mapped[str | None] = mapped_column(String(3))
+    quote_note: Mapped[str | None] = mapped_column(Text)
+    parent_id: Mapped[uuid.UUID | None]  # an item signed under a tier 2 or 3 engagement
+    proof: Mapped[dict[str, Any] | None]  # step 6: what was filed, sent or paid, read from the records
+    closed_at: Mapped[datetime | None]
+
+
+class PlatformCharge(IdMixin, TenantMixin, TimestampMixin, Base):
+    """What the platform charges a business beyond its plan: the desk fee and, later, village fees.
+
+    Kept apart from the professional's own fee on purpose (blueprint §10): we charge a software fee, the
+    professional bills the client for professional work, and nothing is shared between the two."""
+
+    __tablename__ = "platform_charges"
+    __table_args__ = (Index("uq_platform_charges_ref", "business_id", "kind", "ref_id", "period", unique=True),)
+
+    kind: Mapped[str] = mapped_column(String(20))  # desk_review | desk_managed | desk_takeover | village_fee
+    ref_type: Mapped[str] = mapped_column(String(30))
+    ref_id: Mapped[uuid.UUID]
+    period: Mapped[str] = mapped_column(String(7), default="")  # "2026-12" for monthly charges, "" for one-off
+    amount_usd_cents: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="due")  # due | invoiced | waived
+    note: Mapped[str] = mapped_column(Text, default="")

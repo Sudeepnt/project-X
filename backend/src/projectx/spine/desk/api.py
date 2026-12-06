@@ -11,8 +11,10 @@ from sqlalchemy import select
 
 from projectx.api.deps import AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from projectx.kernel.time import utcnow
 from projectx.spine.desk import service as desk
-from projectx.spine.desk.models import KINDS, DeskRequest, Professional
+from projectx.spine.desk.models import KINDS, DeskRequest, PlatformCharge, Professional
+from projectx.spine.ledger.service import Actor
 from projectx.spine.policy.actions import get_action
 from projectx.spine.tenancy.models import Business
 
@@ -32,10 +34,19 @@ class RequestIn(BaseModel):
     draft: str = Field(default="", max_length=50_000)
     documents: list[dict[str, Any]] = Field(default_factory=list, max_length=30)
     decision_id: uuid.UUID | None = None
+    pack: str | None = Field(default=None, max_length=60)  # tier 2: the pack they own, e.g. "finance.books"
+    confirm_fee_usd: float | None = None  # the platform's fee for this tier, when one is set
 
 
 @router.post("/requests", status_code=201)
 async def send_to_desk(body: RequestIn, ctx: EditorDep) -> dict[str, Any]:
+    fee = desk.fee_cents(ctx.services.settings, body.tier)
+    if fee > 0 and (body.confirm_fee_usd is None or round(body.confirm_fee_usd * 100) < fee):
+        raise ValidationFailed(
+            f"The platform fee for this is ${fee / 100:.2f} (the professional quotes their own fee separately). "
+            "Confirm that amount to send it.",
+            code="confirm_cost",
+        )
     r = await desk.request(
         ctx.session,
         ctx.business,
@@ -48,6 +59,7 @@ async def send_to_desk(body: RequestIn, ctx: EditorDep) -> dict[str, Any]:
         documents=body.documents,
         decision_id=body.decision_id,
         user_id=ctx.user.id,
+        pack=body.pack,
     )
     return desk.request_view(r)
 
@@ -84,23 +96,76 @@ async def rate(request_id: uuid.UUID, body: RateIn, ctx: OwnerDep) -> dict[str, 
     return desk.request_view(r)
 
 
+class QuoteIn(BaseModel):
+    accept: bool
+
+
+@router.post("/requests/{request_id}/quote")
+async def decide_quote(request_id: uuid.UUID, body: QuoteIn, ctx: OwnerDep) -> dict[str, Any]:
+    """Accept the professional's own fee (work starts) or decline it (the case goes back to the queue)."""
+    r = await _own(ctx, request_id)
+    await desk.decide_quote(ctx.services, ctx.session, r, accept=body.accept, user_id=ctx.user.id)
+    return desk.request_view(r)
+
+
+@router.post("/requests/{request_id}/end")
+async def end_engagement(request_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
+    r = await _own(ctx, request_id)
+    await desk.end_engagement(ctx.services, ctx.session, r, Actor.user(ctx.user.id))
+    return desk.request_view(r)
+
+
+@router.get("/charges")
+async def charges(ctx: BusinessDep) -> dict[str, Any]:
+    """The platform's own fees for desk work (separate from what professionals bill you)."""
+    rows = (
+        await ctx.session.execute(select(PlatformCharge).order_by(PlatformCharge.created_at.desc()).limit(200))
+    ).scalars()
+    return {
+        "items": [
+            {
+                "id": str(c.id),
+                "kind": c.kind,
+                "period": c.period or None,
+                "amount_usd_cents": c.amount_usd_cents,
+                "status": c.status,
+                "note": c.note,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in rows
+        ]
+    }
+
+
 @router.post("/requests/{request_id}/cancel")
 async def cancel(request_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
     r = await _own(ctx, request_id)
-    if r.status not in ("open", "returned"):
+    if r.status not in ("open", "returned", "quoted"):
         raise Conflict(f"This request is {r.status}")
-    r.status = "cancelled"
+    r.status, r.closed_at = "cancelled", utcnow()
     await desk._close_queue(ctx.services, r.id)
     return desk.request_view(r)
 
 
 class SettingsIn(BaseModel):
     require: dict[str, str] = Field(default_factory=dict)  # action type -> kind of professional
+    amount_over_minor: int | None = Field(default=None, ge=0)  # held actions above this go to the desk by themselves
+    confidence_below: float | None = Field(default=None, gt=0, le=1)  # ...or when the agent is less sure than this
 
 
 @router.get("/settings")
 async def get_settings(ctx: BusinessDep) -> dict[str, Any]:
-    return {**desk.desk_settings(ctx.business), "suggested": desk.ACTION_KIND, "kinds": list(KINDS)}
+    s = ctx.services.settings
+    return {
+        **desk.desk_settings(ctx.business),
+        "suggested": desk.ACTION_KIND,
+        "kinds": list(KINDS),
+        "platform_fee_usd_cents": {
+            "review": desk.fee_cents(s, 1),
+            "managed": desk.fee_cents(s, 2),
+            "takeover": desk.fee_cents(s, 3),
+        },
+    }
 
 
 @router.put("/settings")
@@ -113,7 +178,7 @@ async def put_settings(body: SettingsIn, ctx: OwnerDep) -> dict[str, Any]:
             raise ValidationFailed(f"Kind is one of: {', '.join(KINDS)}")
     business = await ctx.session.get(Business, ctx.business_id, with_for_update=True)
     assert business is not None
-    business.settings = {**(business.settings or {}), "desk": {"require": body.require}}
+    business.settings = {**(business.settings or {}), "desk": body.model_dump()}
     return desk.desk_settings(business)
 
 
@@ -168,10 +233,70 @@ async def _pro(services: ServicesDep, auth: AuthDep) -> Professional:
         return p
 
 
+@pro_router.get("/cases")
+async def my_cases(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """Cases this professional holds, across businesses, soonest promised answer first."""
+    async with services.db.session() as session:
+        p = await desk.professional_for(session, auth.user.id)
+        return {"items": await desk.my_cases(session, p)}
+
+
+class AcceptIn(BaseModel):
+    quote_minor: int | None = Field(default=None, ge=0)  # your own fee, in the business's currency; you bill it
+    quote_note: str = Field(default="", max_length=2000)
+
+
 @pro_router.post("/cases/{business_id}/{request_id}/accept")
-async def accept(business_id: uuid.UUID, request_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
-    r = await desk.accept(services, await _pro(services, auth), business_id, request_id)
+async def accept(
+    business_id: uuid.UUID, request_id: uuid.UUID, auth: AuthDep, services: ServicesDep, body: AcceptIn | None = None
+) -> dict[str, Any]:
+    body = body or AcceptIn()
+    r = await desk.accept(
+        services,
+        await _pro(services, auth),
+        business_id,
+        request_id,
+        quote_minor=body.quote_minor,
+        quote_note=body.quote_note,
+    )
     return desk.request_view(r, for_professional=True)
+
+
+class ProposeIn(BaseModel):
+    action_type: str = Field(max_length=100)
+    title: str = Field(min_length=3, max_length=200)
+    summary: str = Field(default="", max_length=10_000)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    amount_minor: int | None = Field(default=None, ge=0)
+
+
+@pro_router.post("/cases/{business_id}/{request_id}/propose")
+async def propose(
+    business_id: uuid.UUID, request_id: uuid.UUID, body: ProposeIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Tier 2 or 3: move the work yourself. The founder's rules still decide whether it runs or waits."""
+    return await desk.propose_as_professional(
+        services,
+        await _pro(services, auth),
+        business_id,
+        request_id,
+        action_type=body.action_type,
+        title=body.title,
+        summary=body.summary,
+        payload=body.payload,
+        amount_minor=body.amount_minor,
+    )
+
+
+@pro_router.post("/cases/{business_id}/{request_id}/end")
+async def pro_end(
+    business_id: uuid.UUID, request_id: uuid.UUID, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    p = await _pro(services, auth)
+    async with services.db.tenant(business_id) as session:
+        r = await desk.mine(services, p, business_id, request_id, session)
+        await desk.end_engagement(services, session, r, Actor.user(p.user_id))
+        return desk.request_view(r, for_professional=True)
 
 
 @pro_router.get("/cases/{business_id}/{request_id}")
