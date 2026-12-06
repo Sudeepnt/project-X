@@ -34,6 +34,8 @@ MODEL_MODULES = (
     "projectx.spine.brain.review",
     "projectx.spine.stages",
     "projectx.spine.gateway.own_models",
+    "projectx.spine.mandates",
+    "projectx.modules.network.a2a",
 )
 
 

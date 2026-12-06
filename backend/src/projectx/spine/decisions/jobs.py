@@ -49,6 +49,9 @@ async def execute_decision(ctx: JobContext) -> dict[str, Any] | None:
         if d.status not in ("approved", "executing"):
             return {"skipped": d.status}
         d.status = "executing"
+        from projectx.spine.mandates import sign_cart
+
+        cart = await sign_cart(ctx.services, session, business_id, d)
         exec_ctx = ExecutionContext(
             services=ctx.services,
             business_id=business_id,
@@ -56,6 +59,7 @@ async def execute_decision(ctx: JobContext) -> dict[str, Any] | None:
             action_type=d.action_type,
             payload=dict(d.payload),
             option=d.chosen_option,
+            mandate=cart.token if cart else None,
         )
         action_type, kind, edited = d.action_type, d.kind, d.edited
 

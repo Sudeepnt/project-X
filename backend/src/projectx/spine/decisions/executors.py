@@ -24,6 +24,7 @@ class ExecutionContext:
     payload: dict[str, Any]
     option: str | None = None
     undo_payload: dict[str, Any] | None = None
+    mandate: str | None = None  # money-moving actions: the signed cart mandate (AP2) carrying the person's yes
 
 
 @dataclass

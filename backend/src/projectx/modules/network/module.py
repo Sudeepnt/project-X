@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from projectx.modules.network import service, village
+from projectx.modules.network import a2a, service, village  # noqa: F401 - a2a registers its actions
 from projectx.modules.network.api import router
 from projectx.modules.network.village_api import router as village_router
 from projectx.modules.network.village_api import staff_router as village_staff_router

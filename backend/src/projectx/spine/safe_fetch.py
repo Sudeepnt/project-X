@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import httpcore
+import orjson
 
 from projectx.kernel.errors import ValidationFailed
 
@@ -129,3 +130,34 @@ async def fetch_public(url: str, *, timeout_s: float = 10.0, user_agent: str = "
                     text = b"".join(chunks).decode("utf-8", errors="replace")
                 return FetchResult(url=current, status=response.status, content_type=content_type, text=text)
     raise ValidationFailed("Too many redirects")
+
+
+async def post_json_public(
+    url: str, payload: dict[str, Any], *, timeout_s: float = 15.0, user_agent: str = "ProjectX/0.1"
+) -> tuple[int, Any]:
+    """POST JSON to a public address (no redirects, private networks refused at connect time)."""
+    _check_url(url)
+    timeouts = {"connect": timeout_s, "read": timeout_s, "write": timeout_s, "pool": timeout_s}
+    body = orjson.dumps(payload)
+    async with httpcore.AsyncConnectionPool(
+        network_backend=_GuardedBackend(), ssl_context=ssl.create_default_context(), max_connections=2, retries=0
+    ) as pool:
+        headers = [
+            (b"User-Agent", user_agent.encode()),
+            (b"Content-Type", b"application/json"),
+            (b"Accept", b"application/json"),
+        ]
+        async with pool.stream(
+            "POST", url, headers=headers, content=body, extensions={"timeout": timeouts}
+        ) as response:
+            chunks: list[bytes] = []
+            size = 0
+            async for chunk in response.aiter_stream():
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    break
+                chunks.append(chunk)
+            try:
+                return response.status, orjson.loads(b"".join(chunks))
+            except orjson.JSONDecodeError:
+                return response.status, None

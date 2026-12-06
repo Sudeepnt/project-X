@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Open agent standards (blueprint §9): A2A and AP2-style mandates. Each listed village member
+  publishes an A2A agent card (`/a2a/{member}/.well-known/agent-card.json`) and a JSON-RPC endpoint
+  (`message/send`, `tasks/get`, `tasks/cancel`): inbound text is information, offers only as a structured form,
+  market hours respected, 50 new conversations a day per member. Replies and outbound messages to other agents are
+  decisions (always ask first: a message can't be unsent), carry an AI label, are checked against the never-share
+  list, and include the business's signed intent mandate. `spine/mandates.py`: each business gets an Ed25519
+  key (private half in the vault, public JWKS published); founders sign the village mandate as an intent mandate;
+  every approved money-moving action gets a signed cart mandate (payee, amount, who approved) handed to its
+  executor; anyone can verify at `/api/v1/public/mandates/verify`; withdrawn or replaced mandates stop verifying.
+  Signing is serialized per business (found a race creating the first key under concurrent payments).
 - 2026-12-06 — Our own small models (blueprint §8 stage B, §14 stage 4; `spine/gateway/own_models.py`). A model
   call becomes a training example when the work it fed was approved without edits and done (call and decision share
   the task id), only from businesses that said yes (`/learning`), with names, emails, phones, links and long numbers

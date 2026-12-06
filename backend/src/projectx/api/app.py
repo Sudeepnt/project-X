@@ -17,6 +17,9 @@ from projectx import __version__
 from projectx.api.errors import install_error_handlers, problem
 from projectx.api.middleware import RequestContextMiddleware
 from projectx.logconfig import configure_logging
+from projectx.modules.network.a2a_api import public_router as a2a_public_router
+from projectx.modules.network.a2a_api import router as a2a_router
+from projectx.modules.network.a2a_api import verify_router as mandates_verify_router
 from projectx.services import Services
 from projectx.settings import Settings, get_settings
 from projectx.spine.api import public_router as spine_public_router
@@ -46,7 +49,7 @@ from projectx.spine.stages_api import router as stages_router
 from projectx.spine.tenancy.api import router as tenancy_router
 from projectx.spine.tracing_api import router as tracing_router
 
-_RESERVED_PREFIXES = ("api/", "l/", "p/", "u/", "files/", "webhooks/", "healthz", "readyz", "public/")
+_RESERVED_PREFIXES = ("api/", "l/", "p/", "u/", "files/", "webhooks/", "healthz", "readyz", "public/", "a2a/")
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
@@ -125,6 +128,9 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(dashboard_public_router)
     app.include_router(incidents_router)
     app.include_router(stages_router)
+    app.include_router(a2a_public_router)
+    app.include_router(a2a_router)
+    app.include_router(mandates_verify_router)
     app.include_router(own_models_router)
     app.include_router(learning_router)
     for module in loaded:
