@@ -89,7 +89,8 @@ def load_modules() -> list[Module]:
         import projectx.spine.events
         import projectx.spine.integrations.stripe
         import projectx.spine.integrations.tools
-        import projectx.spine.lifecycle  # noqa: F401
+        import projectx.spine.lifecycle
+        import projectx.spine.tracing  # noqa: F401
 
         for package in MODULE_PACKAGES:
             importlib.import_module(f"{package}.module")

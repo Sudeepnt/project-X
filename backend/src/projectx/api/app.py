@@ -37,6 +37,7 @@ from projectx.spine.integrations.api import router as integrations_router
 from projectx.spine.modules import load_modules
 from projectx.spine.packs.api import router as packs_router
 from projectx.spine.tenancy.api import router as tenancy_router
+from projectx.spine.tracing_api import router as tracing_router
 
 _RESERVED_PREFIXES = ("api/", "l/", "p/", "u/", "files/", "webhooks/", "healthz", "readyz", "public/")
 
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(desk_router)
     app.include_router(desk_pro_router)
     app.include_router(packs_router)
+    app.include_router(tracing_router)
     for module in loaded:
         for router in module.routers:
             app.include_router(router)

@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.queue import enqueue
@@ -165,7 +166,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
         priority=p.priority,
         expires_at=p.expires_at,
         requested_by=p.requested_by[:100],
-        correlation_id=p.correlation_id,
+        correlation_id=p.correlation_id or current_task.get(),
     )
     session.add(decision)
     await session.flush()

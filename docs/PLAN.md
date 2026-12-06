@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Tracing (`spine/tracing.py`, blueprint §9): inside a job, every ledger event and decision card now
+  carries the job's id, as model calls already did, so one task is rebuilt as an ordered trace from the permanent
+  records (`/traces`, `/traces/{id}`: model steps with rung, tokens, cost and time; events; cards with their policy
+  reasons). Any logged model step replays through the gateway with the cache off and is compared with the original
+  (`/traces/calls/{id}/replay`). Optional export to a self-hosted Langfuse every 5 minutes (`PX_LANGFUSE_HOST`,
+  keys): names, models, tokens, cost and timing only, unless `PX_LANGFUSE_SEND_PROMPTS` allows prompts and answers.
 - 2026-12-06 — Packs and the twelve loops (`spine/packs/`, blueprint §4 and §5). Thirteen packs, one or more per
   loop, each with its seven parts: playbook, tools, policy (its action types and their earned levels), a verifier
   (proofs read from the ledger: claimed work against proven outcomes, the gap is "marked done" that isn't), memory,

@@ -50,3 +50,12 @@ class ModelCache(Base):
     model: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
+
+
+class TraceExportCursor(Base):
+    """How far each business's model calls have been sent to the optional trace store (spine.tracing)."""
+
+    __tablename__ = "trace_export_cursors"
+
+    business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True)
+    last_at: Mapped[datetime]

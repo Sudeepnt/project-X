@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     llm_task_max_usd: float = 0.5  # what one task may spend on models before it stops and asks
     llm_cache_ttl_hours: int = 72
     llm_log_prompts: bool = True
+    # Optional trace store: a self-hosted Langfuse. Off unless all three are set; prompts leave only if allowed.
+    langfuse_host: str | None = None
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_send_prompts: bool = False
 
     # --- professional desk: the platform's software fee when a professional is used (blueprint §12) ---
     # Zero means no fee. The professional's own fee is separate: they quote it and bill the business themselves.

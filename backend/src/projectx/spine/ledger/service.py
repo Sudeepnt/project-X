@@ -112,6 +112,10 @@ async def append(
 ) -> LedgerEvent:
     event_type = get_event_type(type)
     payload = event_type.validate(data or {})
+    if correlation_id is None:
+        from projectx.kernel.tasks import current_task
+
+        correlation_id = current_task.get()  # inside a job, every event joins that job's trace
 
     if idempotency_key is not None:
         existing = await session.scalar(
