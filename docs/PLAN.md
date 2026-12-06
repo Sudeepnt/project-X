@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Our own small models (blueprint §8 stage B, §14 stage 4; `spine/gateway/own_models.py`). A model
+  call becomes a training example when the work it fed was approved without edits and done (call and decision share
+  the task id), only from businesses that said yes (`/learning`), with names, emails, phones, links and long numbers
+  stripped. Staff (`/api/v1/platform/models`) see readiness per task type (`PX_OWN_MODEL_MIN_EXAMPLES`), build a
+  chat-format JSONL training set with a holdout, register a model trained outside, check it against the holdout
+  (job), and promote it only above `PX_OWN_MODEL_PASS_RATE`. The gateway puts a live own model in front of the
+  rented rungs for its task type (rung `own`); the verifier still climbs on a failed check; hard jobs and
+  businesses with their own models are untouched. Stage gate 4 counts live task types.
 - 2026-12-06 — The build sequence's seven gates and the platform's numbers (blueprint §12, §13, §14), staff only
   at `/api/v1/platform`. `spine/stages.py` reads each gate from the records: stage 0 the practice gate; 1 the
   content, sponsor and billing loops closed with memory of cases and playbook updates; 2 every loop closed, tax and

@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-Rung = Literal["small", "mid", "frontier"]
+Rung = Literal["own", "small", "mid", "frontier"]  # "own": one of our own small models, for its task type
 RUNG_ORDER: tuple[Rung, ...] = ("small", "mid", "frontier")
 Effort = Literal["low", "medium", "high"]
 

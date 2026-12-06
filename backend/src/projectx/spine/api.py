@@ -395,7 +395,7 @@ async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
             "spent_today_micro_usd": spent_today,
             "cap_micro_usd": int(cap_cents) * 10_000 if cap_cents is not None else None,
             "costliest_tasks": week,  # each with its rungs, failed checks and what to push down next
-            "steps_by_rung": dict(by_rung.tuples().all()),
+            "steps_by_rung": dict(by_rung.tuples().all()),  # "own": answered by our own small models
         },
         "models": ctx.services.gateway.describe(),
     }

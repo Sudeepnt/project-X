@@ -97,6 +97,7 @@ class ModelGateway:
         self._route_resolver: RouteResolver | None = None
         self._routes: dict[uuid.UUID, tuple[float, Route | None]] = {}
         self._cache_ttl = timedelta(hours=settings.llm_cache_ttl_hours)
+        self._own: tuple[float, dict[str, tuple[str, str]]] = (0.0, {})
 
     @staticmethod
     def _build_providers(settings: Settings) -> dict[str, Provider]:
@@ -126,6 +127,23 @@ class ModelGateway:
         """Claude only for hard jobs: enforced here, whatever the rungs are set to."""
         is_claude = provider == "anthropic" or provider.endswith("_anthropic")
         return hard or not is_claude or not self._settings.llm_claude_for_hard_only
+
+    def provider(self, name: str) -> Provider:
+        if name not in self._providers:
+            raise ValueError(f"no provider {name!r} on this server")
+        return self._providers[name]
+
+    def forget_own_models(self) -> None:
+        self._own = (0.0, {})
+
+    async def _own_model(self, task: str) -> tuple[str, str] | None:
+        """A live model of our own for this task type, if there is one (refreshed every minute)."""
+        if self._own[0] <= time.monotonic():
+            from projectx.spine.gateway.own_models import live_map
+
+            async with self._db.session() as session:
+                self._own = (time.monotonic() + ROUTE_TTL_S, await live_map(session))
+        return self._own[1].get(task)
 
     def set_cap_resolver(self, resolver: CapResolver) -> None:
         self._cap_resolver = resolver
@@ -237,6 +255,10 @@ class ModelGateway:
         correlation_id = correlation_id or current_task.get()
         route = await self._route(business_id)
         chain = self._chain(req, route)
+        if route is None and not req.hard and req.rung == RUNG_ORDER[0]:
+            own = await self._own_model(req.task)
+            if own is not None and own[0] in self._providers and self._allowed(own[0], hard=False):
+                chain.insert(0, ("own", *own))  # its verifier still checks; a failed check climbs as before
         request_hash = self._request_hash(req, chain)
 
         if req.cache:

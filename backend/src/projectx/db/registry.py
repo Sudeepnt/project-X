@@ -33,6 +33,7 @@ MODEL_MODULES = (
     "projectx.spine.incidents",
     "projectx.spine.brain.review",
     "projectx.spine.stages",
+    "projectx.spine.gateway.own_models",
 )
 
 

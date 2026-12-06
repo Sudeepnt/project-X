@@ -71,6 +71,9 @@ class Settings(BaseSettings):
     llm_task_max_usd: float = 0.5  # what one task may spend on models before it stops and asks
     llm_cache_ttl_hours: int = 72
     llm_log_prompts: bool = True
+    # --- our own small models (blueprint §8 stage B) ---
+    own_model_min_examples: int = 2000  # approved examples before a task type is worth teaching a model
+    own_model_pass_rate: float = 0.9  # share of holdout answers that must agree with approved work
     # Optional trace store: a self-hosted Langfuse. Off unless all three are set; prompts leave only if allowed.
     langfuse_host: str | None = None
     langfuse_public_key: SecretStr | None = None

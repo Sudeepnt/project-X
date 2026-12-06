@@ -138,6 +138,7 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
     from projectx.spine.brain.models import Forecast
     from projectx.spine.brain.review import WeeklyReview
     from projectx.spine.desk.models import Professional
+    from projectx.spine.gateway import own_models
     from projectx.spine.jobs.registry import periodic_specs
     from projectx.spine.memory.models import MemoryCase
     from projectx.spine.modules import modules
@@ -217,7 +218,7 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
             )
             or 0
         )
-    trained: list[str] = []  # task types served by our own small models (stage 4)
+    trained = sorted(await own_models.live_tasks(services))  # task types our own small models answer (stage 4)
     partners: list[str] = []  # packs published by partners (stage 6)
     countries: list[str] = []  # country packs for tax and compliance (stage 6)
 
