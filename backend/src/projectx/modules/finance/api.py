@@ -240,7 +240,7 @@ async def cancel(subscription_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
     sub = await ctx.session.get(CustomerSubscription, subscription_id, with_for_update=True)
     if sub is None:
         raise NotFound("Subscription not found")
-    await cancel_subscription(ctx.services, ctx.business_id, sub)
+    await cancel_subscription(ctx.services, ctx.business_id, sub, ctx.session)
     return {"id": str(sub.id), "status": sub.status}
 
 

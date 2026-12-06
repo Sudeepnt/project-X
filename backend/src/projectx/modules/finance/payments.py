@@ -28,7 +28,8 @@ from projectx.kernel.errors import NotConfigured, ValidationFailed
 from projectx.services import Services
 from projectx.spine.integrations import service as integrations
 from projectx.spine.integrations.stripe import StripeFor
-from projectx.spine.ledger.service import Actor
+from projectx.spine.ledger.events import EventData, register_event
+from projectx.spine.ledger.service import Actor, append
 from projectx.spine.routing.models import RoutingKey
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.models import Contact
@@ -54,6 +55,29 @@ class CustomerSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     external_id: Mapped[str] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | past_due | canceled | …
     current_period_end: Mapped[datetime | None]
+
+
+class SubscriptionChanged(EventData):
+    subscription_id: str
+    status: str
+    previous: str | None = None
+
+
+register_event("finance.subscription.changed", "A customer subscription changed status", SubscriptionChanged)
+
+
+async def _sub_changed(session: Any, business_id: uuid.UUID, sub: CustomerSubscription, previous: str | None) -> None:
+    if previous == sub.status:
+        return
+    await session.flush()
+    await append(
+        session,
+        business_id=business_id,
+        type="finance.subscription.changed",
+        actor=Actor.system("billing"),
+        subject=("subscription", sub.id),
+        data={"subscription_id": str(sub.id), "status": sub.status, "previous": previous},
+    )
 
 
 # ---------------------------------------------------------------- signed links
@@ -318,6 +342,7 @@ async def _upsert_sub(
             contact_id=contact_id,
         )
         session.add(sub)
+    previous = sub.status  # None for a new subscription
     sub.status = values["status"]
     if contact_id and sub.contact_id is None:
         sub.contact_id = contact_id
@@ -327,6 +352,7 @@ async def _upsert_sub(
     if period_end:
         sub.current_period_end = datetime.fromtimestamp(int(period_end), UTC)
     await session.flush()
+    await _sub_changed(session, business_id, sub, previous)
 
 
 async def register_connect_account(session: Any, business_id: uuid.UUID, account_id: str) -> None:
@@ -339,11 +365,15 @@ async def register_connect_account(session: Any, business_id: uuid.UUID, account
     )
 
 
-async def cancel_subscription(services: Services, business_id: uuid.UUID, sub: CustomerSubscription) -> None:
+async def cancel_subscription(
+    services: Services, business_id: uuid.UUID, sub: CustomerSubscription, session: Any = None
+) -> None:
     if sub.status == "canceled":
         return
     if sub.provider != "stripe":
         raise ValidationFailed("Only Stripe subscriptions can be cancelled here")
     stripe = await StripeFor.for_business(services, business_id)
     await stripe("DELETE", f"/subscriptions/{sub.external_id}")
-    sub.status = "canceled"
+    previous, sub.status = sub.status, "canceled"
+    if session is not None:
+        await _sub_changed(session, business_id, sub, previous)

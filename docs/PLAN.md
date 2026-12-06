@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Customer success (`modules/ops/success.py`). Daily health score per paying customer from the
+  records (unpaid invoices, unhappy tickets, problems, satisfaction, a project on hold, failed subscription payment,
+  falling usage, silence), reasons kept; red opens a person-only save task, back to green counts as saved, a
+  cancelled subscription or lost renewal counts as churned (subscriptions now emit `finance.subscription.changed`).
+  Renewal quotes 60 days before non-auto-renewing customer contracts end, with upsell evidence (usage over included
+  units two months running, or healthy); accepting renews the contract for the same term. Customer onboarding plan
+  on a won deal, kickoff and first result ticked from the records. Weekly help-article gaps from questions answered
+  by hand, closed by a published article covering the topic. Packs `success.health`, `success.renewals`,
+  `success.onboarding`, `success.knowledge`.
 - 2026-12-06 — Finance packs. `selling.py`: quotes with a signed accept/decline link (accepting drafts the invoice
   and proposes sending it; unanswered quotes expire), credit notes (settle the open balance first, the rest becomes
   a refund bill through payables; tax comes off tax payable), usage meters and idempotent usage records billed on
