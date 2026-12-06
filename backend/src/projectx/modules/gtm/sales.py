@@ -621,6 +621,10 @@ async def write_proposal(
     for line in lines:
         unit = line.get("unit_minor")
         if unit is None:
+            from projectx.modules.strategy.steering import price_for
+
+            unit = await price_for(session, business, line["description"], deal.id)
+        if unit is None:
             unit = book.get(line["description"])
         if unit is None:
             raise ValidationFailed(f"No price for “{line['description']}”: give one or add it to the price book")

@@ -49,6 +49,7 @@ MODEL_MODULES = (
     "projectx.modules.gtm.reputation",
     "projectx.modules.gtm.media",
     "projectx.modules.gtm.sales",
+    "projectx.modules.strategy.steering",
 )
 
 

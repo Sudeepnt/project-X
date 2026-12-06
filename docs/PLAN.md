@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Strategy packs (`modules/strategy/steering.py`, `steering_api.py`): a price suggestion read from
+  closed deals (raise when the win rate is high and the dearest deals win as often; lower or repackage when losses
+  name price; wait under 8 deals); price tests that split new proposals for one price-book line by deal, decided by
+  revenue per closed deal once both sides have enough, with a winning price proposed as `strategy.change_price`
+  (asks first, undo restores the old price); sales proposals now take their price from a running test; quarterly
+  board pack (three numbers, forecast against actual, month reports, objectives, top risks, sales scorecard,
+  decisions waiting), built once per quarter by the weekly cycle and sent to `strategy.board_emails` only through
+  `strategy.send_board_pack`. Packs `strategy.pricing`, `strategy.board`. Migration 0042.
 - 2026-12-06 — Sales packs (`modules/gtm/sales.py`, `sales_api.py`): lead research cards built in code from our
   own records plus the company homepage's title and description (fetched through `safe_fetch`), each fact with its
   source, and fit scored against the ideal customer with reasons; personal first emails from the card (asks first,
