@@ -229,7 +229,7 @@ async def test_a_managed_professional_owns_a_pack_gets_cases_directly_and_propos
     await desk.sweep(services, utcnow())
     charges = (await founder.get(b(business, "/desk/charges"))).json()["items"]
     managed = [c for c in charges if c["kind"] == "desk_managed"]
-    assert len(managed) == 1 and managed[0]["amount_usd_cents"] == 2500
+    assert len(managed) == 1 and managed[0]["amount_minor"] == 2500 and managed[0]["currency"] == "USD"
 
     ended = await founder.post(b(business, f"/desk/requests/{eid}/end"))
     assert ended.json()["status"] == "ended"
@@ -255,4 +255,4 @@ async def test_the_review_fee_is_confirmed_first_and_charged_once_on_sign_off(
     assert (await pro.post(f"{case}/sign-off", json={"confirm": True})).status_code == 200
     async with services.db.tenant(bid) as s:
         rows = list((await s.execute(select(PlatformCharge))).scalars())
-    assert [(c.kind, c.amount_usd_cents, c.status) for c in rows] == [("desk_review", 500, "due")]
+    assert [(c.kind, c.amount_minor, c.currency, c.status) for c in rows] == [("desk_review", 500, "USD", "due")]

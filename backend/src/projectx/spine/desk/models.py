@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, Integer, SmallInteger, String, Text
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, SmallInteger, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
@@ -101,6 +101,7 @@ class PlatformCharge(IdMixin, TenantMixin, TimestampMixin, Base):
     ref_type: Mapped[str] = mapped_column(String(30))
     ref_id: Mapped[uuid.UUID]
     period: Mapped[str] = mapped_column(String(7), default="")  # "2026-12" for monthly charges, "" for one-off
-    amount_usd_cents: Mapped[int] = mapped_column(Integer)
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="USD", server_default="USD")
     status: Mapped[str] = mapped_column(String(10), default="due")  # due | invoiced | waived
     note: Mapped[str] = mapped_column(Text, default="")

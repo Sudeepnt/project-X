@@ -67,6 +67,20 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The agentic village (`modules/network/village*.py`, blueprint §11). Members publish a public card
+  (sells, needs, regions, market hours) and a private mandate (topics, sell floor, buy ceiling, longest job, words
+  never to share, outreach per day). Only businesses staff verified from their registration list, search or talk.
+  The matching engine shortlists up to five and shows them in random order; it recommends one (by code: fit and
+  paid-deal reputation) only when there are at least three to compare. Deals start only from a shortlist. Deal rooms
+  keep a copy on each side (sealed rooms hold; only the deal's state is shared); every agent message is labelled,
+  and text from the other side is marked as information. Offers are forms (price, scope, deliverables, dates,
+  expiry), checked against the mandate on both sides; a new offer counters the last. Agreeing binds nothing: both
+  founders get a sign card (`network.sign_village_deal`, a one-way door) and the deal is on only when both signed
+  (one lock on the shared state, so signatures can't race); the buyer gets the seller as a supplier. The seller
+  confirms payment; only paid deals count for reputation and the success fee (`PX_VILLAGE_FEE_BPS`, zero unless
+  set, in the deal's currency in `platform_charges`). Ratings close each side's loop. Disputes freeze both sides;
+  a staff mediator reads both records and decides. Messages outside the receiver's market hours wait for the
+  window. `PX_VILLAGE_OPEN_MIN_MEMBERS` keeps it shut until enough members join (0 while building).
 - 2026-12-06 — The professional handshake, finished (`spine/desk/`, blueprint §10): the founder's rules now send a
   held action to the desk by themselves when it needs a licence, its amount passes a line, or the agent's
   confidence is low; the founder can withdraw the request and decide alone. A professional may quote their own fee,

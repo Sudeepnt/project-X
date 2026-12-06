@@ -137,6 +137,7 @@ async def charge(
     cents: int,
     period: str = "",
     note: str = "",
+    currency: str = "USD",
 ) -> bool:
     """Record a platform charge once (the same ref and period never charge twice). Zero records nothing."""
     if cents <= 0:
@@ -149,7 +150,8 @@ async def charge(
             ref_type=ref_type,
             ref_id=ref_id,
             period=period,
-            amount_usd_cents=cents,
+            amount_minor=cents,
+            currency=currency,
             note=note[:500],
         )
         .on_conflict_do_nothing(
@@ -426,6 +428,7 @@ async def accept(
                 body=_accepted_body(r, p),
                 link=f"/desk/{r.id}",
             )
+        await session.flush()
         session.expunge(r)
     return r
 
@@ -506,6 +509,7 @@ async def work(
             }
         r.work_log = [*r.work_log, entry]
         await _event(session, r, "worked", Actor.user(p.user_id))
+        await session.flush()
         session.expunge(r)
     return r
 
@@ -559,6 +563,7 @@ async def sign_off(
             + (" It can be approved now." if r.decision_id else ""),
             link=f"/decisions/{r.decision_id}" if r.decision_id else f"/desk/{r.id}",
         )
+        await session.flush()
         session.expunge(r)
     await _close_queue(services, request_id)
     return r
@@ -583,6 +588,7 @@ async def hand_back(
             body=f"{p.name} needs more before signing: {reason[:300]}",
             link=f"/desk/{r.id}",
         )
+        await session.flush()
         session.expunge(r)
     await _close_queue(services, request_id)
     return r

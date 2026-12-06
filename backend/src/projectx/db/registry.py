@@ -40,6 +40,7 @@ DEPARTMENT_MODELS = (
     "projectx.modules.product.models",
     "projectx.modules.strategy.models",
     "projectx.modules.network.models",
+    "projectx.modules.network.village_models",
 )
 
 
