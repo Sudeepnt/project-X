@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Finance packs. `selling.py`: quotes with a signed accept/decline link (accepting drafts the invoice
+  and proposes sending it; unanswered quotes expire), credit notes (settle the open balance first, the rest becomes
+  a refund bill through payables; tax comes off tax payable), usage meters and idempotent usage records billed on
+  the 1st beyond included units. `planning.py`: 13-week cash forecast (open invoices shifted by how late customers
+  usually pay, bills, payroll, usual unbilled spend), weekly snapshots checked four weeks later for forecast error,
+  low-cash warning; budgets with variance from the books; management report on month close (P&L, previous month,
+  balance sheet, runway, receivables by age, variance) filed into the data room; investor update drafted from it,
+  sending asks first; data room folders shared by expiring, revocable links with every view logged. Packs
+  `finance.quotes`, `finance.credits`, `finance.usage`, `finance.forecast`, `finance.reports`, `finance.investors`.
 - 2026-12-06 — People packs (`modules/people/hr.py`): onboarding and offboarding checklists started by hiring and
   by a last day, with steps the records tick themselves (accounts set up or removed, policies acknowledged, final
   pay made); probation reviews at 90 days and review cycles on chosen months (done needs the manager's rating);

@@ -39,6 +39,8 @@ MODEL_MODULES = (
     "projectx.modules.finance.bank",
     "projectx.modules.compliance.service",
     "projectx.modules.people.hr",
+    "projectx.modules.finance.selling",
+    "projectx.modules.finance.planning",
 )
 
 
