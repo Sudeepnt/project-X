@@ -80,6 +80,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.assistant.service
         import projectx.spine.brain.api  # change-detector schedule
         import projectx.spine.brain.forecasts  # forecast checks
+        import projectx.spine.browser.service  # browser agent actions and executors
         import projectx.spine.calendar.service
         import projectx.spine.calendar.sync
         import projectx.spine.context.proactive

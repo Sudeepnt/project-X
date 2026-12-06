@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The browser agent (`spine/browser/`, blueprint §6 and §9) for websites with no connector. A script
+  is fixed, reviewed steps (go to, fill, click, select, wait, read, expect, screenshot) on a list of allowed https
+  sites; landing anywhere else, or on a private network, stops the run. Sign-in details live in the vault, are filled
+  at the moment of use, and are never logged or returned (each borrow recorded). Read-only scripts run as
+  `spine.browser.read` (can earn its way to running alone); anything else is `spine.browser.submit`, a one-way
+  door. The run is done only when its `expect` steps see the right text; read text is kept as data, never acted
+  on. Playwright drives Chromium where installed (`uv pip install playwright && playwright install chromium`);
+  without it a run fails with that message.
 - 2026-12-06 — Two-person approval for large sums (blueprint §15, moving money): the founder sets a line
   (`second_approval_over_minor` on `/policy`; it needs a second member who can approve). Money-moving cards above it
   wait after the first yes; the same person can't give the second, and the second confirms the exact terms or

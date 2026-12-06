@@ -28,6 +28,7 @@ MODEL_MODULES = (
     "projectx.spine.apps.models",
     "projectx.spine.brain.models",
     "projectx.spine.desk.models",
+    "projectx.spine.browser.models",
 )
 
 
