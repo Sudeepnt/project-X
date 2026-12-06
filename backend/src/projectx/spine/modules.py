@@ -78,6 +78,8 @@ def load_modules() -> list[Module]:
     global _loaded
     if not _loaded:
         import projectx.spine.assistant.service
+        import projectx.spine.brain.api  # change-detector schedule
+        import projectx.spine.brain.forecasts  # forecast checks
         import projectx.spine.calendar.service
         import projectx.spine.calendar.sync
         import projectx.spine.context.proactive

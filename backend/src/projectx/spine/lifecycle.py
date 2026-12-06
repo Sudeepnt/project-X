@@ -60,6 +60,10 @@ async def schedule_cycles(services: Services, now: datetime) -> None:
 async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     ran: list[str] = []
+    from projectx.spine.packs.registry import ship_versions
+
+    async with ctx.services.db.tenant(business_id) as session:
+        await ship_versions(session, business_id)  # a new pack version drops its actions one level
     for module in modules():
         if module.daily_cycle is None:
             continue
@@ -76,6 +80,10 @@ async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
 async def weekly_cycle(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     ran: list[str] = []
+    from projectx.spine.packs.registry import ship_versions
+
+    async with ctx.services.db.tenant(business_id) as session:
+        await ship_versions(session, business_id)  # a new pack version drops its actions one level
     for module in modules():
         if module.weekly_cycle is not None:
             await module.weekly_cycle(ctx.services, business_id)

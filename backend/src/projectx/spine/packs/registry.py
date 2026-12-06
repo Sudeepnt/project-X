@@ -1,0 +1,600 @@
+"""Packs and the twelve loops (blueprint §4 and §5).
+
+A module is a department; a pack is one job inside it that closes its own small loop. Every pack has the same
+seven parts, so anyone (partners later) can build one:
+
+1. Playbook: the step-by-step procedure, as code and a checklist, not left to the model's mood.
+2. Tools: the apps it may touch, each with the narrowest permission that works.
+3. Policy: its action types, each sorted by the policy engine (run, run and tell, ask first, never).
+4. Verifier: proof that the outcome happened, read from the records (the ledger), never from the agent's claim.
+5. Memory: the past cases for this business that the pack recalls before acting.
+6. Handshake: which licensed professional is called in, and when.
+7. Version: a number, a change log and the tests it must pass. A new version drops its actions one level.
+
+A loop is closed only when all four are true: it starts without a human remembering (a registered trigger), it
+ends in a measured outcome, the outcome is in the permanent record, and the result changes the next run (memory
+or earned autonomy moved). `loop_status` checks each from one business's records.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from projectx.spine.ledger.models import LedgerEvent
+from projectx.spine.memory.models import MemoryCase
+from projectx.spine.policy.actions import ActionType, all_actions
+from projectx.spine.policy.levels import Level
+from projectx.spine.policy.models import AutonomyState
+
+
+@dataclass(frozen=True)
+class Loop:
+    key: str
+    title: str
+    starts_when: str
+    closed_when: str
+    triggers: tuple[str, ...]  # schedules, job kinds or subscribed events that start it without anyone remembering
+
+
+@dataclass(frozen=True)
+class Proof:
+    """An outcome event in the ledger, optionally with fields that must match (e.g. a deal that was won)."""
+
+    event: str
+    where: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class Pack:
+    key: str
+    module: str
+    title: str
+    loop: str
+    playbook: tuple[str, ...]
+    tools: tuple[str, ...]
+    proofs: tuple[Proof, ...]  # the verifier: what the records must show
+    graded_by: str
+    version: str
+    changelog: tuple[tuple[str, str], ...]
+    tests: tuple[str, ...]  # tests/<file>.py::<test> that must pass for this version to ship
+    handshake: str | None = None  # the kind of professional (spine.desk KINDS)
+    claims_from: tuple[str, ...] = ()  # event types counted as "the agent says it did the work", besides actions
+    memory_tags: tuple[str, ...] = field(default=())
+
+    def actions(self) -> list[ActionType]:
+        return [a for a in all_actions() if a.pack == self.key]
+
+
+LOOPS: dict[str, Loop] = {
+    loop.key: loop
+    for loop in (
+        Loop(
+            "stranger_to_lead",
+            "Stranger to lead",
+            "Someone who has never heard of the business exists",
+            "They ask to talk, and the source that brought them is credited",
+            ("gtm.schedule_metrics", "spine.daily_cycle"),
+        ),
+        Loop(
+            "lead_to_deal",
+            "Lead to deal",
+            "A lead arrives",
+            "Signed and paid deposit, or lost with the reason recorded",
+            ("gtm.schedule_sequences",),
+        ),
+        Loop(
+            "order_to_delivery",
+            "Order to delivery",
+            "A deal is signed",
+            "The customer accepts the work and the job's margin is known",
+            ("gtm.deal.changed", "ops.watch_sla"),
+        ),
+        Loop(
+            "invoice_to_cash",
+            "Invoice to cash",
+            "Work is delivered or a period ends",
+            "Money is in the bank and matched to the invoice",
+            ("ops.milestone.completed", "spine.daily_cycle"),
+        ),
+        Loop(
+            "customer_to_renewal",
+            "Customer to renewal",
+            "A customer goes live",
+            "They renew, expand or refer, or leave with the reason recorded",
+            ("ops.watch_sla", "spine.daily_cycle"),
+        ),
+        Loop(
+            "purchase_to_payment",
+            "Purchase to payment",
+            "The business needs to buy something",
+            "Vendor paid on time, bill matched, cost assigned",
+            ("spine.daily_cycle",),
+        ),
+        Loop(
+            "record_to_report",
+            "Record to report",
+            "Any transaction happens",
+            "Month closed, reports issued, a decision taken from them",
+            ("spine.weekly_cycle",),
+        ),
+        Loop(
+            "obligation_to_filing",
+            "Obligation to filing",
+            "A law creates a duty or a due date",
+            "Filed on time, proof stored, zero penalty",
+            ("spine.daily_cycle",),
+        ),
+        Loop(
+            "hire_to_exit",
+            "Hire to exit",
+            "A role is needed",
+            "Person hired, paid correctly every cycle, reviewed, and cleanly offboarded",
+            ("people.employee.hired", "spine.daily_cycle"),
+        ),
+        Loop(
+            "request_to_release",
+            "Request to release",
+            "A product or website change is wanted",
+            "Shipped, working, and its effect on usage measured",
+            ("ops.feedback.received", "product.feedback.linked"),
+        ),
+        Loop(
+            "plan_to_learn",
+            "Plan to learn",
+            "A goal is set",
+            "Forecast compared with the result and the plan updated",
+            ("spine.brain.check_forecasts",),
+        ),
+        Loop(
+            "need_to_deal",
+            "Need to deal",
+            "A business needs a supplier, partner or customer",
+            "A deal with another business on the platform is signed and rated",
+            ("network.village.deliver",),
+        ),
+    )
+}
+
+V1 = (("1.0.0", "First version: thin, but closed."),)
+
+PACKS: dict[str, Pack] = {
+    p.key: p
+    for p in (
+        Pack(
+            "gtm.publisher",
+            "gtm",
+            "Content publishing",
+            "stranger_to_lead",
+            (
+                "Draft from the brand book and the content calendar",
+                "Check brand, facts and compliance in code",
+                "Ask first for anything public and new in kind",
+                "Publish through the official connection",
+                "Verify the post is live on the platform",
+                "Credit leads to the post through tracked links",
+            ),
+            ("linkedin", "x", "instagram", "youtube", "wordpress", "webflow"),
+            (Proof("gtm.post.changed", (("status", "published"),)), Proof("gtm.contact.created")),
+            "Audience growth; leads per piece; cost per piece",
+            "1.0.0",
+            V1,
+            ("test_gtm_publishing.py::test_full_loop_in_practice_mode",),
+            handshake="design",
+        ),
+        Pack(
+            "gtm.nurture",
+            "gtm",
+            "Sequences and lead nurture",
+            "lead_to_deal",
+            (
+                "Enrol leads that match a sequence's entry rule",
+                "Send each step only with consent and inside quiet hours",
+                "Stop on reply, unsubscribe or a deal",
+                "Move the deal; record the loss reason when lost",
+            ),
+            ("smtp", "hubspot", "pipedrive", "zoho_crm"),
+            (Proof("gtm.deal.changed", (("status", "won"),)), Proof("gtm.deal.changed", (("status", "lost"),))),
+            "Win rate; days from lead to deal; loss reasons logged",
+            "1.0.0",
+            V1,
+            ("test_gtm_crm.py::test_contact_scoring_reaches_mql_and_starts_nurture",),
+        ),
+        Pack(
+            "ops.delivery",
+            "ops",
+            "Delivery projects",
+            "order_to_delivery",
+            (
+                "Open a project when a deal is won",
+                "Break it into milestones with dates",
+                "Watch the dates; warn before they slip",
+                "Close when the customer accepts; record the margin",
+            ),
+            ("notion", "asana", "trello", "jira", "slack"),
+            (Proof("ops.project.completed"),),
+            "Delivered on time and in full; rework rate; margin per job",
+            "1.0.0",
+            V1,
+            ("test_ops.py::test_won_deal_starts_delivery_and_books_the_kickoff",),
+            claims_from=("ops.project.started",),
+        ),
+        Pack(
+            "finance.billing",
+            "finance",
+            "Quotes to invoices",
+            "invoice_to_cash",
+            (
+                "Compute the invoice from the records in code",
+                "Ask first before sending to a customer",
+                "Send with a pay link to the business's own account",
+                "Match the payment to the invoice",
+            ),
+            ("stripe", "razorpay", "zoho_books", "quickbooks", "xero"),
+            (Proof("finance.invoice.paid"),),
+            "Days to get paid; overdue amount; write-offs",
+            "1.0.0",
+            V1,
+            ("test_finance.py::test_won_deal_is_invoiced_paid_and_booked_without_anyone_passing_notes",),
+            handshake="accounting",
+        ),
+        Pack(
+            "finance.collections",
+            "finance",
+            "Payment reminders",
+            "invoice_to_cash",
+            (
+                "Find overdue invoices each day",
+                "Remind politely on a schedule",
+                "Escalate to a demand letter only with approval",
+            ),
+            ("smtp", "whatsapp"),
+            (Proof("finance.invoice.paid"),),
+            "Overdue amount; days to get paid",
+            "1.0.0",
+            V1,
+            ("test_finance.py::test_overdue_invoices_are_chased_then_handed_to_legal",),
+            handshake="legal",
+        ),
+        Pack(
+            "ops.support",
+            "ops",
+            "Help desk",
+            "customer_to_renewal",
+            (
+                "Triage each ticket",
+                "Answer only from help articles; otherwise hand to a person",
+                "Close when solved; feed requests to the roadmap",
+            ),
+            ("smtp", "whatsapp", "intercom", "zendesk", "freshdesk"),
+            (Proof("ops.ticket.solved"), Proof("legal.contract.renewed")),
+            "First-reply time; churn; revenue kept and grown",
+            "1.0.0",
+            V1,
+            ("test_ops.py::test_tickets_are_answered_only_from_help_articles",),
+            claims_from=("ops.ticket.created",),
+        ),
+        Pack(
+            "finance.payables",
+            "finance",
+            "Bills and vendor payments",
+            "purchase_to_payment",
+            (
+                "Record the bill and assign its cost",
+                "Prepare the payment; a person approves",
+                "Match the payment to the bill",
+            ),
+            ("zoho_books", "quickbooks", "xero", "razorpay"),
+            (Proof("finance.bill.paid"),),
+            "Vendors paid on time; unmatched items",
+            "1.0.0",
+            V1,
+            ("test_finance.py::test_closed_tax_period_becomes_a_filing_task_and_then_a_payment",),
+            handshake="accounting",
+            claims_from=("finance.bill.created",),
+        ),
+        Pack(
+            "strategy.review",
+            "strategy",
+            "Weekly review and reports",
+            "record_to_report",
+            (
+                "Close the week from the ledger",
+                "Issue the report with numbers computed in code",
+                "Compare forecast with result",
+                "Record the decision taken from it",
+            ),
+            (),
+            (Proof("gtm.report.generated"), Proof("strategy.objective.changed")),
+            "Days to close the month; forecast against actual",
+            "1.0.0",
+            V1,
+            ("test_blueprint_gaps.py::test_the_coach_writes_the_week_from_the_records",),
+            handshake="accounting",
+        ),
+        Pack(
+            "finance.tax",
+            "finance",
+            "Sales tax returns",
+            "obligation_to_filing",
+            (
+                "Compute the return from the books in code",
+                "Hold for a licensed signature where the rules say so",
+                "File only after approval; store the proof",
+            ),
+            ("zoho_books", "tally"),
+            (Proof("finance.tax.filed"),),
+            "Filings on time (target 100%); penalties (target zero)",
+            "1.0.0",
+            V1,
+            (
+                "test_finance.py::test_closed_tax_period_becomes_a_filing_task_and_then_a_payment",
+                "test_desk_handshake.py::test_rules_send_big_or_unsure_actions_to_the_desk_by_themselves",
+            ),
+            handshake="tax",
+            claims_from=("finance.tax.ready",),
+        ),
+        Pack(
+            "people.payroll",
+            "people",
+            "Payroll run",
+            "hire_to_exit",
+            (
+                "Compute pay and deductions in code",
+                "A person approves the run",
+                "Pay through Finance; issue payslips",
+            ),
+            ("razorpayx_payroll", "zoho_payroll", "gusto", "deel"),
+            (Proof("people.payroll.paid"),),
+            "Errors per run; paid on time (target 100%)",
+            "1.0.0",
+            V1,
+            ("test_people.py::test_payroll_runs_through_people_and_finance_to_payslips",),
+            handshake="payroll",
+            claims_from=("people.payroll.computed",),
+        ),
+        Pack(
+            "product.website",
+            "product",
+            "Website build and release",
+            "request_to_release",
+            (
+                "Build from the free theme, or the advanced or human way",
+                "Publish only after approval",
+                "Check the page is live; measure its effect",
+            ),
+            ("github", "vercel", "netlify"),
+            (Proof("product.release.published"), Proof("product.site.changed", (("status", "published"),))),
+            "Uptime; days from request to release; defects",
+            "1.0.0",
+            V1,
+            ("test_ways_and_websites.py::test_the_free_website_from_draft_to_live_through_approval",),
+            handshake="web",
+        ),
+        Pack(
+            "gtm.goals",
+            "gtm",
+            "Goals and the plan",
+            "plan_to_learn",
+            (
+                "Set the goal with a forecast and a confidence",
+                "Pace it every day",
+                "Check the forecast when it falls due",
+                "Fix the driver that was wrong",
+            ),
+            (),
+            (Proof("spine.forecast.checked"), Proof("gtm.goal.paced")),
+            "Forecast against actual; the three numbers",
+            "1.0.0",
+            V1,
+            ("test_blueprint_gaps.py::test_forecasts_are_registered_when_actions_run_and_checked_when_due",),
+        ),
+        Pack(
+            "network.village",
+            "network",
+            "Village deals",
+            "need_to_deal",
+            (
+                "Shortlist at least three comparable members, in random order",
+                "Talk in the deal room; offers as forms inside the mandate",
+                "Both founders sign",
+                "Confirm payment; rate",
+            ),
+            (),
+            (Proof("network.village.deal", (("step", "signed"),)), Proof("network.village.deal", (("step", "rated"),))),
+            "Deals closed between members; value per member",
+            "1.0.0",
+            V1,
+            ("test_village.py::test_a_deal_from_shortlist_to_two_signatures_payment_rating_and_a_mediated_dispute",),
+        ),
+    )
+}
+
+
+def stage_of(levels: list[int]) -> str:
+    """Draft (suggests only), Supervised (acts after approval), Trusted (acts and reports)."""
+    if not levels:
+        return "supervised"
+    lowest = min(levels)
+    if lowest <= int(Level.DRAFT):
+        return "draft"
+    return "supervised" if lowest == int(Level.ASK_FIRST) else "trusted"
+
+
+async def _count_events(session: AsyncSession, business_id: uuid.UUID, proof: Proof, since: datetime) -> int:
+    stmt = (
+        select(func.count())
+        .select_from(LedgerEvent)
+        .where(
+            LedgerEvent.business_id == business_id, LedgerEvent.type == proof.event, LedgerEvent.occurred_at >= since
+        )
+    )
+    for key, value in proof.where:
+        stmt = stmt.where(LedgerEvent.data[key].astext == value)
+    return int(await session.scalar(stmt) or 0)
+
+
+async def verify(session: AsyncSession, business_id: uuid.UUID, pack: Pack, since: datetime) -> dict[str, Any]:
+    """Claimed (what the agents say they did) against proven (outcomes in the ledger). The gap is "marked done"
+    that isn't done."""
+    keys = [a.key for a in pack.actions()]
+    claimed = 0
+    if keys:
+        claimed += int(
+            await session.scalar(
+                select(func.count())
+                .select_from(LedgerEvent)
+                .where(
+                    LedgerEvent.business_id == business_id,
+                    LedgerEvent.type == "spine.action.executed",
+                    LedgerEvent.occurred_at >= since,
+                    LedgerEvent.data["action_type"].astext.in_(keys),
+                )
+            )
+            or 0
+        )
+    for event in pack.claims_from:
+        claimed += await _count_events(session, business_id, Proof(event), since)
+    proofs = {
+        (p.event + "".join(f"[{k}={v}]" for k, v in p.where)): await _count_events(session, business_id, p, since)
+        for p in pack.proofs
+    }
+    proven = sum(proofs.values())
+    return {
+        "claimed": claimed,
+        "proven": proven,
+        "by_proof": proofs,
+        "unproven": max(0, claimed - proven),
+        "rule": "Proof is read from the ledger, never from what an agent says it did.",
+    }
+
+
+async def _learned(session: AsyncSession, business_id: uuid.UUID, pack: Pack, since: datetime) -> int:
+    keys = [a.key for a in pack.actions()]
+    moved = 0
+    if keys:
+        moved += int(
+            await session.scalar(
+                select(func.count())
+                .select_from(AutonomyState)
+                .where(
+                    AutonomyState.business_id == business_id,
+                    AutonomyState.action_type.in_(keys),
+                    (AutonomyState.total_runs + AutonomyState.total_rejections + AutonomyState.total_reversals) > 0,
+                )
+            )
+            or 0
+        )
+        moved += int(
+            await session.scalar(
+                select(func.count())
+                .select_from(MemoryCase)
+                .where(
+                    MemoryCase.business_id == business_id,
+                    MemoryCase.action_type.in_(keys),
+                    MemoryCase.created_at >= since,
+                )
+            )
+            or 0
+        )
+    if pack.loop == "plan_to_learn":  # its learning is the forecast check itself
+        moved += await _count_events(session, business_id, Proof("spine.forecast.checked"), since)
+    return moved
+
+
+def trigger_registered(name: str) -> bool:
+    """A schedule, a job, or an event that some department actually reacts to (a bus subscriber)."""
+    from projectx.spine.bus import subscribers
+    from projectx.spine.jobs.registry import get_job, periodic_specs
+
+    return get_job(name) is not None or any(p.name == name for p in periodic_specs()) or bool(subscribers(name))
+
+
+async def pack_view(session: AsyncSession, business_id: uuid.UUID, pack: Pack, since: datetime) -> dict[str, Any]:
+    from projectx.spine.policy.autonomy import get_state
+
+    levels = {}
+    for a in pack.actions():
+        state = await get_state(session, business_id, a)
+        levels[a.key] = Level(state.level).slug
+    return {
+        "key": pack.key,
+        "module": pack.module,
+        "title": pack.title,
+        "loop": pack.loop,
+        "stage": stage_of([int(Level.from_slug(v)) for v in levels.values()]),
+        "parts": {
+            "playbook": list(pack.playbook),
+            "tools": list(pack.tools),
+            "policy": levels,
+            "verifier": await verify(session, business_id, pack, since),
+            "memory": {
+                "recent_cases": int(
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(MemoryCase)
+                        .where(
+                            MemoryCase.business_id == business_id,
+                            MemoryCase.action_type.in_([a.key for a in pack.actions()] or [""]),
+                        )
+                    )
+                    or 0
+                )
+            },
+            "handshake": pack.handshake,
+            "version": {
+                "number": pack.version,
+                "changelog": [list(c) for c in pack.changelog],
+                "tests": list(pack.tests),
+            },
+        },
+        "graded_by": pack.graded_by,
+    }
+
+
+async def loop_status(
+    session: AsyncSession, business_id: uuid.UUID, now: datetime, days: int = 30
+) -> list[dict[str, Any]]:
+    since = now - timedelta(days=days)
+    out = []
+    for loop in LOOPS.values():
+        packs = [p for p in PACKS.values() if p.loop == loop.key]
+        triggered = any(trigger_registered(t) for t in loop.triggers)
+        verified = [await verify(session, business_id, p, since) for p in packs]
+        recorded = sum(v["proven"] for v in verified)
+        learned = sum([await _learned(session, business_id, p, since) for p in packs])
+        checks = {
+            "starts_by_itself": triggered,
+            "measured_outcome": bool(packs),
+            "in_the_record": recorded > 0,
+            "changes_next_run": learned > 0,
+        }
+        out.append(
+            {
+                "key": loop.key,
+                "title": loop.title,
+                "starts_when": loop.starts_when,
+                "closed_when": loop.closed_when,
+                "packs": [p.key for p in packs],
+                "checks": checks,
+                "closed": all(checks.values()),
+                "outcomes_30d": recorded,
+                "unproven_30d": sum(v["unproven"] for v in verified),
+            }
+        )
+    return out
+
+
+async def ship_versions(session: AsyncSession, business_id: uuid.UUID) -> list[str]:
+    """A new pack version drops its actions one level (never below Ask first) until it earns them back."""
+    from projectx.spine.policy.autonomy import demote_pack
+
+    changed: list[str] = []
+    for pack in PACKS.values():
+        changed += await demote_pack(session, business_id, pack.key, version=pack.version)
+    return changed

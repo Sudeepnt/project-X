@@ -130,7 +130,7 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
         book = await current_book(session, business_id)
         campaign = await session.get(Campaign, item.campaign_id) if item.campaign_id else None
         theme = await session.get(ContentTheme, item.theme_id) if item.theme_id else None
-        lessons = as_prompt_notes(await recall(session, business_id, shelf="case", kind="decision_rejected", limit=5))
+        lessons = as_prompt_notes(await recall(session, business_id, shelf="cases", kind="decision_rejected", limit=5))
         source = item.source_ref or {}
         slot = {
             "theme_name": theme.name if theme else source.get("theme_name", "General"),

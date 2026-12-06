@@ -362,7 +362,7 @@ async def reject(
     await remember(
         session,
         business_id,
-        shelf="case",
+        shelf="cases",
         kind="decision_rejected",
         action_type=d.action_type,
         title=f"Rejected: {d.title}",

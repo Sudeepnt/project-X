@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Packs and the twelve loops (`spine/packs/`, blueprint §4 and §5). Thirteen packs, one or more per
+  loop, each with its seven parts: playbook, tools, policy (its action types and their earned levels), a verifier
+  (proofs read from the ledger: claimed work against proven outcomes, the gap is "marked done" that isn't), memory,
+  the professional it calls, and a version with its change log and the tests it ships with. `/loops` checks each
+  of the twelve loops from one business's records: it starts by itself (a schedule, job, or an event some
+  department subscribes to), ends in a measured outcome, the outcome is in the ledger, and the result changed the
+  next run. `/packs` shows each pack and its stage (draft, supervised, trusted). The daily cycle now ships pack
+  versions: a new version drops its actions one level until they earn it back. Fixes found on the way: the worker
+  never loaded the brain's schedules (forecast checks, change detector) — now loaded, with a test that every
+  scheduled job is; and memory used two shelf names ("case"/"cases"), so rejected-card lessons weren't recalled.
 - 2026-12-06 — The agentic village (`modules/network/village*.py`, blueprint §11). Members publish a public card
   (sells, needs, regions, market hours) and a private mandate (topics, sell floor, buy ceiling, longest job, words
   never to share, outreach per day). Only businesses staff verified from their registration list, search or talk.
