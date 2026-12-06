@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Product reliability (`modules/product/reliability.py`). Monitors fetched every few minutes through
+  the public-only fetcher (a periodic job); two failures mark one down, open an incident and notify, the first
+  success marks it up with minutes down; 30-day uptime. Bugs get a severity (guessed from the words and requesters,
+  editable) and a fix-by date, are flagged when late, and timed when shipped in a release. Product analytics on a
+  rotatable per-business ingest key, user ids hashed on arrival, props limited to plain values; daily/weekly/monthly
+  actives, the business's funnel and fourth-week retention by sign-up week, weekly snapshot. Packs
+  `product.monitoring`, `product.bugs`, `product.analytics`; `days_request_to_release` in the cockpit numbers.
 - 2026-12-06 — Delivery packs (`modules/ops/delivery.py`). Quality checklist per business; with the gate on a
   milestone can't be delivered until a check passes, and a failed check sends the work back as rework. Time entries
   per person or contractor; weekly capacity (hours less approved leave) against planned hours, over-booking flagged.
