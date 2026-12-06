@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The build sequence's seven gates and the platform's numbers (blueprint §12, §13, §14), staff only
+  at `/api/v1/platform`. `spine/stages.py` reads each gate from the records: stage 0 the practice gate; 1 the
+  content, sponsor and billing loops closed with memory of cases and playbook updates; 2 every loop closed, tax and
+  legal professionals on the desk, weekly review, public dashboard, forecasts; 3 ten outside businesses onboarded
+  (app connected and rules set) in under an hour, after an outside security audit; 4 own models for three task
+  types; 5 verified village members and paid deals; 6 partner and country packs. The current stage is the first
+  gate not passed. Company Zero (a platform fact staff set) gets its pass mark: three profitable months from the
+  books, founder minutes under 20 a day, every loop closed, no rescues. `spine/platform_numbers.py`: revenue
+  (subscriptions plus desk, village and success-share fees), compute, margin, churn, unit economics per plan
+  against the 20% rule.
 - 2026-12-06 — The incident register and the weekly review (blueprint §7, §14, §15). `spine/incidents.py` writes
   every mistake once from the records (failed or undone actions, missed tax filings and obligations, background
   work that gave up) with a weight (a money/one-way action failing counts fully), drops that action type a level
