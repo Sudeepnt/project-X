@@ -21,7 +21,16 @@ from projectx.modules.strategy.models import SimulationRun
 from projectx.services import Services
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
+from projectx.spine.ledger.events import EventData, register_event
+from projectx.spine.ledger.service import Actor, append
 from projectx.spine.tenancy.models import Business
+
+
+class SimulationAsked(EventData):
+    run_id: str
+
+
+register_event("strategy.simulation.asked", "A what-if question was run through the business model", SimulationAsked)
 
 
 class Draft(BaseModel):
@@ -99,6 +108,14 @@ async def run(
         session.add(row)
         await session.flush()
         run_id = row.id
+        await append(
+            session,
+            business_id=business_id,
+            type="strategy.simulation.asked",
+            actor=Actor.user(user_id) if user_id else Actor.agent("strategy"),
+            subject=("simulation", run_id),
+            data={"run_id": str(run_id)},
+        )
     return {"status": "done", "id": str(run_id), "understood": understood, "summary": summary, **result}
 
 

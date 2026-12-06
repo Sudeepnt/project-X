@@ -133,6 +133,8 @@ async def test_ask_in_plain_words(founder: Any, business: dict[str, Any]) -> Non
     goal = q["goals"][0]
     assert (goal["kind"], goal["target_minor"], goal["by_month"]) == ("revenue_total", 10 * 100_000 * 100, 6)
     assert "% likely" in out["summary"] and len(out["scenario"]["months"]) == 6
+    events = (await founder.get(f"/api/v1/b/{business['id']}/ledger?type=strategy.simulation.asked")).json()
+    assert [e["data"]["run_id"] for e in events["items"]] == [out["id"]]  # a pack's proof: the question is on record
     assert {"baseline", "scenario", "difference", "assumptions"} <= set(out)
 
     stored = (await founder.get(f"{url}/simulations")).json()["items"]

@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Five more packs registered for blueprint jobs that had code but no pack: `strategy.risks`,
+  `strategy.demand` (demand check and entry rule), `strategy.scenarios` (new event `strategy.simulation.asked`),
+  `people.hiring`, `gtm.experiments`. 82 packs. Blueprint read end to end against the code: connectors, brain, scorecard,
+  autonomy ladder, desk, village, billing, region, label, coordinator, own models and the build stages all have code
+  and tests; the remaining items are things only real customers, lawyers or providers can supply (see "Four things
+  nobody knows yet" in the blueprint).
 - 2026-12-06 — Approvals from the founder's pocket (blueprint §9 cockpit: "approvals by push or WhatsApp").
   `spine/founder_channels.py` (+ `_api`), tables `founder_channels` (tenant, RLS) and `founder_prompts` (looked up by code),
   migration 0052. A person adds a WhatsApp number (six-digit code sent, typed back) or a browser push endpoint; each card
