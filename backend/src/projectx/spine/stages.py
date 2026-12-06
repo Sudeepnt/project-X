@@ -219,8 +219,14 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
             or 0
         )
     trained = sorted(await own_models.live_tasks(services))  # task types our own small models answer (stage 4)
-    partners: list[str] = []  # packs published by partners (stage 6)
-    countries: list[str] = []  # country packs for tax and compliance (stage 6)
+    from projectx.spine.marketplace.service import PackListing
+
+    async with services.db.session() as session:
+        live = (
+            await session.execute(select(PackListing.key, PackListing.country).where(PackListing.status == "live"))
+        ).all()
+    partners = sorted(k for k, _ in live)  # packs published by partners (stage 6)
+    countries = sorted({c for _, c in live if c})  # countries with a live tax and compliance pack (stage 6)
 
     actions = all_actions()
     periodics = {p.name for p in periodic_specs()}
@@ -302,7 +308,7 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
         Gate(
             6,
             "Scale",
-            {"partner_pack_kit": True},
+            {"partner_pack_kit": True, "marketplace": True, "partner_signals": True, "prediction_model": True},
             {"partner_packs_published": len(partners) > 0, "country_packs_live": len(countries) > 0},
             {"partner_packs": partners, "country_packs": countries},
         ),

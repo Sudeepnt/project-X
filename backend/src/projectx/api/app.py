@@ -43,6 +43,8 @@ from projectx.spine.gateway.own_models_api import router as own_models_router
 from projectx.spine.identity.api import router as identity_router
 from projectx.spine.incidents_api import router as incidents_router
 from projectx.spine.integrations.api import router as integrations_router
+from projectx.spine.marketplace.api import business_router as marketplace_business_router
+from projectx.spine.marketplace.api import router as marketplace_router
 from projectx.spine.modules import load_modules
 from projectx.spine.packs.api import router as packs_router
 from projectx.spine.stages_api import router as stages_router
@@ -133,6 +135,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(mandates_verify_router)
     app.include_router(own_models_router)
     app.include_router(learning_router)
+    app.include_router(marketplace_router)
+    app.include_router(marketplace_business_router)
     for module in loaded:
         for router in module.routers:
             app.include_router(router)

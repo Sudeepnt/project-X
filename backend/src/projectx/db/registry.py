@@ -32,6 +32,7 @@ MODEL_MODULES = (
     "projectx.spine.dashboard",
     "projectx.spine.incidents",
     "projectx.spine.batch",
+    "projectx.spine.marketplace.service",
     "projectx.spine.brain.review",
     "projectx.spine.stages",
     "projectx.spine.gateway.own_models",

@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Stage 6 Scale (blueprint §14): partner pack kit + marketplace (`spine/marketplace/`) and the first
+  prediction model. A partner's pack is a manifest, never code: `kit.check` validates key, department, loop,
+  playbook, proofs, triggers (registered events and existing actions only, `{field}` templates from the event's own
+  fields), country packs (named local professional, compliance rules) and requires tests that fire every trigger.
+  Partners sign up (slug), save versions, submit; staff approve; approved versions are immutable. A business owner
+  installs a live pack (paid ones only after `confirm_cost`; monthly `platform_charges` once per month), the runtime
+  reads each install's new ledger events every 5 minutes and turns fired triggers into decisions through the policy
+  engine (`requested_by partner:<key>`), a country pack adds its compliance rules to the calendar (removed on
+  uninstall). Partners' own systems (the physical layer) send HMAC-signed signals per install; they are stored with
+  the install and enter the ledger as kind and status only. `spine/brain/predict.py`: next month's revenue as a range
+  from the growth patterns of businesses that share for learning (never fewer than 5 businesses, never a business's own
+  history for itself, skill vs "no change"), `GET /brain/prediction`. Stage 6 gate now reads live partner and country
+  packs. Migration 0045.
 - 2026-12-06 — Overnight batch queue (`spine/batch.py`, blueprint cost rule 6): `batch.defer` stores model work
   that can wait and names the job that gets the answer; each business's quiet window (01:00-05:00 local by default,
   `settings.ai.batch_window`) sends due items as one provider batch where the provider has batches (Anthropic

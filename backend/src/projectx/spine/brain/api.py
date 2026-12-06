@@ -127,3 +127,11 @@ async def coach_note(ctx: BusinessDep) -> dict[str, Any]:
     from projectx.spine.billing.plans import plan_for
 
     return await coach.note(ctx.session, ctx.business_id, float(plan_for(ctx.business.plan).price_usd_month), utcnow())
+
+
+@router.get("/prediction")
+async def prediction(ctx: BusinessDep) -> dict[str, Any]:
+    """What happens next to a business like this one: next month's revenue as a range, from shared patterns."""
+    from projectx.spine.brain.predict import predict
+
+    return await predict(ctx.services, ctx.business_id, utcnow())
