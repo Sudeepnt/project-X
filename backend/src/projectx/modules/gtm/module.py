@@ -31,6 +31,7 @@ for _name in (
     "projectx.modules.gtm.reactions",
     "projectx.modules.gtm.reputation",
     "projectx.modules.gtm.media",
+    "projectx.modules.gtm.sales",
 ):
     importlib.import_module(_name)
 
@@ -58,6 +59,7 @@ from projectx.modules.gtm.publishing_api import public_router as publishing_publ
 from projectx.modules.gtm.publishing_api import router as publishing_router  # noqa: E402
 from projectx.modules.gtm.reputation_api import public_router as reputation_public_router  # noqa: E402
 from projectx.modules.gtm.reputation_api import router as reputation_router  # noqa: E402
+from projectx.modules.gtm.sales_api import router as sales_router  # noqa: E402
 from projectx.modules.gtm.strategy_api import router as strategy_router  # noqa: E402
 
 
@@ -91,6 +93,7 @@ MODULE = register_module(
             benchmarks_router,
             experiments_router,
             reputation_router,
+            sales_router,
         ],
         public_routers=[
             growth_public_router,

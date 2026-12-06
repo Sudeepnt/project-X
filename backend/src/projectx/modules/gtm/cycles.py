@@ -25,9 +25,10 @@ from projectx.spine.twin.models import STAGES, Contact
 
 
 async def daily_cycle(services: Services, business_id: uuid.UUID) -> None:
-    from projectx.modules.gtm import media, reputation
+    from projectx.modules.gtm import media, reputation, sales
 
     await reputation.daily(services, business_id)
+    await sales.daily(services, business_id)
     await media.daily(services, business_id)
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)

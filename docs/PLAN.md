@@ -67,6 +67,17 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Sales packs (`modules/gtm/sales.py`, `sales_api.py`): lead research cards built in code from our
+  own records plus the company homepage's title and description (fetched through `safe_fetch`), each fact with its
+  source, and fit scored against the ideal customer with reasons; personal first emails from the card (asks first,
+  one-click unsubscribe, never to opted-out, bounced, erased or recently emailed people), which gives
+  `gtm.send_outreach` its executor; meeting briefs when a meeting with a contact is booked and each morning for the
+  next day (research, open deals, unpaid invoices, open tickets, last notes); notes read for action items, each a
+  reminder, the first setting the deal's next step; daily pipeline hygiene (stuck, no next step, close date passed,
+  no value) kept until fixed; proposals written on a finance quote with the price book and an owner-only discount
+  above the limit; price guide by price band; scorecard (win rate, days lead to deal, loss reasons); partners with
+  codes, and commission booked as a bill with payment proposed when their deal is won. Packs `gtm.lead_research`,
+  `gtm.outreach`, `gtm.meetings`, `gtm.pipeline`, `gtm.proposals`, `gtm.partners`. Migration 0041.
 - 2026-12-06 — GTM packs (`modules/gtm/reputation.py`, `media.py`, `reputation_api.py`): press list with beats,
   each story matched to fitting journalists with one personal pitch each (asks first, at most monthly per journalist),
   coverage logged with a tracking source so its enquiries are counted; founder bios and talks with call-for-papers
