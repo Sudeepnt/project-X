@@ -161,3 +161,22 @@ async def post_json_public(
                 return response.status, orjson.loads(b"".join(chunks))
             except orjson.JSONDecodeError:
                 return response.status, None
+
+
+async def post_public(
+    url: str, *, headers: dict[str, str], body: bytes = b"", timeout_s: float = 15.0, user_agent: str = "ProjectX/0.1"
+) -> int:
+    """POST raw bytes to a public address and return the status (no redirects; private networks refused at connect
+    time). For callbacks the other side chose, such as a browser's push endpoint."""
+    _check_url(url)
+    timeouts = {"connect": timeout_s, "read": timeout_s, "write": timeout_s, "pool": timeout_s}
+    wire = [(b"User-Agent", user_agent.encode())] + [(k.encode(), v.encode()) for k, v in headers.items()]
+    async with (
+        httpcore.AsyncConnectionPool(
+            network_backend=_GuardedBackend(), ssl_context=ssl.create_default_context(), max_connections=2, retries=0
+        ) as pool,
+        pool.stream("POST", url, headers=wire, content=body, extensions={"timeout": timeouts}) as response,
+    ):
+        async for _ in response.aiter_stream():
+            break  # the answer body doesn't matter
+        return int(response.status)

@@ -68,6 +68,7 @@ DEPARTMENT_MODELS = (
     "projectx.modules.product.models",
     "projectx.modules.strategy.models",
     "projectx.modules.people.hiring",
+    "projectx.spine.founder_channels",
     "projectx.modules.network.models",
     "projectx.modules.network.village_models",
 )

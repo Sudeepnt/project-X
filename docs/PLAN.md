@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Approvals from the founder's pocket (blueprint §9 cockpit: "approvals by push or WhatsApp").
+  `spine/founder_channels.py` (+ `_api`), tables `founder_channels` (tenant, RLS) and `founder_prompts` (looked up by code),
+  migration 0052. A person adds a WhatsApp number (six-digit code sent, typed back) or a browser push endpoint; each card
+  that waits is sent with a code, and a reply `YES CODE` / `NO CODE reason` decides it once, only from the verified
+  number, never for money or sign-off cards (those say "open the app"); `STOP` revokes. Push is an empty VAPID-signed
+  "look now" (nothing about the card goes through the push service). Capped per person per day, quiet hours respected,
+  the assistant's brief can use both channels. Platform WhatsApp webhook `/webhooks/founder/whatsapp` (Meta signature
+  checked, handshake supported). All optional: without keys the app and email still work. `safe_fetch.post_public` added.
 - 2026-12-06 — Second blueprint pass: gaps found by reading the document against the code. (1) Risk register
   (`modules/strategy/risks.py`, `strategy_risks`, migration 0050): the weekly review keeps every found risk (added, kept,
   closed when no longer true, reopened when it returns), people add/score/own/accept risks (accepted ones return on their

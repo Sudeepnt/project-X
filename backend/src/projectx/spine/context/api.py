@@ -132,8 +132,8 @@ async def put_settings(body: SettingsIn, ctx: BusinessDep) -> dict[str, Any]:
     changes = body.model_dump(exclude_unset=True)
     if "brief_days" in changes and not set(changes["brief_days"]) <= set(WEEKDAYS):
         raise ValidationFailed(f"Days are {', '.join(WEEKDAYS)}")
-    if "channels" in changes and not set(changes["channels"]) <= {"app", "email", "whatsapp"}:
-        raise ValidationFailed("Channels are app, email and whatsapp")
+    if "channels" in changes and not set(changes["channels"]) <= {"app", "email", "whatsapp", "push"}:
+        raise ValidationFailed("Channels are app, email, whatsapp and push")
     for k, v in changes.items():
         setattr(s, k, v)
     # Times changed: drop wakeups not yet due so the new plan takes over.

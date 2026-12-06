@@ -166,6 +166,20 @@ class Settings(BaseSettings):
     discord_client_secret: SecretStr | None = None
     ayrshare_api_key: SecretStr | None = None
     whatsapp_graph_version: str = "v24.0"
+    # Approvals from the founder's phone (spine/founder_channels.py). All optional: without them the app and email work.
+    # WhatsApp: the platform's own sender (not a business's customer-facing account).
+    founder_whatsapp_token: SecretStr | None = None
+    founder_whatsapp_number_id: str | None = None
+    founder_whatsapp_app_secret: SecretStr | None = None  # checks Meta's signature on inbound messages
+    founder_whatsapp_verify_token: SecretStr | None = None  # answers Meta's webhook handshake
+    founder_whatsapp_template: str | None = (
+        None  # approved template with one body variable, for messages outside the 24 h window
+    )
+    # Web push (no content travels through the push service): a P-256 key pair in PEM and base64url.
+    vapid_private_key: SecretStr | None = None
+    vapid_public_key: str | None = None
+    vapid_subject: str = "mailto:admin@localhost"
+    founder_prompts_per_day: int = 8
 
     # --- billing (Project X charging its own customers) ---
     dodo_api_key: SecretStr | None = None
