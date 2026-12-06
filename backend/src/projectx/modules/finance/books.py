@@ -112,6 +112,14 @@ async def post(
     return entry
 
 
+async def open_day(session: AsyncSession, business: Business, day: date) -> date:
+    """The day to book on: the day itself, or the first open day after a closed month."""
+    settings = await setup(session, business)
+    if settings.locked_through and day <= settings.locked_through:
+        return settings.locked_through + timedelta(days=1)
+    return day
+
+
 async def balances(session: AsyncSession, *, start: date | None = None, end: date | None = None) -> dict[str, int]:
     """Signed balance per account code: debit-normal for assets and expenses, credit-normal otherwise."""
     stmt = (

@@ -6,22 +6,29 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.modules.people import service
+from projectx.modules.people import hr, service
 from projectx.modules.people.api import router
+from projectx.modules.people.hr_api import router as hr_router
+from projectx.services import Services
 from projectx.spine.modules import Module, register_module
 
 
 async def _numbers(session: AsyncSession, business_id: Any) -> dict[str, Any]:
-    return await service.numbers(session, business_id)
+    return {**await service.numbers(session, business_id), **await hr.numbers(session, business_id)}
+
+
+async def _daily(services: Services, business_id: Any) -> None:
+    await service.daily(services, business_id)
+    await hr.daily(services, business_id)
 
 
 MODULE = register_module(
     Module(
         key="people",
         title="People",
-        description="Hiring, leaving, leave and payroll.",
-        routers=[router],
-        daily_cycle=service.daily,
+        description="Hiring, on- and offboarding, leave, reviews, learning, policies, payroll, claims, contractors.",
+        routers=[router, hr_router],
+        daily_cycle=_daily,
         numbers=_numbers,
     )
 )

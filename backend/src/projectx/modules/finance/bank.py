@@ -357,11 +357,7 @@ async def _match_one(session: AsyncSession, business: Business, tx: BankTransact
 
 
 async def _open_day(session: AsyncSession, business: Business, day: date) -> date:
-    """Entries go to the first open day: a closed month takes no more entries."""
-    settings = await books.setup(session, business)
-    if settings.locked_through and day <= settings.locked_through:
-        return settings.locked_through + timedelta(days=1)
-    return day
+    return await books.open_day(session, business, day)
 
 
 async def _settle_invoice(

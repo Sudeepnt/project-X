@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — People packs (`modules/people/hr.py`): onboarding and offboarding checklists started by hiring and
+  by a last day, with steps the records tick themselves (accounts set up or removed, policies acknowledged, final
+  pay made); probation reviews at 90 days and review cycles on chosen months (done needs the manager's rating);
+  required courses enrolled automatically; policies acknowledged per version (a new version asks again); expense
+  claims (out-of-pocket becomes a bill paid through payables, company-card spend booked straight away, marked paid
+  when the money goes out); contractor invoices by amount or hours into bills. Packs `people.onboarding`,
+  `people.offboarding`, `people.reviews`, `people.learning`, `people.claims`, `people.contractors`. Shared
+  `books.open_day` books into the first open day after a closed month.
 - 2026-12-06 — Tax and compliance as its own department (`modules/compliance/`, packs `compliance.calendar` and
   `compliance.audit`). Starter country calendars as data (India: GSTR-1/3B, TDS deposit and returns, PF/ESI,
   Form 16, company ITR, AOC-4, MGT-7; UK: VAT, PAYE, P60, confirmation statement, accounts, CT600; US: 941,
