@@ -42,6 +42,7 @@ from projectx.spine.desk.api import pro_router as desk_pro_router
 from projectx.spine.desk.api import router as desk_router
 from projectx.spine.gateway.own_models_api import business_router as learning_router
 from projectx.spine.gateway.own_models_api import router as own_models_router
+from projectx.spine.history_import_api import router as history_import_router
 from projectx.spine.identity.api import router as identity_router
 from projectx.spine.incidents_api import router as incidents_router
 from projectx.spine.integrations.api import router as integrations_router
@@ -138,6 +139,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(own_models_router)
     app.include_router(learning_router)
     app.include_router(marketplace_router)
+    app.include_router(history_import_router)
     app.include_router(price_prices_router)
     app.include_router(price_tests_router)
     app.include_router(marketplace_business_router)

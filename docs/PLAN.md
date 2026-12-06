@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Onboarding import of history (`spine/history_import.py`, blueprint §14 stage 3): CSV of contacts,
+  invoices or bills. `preview` validates every row (typed, dated, no future or 25-year-old dates, row-level reasons) and
+  writes nothing, with counts, totals and date range; the owner's `commit` runs it as a background job in batches of 100.
+  Invoices and bills are booked on their own past dates (receivable and revenue on the issue date, cash on the paid
+  date) and recorded in the ledger at those dates (`append(..., dispatch=False)`: recorded, never reacted to), so
+  revenue history, forecasts and the prediction model see them; rows on or before a closed month are rejected one by
+  one. Customers are never contacted: imported contacts have no consent, open invoices are not chased unless the owner
+  chose `chase_open`. Repeatable (stable row keys), and the file's text is deleted when the import ends. The
+  onboarding-time measure now includes the import when one was made. Migration 0047.
 - 2026-12-06 — Pricing test for our own plans (`spine/billing/pricing_test.py`, blueprint §14 stage 3): staff start a
   test on a paid plan with 2-4 monthly prices (first = today's price); a business that looks at the plan's price
   (`GET /billing/prices`) is put in one arm for good by hash(test, business); businesses already on or paying for the

@@ -116,10 +116,17 @@ async def pass_mark(session: AsyncSession, business_id: uuid.UUID, now: datetime
 
 
 async def _onboarding_minutes(session: AsyncSession, business_id: uuid.UUID, created: datetime) -> float | None:
-    """Minutes from sign-up until an app is connected and the rules are set (both in the ledger)."""
+    """Minutes from sign-up until an app is connected, rules are set and any history is imported (all in the ledger)."""
     from projectx.spine.ledger.models import LedgerEvent
 
     firsts = []
+    imported = await session.scalar(
+        select(func.min(LedgerEvent.occurred_at)).where(
+            LedgerEvent.business_id == business_id, LedgerEvent.type == "spine.history.imported"
+        )
+    )
+    if imported is not None:  # a business with history to bring counts it; one starting fresh has none
+        firsts.append(imported)
     for kind in ("spine.app.connection", "spine.policy.updated"):
         at = await session.scalar(
             select(func.min(LedgerEvent.occurred_at)).where(

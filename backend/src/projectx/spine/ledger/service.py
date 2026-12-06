@@ -109,6 +109,7 @@ async def append(
     correlation_id: uuid.UUID | None = None,
     causation_id: uuid.UUID | None = None,
     idempotency_key: str | None = None,
+    dispatch: bool = True,
 ) -> LedgerEvent:
     event_type = get_event_type(type)
     payload = event_type.validate(data or {})
@@ -173,9 +174,10 @@ async def append(
     head.last_seq = seq
     head.last_hash = digest
     await session.flush()
-    from projectx.spine.bus import dispatch  # departments react to events (see spine/bus.py)
+    if dispatch:  # imported history is recorded but never reacted to (no emails, no proposals)
+        from projectx.spine.bus import dispatch as deliver  # departments react to events (see spine/bus.py)
 
-    await dispatch(session, event)
+        await deliver(session, event)
     return event
 
 

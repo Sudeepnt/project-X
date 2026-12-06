@@ -92,6 +92,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.desk.service
         import projectx.spine.events
         import projectx.spine.gateway.own_models  # checking our own small models
+        import projectx.spine.history_import  # onboarding import of history
         import projectx.spine.integrations.stripe
         import projectx.spine.integrations.tools
         import projectx.spine.lifecycle
