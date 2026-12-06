@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import BigInteger, ForeignKey, Integer, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, TimestampMixin
@@ -23,6 +23,8 @@ class PolicySettings(TimestampMixin, Base):
     # content wait. auto: the earned autonomy level decides.
     approval_mode: Mapped[str] = mapped_column(String(20), default="approve_all")
     promotion_threshold: Mapped[int] = mapped_column(Integer, default=50)
+    # Money out above this needs two different people: one approves, another confirms (None: off).
+    second_approval_over_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Founder caps per action type: {"gtm.publish_post": "ask_first"}
     level_caps: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     # Modules currently in "conditions changed" mode: {"gtm": "2026-11-23T06:00:00Z"}

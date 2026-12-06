@@ -70,6 +70,8 @@ def decision_view(d: Decision) -> dict[str, Any]:
         "executed_at": _iso(d.executed_at),
         "result": d.result,
         "can_undo": d.status == "executed" and bool(d.undo_payload),
+        "first_approved_by": str(d.first_approved_by) if d.first_approved_by else None,
+        "first_approved_at": d.first_approved_at.isoformat() if d.first_approved_at else None,
         "created_at": _iso(d.created_at),
     }
 
@@ -247,6 +249,7 @@ class PolicyPatch(BaseModel):
     approval_mode: Literal["approve_all", "approve_new", "auto"] | None = None
     promotion_threshold: int | None = Field(default=None, ge=5, le=500)
     level_caps: dict[str, str] | None = None
+    second_approval_over_minor: int | None = Field(default=None, ge=0)  # send null to switch it off
 
 
 @router.get("/policy")
@@ -271,6 +274,18 @@ async def update_policy(body: PolicyPatch, ctx: OwnerDep) -> dict[str, Any]:
             Level.from_slug(slug)
             caps[action_type] = slug
         data["level_caps"] = caps
+    if data.get("second_approval_over_minor") is not None:
+        from projectx.spine.tenancy.models import ROLE_RANK, Membership
+
+        roles = (
+            await ctx.session.execute(select(Membership.role).where(Membership.business_id == ctx.business_id))
+        ).scalars()
+        approvers = sum(1 for r in roles if ROLE_RANK.get(r, 0) >= ROLE_RANK["editor"])
+        if approvers < 2:
+            raise ValidationFailed(
+                "Two-person approval needs a second person who can approve. Invite them first.",
+                code="needs_second_member",
+            )
     for key, value in data.items():
         setattr(policy, key, value)
     if data:

@@ -60,6 +60,7 @@ def policy_view(row: PolicySettings) -> dict[str, Any]:
         "per_day_limit_minor": row.per_day_limit_minor,
         "approval_mode": row.approval_mode,
         "promotion_threshold": row.promotion_threshold,
+        "second_approval_over_minor": row.second_approval_over_minor,
         "level_caps": row.level_caps,
         "degraded_modules": row.degraded_modules,
     }

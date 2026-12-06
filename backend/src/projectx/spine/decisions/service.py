@@ -272,6 +272,16 @@ async def approve(
         business = await session.get(Business, business_id)
         if business is not None:
             await require_sign_off(session, business, d)  # some actions wait for a professional's signature
+        if await needs_second_approval(session, business_id, d):
+            if d.first_approved_by is None:
+                return await _first_of_two(session, business_id, d, user_id, payload_patch, note)
+            if d.first_approved_by == user_id:
+                raise Conflict(
+                    "This payment is above your two-person line: a different person gives the second approval.",
+                    code="needs_second_person",
+                )
+            if payload_patch:
+                raise Conflict("The first approver agreed to these exact terms; reject it instead of changing them")
     d.decided_by, d.decided_at, d.note = user_id, utcnow(), note
     actor = Actor.user(user_id)
     event = {"decision_id": str(d.id), "action_type": d.action_type, "kind": d.kind}
@@ -322,6 +332,51 @@ async def approve(
         actor=actor,
         data={**event, "edited": d.edited, "option": d.chosen_option},
         subject=_subject(d),
+    )
+    return d
+
+
+async def needs_second_approval(session: AsyncSession, business_id: uuid.UUID, d: Decision) -> bool:
+    """Moving money above the founder's line needs two different people (blueprint §15: one prepares, another
+    approves, for large sums)."""
+    action = get_action(d.action_type)
+    if action is None or not action.moves_money or d.kind not in ("approval", "choice"):
+        return False
+    policy = await get_policy(session, business_id)
+    line = policy.second_approval_over_minor
+    return line is not None and (d.cost_minor or 0) > line
+
+
+async def _first_of_two(
+    session: AsyncSession,
+    business_id: uuid.UUID,
+    d: Decision,
+    user_id: uuid.UUID,
+    payload_patch: dict[str, Any] | None,
+    note: str | None,
+) -> Decision:
+    if payload_patch:
+        d.payload = {**d.payload, **payload_patch}
+        d.edited = True
+    d.first_approved_by, d.first_approved_at = user_id, utcnow()
+    if note:
+        d.note = note
+    await append(
+        session,
+        business_id=business_id,
+        type="spine.decision.first_approved",
+        actor=Actor.user(user_id),
+        data={"decision_id": str(d.id), "action_type": d.action_type, "kind": d.kind},
+        subject=_subject(d),
+    )
+    await notify(
+        session,
+        business_id,
+        kind="decision.second_needed",
+        level="warning",
+        title=f"Needs a second approval: {d.title}",
+        body="One person approved this payment. Someone else must confirm it before it goes.",
+        link=f"/decisions/{d.id}",
     )
     return d
 

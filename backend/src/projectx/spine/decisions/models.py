@@ -71,3 +71,5 @@ class Decision(IdMixin, TimestampMixin, TenantMixin, Base):
     result: Mapped[dict[str, Any] | None]
     undo_payload: Mapped[dict[str, Any] | None]
     correlation_id: Mapped[uuid.UUID | None]
+    first_approved_by: Mapped[uuid.UUID | None]  # large sums: the first of two different approvers
+    first_approved_at: Mapped[datetime | None]

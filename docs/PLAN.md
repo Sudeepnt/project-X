@@ -67,6 +67,10 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Two-person approval for large sums (blueprint §15, moving money): the founder sets a line
+  (`second_approval_over_minor` on `/policy`; it needs a second member who can approve). Money-moving cards above it
+  wait after the first yes; the same person can't give the second, and the second confirms the exact terms or
+  rejects them. Cards show who gave the first approval and when.
 - 2026-12-06 — Tracing (`spine/tracing.py`, blueprint §9): inside a job, every ledger event and decision card now
   carries the job's id, as model calls already did, so one task is rebuilt as an ordered trace from the permanent
   records (`/traces`, `/traces/{id}`: model steps with rung, tokens, cost and time; events; cards with their policy
