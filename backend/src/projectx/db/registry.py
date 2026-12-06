@@ -45,6 +45,7 @@ MODEL_MODULES = (
     "projectx.modules.ops.delivery",
     "projectx.modules.product.reliability",
     "projectx.modules.legal.drafting",
+    "projectx.modules.legal.admin",
 )
 
 

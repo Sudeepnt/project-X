@@ -67,6 +67,17 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Admin packs (`modules/legal/admin.py`): spare seats found a month before a tool renews (paid seats
+  against people with a granted account) become a task with the saving, and the new count and saving are recorded;
+  purchase requests need two quotes above a threshold, the cheapest is picked, approval books the bill through
+  payables and adds software/devices to the asset register; trips approved with a budget, put on the calendar, and
+  closed a week after against that person's travel claims; documents filed by their words with retention, once per
+  fingerprint, searchable, flagged when retention runs out; weekly full backups (the export archive) read back and
+  checked, last eight kept, a failed check opens an incident. Packs `admin.subscriptions`, `admin.procurement`,
+  `admin.travel`, `admin.records`. Also registry entries for 13 action packs that had none (`admin.tasks`,
+  `legal.tasks`, `legal.collections`, `people.leave`, `gtm.ads`, `gtm.brand`, `gtm.campaigns`, `gtm.inbox`,
+  `gtm.landing`, `gtm.newsletter`, `network.handshake`, `spine.browser`, `spine.calendar`). Still without an
+  executor: `gtm.send_outreach`, `gtm.update_playbook`; nothing yet proposes `gtm.pause_account`.
 - 2026-12-06 — Legal packs (`modules/legal/drafting.py`). Clause library (preferred and acceptable wordings) pulled
   into templates with `{{clause:key}}`; every contract version kept, the other side's redline diffed line by line and
   each library clause judged kept / acceptable / flagged / removed; accepting a version makes it the text. Built-in
