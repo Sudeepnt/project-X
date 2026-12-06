@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Overnight batch queue (`spine/batch.py`, blueprint cost rule 6): `batch.defer` stores model work
+  that can wait and names the job that gets the answer; each business's quiet window (01:00-05:00 local by default,
+  `settings.ai.batch_window`) sends due items as one provider batch where the provider has batches (Anthropic
+  Message Batches via `AnthropicProvider.submit_batch`/`batch_results`, logged at half price through
+  `gateway.log_batch`), otherwise one by one through the gateway; answers are kept on the item (structured outputs
+  validated) and the named job is queued with `batch_item_id`; a failed item is retried in the next window, then the
+  job runs anyway with the error so no flow hangs. `batch.worth_deferring` defers only where it saves money (the
+  provider has batches) unless `settings.ai.overnight_batches` says otherwise. First user: the weekly GTM report
+  narrative (`gtm.weekly_report_finish`). Migration 0044.
 - 2026-12-06 — Network referrals and reputation (`modules/network/referrals.py`): a verified member introduces two
   listed members; the one introduced to answers, and a yes opens a one-option shortlist so a deal room starts from
   the named introduction; a paid village deal between them converts the referral and tells the referrer (nothing

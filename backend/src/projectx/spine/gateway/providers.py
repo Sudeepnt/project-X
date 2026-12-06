@@ -44,11 +44,12 @@ class AnthropicProvider:
     def __init__(self, api_key: str, *, timeout_s: float = 120.0) -> None:
         self._client = anthropic.AsyncAnthropic(api_key=api_key, max_retries=2, timeout=timeout_s)
 
-    async def complete(self, *, model: str, req: ModelRequest) -> ProviderResponse:
+    @staticmethod
+    def _params(model: str, req: ModelRequest) -> dict[str, Any]:
         output_config: dict[str, Any] = {"effort": req.effort}
         if req.output_schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": strict_json_schema(req.output_schema)}
-        params: dict[str, Any] = {
+        return {
             "model": model,
             "max_tokens": req.max_tokens,
             "system": req.system,
@@ -56,6 +57,47 @@ class AnthropicProvider:
             "output_config": output_config,
             "cache_control": {"type": "ephemeral"},
         }
+
+    async def submit_batch(self, items: list[tuple[str, str, ModelRequest]]) -> str:
+        """Send (custom_id, model, request) items as one Message Batch, billed at half price. Returns the batch id."""
+        try:
+            requests: list[Any] = [{"custom_id": cid, "params": self._params(model, req)} for cid, model, req in items]
+            batch = await self._client.messages.batches.create(requests=requests)
+        except anthropic.APIStatusError as exc:
+            raise ProviderUnavailable(f"batch status {exc.status_code}: {exc.message}") from exc
+        except anthropic.APIConnectionError as exc:
+            raise ProviderUnavailable(f"batch connection error: {exc}") from exc
+        return str(batch.id)
+
+    async def batch_results(self, batch_id: str) -> dict[str, ProviderResponse | str] | None:
+        """None while the batch is still processing; otherwise each custom_id's response, or the reason it failed."""
+        batch = await self._client.messages.batches.retrieve(batch_id)
+        if batch.processing_status != "ended":
+            return None
+        out: dict[str, ProviderResponse | str] = {}
+        async for entry in await self._client.messages.batches.results(batch_id):
+            result: Any = entry.result
+            if result.type != "succeeded":
+                out[entry.custom_id] = result.type
+                continue
+            message = result.message
+            if message.stop_reason in ("refusal", "max_tokens"):
+                out[entry.custom_id] = str(message.stop_reason)
+                continue
+            usage = message.usage
+            out[entry.custom_id] = ProviderResponse(
+                text="".join(b.text for b in message.content if b.type == "text"),
+                model=message.model,
+                input_tokens=usage.input_tokens or 0,
+                output_tokens=usage.output_tokens or 0,
+                cache_read_tokens=getattr(usage, "cache_read_input_tokens", None) or 0,
+                cache_write_tokens=getattr(usage, "cache_creation_input_tokens", None) or 0,
+                stop_reason=message.stop_reason or "end_turn",
+            )
+        return out
+
+    async def complete(self, *, model: str, req: ModelRequest) -> ProviderResponse:
+        params = self._params(model, req)
         try:
             if _SERVER_FALLBACK_MODELS.match(model):
                 response: Any = await self._client.beta.messages.create(

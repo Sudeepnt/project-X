@@ -79,6 +79,7 @@ def load_modules() -> list[Module]:
     global _loaded
     if not _loaded:
         import projectx.spine.assistant.service
+        import projectx.spine.batch  # the overnight batch queue
         import projectx.spine.billing.share  # the success share on payments through the platform
         import projectx.spine.brain.api  # change-detector schedule
         import projectx.spine.brain.forecasts  # forecast checks

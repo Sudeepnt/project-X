@@ -37,6 +37,7 @@ from projectx.spine.gateway.contracts import (
     ModelsRateLimited,
     ProviderError,
     ProviderRateLimited,
+    ProviderResponse,
     Rung,
     TaskLimitReached,
 )
@@ -228,6 +229,58 @@ class ModelGateway:
             option=orjson.OPT_SORT_KEYS,
         )
         return hashlib.sha256(material).hexdigest()
+
+    async def first_rung(self, business_id: uuid.UUID, req: ModelRequest) -> tuple[Rung, str, str, Provider]:
+        """Where a request would go first: (rung, provider name, model, provider). Used by the overnight batch queue."""
+        route = await self._route(business_id)
+        rung, name, model = self._chain(req, route)[0]
+        provider = (route.providers.get(name) if route else None) or self._providers[name]
+        return rung, name, model, provider
+
+    async def log_batch(
+        self,
+        business_id: uuid.UUID,
+        req: ModelRequest,
+        *,
+        rung: Rung,
+        provider: str,
+        model: str,
+        resp: ProviderResponse | None,
+        error: str | None = None,
+    ) -> uuid.UUID:
+        """Log a call that ran inside a provider batch, at the batch price (half the usual rate)."""
+        cost = 0
+        usage = None
+        if resp is not None:
+            cost = (
+                cost_micro_usd(
+                    resp.model if resp.model.startswith("claude") else model,
+                    input_tokens=resp.input_tokens,
+                    output_tokens=resp.output_tokens,
+                    cache_read_tokens=resp.cache_read_tokens,
+                    cache_write_tokens=resp.cache_write_tokens,
+                )
+                // 2
+            )
+            usage = {
+                "input_tokens": resp.input_tokens,
+                "output_tokens": resp.output_tokens,
+                "cache_read_tokens": resp.cache_read_tokens,
+                "cache_write_tokens": resp.cache_write_tokens,
+            }
+        return await self._log(
+            business_id,
+            req,
+            rung=rung,
+            provider=f"{provider}:batch",
+            model=resp.model if resp else model,
+            status="ok" if resp is not None else "error",
+            request_hash=self._request_hash(req, [(rung, provider, model)]),
+            cost=cost,
+            usage=usage,
+            response={"text": resp.text} if resp else None,
+            error=error,
+        )
 
     def _chain(self, req: ModelRequest, route: Route | None = None) -> list[tuple[Rung, str, str]]:
         start, stop = RUNG_ORDER.index(req.rung), RUNG_ORDER.index(req.max_rung)

@@ -4,6 +4,7 @@ placeholders that code fills in, so a figure in the report can never be invented
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import date, timedelta
 from typing import Any
 
@@ -17,6 +18,7 @@ from projectx.modules.gtm.analytics.service import channel_table, compute_spend,
 from projectx.modules.gtm.goals.metrics import new_customers, new_leads, new_subscribers, revenue
 from projectx.modules.gtm.models import Goal, Report
 from projectx.modules.gtm.powers import power_on
+from projectx.spine import batch
 from projectx.spine.gateway.contracts import ChatMessage, ComputeCapReached, ModelRequest, ModelsExhausted
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.jobs.registry import JobContext, job
@@ -142,25 +144,59 @@ async def weekly_report(ctx: JobContext) -> dict[str, Any] | None:
             "weakest_channel": values["weakest_channel"] != "—",
         },
     )
+    async with ctx.services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        assert business is not None
+        if await batch.worth_deferring(ctx.services, business, request):
+            item = await batch.defer(
+                session, business, request, then="gtm.weekly_report_finish", payload={"data": data, "values": values}
+            )
+            return {"deferred": str(item.id)}
     try:
         narrative = (await ctx.services.gateway.run(business_id, request)).parsed_as(Narrative)
-        text = "\n".join(
-            [
-                fill(narrative.headline, values),
-                "",
-                "What worked:",
-                *[f"• {fill(s, values)}" for s in narrative.what_worked],
-                "",
-                "What didn't:",
-                *[f"• {fill(s, values)}" for s in narrative.what_didnt],
-                "",
-                "What's changing:",
-                *[f"• {fill(s, values)}" for s in narrative.what_changes],
-            ]
-        )
+        text = _story(narrative, values)
     except (ComputeCapReached, ModelsExhausted):
-        text = fill("{{leads}} new leads ({{leads_change}}), {{customers}} new customers, revenue {{revenue}}.", values)
+        text = _plain(values)
+    return await _save(ctx.services, business_id, data, values, text)
+
+
+@job("gtm.weekly_report_finish", max_attempts=3, priority=70)
+async def weekly_report_finish(ctx: JobContext) -> dict[str, Any] | None:
+    """The overnight batch answered (or gave up): write the report the founder reads in the morning."""
+    business_id = ctx.require_business()
+    data, values = ctx.payload["data"], ctx.payload["values"]
     async with ctx.services.db.tenant(business_id) as session:
+        item = await batch.answer(session, uuid.UUID(ctx.payload["batch_item_id"]))
+        parsed = item.parsed
+    text = _story(Narrative.model_validate(parsed), values) if parsed else _plain(values)
+    return await _save(ctx.services, business_id, data, values, text)
+
+
+def _plain(values: dict[str, str]) -> str:
+    return fill("{{leads}} new leads ({{leads_change}}), {{customers}} new customers, revenue {{revenue}}.", values)
+
+
+def _story(narrative: Narrative, values: dict[str, str]) -> str:
+    return "\n".join(
+        [
+            fill(narrative.headline, values),
+            "",
+            "What worked:",
+            *[f"• {fill(s, values)}" for s in narrative.what_worked],
+            "",
+            "What didn't:",
+            *[f"• {fill(s, values)}" for s in narrative.what_didnt],
+            "",
+            "What's changing:",
+            *[f"• {fill(s, values)}" for s in narrative.what_changes],
+        ]
+    )
+
+
+async def _save(
+    services: Any, business_id: uuid.UUID, data: dict[str, Any], values: dict[str, str], text: str
+) -> dict[str, Any]:
+    async with services.db.tenant(business_id) as session:
         stmt = insert(Report).values(
             business_id=business_id,
             kind="weekly",
@@ -189,7 +225,7 @@ async def weekly_report(ctx: JobContext) -> dict[str, Any] | None:
             business_id,
             kind="report.weekly",
             title="Your weekly review is ready",
-            body=text.split("\n")[0],
+            body=text.split("\n", maxsplit=1)[0],
             link=f"/analytics/reports/{report_id}",
         )
     return {"report_id": str(report_id)}
