@@ -83,6 +83,10 @@ class Settings(BaseSettings):
     desk_fee_managed_usd_cents: int = 0  # per month a professional owns a pack (tier 2)
     desk_fee_takeover_usd_cents: int = 0  # per matter concluded (tier 3)
 
+    # --- success share (blueprint §12): a small cut of revenue collected through the platform, with a cap ---
+    success_share_bps: int = 0  # 0: off
+    success_share_cap_minor: dict[str, int] = {}  # per currency, per month, e.g. {"USD": 50000}
+
     # --- the village (blueprint §11): matching and talking are free ---
     village_fee_bps: int = 0  # success fee on deals paid through the platform, in basis points of the price (0: none)
     village_open_min_members: int = 0  # at release: about 50; until then searches answer "not open yet"

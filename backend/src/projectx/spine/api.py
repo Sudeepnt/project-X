@@ -375,18 +375,9 @@ async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
         )
         or 0
     )
-    week = await ctx.session.execute(
-        select(
-            ModelCall.task,
-            func.count(),
-            func.sum(ModelCall.cost_micro_usd),
-            func.count().filter(ModelCall.cached.is_(True)),
-        )
-        .where(ModelCall.business_id == ctx.business_id, ModelCall.created_at >= start - timedelta(days=7))
-        .group_by(ModelCall.task)
-        .order_by(func.sum(ModelCall.cost_micro_usd).desc())
-        .limit(10)
-    )
+    from projectx.spine.gateway.review import costliest
+
+    week = await costliest(ctx.session, ctx.business_id, start - timedelta(days=7))
     by_rung = await ctx.session.execute(
         select(ModelCall.rung, func.count())
         .where(
@@ -403,10 +394,7 @@ async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
         "compute": {
             "spent_today_micro_usd": spent_today,
             "cap_micro_usd": int(cap_cents) * 10_000 if cap_cents is not None else None,
-            "costliest_tasks": [
-                {"task": t, "calls": c, "cost_micro_usd": int(s or 0), "cached": int(k or 0)}
-                for t, c, s, k in week.all()
-            ],
+            "costliest_tasks": week,  # each with its rungs, failed checks and what to push down next
             "steps_by_rung": dict(by_rung.tuples().all()),
         },
         "models": ctx.services.gateway.describe(),

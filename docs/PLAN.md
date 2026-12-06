@@ -67,6 +67,11 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The success share and the weekly cost review (blueprint §8 and §12). Money collected through a
+  payment link on the platform (not payments entered by hand) carries a small share (`PX_SUCCESS_SHARE_BPS`, zero
+  unless set) with a monthly cap per currency, recorded in `platform_charges`. `/usage` now shows, for the ten
+  costliest task types, which rungs answer them, how often a cheaper rung failed its check, and a computed
+  suggestion for pushing each down a rung.
 - 2026-12-06 — The public dashboard (`spine/dashboard.py`, blueprint §13, Company Zero): six numbers computed from
   the records — revenue, profit, subscriber churn, founder minutes per day, compute cost per day, and the share of
   agent actions approved without edits. Off until the owner publishes it at an address
