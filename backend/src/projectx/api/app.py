@@ -29,6 +29,8 @@ from projectx.spine.apps.api import router as apps_router
 from projectx.spine.assistant.api import router as assistant_router
 from projectx.spine.billing.api import public_router as billing_public_router
 from projectx.spine.billing.api import router as billing_router
+from projectx.spine.billing.pricing_test_api import router as price_prices_router
+from projectx.spine.billing.pricing_test_api import staff_router as price_tests_router
 from projectx.spine.brain.api import router as brain_router
 from projectx.spine.browser.api import router as browser_router
 from projectx.spine.calendar.api import public_router as calendar_public_router
@@ -136,6 +138,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(own_models_router)
     app.include_router(learning_router)
     app.include_router(marketplace_router)
+    app.include_router(price_prices_router)
+    app.include_router(price_tests_router)
     app.include_router(marketplace_business_router)
     for module in loaded:
         for router in module.routers:

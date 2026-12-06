@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import AppError, Conflict, ValidationFailed
 from projectx.services import Services
 from projectx.settings import Settings
+from projectx.spine.billing import pricing_test
 from projectx.spine.billing.models import BillingEvent, Subscription
 from projectx.spine.billing.plans import PLAN_ORDER, plan_for
 from projectx.spine.ledger.service import Actor, append
@@ -151,7 +152,7 @@ async def start_checkout(
         raise Conflict(f"You're already on {plan_for(plan).name}")
     sub = await subscription_of(session, business.id)
     dodo = client(services)
-    product = product_for(services.settings, plan)
+    product = await pricing_test.product_for(session, services.settings, business.id, plan)
     if sub.provider_subscription_id and sub.status in ("active", "past_due"):
         await dodo.change_plan(sub.provider_subscription_id, product)
         await append(
@@ -262,11 +263,18 @@ async def apply_dodo_event(
         sub.cancel_at_period_end = bool(data["cancel_at_next_billing_date"])
     before = business.plan
     if kind in _ACTIVE:
-        plan = plan_for_product(settings, data.get("product_id")) or metadata.get("plan") or business.plan
+        plan = (
+            plan_for_product(settings, data.get("product_id"))
+            or (await pricing_test.known_products(session)).get(str(data.get("product_id")))
+            or metadata.get("plan")
+            or business.plan
+        )
         if plan not in PLAN_ORDER:
             return "unknown_product"
         business.plan, sub.plan, sub.status = plan, plan, "active"
         sub.ad_spend_share_bps = plan_for(plan).ad_spend_share_bps
+        if plan != before:
+            await pricing_test.on_subscribed(session, business.id, plan)
     elif kind in _TROUBLE:
         sub.status = "past_due"
         await notify(

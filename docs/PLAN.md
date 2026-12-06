@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Pricing test for our own plans (`spine/billing/pricing_test.py`, blueprint §14 stage 3): staff start a
+  test on a paid plan with 2-4 monthly prices (first = today's price); a business that looks at the plan's price
+  (`GET /billing/prices`) is put in one arm for good by hash(test, business); businesses already on or paying for the
+  plan are never entered. An arm with a `product_id` is what checkout charges and what webhooks recognise; a
+  subscription while in a test counts as that arm's conversion at its price. Evaluation = revenue per visitor, compared
+  by a seeded Beta simulation (winner needs `min_per_arm` visitors each and 95% chance best); conclude and apply are
+  staff steps and never automatic (applied winner becomes the price and product new shoppers see). Migration 0046.
 - 2026-12-06 — Stage 6 Scale (blueprint §14): partner pack kit + marketplace (`spine/marketplace/`) and the first
   prediction model. A partner's pack is a manifest, never code: `kit.check` validates key, department, loop,
   playbook, proofs, triggers (registered events and existing actions only, `{field}` templates from the event's own
