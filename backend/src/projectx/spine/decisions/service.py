@@ -120,6 +120,11 @@ async def assess(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> 
 
 
 async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> ProposalOutcome:
+    from projectx.spine import coordinator  # ties and deadlocks between departments (spine/coordinator.py)
+
+    p = coordinator.with_violations(
+        p, await coordinator.review(session, business_id, p.action_type, p.payload, p.subject)
+    )
     verdict = await assess(session, business_id, p)
     reason_codes = [r.code for r in verdict.reasons]
     actor = Actor.agent(p.requested_by)
@@ -170,6 +175,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     )
     session.add(decision)
     await session.flush()
+    await coordinator.settle(session, decision)
     await append(
         session,
         business_id=business_id,
@@ -266,6 +272,9 @@ async def approve(
         d.status = "expired"
         raise Conflict("This decision has expired")
     if d.kind != "promotion":
+        from projectx.spine import coordinator
+
+        await coordinator.assert_free(session, d)  # a message held behind another to the same person waits its turn
         from projectx.spine.desk.service import require_sign_off
         from projectx.spine.tenancy.models import Business
 

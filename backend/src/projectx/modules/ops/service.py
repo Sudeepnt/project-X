@@ -416,6 +416,8 @@ async def triage(ctx: JobContext) -> dict[str, Any]:
                     max_tokens=600,
                     rung="small",
                     max_rung="mid",
+                    second_look="The reply says only what the article says. It promises no refund, date, price or "
+                    "exception that the article doesn't state, and it answers the customer's actual question.",
                     context={"text": text, "article": article_view[2]},
                 ),
             )

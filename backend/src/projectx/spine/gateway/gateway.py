@@ -30,6 +30,7 @@ from projectx.settings import Settings
 from projectx.spine import practice
 from projectx.spine.gateway.contracts import (
     RUNG_ORDER,
+    ChatMessage,
     ComputeCapReached,
     ModelRequest,
     ModelResult,
@@ -39,6 +40,7 @@ from projectx.spine.gateway.contracts import (
     ProviderRateLimited,
     ProviderResponse,
     Rung,
+    SecondLookVerdict,
     TaskLimitReached,
 )
 from projectx.spine.gateway.models import ModelCache, ModelCall
@@ -224,6 +226,7 @@ class ModelGateway:
                 "schema": strict_json_schema(req.output_schema) if req.output_schema else None,
                 "effort": req.effort,
                 "max_tokens": req.max_tokens,
+                "second_look": req.second_look,
                 "chain": [[r, p, m] for r, p, m in chain],
             },
             option=orjson.OPT_SORT_KEYS,
@@ -415,6 +418,18 @@ class ModelGateway:
                 problem = req.verifier(result)
                 if problem:
                     status, error = "verifier_failed", problem
+            if status == "ok" and req.second_look:
+                result.second_look = await self._second_look(
+                    business_id,
+                    req,
+                    route,
+                    result,
+                    provider_name,
+                    model_used=resp.model,
+                    correlation_id=correlation_id,
+                )
+                if result.second_look.get("passed") is False:
+                    status, error = "second_look_failed", f"second model: {result.second_look['reason']}"[:500]
             call_id = await self._log(
                 business_id,
                 req,
@@ -442,6 +457,108 @@ class ModelGateway:
         if rate_limited_for is not None and not problems:
             raise ModelsRateLimited(rate_limited_for)
         raise ModelsExhausted("; ".join(problems) or "no model produced an acceptable answer")
+
+    def _checkers(self, route: Route | None, producer_provider: str, producer_model: str) -> list[tuple[str, str]]:
+        """Models that may mark the work: never the one that wrote it, never the offline stand-in; another provider
+        first (the least alike), then another model on the same one."""
+        providers = {**self._providers, **(route.providers if route else {})}
+        rungs = route.rungs if route else self._rungs
+        hard = route.hard if route else self._hard
+        pairs: list[tuple[str, str]] = []
+        for rung in reversed(RUNG_ORDER):  # the strongest available checks first
+            pairs.append(rungs[rung])
+        pairs.append(hard)
+        out: list[tuple[str, str]] = []
+        for prov, model in pairs:
+            if prov == "offline" or prov not in providers or model == producer_model or (prov, model) in out:
+                continue
+            if not self._allowed(prov, hard=(prov, model) == hard):
+                continue
+            out.append((prov, model))
+        return sorted(out, key=lambda pm: pm[0] == producer_provider)  # stable: other providers go first
+
+    async def _second_look(
+        self,
+        business_id: uuid.UUID,
+        req: ModelRequest,
+        route: Route | None,
+        result: ModelResult,
+        producer_provider: str,
+        *,
+        model_used: str,
+        correlation_id: uuid.UUID | None,
+    ) -> dict[str, Any]:
+        """A different model reads the work against the request's rules. No other model, or an unreadable answer,
+        is reported as skipped rather than passed: the caller can see the work was not independently checked."""
+        providers = {**self._providers, **(route.providers if route else {})}
+        for prov, model in self._checkers(route, producer_provider, model_used):
+            check = ModelRequest(
+                task=f"{req.task}.second_look",
+                system=(
+                    "You check another model's work against the rules you are given. Be strict and brief. Answer "
+                    'only JSON: {"passed": true or false, "reason": "what is wrong, if anything"}.'
+                ),
+                messages=[
+                    ChatMessage(
+                        "user",
+                        f"Rules the work must follow:\n{req.second_look}\n\nThe task was:\n"
+                        + "\n".join(m.content for m in req.messages)[:6000]
+                        + f"\n\nThe work to check:\n{result.text[:8000]}",
+                    )
+                ],
+                output_schema=SecondLookVerdict,
+                max_tokens=400,
+                effort="low",
+                rung="mid",
+                cache=False,
+                context={"second_look": True, "for_task": req.task},
+            )
+            started = time.perf_counter()
+            try:
+                resp = await providers[prov].complete(model=model, req=check)
+                verdict = SecondLookVerdict.model_validate_json(resp.text)
+            except (ProviderError, ValidationError) as exc:
+                await self._log(
+                    business_id,
+                    check,
+                    rung="mid",
+                    provider=prov,
+                    model=model,
+                    status="error",
+                    request_hash=self._request_hash(check, [("mid", prov, model)]),
+                    error=str(exc)[:300],
+                    latency_ms=_ms(started),
+                    correlation_id=correlation_id,
+                )
+                continue
+            cost = cost_micro_usd(
+                resp.model if resp.model.startswith("claude") else model,
+                input_tokens=resp.input_tokens,
+                output_tokens=resp.output_tokens,
+                cache_read_tokens=resp.cache_read_tokens,
+                cache_write_tokens=resp.cache_write_tokens,
+            )
+            await self._log(
+                business_id,
+                check,
+                rung="mid",
+                provider=prov,
+                model=resp.model,
+                status="ok",
+                request_hash=self._request_hash(check, [("mid", prov, model)]),
+                cost=cost,
+                usage={
+                    "input_tokens": resp.input_tokens,
+                    "output_tokens": resp.output_tokens,
+                    "cache_read_tokens": resp.cache_read_tokens,
+                    "cache_write_tokens": resp.cache_write_tokens,
+                },
+                response={"text": resp.text[:2000]},
+                latency_ms=_ms(started),
+                correlation_id=correlation_id,
+            )
+            return {"checked_by": f"{prov}:{resp.model}", "passed": verdict.passed, "reason": verdict.reason[:500]}
+        return {"checked_by": None, "skipped": "no other model was available to check this work"}
 
     async def _log(
         self,

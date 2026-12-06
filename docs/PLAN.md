@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Coordinator and second look (blueprint §7 coordination rules 2 and 4). `spine/coordinator.py`: one message to
+  a person at a time; actions that message a person (legal demand 10, payment reminder 20, support reply 30, sales
+  outreach 40, review ask 50) are ranked, the higher rank goes first, equal rank goes to the older; the other is held
+  behind it (soft violation: never runs alone; reason `coordinator.hold:<id>` on its own card; `approve` refuses until
+  the one ahead is decided). Nothing is dropped. Holds end when the one ahead is decided/cancelled/expired/failed, after
+  48 h, and any loop is cut at its lowest-ranked member (30-minute sweep); a person written to in the last 24 h gets a
+  non-blocking note. `GET /coordinator`. `spine/gateway`: `ModelRequest.second_look` = rules a *different* model checks
+  the answer against (never the writer, never the offline stand-in, other provider first); a failed look climbs a rung
+  like a failed verifier; no other model or an unreadable answer is reported as skipped, not passed
+  (`ModelResult.second_look`). Used on customer support answers and contract obligation extraction. No migration.
 - 2026-12-06 — Weekly playbook update for every pack (`spine/playbooks.py`, blueprint §7 "every week: playbooks, instructions,
   routing rules"; registers pack `gtm.learning`, gives `gtm.update_playbook` its executor and undoer). Per business, once
   per ISO week (job idempotency key): read 90 days of each pack's decisions (win = ran as proposed; miss = rejected with

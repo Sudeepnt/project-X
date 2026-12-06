@@ -88,6 +88,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.calendar.sync
         import projectx.spine.context.proactive
         import projectx.spine.context.store
+        import projectx.spine.coordinator  # ties and deadlocks between departments
         import projectx.spine.decisions.jobs
         import projectx.spine.desk.service
         import projectx.spine.events

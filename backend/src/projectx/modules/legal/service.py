@@ -667,6 +667,8 @@ async def extract(ctx: JobContext) -> dict[str, Any]:
                     output_schema=Obligations,
                     max_tokens=2000,
                     rung="mid",
+                    second_look="Every obligation, date, amount and party in the list appears in the contract text; "
+                    "none is invented, and no obligation in the text that has a date is left out.",
                     context={"text": body},
                 ),
             )

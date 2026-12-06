@@ -37,6 +37,9 @@ class ModelRequest:
     context: dict[str, Any] = field(default_factory=dict)
     # Returns a problem description when the answer is not good enough; the router then climbs.
     verifier: Callable[[ModelResult], str | None] | None = None
+    # Important work (anything a customer reads or a deadline depends on) is also read by a *different* model, which
+    # judges it against these rules; the same model never marks its own work. A failed look climbs like a verifier.
+    second_look: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,8 @@ class ModelResult:
     cached: bool
     attempts: int
     call_ids: list[uuid.UUID] = field(default_factory=list)
+    # What the second look found: {checked_by, passed, reason} or {checked_by: None, skipped: why}; None if not asked.
+    second_look: dict[str, Any] | None = None
 
     def parsed_as[T: BaseModel](self, schema: type[T]) -> T:
         if not isinstance(self.parsed, schema):
@@ -118,3 +123,10 @@ class ModelsRateLimited(GatewayError):
     def __init__(self, retry_after: float) -> None:
         super().__init__(f"model providers are rate limiting; retry in {retry_after:.0f}s")
         self.retry_after = retry_after
+
+
+class SecondLookVerdict(BaseModel):
+    """What the checking model answers: whether the work meets the rules, and why not."""
+
+    passed: bool
+    reason: str = ""
