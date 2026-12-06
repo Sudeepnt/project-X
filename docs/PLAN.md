@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Delivery packs (`modules/ops/delivery.py`). Quality checklist per business; with the gate on a
+  milestone can't be delivered until a check passes, and a failed check sends the work back as rework. Time entries
+  per person or contractor; weekly capacity (hours less approved leave) against planned hours, over-booking flagged.
+  Margin per job when a project finishes: invoiced revenue for the deal, less time at each person's cost rate,
+  purchase orders and project bills; on time and rework recorded. Vendors and purchase orders (sending asks first,
+  late orders chased once, delivered books the bill and proposes payment). Packs `ops.quality`, `ops.capacity`,
+  `ops.vendors`.
 - 2026-12-06 — Customer success (`modules/ops/success.py`). Daily health score per paying customer from the
   records (unpaid invoices, unhappy tickets, problems, satisfaction, a project on hold, failed subscription payment,
   falling usage, silence), reasons kept; red opens a person-only save task, back to green counts as saved, a

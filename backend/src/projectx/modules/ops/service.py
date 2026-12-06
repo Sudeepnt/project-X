@@ -219,6 +219,10 @@ async def complete_task(session: AsyncSession, business: Business, task: Task, *
         raise NotFound("Project not found")
     if task.status == "done":
         return project
+    if task.milestone:
+        from projectx.modules.ops.delivery import quality_gate
+
+        await quality_gate(session, business, task)  # a delivered milestone passes its quality check first
     task.status, task.done_at = "done", utcnow()
     if task.milestone:
         await append(
