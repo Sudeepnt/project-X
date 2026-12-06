@@ -257,3 +257,51 @@ class ResolveIn(BaseModel):
 async def resolve(ref: uuid.UUID, body: ResolveIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     _staff(auth)
     return await village.resolve_dispute(services, ref, outcome=body.outcome, note=body.note, staff_id=auth.user.id)
+
+
+# ---------------------------------------------------------------- referrals and reputation
+
+
+class IntroIn(BaseModel):
+    to_member_id: uuid.UUID
+    introduced_member_id: uuid.UUID
+    note: str = Field(default="", max_length=1000)
+
+
+@router.post("/referrals", status_code=201)
+async def introduce(body: IntroIn, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.modules.network import referrals
+
+    r = await referrals.introduce(
+        ctx.services,
+        ctx.business,
+        to_member_id=body.to_member_id,
+        introduced_member_id=body.introduced_member_id,
+        note=body.note,
+    )
+    return {"id": str(r.id), "status": r.status}
+
+
+class AnswerIn(BaseModel):
+    accept: bool
+
+
+@router.post("/referrals/{referral_id}/answer")
+async def answer(referral_id: uuid.UUID, body: AnswerIn, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.modules.network import referrals
+
+    return await referrals.respond(ctx.services, ctx.business, referral_id, accept=body.accept)
+
+
+@router.get("/referrals")
+async def my_referrals(ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.modules.network import referrals
+
+    return {"items": await referrals.mine(ctx.services, ctx.business_id)}
+
+
+@router.get("/members/{member_id}/reputation")
+async def member_reputation(member_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    from projectx.modules.network import referrals
+
+    return await referrals.reputation(ctx.services, member_id)

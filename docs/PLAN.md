@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Network referrals and reputation (`modules/network/referrals.py`): a verified member introduces two
+  listed members; the one introduced to answers, and a yes opens a one-option shortlist so a deal room starts from
+  the named introduction; a paid village deal between them converts the referral and tells the referrer (nothing
+  else about the deal is shared); reputation per member read from records only (paid deals, rating, disputes,
+  introductions made and converted, 0-100 score). `village_referrals` has no `business_id` (three businesses read
+  it, like `village_deal_states`). Pack `network.referrals`. Migration 0043. This closes item 6 (missing packs per
+  module).
 - 2026-12-06 — Strategy packs (`modules/strategy/steering.py`, `steering_api.py`): a price suggestion read from
   closed deals (raise when the win rate is high and the dearest deals win as often; lower or repackage when losses
   name price; wait under 8 deals); price tests that split new proposals for one price-book line by deal, decided by

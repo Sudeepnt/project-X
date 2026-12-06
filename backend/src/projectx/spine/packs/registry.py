@@ -1470,6 +1470,23 @@ PACKS: dict[str, Pack] = {
             claims_from=("strategy.board_pack.built",),
         ),
         Pack(
+            "network.referrals",
+            "network",
+            "Referrals and reputation",
+            "need_to_deal",
+            (
+                "A verified member introduces two listed members it knows",
+                "A yes opens a deal room from that one named option",
+                "A paid deal converts it; reputation reads paid deals, ratings, disputes and introductions",
+            ),
+            ("village",),
+            (Proof("network.referral.changed", (("status", "converted"),)),),
+            "Introductions that become paid deals",
+            "1.0.0",
+            V1,
+            ("test_village_referrals.py::test_an_introduction_leads_to_a_paid_deal_and_counts_for_the_referrer",),
+        ),
+        Pack(
             "product.website",
             "product",
             "Website build and release",
