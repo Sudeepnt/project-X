@@ -29,6 +29,8 @@ for _name in (
     "projectx.modules.gtm.analytics.benchmarks",
     "projectx.modules.gtm.learning.experiments",
     "projectx.modules.gtm.reactions",
+    "projectx.modules.gtm.reputation",
+    "projectx.modules.gtm.media",
 ):
     importlib.import_module(_name)
 
@@ -54,6 +56,8 @@ from projectx.modules.gtm.learning.experiments import router as experiments_rout
 from projectx.modules.gtm.nurture.api import router as nurture_router  # noqa: E402
 from projectx.modules.gtm.publishing_api import public_router as publishing_public_router  # noqa: E402
 from projectx.modules.gtm.publishing_api import router as publishing_router  # noqa: E402
+from projectx.modules.gtm.reputation_api import public_router as reputation_public_router  # noqa: E402
+from projectx.modules.gtm.reputation_api import router as reputation_router  # noqa: E402
 from projectx.modules.gtm.strategy_api import router as strategy_router  # noqa: E402
 
 
@@ -86,6 +90,7 @@ MODULE = register_module(
             assets_router,
             benchmarks_router,
             experiments_router,
+            reputation_router,
         ],
         public_routers=[
             growth_public_router,
@@ -95,6 +100,7 @@ MODULE = register_module(
             inbox_public_router,
             compliance_public_router,
             discord_public_router,
+            reputation_public_router,
         ],
         on_business_created=seed_defaults,
         daily_cycle=cycles.daily_cycle,

@@ -46,6 +46,8 @@ MODEL_MODULES = (
     "projectx.modules.product.reliability",
     "projectx.modules.legal.drafting",
     "projectx.modules.legal.admin",
+    "projectx.modules.gtm.reputation",
+    "projectx.modules.gtm.media",
 )
 
 

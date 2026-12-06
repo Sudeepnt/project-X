@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — GTM packs (`modules/gtm/reputation.py`, `media.py`, `reputation_api.py`): press list with beats,
+  each story matched to fitting journalists with one personal pitch each (asks first, at most monthly per journalist),
+  coverage logged with a tracking source so its enquiries are counted; founder bios and talks with call-for-papers
+  reminders and accepted talks on the calendar; reviews brought in once each with a drafted public reply (asks first),
+  low scores tell the founder, happy customers asked for a review after a finished project at most once a quarter,
+  90-day review score; hourly crisis watch (unhappy reviews, tickets, mentions against the usual day) opens an
+  incident, tells the founder and proposes pausing posting on every account; podcast episodes with notes and chapters
+  from the transcript in code, published by decision to an RSS feed; events and webinars with public consented
+  sign-up, day-before reminders, attendance moving attendees forward and the recording to those who missed it;
+  weekly search/AI visibility audit with fix list, plus public sitemap, robots (welcomes AI crawlers), llms.txt and
+  Organization data; style guide rendered from the approved brand book. Packs `gtm.pr`, `gtm.reviews`, `gtm.safety`,
+  `gtm.speaking`, `gtm.podcast`, `gtm.events`, `gtm.visibility`, `gtm.style_guide`. Migration 0040.
 - 2026-12-06 — Admin packs (`modules/legal/admin.py`): spare seats found a month before a tool renews (paid seats
   against people with a granted account) become a task with the saving, and the new count and saving are recorded;
   purchase requests need two quotes above a threshold, the cheapest is picked, approval books the bill through
