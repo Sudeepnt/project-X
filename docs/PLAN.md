@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Data region and AI label (blueprint §15 "AI and data rules"). `spine/region.py`: `PX_REGION`,
+  `PX_REGION_URLS`, `PX_PROVIDER_REGIONS`; a business's region (`businesses.data_region`, migration 0049) is fixed at
+  creation and a business can only be created in its own region's deployment (409 `wrong_region` says where to go);
+  the gateway never sends a business's data to a provider not allowed in its region (also for the second-look
+  checker) and falls back to the in-region offline answer; `GET /b/{id}/region`. `spine/ai_label.py`: every
+  message an agent writes to a person outside the business carries "Written by an AI agent working for …" (email
+  html/text plus `X-AI-Generated` header via `queue_email(agent=True)` / `Sender.send(agent_for=)`, WhatsApp nurture,
+  public/private inbox replies in a short form); never added twice, not switchable; system documents (invoices,
+  payslips, sign-in links) are not labelled; reminders, demand letters, outreach, review asks, pitches, ticket replies,
+  investor updates, PO chases and nurture/newsletter sends are. Tests: test_region.py, test_ai_label.py.
 - 2026-12-06 — Coordinator and second look (blueprint §7 coordination rules 2 and 4). `spine/coordinator.py`: one message to
   a person at a time; actions that message a person (legal demand 10, payment reminder 20, support reply 30, sales
   outreach 40, review ask 50) are ranked, the higher rank goes first, equal rank goes to the older; the other is held

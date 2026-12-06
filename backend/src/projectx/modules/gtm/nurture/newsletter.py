@@ -272,6 +272,7 @@ async def send_issue_batch(ctx: JobContext) -> dict[str, Any] | None:
             text=text,
             reply_to=reply_to,
             from_name=from_name,
+            agent_for=from_name,
             headers=headers_for.get(message_id),
         )
         async with ctx.services.db.tenant(business_id) as session:

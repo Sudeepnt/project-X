@@ -487,6 +487,7 @@ async def _reply(ctx: ExecutionContext) -> ExecutionResult:
                 html="<p>" + text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</p>",
                 text=text,
                 business_id=business.id,
+                agent=True,
             )
         ticket.first_response_at = ticket.first_response_at or utcnow()
         ticket.status = "waiting"

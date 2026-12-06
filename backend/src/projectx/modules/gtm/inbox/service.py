@@ -268,6 +268,10 @@ async def send_reply(services: Any, business_id: uuid.UUID, item_id: uuid.UUID, 
         actx = await adapter_context(services, session, account, f"reply to {item.external_id}")
         platform, external_id, kind, thread = item.platform, item.external_id, item.kind, item.thread_id
         meta = dict(item.meta or {})
+        business = await session.get(Business, business_id)
+    from projectx.spine import ai_label
+
+    text = ai_label.text_message(business.name if business else "this business", text, short=True)  # an agent wrote it
     if platform == "discord" and meta.get("channel_id"):
         from projectx.modules.gtm.community.discord import reply_in_channel
 

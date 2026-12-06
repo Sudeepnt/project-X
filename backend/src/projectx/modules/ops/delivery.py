@@ -572,6 +572,7 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
                     text=text,
                     html=text.replace("\n", "<br>"),
                     business_id=business_id,
+                    agent=True,
                 )
             po.chased_at = utcnow()
         if late:

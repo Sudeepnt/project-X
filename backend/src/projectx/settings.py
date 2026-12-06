@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     env: Literal["dev", "test", "staging", "prod"] = "dev"
     app_name: str = "Project X"
     base_url: str = "http://localhost:8010"
+    # Data region: where this deployment (database, storage, workers) runs, the deployments of other regions, and
+    # which regions each model provider may process data in (not listed = no limit). See spine/region.py.
+    region: str = "us"
+    region_urls: dict[str, str] = {}
+    provider_regions: dict[str, list[str]] = {}
     # Proxies allowed to set X-Forwarded-For (comma-separated IPs/CIDRs). "*" only if the API is unreachable
     # except through your proxy.
     forwarded_allow_ips: str = "127.0.0.1"

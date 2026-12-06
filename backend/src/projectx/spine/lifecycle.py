@@ -134,7 +134,16 @@ async def queue_email(
     business_id: uuid.UUID | None = None,
     reply_to: str | None = None,
     headers: dict[str, str] | None = None,
+    agent: bool = False,
 ) -> None:
+    """`agent=True` for anything an agent wrote to a person: it is labelled as coming from an AI (spine/ai_label.py)."""
+    if agent:
+        from projectx.spine import ai_label
+        from projectx.spine.tenancy.models import Business
+
+        business = await session.get(Business, business_id) if business_id else None
+        html, text = ai_label.email(business.name if business else "this business", html, text)
+        headers = {**ai_label.HEADER, **(headers or {})}
     await enqueue(
         session,
         "spine.send_email",

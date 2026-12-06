@@ -377,6 +377,7 @@ async def _send_outreach(ctx: ExecutionContext) -> ExecutionResult:
             text=mail["text"],
             business_id=business.id,
             headers=mail["headers"],
+            agent=True,
         )
         o.status, o.sent_at = "sent", utcnow()
         await _emit(session, business.id, "gtm.outreach.sent", "contact", contact.id, "sent")

@@ -141,6 +141,7 @@ async def _send_whatsapp(
     from projectx.modules.gtm.channels.adapters.base import AdapterError, PlatformRejected
     from projectx.modules.gtm.channels.publisher import adapter_context
     from projectx.modules.gtm.channels.whatsapp import WhatsAppAdapter, account_for, in_window, normalise_phone
+    from projectx.spine import ai_label
 
     phone = normalise_phone(contact.phone)
     account = await account_for(session, business.id)
@@ -159,7 +160,10 @@ async def _send_whatsapp(
         actx.settings.setdefault("graph_version", ctx.services.settings.whatsapp_graph_version)
         try:
             provider_id = await WhatsAppAdapter().send(
-                actx, to=phone, text=message.body_text if window else None, template=None if window else template
+                actx,
+                to=phone,
+                text=ai_label.text_message(business.name, message.body_text) if window else None,
+                template=None if window else template,
             )
         except PlatformRejected as exc:
             message.status, message.error = "failed", str(exc)[:500]
@@ -215,7 +219,14 @@ async def send_message(ctx: JobContext) -> dict[str, Any] | None:
     headers = build_email(ctx.services, business, contact, subject="", body="")["headers"]
     mail = await sender_for(ctx.services, business_id)
     provider_id = await mail.send(
-        from_name=from_name, to=to_email, subject=subject, html=html, text=text, reply_to=reply_to, headers=headers
+        from_name=from_name,
+        agent_for=from_name,
+        to=to_email,
+        subject=subject,
+        html=html,
+        text=text,
+        reply_to=reply_to,
+        headers=headers,
     )
     async with ctx.services.db.tenant(business_id) as session:
         message = await session.get(Message, message_id)

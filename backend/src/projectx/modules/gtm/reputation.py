@@ -291,6 +291,7 @@ async def _send_pitch(ctx: ExecutionContext) -> ExecutionResult:
             text=body,
             html=body.replace("\n", "<br>"),
             business_id=business.id,
+            agent=True,
         )
         p.status, p.body, j.last_pitched_at = "sent", body, utcnow()
         await _emit(session, business.id, "gtm.pitch.sent", "pitch", p.id, "sent")
@@ -544,6 +545,7 @@ async def _ask(ctx: ExecutionContext) -> ExecutionResult:
             text=text,
             html=text.replace("\n", "<br>"),
             business_id=business.id,
+            agent=True,
         )
         ask.status = "sent"
         await _emit(session, business.id, "gtm.review.asked", "review_ask", ask.id, "sent")

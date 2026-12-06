@@ -28,6 +28,7 @@ from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
 from projectx.settings import Settings
 from projectx.spine import practice
+from projectx.spine import region as region_rules
 from projectx.spine.gateway.contracts import (
     RUNG_ORDER,
     ChatMessage,
@@ -101,6 +102,7 @@ class ModelGateway:
         self._routes: dict[uuid.UUID, tuple[float, Route | None]] = {}
         self._cache_ttl = timedelta(hours=settings.llm_cache_ttl_hours)
         self._own: tuple[float, dict[str, tuple[str, str]]] = (0.0, {})
+        self._regions: dict[uuid.UUID, str | None] = {}
 
     @staticmethod
     def _build_providers(settings: Settings) -> dict[str, Provider]:
@@ -153,6 +155,23 @@ class ModelGateway:
 
     def set_route_resolver(self, resolver: RouteResolver) -> None:
         self._route_resolver = resolver
+
+    def provider_names(self) -> list[str]:
+        return sorted(self._providers)
+
+    async def _region(self, business_id: uuid.UUID) -> str | None:
+        """The business's data region (fixed at creation, so cached for good). A business whose region is this
+        deployment's, or an unknown one, has nothing to filter; None means no business row (tests, platform work)."""
+        if business_id in self._regions:
+            return self._regions[business_id]
+        from projectx.spine import region as region_rules
+        from projectx.spine.tenancy.models import Business
+
+        async with self._db.session() as session:
+            business = await session.get(Business, business_id)
+        found = region_rules.of(business, self._settings) if business is not None else None
+        self._regions[business_id] = found
+        return found
 
     def forget_route(self, business_id: uuid.UUID) -> None:
         """Call when a business changes its model keys."""
@@ -236,7 +255,7 @@ class ModelGateway:
     async def first_rung(self, business_id: uuid.UUID, req: ModelRequest) -> tuple[Rung, str, str, Provider]:
         """Where a request would go first: (rung, provider name, model, provider). Used by the overnight batch queue."""
         route = await self._route(business_id)
-        rung, name, model = self._chain(req, route)[0]
+        rung, name, model = self._chain(req, route, await self._region(business_id))[0]
         provider = (route.providers.get(name) if route else None) or self._providers[name]
         return rung, name, model, provider
 
@@ -285,13 +304,16 @@ class ModelGateway:
             error=error,
         )
 
-    def _chain(self, req: ModelRequest, route: Route | None = None) -> list[tuple[Rung, str, str]]:
+    def _chain(
+        self, req: ModelRequest, route: Route | None = None, region: str | None = None
+    ) -> list[tuple[Rung, str, str]]:
         start, stop = RUNG_ORDER.index(req.rung), RUNG_ORDER.index(req.max_rung)
         rungs = route.rungs if route else self._rungs
         hard = route.hard if route else self._hard
         providers = {**self._providers, **(route.providers if route else {})}
         chain: list[tuple[Rung, str, str]] = []
         seen: set[tuple[str, str]] = set()
+        providers = {p: v for p, v in providers.items() if region_rules.provider_allowed(self._settings, p, region)}
         if req.hard and hard[0] in providers:
             # A hard job starts on the hard model; open models stay behind it as the fallback.
             chain.append(("frontier", *hard))
@@ -310,7 +332,8 @@ class ModelGateway:
     ) -> ModelResult:
         correlation_id = correlation_id or current_task.get()
         route = await self._route(business_id)
-        chain = self._chain(req, route)
+        region = await self._region(business_id)
+        chain = self._chain(req, route, region)
         if route is None and not req.hard and req.rung == RUNG_ORDER[0]:
             own = await self._own_model(req.task)
             if own is not None and own[0] in self._providers and self._allowed(own[0], hard=False):
@@ -458,7 +481,9 @@ class ModelGateway:
             raise ModelsRateLimited(rate_limited_for)
         raise ModelsExhausted("; ".join(problems) or "no model produced an acceptable answer")
 
-    def _checkers(self, route: Route | None, producer_provider: str, producer_model: str) -> list[tuple[str, str]]:
+    def _checkers(
+        self, route: Route | None, producer_provider: str, producer_model: str, region: str | None = None
+    ) -> list[tuple[str, str]]:
         """Models that may mark the work: never the one that wrote it, never the offline stand-in; another provider
         first (the least alike), then another model on the same one."""
         providers = {**self._providers, **(route.providers if route else {})}
@@ -471,6 +496,8 @@ class ModelGateway:
         out: list[tuple[str, str]] = []
         for prov, model in pairs:
             if prov == "offline" or prov not in providers or model == producer_model or (prov, model) in out:
+                continue
+            if not region_rules.provider_allowed(self._settings, prov, region):
                 continue
             if not self._allowed(prov, hard=(prov, model) == hard):
                 continue
@@ -491,7 +518,7 @@ class ModelGateway:
         """A different model reads the work against the request's rules. No other model, or an unreadable answer,
         is reported as skipped rather than passed: the caller can see the work was not independently checked."""
         providers = {**self._providers, **(route.providers if route else {})}
-        for prov, model in self._checkers(route, producer_provider, model_used):
+        for prov, model in self._checkers(route, producer_provider, model_used, await self._region(business_id)):
             check = ModelRequest(
                 task=f"{req.task}.second_look",
                 system=(

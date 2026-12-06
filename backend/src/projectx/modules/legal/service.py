@@ -456,6 +456,7 @@ async def _send_demand(ctx: ExecutionContext) -> ExecutionResult:
             html="<p>" + text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</p>",
             text=text,
             business_id=ctx.business_id,
+            agent=True,
         )
         return ExecutionResult(data={"sent": True}, summary="Sent the payment demand.")
 

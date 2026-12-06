@@ -774,6 +774,7 @@ async def _send_reminder(ctx: ExecutionContext) -> ExecutionResult:
             html="<p>" + text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</p>",
             text=text,
             business_id=business.id,
+            agent=True,
         )
         return ExecutionResult(
             data={"invoice": inv.number, "step": ctx.payload.get("step")}, summary=f"Reminded about {inv.number}."

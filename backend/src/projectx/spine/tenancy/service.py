@@ -55,6 +55,7 @@ async def create_business(
     description: str | None = None,
     practice_mode: bool = False,
     plan: str = "free",
+    data_region: str | None = None,
 ) -> Business:
     if business_model not in BUSINESS_MODELS:
         raise ValidationFailed("Unknown business model", extra={"field": "business_model"})
@@ -72,6 +73,7 @@ async def create_business(
         description=description,
         practice_mode=practice_mode,
         plan=plan,
+        data_region=data_region,
         settings={},
         onboarding={"step": "brand"},
     )
@@ -134,6 +136,7 @@ def business_view(b: Business, role: str | None = None) -> dict[str, Any]:
         "plan": b.plan,
         "status": b.status,
         "practice_mode": b.practice_mode,
+        "data_region": b.data_region,
         "onboarding": b.onboarding,
         "settings": b.settings,
     }

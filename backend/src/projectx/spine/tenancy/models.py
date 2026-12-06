@@ -31,6 +31,7 @@ class Business(IdMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     plan: Mapped[str] = mapped_column(String(30), default="free", server_default="free")
     practice_mode: Mapped[bool] = mapped_column(default=False, server_default="false")
+    data_region: Mapped[str | None] = mapped_column(String(16))  # fixed at creation; None = this deployment's region
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     onboarding: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
 

@@ -31,10 +31,16 @@ class Sender:
         own = (self.server or {}).get("from_address")
         return parseaddr(own or self.services.settings.email_from)[1]
 
-    async def send(self, *, from_name: str | None = None, **message: Any) -> str:
+    async def send(self, *, from_name: str | None = None, agent_for: str | None = None, **message: Any) -> str:
         """`from_name` is who the mail is from when the business's own settings don't already name someone.
+        `agent_for` is the business name when an agent wrote the message: it is labelled as coming from an AI.
         The address is never the caller's choice: a server only accepts its own."""
+        from projectx.spine import ai_label
         from projectx.spine.practice import maybe_fail
+
+        if agent_for:  # written by an agent: say so (the business name is who it works for)
+            message["html"], message["text"] = ai_label.email(agent_for, message.get("html") or "", message["text"])
+            message["headers"] = {**ai_label.HEADER, **(message.get("headers") or {})}
 
         await maybe_fail(self.services.db, self.business_id, "mail server")  # practice companies only
         name = " ".join((from_name or "").split())  # no line breaks in a header

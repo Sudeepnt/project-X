@@ -36,6 +36,7 @@ class BusinessIn(BaseModel):
     timezone: str = "UTC"
     currency: str = Field(default="USD", min_length=3, max_length=3)
     practice_mode: bool = False
+    data_region: str | None = Field(default=None, min_length=2, max_length=16)  # fixed once created
 
 
 class BusinessPatch(BaseModel):
@@ -61,6 +62,9 @@ async def my_businesses(auth: AuthDep, session: SessionDep) -> list[dict[str, An
 async def new_business(body: BusinessIn, auth: AuthDep, session: SessionDep, services: ServicesDep) -> dict[str, Any]:
     owner = await session.get(User, auth.user.id)
     assert owner is not None
+    from projectx.spine import region
+
+    data_region = region.check_new(services.settings, body.data_region)
     business = await create_business(
         session,
         owner=owner,
@@ -74,6 +78,7 @@ async def new_business(body: BusinessIn, auth: AuthDep, session: SessionDep, ser
         description=body.description,
         practice_mode=body.practice_mode,
         plan=services.settings.new_business_plan,
+        data_region=data_region,
     )
     return business_view(business, "owner")
 

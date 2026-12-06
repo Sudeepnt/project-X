@@ -528,6 +528,7 @@ async def _send_update(ctx: ExecutionContext) -> ExecutionResult:
                 text=text,
                 html=text.replace("\n", "<br>"),
                 business_id=business.id,
+                agent=True,
             )
         up.text, up.status, up.sent_at, up.recipients = text, "sent", utcnow(), len(to)
         await append(
