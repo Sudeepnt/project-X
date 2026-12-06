@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Tax and compliance as its own department (`modules/compliance/`, packs `compliance.calendar` and
+  `compliance.audit`). Starter country calendars as data (India: GSTR-1/3B, TDS deposit and returns, PF/ESI,
+  Form 16, company ITR, AOC-4, MGT-7; UK: VAT, PAYE, P60, confirmation statement, accounts, CT600; US: 941,
+  estimated tax, W-2/1099, 1120), marked as starters a professional confirms; businesses add their own rules and
+  turn off ones that don't apply; licences and registrations with renewal dates. Items within their lead time
+  become person-only tasks with reminders; done records the reference (a renewed licence gets its new expiry);
+  past due becomes missed and goes to the incident register. Audit bundles (journal, invoices, bills, bank lines,
+  filings, approvals as CSVs in a zip) on request and yearly once the books are closed.
 - 2026-12-06 — Bank feeds, bank matching and the month-end close (blueprint §6, §9, §13; `modules/finance/bank.py`,
   pack `finance.books`). Read-only: the free default is the bank's own CSV or OFX export (deduplicated per line);
   licensed data providers plug in as feeds. Matching is code: money in by invoice number, a single exact open

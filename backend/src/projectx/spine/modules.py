@@ -34,6 +34,7 @@ MODULE_PACKAGES = (
     "projectx.modules.product",
     "projectx.modules.strategy",
     "projectx.modules.network",
+    "projectx.modules.compliance",
 )
 
 

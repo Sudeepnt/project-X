@@ -229,6 +229,27 @@ async def sweep(session: AsyncSession, business_id: uuid.UUID, now: datetime) ->
             occurred_at=_midnight(due),
         )
         found += made is not None
+    from projectx.modules.compliance.service import ComplianceItem
+
+    missed = (
+        await session.execute(
+            select(ComplianceItem.id, ComplianceItem.title, ComplianceItem.due_date).where(
+                ComplianceItem.status == "missed", ComplianceItem.due_date >= since.date()
+            )
+        )
+    ).all()
+    for cid, title, due in missed:
+        made = await record(
+            session,
+            business_id,
+            kind="deadline_missed",
+            module="compliance",
+            title=f"Missed: {title} (due {due.isoformat()})"[:300],
+            severity=1.0,
+            source=("compliance_item", str(cid)),
+            occurred_at=_midnight(due),
+        )
+        found += made is not None
     dead = (
         await session.execute(
             select(Job.id, Job.kind, Job.updated_at).where(

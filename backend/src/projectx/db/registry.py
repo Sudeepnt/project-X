@@ -37,6 +37,7 @@ MODEL_MODULES = (
     "projectx.spine.mandates",
     "projectx.modules.network.a2a",
     "projectx.modules.finance.bank",
+    "projectx.modules.compliance.service",
 )
 
 
