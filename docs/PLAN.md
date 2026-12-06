@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — Second blueprint pass: gaps found by reading the document against the code. (1) Risk register
+  (`modules/strategy/risks.py`, `strategy_risks`, migration 0050): the weekly review keeps every found risk (added, kept,
+  closed when no longer true, reopened when it returns), people add/score/own/accept risks (accepted ones return on their
+  review date); `GET/POST/PATCH /strategy/risks`. (2) Hiring (`modules/people/hiring.py`, `people_openings`,
+  `people_candidates`, migration 0051): openings, a pipeline with a must-have fit count (never auto-rejects), offers that
+  always wait for the founder (`people.send_offer`, emailed labelled as AI), a hire by a person that starts onboarding,
+  days-to-hire and 90-day retention numbers, erasure of old rejected candidates. (3) Scorecard completed
+  (`spine/brain/adaptation.py`): outcome under steady vs shifted conditions, adaptation speed, recovery time, forgetting.
+  (4) `platform_numbers` now uses what price-test arms and applied winners really charge (`pricing_test.paid_prices`).
+  (5) End-to-end test that a real payment reminder goes out labelled.
 - 2026-12-06 — Data region and AI label (blueprint §15 "AI and data rules"). `spine/region.py`: `PX_REGION`,
   `PX_REGION_URLS`, `PX_PROVIDER_REGIONS`; a business's region (`businesses.data_region`, migration 0049) is fixed at
   creation and a business can only be created in its own region's deployment (409 `wrong_region` says where to go);

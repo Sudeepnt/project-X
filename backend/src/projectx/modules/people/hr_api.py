@@ -4,16 +4,17 @@ pay data; anyone on the team can submit a claim or acknowledge a policy."""
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from projectx.api.deps import AdminDep, BusinessDep
 from projectx.kernel.errors import NotFound
-from projectx.modules.people import hr
+from projectx.modules.people import hiring, hr
+from projectx.spine.ledger.service import Actor
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/people", tags=["people"])
 
@@ -253,3 +254,126 @@ class ContractorInvoiceIn(BaseModel):
 async def contractor_invoice(contractor_id: uuid.UUID, body: ContractorInvoiceIn, ctx: AdminDep) -> dict[str, Any]:
     bill = await hr.contractor_invoice(ctx.session, ctx.business, contractor_id, **body.model_dump())
     return {"bill_id": str(bill.id), "amount_minor": bill.amount_minor, "status": bill.status}
+
+
+# ---------------------------------------------------------------- hiring
+
+
+class OpeningIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    team: str = Field(default="general", max_length=60)
+    description: str = Field(default="", max_length=4000)
+    must_haves: list[str] = Field(default_factory=list, max_length=30)
+    salary_min_minor: int = Field(default=0, ge=0)
+    salary_max_minor: int = Field(default=0, ge=0)
+
+
+class OpeningStatusIn(BaseModel):
+    status: str
+
+
+class CandidateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    email: str = Field(min_length=3, max_length=320)
+    source: str = Field(default="direct", max_length=60)
+    skills: list[str] = Field(default_factory=list, max_length=30)
+    notes: str = Field(default="", max_length=4000)
+
+
+class MoveIn(BaseModel):
+    stage: str
+    reason: str = Field(default="", max_length=200)
+    interview_at: datetime | None = None
+
+
+class OfferIn(BaseModel):
+    salary_minor: int = Field(gt=0)
+    start_date: date
+
+
+class AcceptIn(BaseModel):
+    manager_id: uuid.UUID | None = None
+
+
+@router.get("/openings")
+async def openings(ctx: AdminDep, status: str | None = None) -> dict[str, Any]:
+    q = select(hiring.Opening).order_by(hiring.Opening.opened_on.desc())
+    if status:
+        q = q.where(hiring.Opening.status == status)
+    out = []
+    for o in (await ctx.session.execute(q)).scalars():
+        counts: dict[str, int] = {}
+        for stage, n in await ctx.session.execute(
+            select(hiring.Candidate.stage, func.count())
+            .where(hiring.Candidate.opening_id == o.id)
+            .group_by(hiring.Candidate.stage)
+        ):
+            counts[str(stage)] = int(n)
+        out.append(hiring.opening_view(o, counts))
+    return {"items": out, "numbers": await hiring.numbers(ctx.session, ctx.business_id)}
+
+
+@router.post("/openings", status_code=201)
+async def open_role(body: OpeningIn, ctx: AdminDep) -> dict[str, Any]:
+    o = await hiring.open_role(ctx.session, ctx.business, user_id=ctx.user.id, **body.model_dump())
+    return hiring.opening_view(o)
+
+
+@router.post("/openings/{opening_id}/status")
+async def opening_status(opening_id: uuid.UUID, body: OpeningStatusIn, ctx: AdminDep) -> dict[str, Any]:
+    o = await hiring.get_opening(ctx.session, opening_id, lock=True)
+    await hiring.set_opening_status(ctx.session, ctx.business, o, body.status, user_id=ctx.user.id)
+    return hiring.opening_view(o)
+
+
+@router.get("/openings/{opening_id}/candidates")
+async def candidates(opening_id: uuid.UUID, ctx: AdminDep) -> dict[str, Any]:
+    q = select(hiring.Candidate).where(hiring.Candidate.opening_id == opening_id, hiring.Candidate.erased_at.is_(None))
+    rows = (await ctx.session.execute(q.order_by(hiring.Candidate.fit.desc().nulls_last()))).scalars()
+    return {"items": [hiring.candidate_view(c) for c in rows]}
+
+
+@router.post("/openings/{opening_id}/candidates", status_code=201)
+async def add_candidate(opening_id: uuid.UUID, body: CandidateIn, ctx: AdminDep) -> dict[str, Any]:
+    o = await hiring.get_opening(ctx.session, opening_id)
+    c = await hiring.add_candidate(ctx.session, ctx.business_id, o, actor=Actor.user(ctx.user.id), **body.model_dump())
+    return hiring.candidate_view(c)
+
+
+@router.post("/candidates/{candidate_id}/move")
+async def move_candidate(candidate_id: uuid.UUID, body: MoveIn, ctx: AdminDep) -> dict[str, Any]:
+    c = await hiring.get_candidate(ctx.session, candidate_id, lock=True)
+    await hiring.move(
+        ctx.session,
+        ctx.business_id,
+        c,
+        body.stage,
+        user_id=ctx.user.id,
+        reason=body.reason,
+        interview_at=body.interview_at,
+    )
+    return hiring.candidate_view(c)
+
+
+@router.post("/candidates/{candidate_id}/offer", status_code=202)
+async def offer(candidate_id: uuid.UUID, body: OfferIn, ctx: AdminDep) -> dict[str, Any]:
+    c = await hiring.get_candidate(ctx.session, candidate_id, lock=True)
+    out = await hiring.propose_offer(
+        ctx.session, ctx.business, c, salary_minor=body.salary_minor, start_date=body.start_date, user_id=ctx.user.id
+    )
+    return {"decision_id": str(out.decision_id) if out.decision_id else None, "candidate": hiring.candidate_view(c)}
+
+
+@router.post("/candidates/{candidate_id}/accept")
+async def accept_offer(candidate_id: uuid.UUID, body: AcceptIn, ctx: AdminDep) -> dict[str, Any]:
+    c = await hiring.get_candidate(ctx.session, candidate_id, lock=True)
+    e = await hiring.accept(ctx.session, ctx.business, c, user_id=ctx.user.id, manager_id=body.manager_id)
+    from projectx.modules.people import service as people
+
+    return {"employee": people.employee_view(e), "candidate": hiring.candidate_view(c)}
+
+
+@router.delete("/candidates/{candidate_id}", status_code=204)
+async def erase_candidate(candidate_id: uuid.UUID, ctx: AdminDep) -> None:
+    c = await hiring.get_candidate(ctx.session, candidate_id, lock=True)
+    await hiring.erase(ctx.session, ctx.business_id, c, Actor.user(ctx.user.id))

@@ -52,3 +52,49 @@ async def test_the_sender_labels_what_an_agent_wrote(services: Services, busines
     assert ai_label.MARK in by_to["c@example.com"]["text"]
     assert by_to["c@example.com"]["headers"] == ai_label.HEADER
     assert ai_label.MARK not in by_to["d@example.com"]["text"]
+
+
+async def test_a_real_payment_reminder_goes_out_labelled(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    from datetime import timedelta
+
+    from sqlalchemy import select
+
+    from projectx.kernel.time import today_in
+    from projectx.modules.finance import service as fin
+    from projectx.spine.decisions.models import Decision
+    from projectx.spine.tenancy.models import Business
+    from projectx.spine.twin.models import Contact
+
+    bid = uuid.UUID(business["id"])
+    sent: list[dict[str, Any]] = services.sent_emails  # type: ignore[attr-defined]
+    async with services.db.tenant(bid) as s:
+        biz = await s.get(Business, bid)
+        assert biz is not None
+        c = Contact(
+            business_id=bid,
+            email="payer@example.com",
+            name="Pat",
+            stage="lead",
+            status="new",
+            handles={},
+            attributes={},
+            tags=[],
+        )
+        s.add(c)
+        await s.flush()
+        inv, _ = await fin.create_invoice(
+            s, biz, source_key="label:1", lines=[{"description": "Work", "unit_minor": 10_000}], contact_id=c.id
+        )
+        await fin.issue(s, biz, inv, actor=fin.AGENT)
+        inv.due_date = today_in(biz.timezone) - timedelta(days=8)
+    await fin.daily(services, bid)
+    async with services.db.tenant(bid) as s:
+        did = await s.scalar(select(Decision.id).where(Decision.action_type == "finance.send_reminder"))
+    assert did is not None
+    sent.clear()
+    assert did is not None  # a routine reminder runs by itself under the default policy
+    await Worker(services).run_until_idle()
+    reminder = next(m for m in sent if m["to"] == "payer@example.com" and "Reminder" in m["subject"])
+    assert ai_label.MARK in reminder["text"] and reminder["headers"]["X-AI-Generated"] == "true"

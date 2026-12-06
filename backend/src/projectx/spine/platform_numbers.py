@@ -32,6 +32,9 @@ async def compute(services: Services, now: datetime) -> dict[str, Any]:
             await session.execute(select(Business.id, Business.plan, Business.practice_mode, Business.status))
         ).all()
         subs = {s.business_id: s for s in (await session.execute(select(Subscription))).scalars()}
+        from projectx.spine.billing.pricing_test import paid_prices
+
+        paid = await paid_prices(session)  # what price-test arms and applied winners really charge
 
     charges: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     per_plan: dict[str, dict[str, Any]] = defaultdict(lambda: {"businesses": 0, "compute_usd": 0.0, "over_20pct": 0})
@@ -47,6 +50,8 @@ async def compute(services: Services, now: datetime) -> dict[str, Any]:
         active += 1
         plan = plan_for(plan_key)
         price = float(plan.price_usd_month)
+        if bid in paid and paid[bid][0] == plan.key:
+            price = float(paid[bid][1])
         if price > 0 and sub is not None and sub.status in ("active", "past_due"):
             paying += 1
             mrr += price

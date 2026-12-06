@@ -172,6 +172,11 @@ async def scorecard(
                 "weeks": rows,
             }
         )
+    from projectx.spine.brain.adaptation import measures
+
+    extra = await measures(session, business_id, plan_price_usd, now)
+    for m in modules:
+        m.update(extra.get(m["module"], {}))
     decided = [m for m in modules if m["override_rate"] is not None]
     return {
         "weights": WEIGHTS,

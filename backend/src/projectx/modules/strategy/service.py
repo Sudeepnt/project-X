@@ -185,6 +185,9 @@ async def weekly(services: Services, business_id: uuid.UUID) -> None:
                     actor=AGENT,
                     data={"risk": r.key, "severity": r.severity, "module": r.module},
                 )
+        from projectx.modules.strategy import risks as register
+
+        await register.sync(session, business_id, risks, today)  # the register keeps them from now on
         new = [r for r in risks if r.key not in known]
         summary = (
             "No risks this week."

@@ -201,3 +201,58 @@ async def entry_rule(ctx: BusinessDep) -> dict[str, Any]:
     from projectx.modules.strategy import demand
 
     return await demand.entry(ctx.session, ctx.business)
+
+
+class RiskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    module: str = Field(default="", max_length=30)
+    likelihood: int = Field(default=3, ge=1, le=5)
+    impact: int = Field(default=3, ge=1, le=5)
+    mitigation: str = Field(default="", max_length=1000)
+    owner_user_id: uuid.UUID | None = None
+
+
+class RiskPatch(BaseModel):
+    likelihood: int | None = Field(default=None, ge=1, le=5)
+    impact: int | None = Field(default=None, ge=1, le=5)
+    mitigation: str | None = Field(default=None, max_length=1000)
+    owner_user_id: uuid.UUID | None = None
+    status: str | None = None
+    review_days: int | None = Field(default=None, ge=1, le=365)
+    reason: str | None = Field(default=None, max_length=200)
+
+
+@router.get("/risks")
+async def risk_register(ctx: BusinessDep, include_closed: bool = False) -> dict[str, Any]:
+    from projectx.modules.strategy import risks
+
+    rows = await risks.register(ctx.session, include_closed=include_closed)
+    return {"items": [risks.view(r) for r in rows], "summary": risks.summary(rows)}
+
+
+@router.post("/risks", status_code=201)
+async def add_risk(body: RiskIn, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.kernel.time import today_in
+    from projectx.modules.strategy import risks
+
+    r = await risks.add(
+        ctx.session, ctx.business_id, today=today_in(ctx.business.timezone), user_id=ctx.user.id, **body.model_dump()
+    )
+    return risks.view(r)
+
+
+@router.patch("/risks/{risk_id}")
+async def change_risk(risk_id: uuid.UUID, body: RiskPatch, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.kernel.time import today_in
+    from projectx.modules.strategy import risks
+
+    r = await risks.get(ctx.session, risk_id)
+    await risks.update(
+        ctx.session,
+        ctx.business_id,
+        r,
+        user_id=ctx.user.id,
+        today=today_in(ctx.business.timezone),
+        changes=body.model_dump(exclude_unset=True),
+    )
+    return risks.view(r)

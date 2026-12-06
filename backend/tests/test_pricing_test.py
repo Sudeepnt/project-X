@@ -160,3 +160,14 @@ async def test_a_price_test_from_start_to_applied_winner(
     )
     await founder.post(f"/api/v1/b/{late['id']}/billing/checkout", json={"plan": "growth"})
     assert orjson.loads(last.calls[0].request.content)["product_cart"][0]["product_id"] == LOW
+
+    # a subscriber after the winner was applied is recorded at the winner's price, so the platform's numbers match
+    raw, headers = _signed(_event("subscription.active", late["id"], product=LOW))
+    assert (await client.post("/webhooks/billing/dodo", content=raw, headers=headers)).status_code == 200
+    async with services.db.session() as s:
+        paid = await pt.paid_prices(s)
+    assert paid[uuid.UUID(late["id"])] == ("growth", 79)
+    assert paid[uuid.UUID(cheap["id"])] == ("growth", 79)
+    assert uuid.UUID(dear["id"]) not in paid  # never subscribed
+    numbers = (await staff.get("/api/v1/platform/numbers")).json()
+    assert numbers["revenue"]["subscriptions_usd"] >= 79 * 2

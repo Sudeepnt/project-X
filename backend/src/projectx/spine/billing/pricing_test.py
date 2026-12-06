@@ -163,6 +163,20 @@ async def product_for(session: AsyncSession, settings: Settings, business_id: uu
     return str(seen["product_id"]) if seen["product_id"] else usual(settings, plan_key)
 
 
+async def paid_prices(session: AsyncSession) -> dict[uuid.UUID, tuple[str, int]]:
+    """business -> (plan key, USD a month it actually pays): businesses that subscribed inside a test arm or after a
+    winner was applied (recorded by ``on_subscribed``), so the platform's numbers match what Dodo bills."""
+    out: dict[uuid.UUID, tuple[str, int]] = {}
+    rows = await session.execute(
+        select(PlanPriceAssignment.for_business_id, PlanPriceTest.plan_key, PlanPriceAssignment.price_usd_month)
+        .join(PlanPriceTest, PlanPriceTest.id == PlanPriceAssignment.test_id)
+        .where(PlanPriceAssignment.subscribed_at.is_not(None), PlanPriceAssignment.price_usd_month.is_not(None))
+    )
+    for bid, plan_key, price in rows:
+        out[bid] = (plan_key, int(price))
+    return out
+
+
 async def known_products(session: AsyncSession) -> dict[str, str]:
     """product id -> plan key, for every arm of every test, so a webhook for a test price is understood."""
     out: dict[str, str] = {}
@@ -188,6 +202,29 @@ async def on_subscribed(session: AsyncSession, business_id: uuid.UUID, plan_key:
         )
     ).first()
     if row is None:
+        winner = await session.scalar(
+            select(PlanPriceTest)
+            .where(PlanPriceTest.plan_key == plan_key, PlanPriceTest.applied.is_(True))
+            .order_by(PlanPriceTest.concluded_at.desc())
+            .limit(1)
+        )
+        arm = next((x for x in winner.arms if x["name"] == winner.winner), None) if winner else None
+        if winner is not None and arm is not None:  # joined after a winner was applied: it pays the winner's price
+            existing = await session.scalar(
+                select(PlanPriceAssignment).where(
+                    PlanPriceAssignment.test_id == winner.id, PlanPriceAssignment.for_business_id == business_id
+                )
+            )
+            if existing is None:
+                session.add(
+                    PlanPriceAssignment(
+                        test_id=winner.id,
+                        for_business_id=business_id,
+                        arm=str(arm["name"]),
+                        subscribed_at=utcnow(),
+                        price_usd_month=arm["price_usd_month"],
+                    )
+                )
         return
     a, t = row
     if t.status != "running":
