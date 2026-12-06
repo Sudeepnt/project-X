@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-06 — The incident register and the weekly review (blueprint §7, §14, §15). `spine/incidents.py` writes
+  every mistake once from the records (failed or undone actions, missed tax filings and obligations, background
+  work that gave up) with a weight (a money/one-way action failing counts fully), drops that action type a level
+  at once, and tells the founder. People can report one by hand and mark it a rescue (they finished the work
+  themselves). Closing records cause and fix; with `mistakes_become_posts` on, the write-up becomes a draft post.
+  `spine/brain/review.py` stores one review per week (three numbers and inputs, scorecard, ten costliest tasks,
+  every incident, forecasts against actuals); the daily cycle sweeps, the Monday cycle holds the review.
 - 2026-12-06 — The success share and the weekly cost review (blueprint §8 and §12). Money collected through a
   payment link on the platform (not payments entered by hand) carries a small share (`PX_SUCCESS_SHARE_BPS`, zero
   unless set) with a monthly cap per currency, recorded in `platform_charges`. `/usage` now shows, for the ten

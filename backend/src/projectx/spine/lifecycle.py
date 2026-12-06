@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import select
 
-from projectx.kernel.time import zone
+from projectx.kernel.time import utcnow, zone
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.modules import modules
@@ -60,10 +60,12 @@ async def schedule_cycles(services: Services, now: datetime) -> None:
 async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     ran: list[str] = []
+    from projectx.spine.incidents import sweep
     from projectx.spine.packs.registry import ship_versions
 
     async with ctx.services.db.tenant(business_id) as session:
         await ship_versions(session, business_id)  # a new pack version drops its actions one level
+        await sweep(session, business_id, utcnow())  # mistakes in the records go into the incident register
     for module in modules():
         if module.daily_cycle is None:
             continue
@@ -88,6 +90,15 @@ async def weekly_cycle(ctx: JobContext) -> dict[str, Any] | None:
         if module.weekly_cycle is not None:
             await module.weekly_cycle(ctx.services, business_id)
             ran.append(module.key)
+    from projectx.spine.billing.plans import plan_for
+    from projectx.spine.brain.review import hold
+    from projectx.spine.incidents import sweep
+
+    async with ctx.services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        if business is not None:
+            await sweep(session, business_id, utcnow())
+            await hold(session, business_id, float(plan_for(business.plan).price_usd_month), utcnow())
     return {"modules": ran, "week": ctx.payload.get("week")}
 
 

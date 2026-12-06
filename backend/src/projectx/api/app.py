@@ -36,6 +36,7 @@ from projectx.spine.dashboard_api import router as dashboard_router
 from projectx.spine.desk.api import pro_router as desk_pro_router
 from projectx.spine.desk.api import router as desk_router
 from projectx.spine.identity.api import router as identity_router
+from projectx.spine.incidents_api import router as incidents_router
 from projectx.spine.integrations.api import router as integrations_router
 from projectx.spine.modules import load_modules
 from projectx.spine.packs.api import router as packs_router
@@ -119,6 +120,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(browser_router)
     app.include_router(dashboard_router)
     app.include_router(dashboard_public_router)
+    app.include_router(incidents_router)
     for module in loaded:
         for router in module.routers:
             app.include_router(router)

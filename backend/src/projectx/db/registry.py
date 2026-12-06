@@ -30,6 +30,8 @@ MODEL_MODULES = (
     "projectx.spine.desk.models",
     "projectx.spine.browser.models",
     "projectx.spine.dashboard",
+    "projectx.spine.incidents",
+    "projectx.spine.brain.review",
 )
 
 
