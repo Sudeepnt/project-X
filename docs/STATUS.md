@@ -82,8 +82,7 @@ per job, contractors, help desk answered only from help articles, onboarding, he
 and upsell, feedback to the roadmap; product module with website build, release, monitoring and bug fixing.
 
 **10. Legal, Contracts & Compliance.** Clause library and redlines, built-in e-signature with an audit trail,
-obligations and renewals, trademarks and IP, privacy and policies; country compliance calendars (82 country packs
-registered), licences, filings with proof, audit bundles; data region fixed per business. Open: templates and country
+obligations and renewals, trademarks and IP, privacy and policies; country compliance calendars and country packs, licences, filings with proof, audit bundles; data region fixed per business. Open: templates and country
 rules are drafts until a lawyer reviews them.
 
 **11. Professional Handshake.** The blueprint's seven steps (trigger, packet, accept, work, sign-off, hand back, learn)
