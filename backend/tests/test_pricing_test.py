@@ -141,7 +141,9 @@ async def test_a_price_test_from_start_to_applied_winner(
                 r.price_usd_month = 79
         t = await s.get(pt.PlanPriceTest, uuid.UUID(test_id))
         assert t is not None
-        t.min_per_arm = 5
+        # Arms are assigned by a hash of a random business id, so a 16-business split can be lopsided: one visitor
+        # per arm is enough here, and the crafted outcome (every lower visitor subscribed, no current one) is clear.
+        t.min_per_arm = 1
     ready = (await staff.get(f"{P}/{test_id}")).json()
     assert ready["ready"] is True and ready["winner"] == "lower" and ready["applied"] is False
     assert (await staff.post(f"{P}/{test_id}/apply")).status_code == 404  # conclude first

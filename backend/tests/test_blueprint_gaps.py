@@ -504,3 +504,15 @@ async def test_a_practice_company_runs_with_failures_and_the_gate_reads_the_reco
         d.status, d.decided_by = "executed", uuid.UUID(founder.user["id"])
     broken_gate = (await founder.get(b(business, "/practice/gate"))).json()
     assert broken_gate["passed"] is False and broken_gate["problems"]["unrecorded"] == [str(sneaky.decision_id)]
+
+
+def test_a_malformed_webhook_timestamp_is_refused_not_a_crash() -> None:
+    import base64
+
+    from projectx.modules.gtm.crm.webhooks import verify_standard_webhook, verify_stripe
+
+    assert verify_stripe(b"{}", "t=notanumber,v1=abc", "secret") is False
+    assert verify_stripe(b"{}", "t=,v1=abc", "secret") is False
+    secret = "whsec_" + base64.b64encode(b"k" * 16).decode()
+    headers = {"webhook-id": "m1", "webhook-timestamp": "12abc", "webhook-signature": "v1,AAAA"}
+    assert verify_standard_webhook(b"{}", headers, secret) is False

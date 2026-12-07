@@ -32,10 +32,18 @@ Provider = Literal["stripe", "razorpay", "dodo"]
 TOLERANCE_S = 300
 
 
+def _fresh(ts: str, now: float | None) -> bool:
+    """A timestamp header that is a number and inside the replay window; anything else is simply not valid."""
+    try:
+        return abs((now or time.time()) - int(ts)) <= TOLERANCE_S
+    except ValueError:
+        return False
+
+
 def verify_stripe(payload: bytes, header: str, secret: str, now: float | None = None) -> bool:
     parts = dict(p.split("=", 1) for p in header.split(",") if "=" in p)
     ts, sig = parts.get("t"), parts.get("v1")
-    if not ts or not sig or abs((now or time.time()) - int(ts)) > TOLERANCE_S:
+    if not ts or not sig or not _fresh(ts, now):
         return False
     expected = hmac.new(secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, sig)
@@ -53,7 +61,7 @@ def verify_standard_webhook(payload: bytes, headers: dict[str, str], secret: str
         headers.get("webhook-timestamp"),
         headers.get("webhook-signature"),
     )
-    if not msg_id or not ts or not signatures or abs((now or time.time()) - int(ts)) > TOLERANCE_S:
+    if not msg_id or not ts or not signatures or not _fresh(ts, now):
         return False
     key = base64.b64decode(secret.removeprefix("whsec_"))
     expected = base64.b64encode(hmac.new(key, f"{msg_id}.{ts}.".encode() + payload, hashlib.sha256).digest()).decode()

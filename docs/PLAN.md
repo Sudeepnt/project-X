@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-07 — The twin as one connected picture (`spine/twin/graph.py`, `/twin/ontology`, `/twin/customers/{id}`,
+  `/twin/deadlines`): the map of what the business is made of and how the parts are linked (checked in tests against the
+  real tables and foreign keys), 14 stated effects each tied to the simulation driver it moves (so a cause on the map
+  can be tried as a what-if), one customer's whole story across deals, payments, invoices, subscriptions, tickets,
+  projects, contracts, obligations, meetings and touches, and every deadline from every department in one list, overdue
+  first. Security pass on the public surfaces: every webhook verifies a signature in constant time and refuses when its
+  secret is missing; Stripe and Standard Webhooks also check a replay window; OAuth callbacks use single-use state bound
+  to user, business and platform (PKCE where offered); outbound fetches go through the SSRF guard. One fix: a malformed
+  webhook timestamp is refused instead of crashing the verifier. Test fix: the price-test test no longer depends on a
+  lucky split of random business ids. 444 tests.
 - 2026-12-07 — Executive layer (`spine/executives.py`, migration 0054, `/ceo/agenda`, `/ceo/agendas`, `/executives`):
   a lead per department (status on_track / needs_attention / blocked from its numbers, briefing, risks, waiting
   decisions, open mistakes, changed conditions, the packs it owns and their levels) and an AI CEO that ranks every

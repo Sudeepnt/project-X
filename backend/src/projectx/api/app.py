@@ -60,6 +60,7 @@ from projectx.spine.region_api import router as region_router
 from projectx.spine.stages_api import router as stages_router
 from projectx.spine.tenancy.api import router as tenancy_router
 from projectx.spine.tracing_api import router as tracing_router
+from projectx.spine.twin.api import router as twin_router
 
 _RESERVED_PREFIXES = ("api/", "l/", "p/", "u/", "files/", "webhooks/", "healthz", "readyz", "public/", "a2a/")
 
@@ -149,6 +150,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(region_router)
     app.include_router(open_questions_router)
     app.include_router(executives_router)
+    app.include_router(twin_router)
     app.include_router(founder_channels_router)
     app.include_router(founder_webhooks)
     app.include_router(coordinator_router)
