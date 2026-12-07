@@ -52,6 +52,7 @@ from projectx.spine.integrations.api import router as integrations_router
 from projectx.spine.marketplace.api import business_router as marketplace_business_router
 from projectx.spine.marketplace.api import router as marketplace_router
 from projectx.spine.modules import load_modules
+from projectx.spine.open_questions_api import router as open_questions_router
 from projectx.spine.packs.api import router as packs_router
 from projectx.spine.playbooks_api import router as playbooks_router
 from projectx.spine.region_api import router as region_router
@@ -145,6 +146,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(learning_router)
     app.include_router(marketplace_router)
     app.include_router(region_router)
+    app.include_router(open_questions_router)
     app.include_router(founder_channels_router)
     app.include_router(founder_webhooks)
     app.include_router(coordinator_router)

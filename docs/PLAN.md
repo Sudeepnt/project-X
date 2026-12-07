@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-07 — The four open questions measured (blueprint §15), `spine/open_questions.py`, migration 0053:
+  retention from subscriptions (6 and 12 months, implied monthly churn vs 5%), small-model reliability on money-type
+  tasks (cheapest-rung share, cheap-answer failures, own-model scores), village deals paid, and the lawyer's answer per
+  country for the professional desk (`desk_country_structures`, staff PUT, flags a country serving work without a
+  confirmed structure). Each carries a verdict (`not_enough_data`, `holding`, `failing`). Stage 2 gate now also needs
+  the structure confirmed where the desk serves. Staff endpoints `GET /open-questions`, `GET|PUT /desk/country-structures`.
+  359 tests.
 - 2026-12-06 — Five more packs registered for blueprint jobs that had code but no pack: `strategy.risks`,
   `strategy.demand` (demand check and entry rule), `strategy.scenarios` (new event `strategy.simulation.asked`),
   `people.hiring`, `gtm.experiments`. 82 packs. Blueprint read end to end against the code: connectors, brain, scorecard,

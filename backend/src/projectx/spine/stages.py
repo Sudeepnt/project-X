@@ -156,6 +156,9 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
     now = now or utcnow()
     async with services.db.session() as session:
         known = await facts(session)
+        from projectx.spine import open_questions
+
+        structure = await open_questions.desk(session)
         pros: dict[str, int] = {
             str(kind): int(n)
             for kind, n in (
@@ -282,11 +285,16 @@ async def gates(services: Services, now: datetime | None = None) -> dict[str, An
                 "every_loop_closed": bool(loops) and all(loops.get(k, {}).get("closed") for k in LOOPS),
                 "desk_has_tax_and_legal_professionals": pros.get("tax", 0) + pros.get("accounting", 0) > 0
                 and pros.get("legal", 0) > 0,
+                "desk_structure_confirmed_where_it_serves": not structure["without_confirmation"],
                 "scorecard_and_weekly_review_live": z.get("reviews", 0) > 0,
                 "public_dashboard_live": bool(z.get("dashboard_public")),
                 "forecasts_on_proposals": z.get("forecasts", 0) > 0,
             },
-            {"professionals": pros, "loops_not_closed": [k for k in LOOPS if not loops.get(k, {}).get("closed")]},
+            {
+                "professionals": pros,
+                "countries_without_confirmed_structure": structure["without_confirmation"],
+                "loops_not_closed": [k for k in LOOPS if not loops.get(k, {}).get("closed")],
+            },
         ),
         Gate(
             3,
