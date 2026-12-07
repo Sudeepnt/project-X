@@ -1,0 +1,321 @@
+"""Simulation engine, step 7: ask in plain words; a model reads the question and may reword the answer, code decides.
+
+What a model does here, and nothing else:
+1. Read: turn "what if I hire two salespeople and raise prices 10%?" into a `Draft` of settings.
+2. Reword: say the finished card more warmly.
+
+What code does:
+- Checks the draft against the allowed ranges and against the data: a change to a driver the business has never
+  measured is refused with a question, not applied. Prices, hires and ad spend are turned into driver changes by
+  fixed rules written below, and every rule that rests on a guess (price elasticity, what a salesperson adds) is
+  named on the card as an assumption.
+- Runs the engine and writes the numbers. A reworded card is only used if every figure in it appears in the
+  original; if the model adds, drops into or changes a figure, the original wording is used instead.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import uuid
+from typing import Any, cast
+
+from pydantic import BaseModel, Field, ValidationError
+
+from projectx.kernel.errors import ValidationFailed
+from projectx.kernel.time import today_in
+from projectx.modules.strategy import ask as legacy
+from projectx.modules.strategy.engine import run as engine_run
+from projectx.modules.strategy.engine.drivers import DriverSet
+from projectx.modules.strategy.engine.montecarlo import WEEKS_PER_MONTH, Goal, Levers, Spec
+from projectx.modules.strategy.models import SimulationRun
+from projectx.services import Services
+from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
+from projectx.spine.gateway.offline import offline_generator
+from projectx.spine.ledger.service import Actor, append
+from projectx.spine.tenancy.models import Business
+
+# Stated guesses, not measurements. Each one is shown on the card whenever it is used.
+PRICE_ELASTICITY = -0.5  # 10% dearer, 5% fewer deals won
+SALES_HIRE_DEALS_PER_MONTH = 1.0
+SALES_HIRE_RAMP_MONTHS = 3
+
+
+class Hire(BaseModel):
+    role: str = Field(default="", max_length=60)
+    count: int = Field(default=1, ge=1, le=50)
+    monthly_cost_minor: int = Field(default=0, ge=0, le=10**12)
+    start_month: int = Field(default=1, ge=1, le=36)
+
+
+class Draft(BaseModel):
+    understood: str = Field(description="One sentence: what the person wants to know")
+    clarify: str = Field(default="", description="A short question if the numbers can't be worked out; else empty")
+    months: int = Field(default=12, ge=1, le=36)
+    price_change_pct: float = Field(default=0.0, ge=-90, le=500)
+    more_leads_pct: float = Field(default=0.0, ge=-100, le=1000, description="more or fewer new leads")
+    churn_change_pct: float = Field(default=0.0, ge=-100, le=1000)
+    hires: list[Hire] = Field(default_factory=list, max_length=20)
+    marketing_monthly_minor: int = Field(default=0, ge=0, le=10**12)
+    cost_cut_monthly_minor: int = Field(default=0, ge=0, le=10**12)
+    cash_injection_minor: int = Field(default=0, ge=0, le=10**13)
+    goals: list[Goal] = Field(default_factory=list, max_length=10)
+
+
+class Reworded(BaseModel):
+    text: str = Field(max_length=4000)
+
+
+# ---------------------------------------------------------------- code turns a draft into a checked question
+
+
+def to_spec(draft: Draft, ds: DriverSet) -> tuple[Spec | None, str]:
+    """The question as settings, or (None, what to ask the person) when it can't be done honestly."""
+
+    def measured(key: str) -> bool:
+        d = ds.drivers.get(key)
+        return d is not None and d.distribution is not None
+
+    factors: dict[str, float] = {}
+    notes: list[str] = []
+    extra_cost = -draft.cost_cut_monthly_minor
+    extra_leads = 0.0
+    extra_won = 0.0
+    ramp = 0
+    from_month = 1
+    if draft.price_change_pct:
+        pct = draft.price_change_pct / 100
+        for key in ("one_time_deal_size", "retainer_monthly_fee"):
+            if measured(key):
+                factors[key] = 1 + pct
+        if measured("win_rate"):
+            factors["win_rate"] = max(0.0, 1 + PRICE_ELASTICITY * pct)
+            notes.append(
+                "Assumed, not measured: every 10% on price changes the deals won by "
+                f"{abs(PRICE_ELASTICITY) * 10:.0f}% the other way."
+            )
+    if draft.more_leads_pct:
+        factors["leads_per_week"] = max(0.0, 1 + draft.more_leads_pct / 100)
+    if draft.churn_change_pct:
+        if not measured("retainer_churn_monthly"):
+            return None, "There's no record of retainers cancelling yet, so I can't say what changing that would do."
+        factors["retainer_churn_monthly"] = max(0.0, 1 + draft.churn_change_pct / 100)
+    if draft.hires:
+        from_month = min(h.start_month for h in draft.hires)
+        extra_cost += sum(h.count * h.monthly_cost_minor for h in draft.hires)
+        sellers = sum(h.count for h in draft.hires if "sales" in h.role.lower())
+        if sellers:
+            extra_won += sellers * SALES_HIRE_DEALS_PER_MONTH
+            ramp = SALES_HIRE_RAMP_MONTHS
+            notes.append(
+                f"Assumed, not measured: a salesperson reaches {SALES_HIRE_DEALS_PER_MONTH:g} extra won deal a month "
+                f"after {SALES_HIRE_RAMP_MONTHS} months."
+            )
+        if len({h.start_month for h in draft.hires}) > 1:
+            notes.append(f"All the changes are taken to start in month {from_month}, the earliest hire.")
+    if draft.marketing_monthly_minor:
+        cpl = ds.drivers.get("cost_per_lead")
+        if cpl is None or cpl.distribution is None:
+            return None, "There's no record yet of what an ad lead costs you, so I can't say what that spend would buy."
+        per_lead = float(cpl.distribution.params["value"])
+        extra_leads += draft.marketing_monthly_minor / per_lead / WEEKS_PER_MONTH
+        extra_cost += draft.marketing_monthly_minor
+        notes.append("Assumed: more ad spend keeps buying leads at today's cost per lead, with no diminishing returns.")
+    cleared = [k for k in factors if not measured(k)]
+    if cleared:
+        names = ", ".join(k.replace("_", " ") for k in cleared)
+        return None, f"There's no data yet on {names}, so I can't change it."
+    goals = list(draft.goals)
+    asks_survival = not goals and not factors and not extra_cost and not draft.cash_injection_minor
+    if asks_survival and measured("cash_on_hand"):
+        goals = [Goal(kind="cash_floor", target=0, by_month=draft.months, label="Never run out of cash")]
+    if not (goals or factors or extra_cost or extra_leads or extra_won or draft.cash_injection_minor):
+        return None, draft.clarify or "What would you change, or which target should I check?"
+    try:
+        spec = Spec(
+            months=draft.months,
+            levers=Levers(
+                factors=factors,
+                from_month=from_month,
+                extra_monthly_cost_minor=extra_cost,
+                extra_leads_per_week=extra_leads,
+                extra_won_deals_per_month=extra_won,
+                ramp_months=ramp,
+                cash_injection_minor=draft.cash_injection_minor,
+            ),
+            goals=goals,
+            assumptions=notes,
+        )
+    except ValidationError as exc:
+        return None, f"Those settings are out of range: {exc.errors()[0]['msg']}"
+    return spec, ""
+
+
+# ---------------------------------------------------------------- figures must survive rewording
+
+_FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def figures(text: str) -> set[str]:
+    out = set()
+    for m in _FIGURE.findall(text):
+        n = m.replace(",", "")
+        out.add(n[:-2] if n.endswith(".0") else n)
+    return out
+
+
+def safe_wording(original: str, candidate: str) -> str:
+    """The reworded text if it uses only the original's figures; otherwise the original."""
+    text = candidate.strip()
+    if not text or not figures(text) <= figures(original):
+        return original
+    return text
+
+
+# ---------------------------------------------------------------- offline: no model needed for the plain cases
+
+
+@offline_generator("strategy.engine.ask")
+def _offline_ask(req: ModelRequest) -> dict[str, Any]:
+    old = cast(dict[str, Any], legacy._offline(req))
+    q, s = old["question"], old["question"]["scenario"]
+    return {
+        "understood": old["understood"],
+        "clarify": old["clarify"],
+        "months": q["months"],
+        "price_change_pct": s["price_change_pct"],
+        "more_leads_pct": s["deal_flow_change_pct"],
+        "churn_change_pct": s["churn_change_pct"],
+        "hires": [
+            {
+                "role": "sales" if h.get("adds_deals_per_month") else "other",
+                "count": 1,
+                "monthly_cost_minor": h["monthly_cost_minor"],
+                "start_month": h.get("start_month", 1),
+            }
+            for h in s["hires"]
+        ],
+        "marketing_monthly_minor": s["marketing_monthly_minor"],
+        "cost_cut_monthly_minor": s["cost_cut_monthly_minor"],
+        "cash_injection_minor": s["cash_injection_minor"],
+        "goals": [
+            {"kind": g["kind"], "target": g["target_minor"], "by_month": g["by_month"], "label": g["label"]}
+            for g in q["goals"]
+        ],
+    }
+
+
+@offline_generator("strategy.engine.explain")
+def _offline_explain(req: ModelRequest) -> dict[str, Any]:
+    return {"text": " ".join(str(x) for x in req.context.get("lines", []))}
+
+
+_SYSTEM = """You turn a founder's what-if question into settings for a business simulation. Today is {today}. The
+business's currency is {currency}; amounts are in minor units (1 {currency} = 100). "Lakh" is 100,000 and "crore" is
+10,000,000 in major units. "by March" means the number of months from now until the end of that month.
+Only set what the question changes; leave everything else at zero. Do not invent numbers the person did not give.
+Goals: revenue_total, monthly_revenue, mrr, profit_total, deals_won (a count), cash_floor (never below an amount)."""
+
+_EXPLAIN = """Reword these lines about a business forecast so they read warmly and plainly for a busy founder.
+Keep every figure exactly as written. Do not add any figure, estimate or advice."""
+
+
+# ---------------------------------------------------------------- the whole path
+
+
+async def ask(services: Services, business_id: uuid.UUID, user_id: uuid.UUID | None, text: str) -> dict[str, Any]:
+    async with services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        assert business is not None
+        today, currency = today_in(business.timezone), business.currency
+        ds = (await engine_run.load(session, business)).ds
+    try:
+        draft = (
+            await services.gateway.run(
+                business_id,
+                ModelRequest(
+                    task="strategy.engine.ask",
+                    system=_SYSTEM.format(today=today.isoformat(), currency=currency),
+                    messages=[ChatMessage("user", text[:2000])],
+                    output_schema=Draft,
+                    max_tokens=1200,
+                    rung="small",
+                    max_rung="mid",
+                    context={"text": text, "today": today.isoformat()},
+                ),
+            )
+        ).parsed_as(Draft)
+    except (GatewayError, ValidationError) as exc:
+        raise ValidationFailed(f"Couldn't read that question: {exc}") from exc
+    spec, reply = to_spec(draft, ds)
+    if spec is None:
+        return {"status": "asked", "understood": draft.understood, "reply": reply}
+    return await run(services, business_id, user_id, spec, asked=text, understood=draft.understood, reword=True)
+
+
+async def run(
+    services: Services,
+    business_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    spec: Spec,
+    *,
+    asked: str = "",
+    understood: str = "",
+    reword: bool = False,
+) -> dict[str, Any]:
+    async with services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        assert business is not None
+        loaded = await engine_run.load(session, business)
+    out = await asyncio.to_thread(
+        engine_run.analyze, loaded.ds, loaded.start, spec, flagged=loaded.flagged, history=loaded.history
+    )
+    lines: list[str] = out["card"]["lines"]
+    summary = " ".join(lines)
+    if reword and out["result"]["status"] == "ok":
+        summary = await _reword(services, business_id, lines)
+    out["card"]["summary"] = summary
+    async with services.db.tenant(business_id) as session:
+        row = SimulationRun(
+            business_id=business_id,
+            asked=(asked or understood)[:2000],
+            question=spec.model_dump(),
+            result={"engine": "v2", **out},
+            summary=summary[:2000],
+            created_by=user_id,
+        )
+        session.add(row)
+        await session.flush()
+        run_id = row.id
+        await append(
+            session,
+            business_id=business_id,
+            type="strategy.simulation.asked",
+            actor=Actor.user(user_id) if user_id else Actor.agent("strategy"),
+            subject=("simulation", run_id),
+            data={"run_id": str(run_id)},
+        )
+    return {"status": "done", "id": str(run_id), "understood": understood, "summary": summary, **out}
+
+
+async def _reword(services: Services, business_id: uuid.UUID, lines: list[str]) -> str:
+    original = " ".join(lines)
+    try:
+        said = (
+            await services.gateway.run(
+                business_id,
+                ModelRequest(
+                    task="strategy.engine.explain",
+                    system=_EXPLAIN,
+                    messages=[ChatMessage("user", "\n".join(lines))],
+                    output_schema=Reworded,
+                    max_tokens=900,
+                    rung="small",
+                    max_rung="small",
+                    context={"lines": lines},
+                ),
+            )
+        ).parsed_as(Reworded)
+    except (GatewayError, ValidationError):
+        return original
+    return safe_wording(original, said.text)

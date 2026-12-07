@@ -67,6 +67,22 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-07 — Simulation engine finished, steps 2 to 8 of 8 (`modules/strategy/engine/`). Step 2 `montecarlo.py`:
+  the driver tree run forward in at least 10,000 seeded futures (own random stream per quantity), ranges per month,
+  goal odds with margins, cash with days-to-get-paid, missing data said not guessed. Step 3 `sensitivity.py`: each
+  driver nudged 20% in its good direction, effect against its own margin of error, top 3 real changes. Step 4
+  `card.py`: confidence from data quality (weighted by what moves the answer), history and spread, hard floors
+  (under 8 weeks of sales: low; under 26: at most medium), result card in plain words with figures from code. Step 5
+  `run.py`: three default questions (goal odds from `gtm_goals`, next 3 months, cheapest change = smallest single
+  move reaching 80% odds or +10% revenue). Step 6 `backtest.py`: past origins, 50/80% coverage, bias, verdict
+  (calibrated, biased, overconfident with a widening factor, underconfident, not_enough_history). Step 7
+  `converse.py`: a model reads the question into a `Draft`, code validates it and turns price, hires and ad spend into
+  driver changes (guesses named on the card), a reworded card is used only if no figure changed. Step 8
+  `seasonality.py`: seasons need two full years, trend needs a clear slope (capped 5% a month); the change detector
+  halves the half-life (8 to 4 weeks). Endpoints under `/strategy/engine/` (defaults, run, ask, backtest, shape);
+  runs stored in `strategy_simulations` (result.engine = v2). The older 2,000-run `simulation.py` and its
+  `/simulate*` endpoints are kept unchanged until the founder decides to retire them. Fix found on the way: a business
+  that never won a retainer is no longer blocked for a missing retainer fee. 425 tests.
 - 2026-12-07 — The four open questions measured (blueprint §15), `spine/open_questions.py`, migration 0053:
   retention from subscriptions (6 and 12 months, implied monthly churn vs 5%), small-model reliability on money-type
   tasks (cheapest-rung share, cheap-answer failures, own-model scores), village deals paid, and the lawyer's answer per

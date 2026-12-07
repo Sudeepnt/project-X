@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from projectx.modules.strategy import ask, service, steering  # noqa: F401  (ask registers its offline parser)
 from projectx.modules.strategy.api import router
+from projectx.modules.strategy.engine.api import router as engine_router
 from projectx.modules.strategy.steering_api import router as steering_router
 from projectx.spine.modules import Module, register_module
 
@@ -36,7 +37,7 @@ MODULE = register_module(
         key="strategy",
         title="Strategy",
         description="The company in one view: numbers from every department, objectives, risks, weekly review.",
-        routers=[router, steering_router],
+        routers=[router, steering_router, engine_router],
         weekly_cycle=weekly,
         daily_cycle=daily,
     )
