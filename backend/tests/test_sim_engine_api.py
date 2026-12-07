@@ -167,7 +167,7 @@ def test_a_change_to_something_never_measured_is_refused_with_a_question() -> No
         Draft(understood="x", price_change_pct=10),
         tree(one_time_deal_size=None, retainer_monthly_fee=None, win_rate=None),
     )
-    assert spec is not None  # nothing to change on the drivers it lacks; the engine will say what is missing
+    assert spec is None and "no record of won deals" in reply  # it says why, not "what would you change?"
 
 
 def test_a_question_with_nothing_to_check_asks_back() -> None:

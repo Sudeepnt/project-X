@@ -88,6 +88,8 @@ def to_spec(draft: Draft, ds: DriverSet) -> tuple[Spec | None, str]:
         for key in ("one_time_deal_size", "retainer_monthly_fee"):
             if measured(key):
                 factors[key] = 1 + pct
+        if not any(measured(k) for k in ("one_time_deal_size", "retainer_monthly_fee")):
+            return None, "There's no record of won deals yet, so I can't say what a price change would do."
         if measured("win_rate"):
             factors["win_rate"] = max(0.0, 1 + PRICE_ELASTICITY * pct)
             notes.append(
