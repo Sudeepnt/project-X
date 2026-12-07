@@ -69,6 +69,7 @@ DEPARTMENT_MODELS = (
     "projectx.modules.strategy.models",
     "projectx.modules.people.hiring",
     "projectx.spine.founder_channels",
+    "projectx.spine.executives",
     "projectx.spine.open_questions",
     "projectx.modules.network.models",
     "projectx.modules.network.village_models",

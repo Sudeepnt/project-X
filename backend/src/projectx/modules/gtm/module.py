@@ -49,6 +49,7 @@ from projectx.modules.gtm.crm.api import router as crm_router  # noqa: E402
 from projectx.modules.gtm.crm.webhooks import public_router as payments_public_router  # noqa: E402
 from projectx.modules.gtm.crm.webhooks import router as payments_router  # noqa: E402
 from projectx.modules.gtm.defaults import seed_defaults  # noqa: E402
+from projectx.modules.gtm.economics import router as economics_router  # noqa: E402
 from projectx.modules.gtm.growth.api import router as growth_router  # noqa: E402
 from projectx.modules.gtm.growth.public import router as growth_public_router  # noqa: E402
 from projectx.modules.gtm.inbox.api import public_router as inbox_public_router  # noqa: E402
@@ -94,6 +95,7 @@ MODULE = register_module(
             experiments_router,
             reputation_router,
             sales_router,
+            economics_router,
         ],
         public_routers=[
             growth_public_router,

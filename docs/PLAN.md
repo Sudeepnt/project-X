@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-07 — Executive layer (`spine/executives.py`, migration 0054, `/ceo/agenda`, `/ceo/agendas`, `/executives`):
+  a lead per department (status on_track / needs_attention / blocked from its numbers, briefing, risks, waiting
+  decisions, open mistakes, changed conditions, the packs it owns and their levels) and an AI CEO that ranks every
+  department's signals into a top-five weekly agenda by severity, waiting time and which of revenue, profit or churn
+  it reaches; stored weekly so carry-over is read from records, set from the strategy weekly cycle. All code, no model.
+  Also `modules/gtm/economics.py` (`/gtm/economics`): cost to win a customer (blended and paid) and months to earn it
+  back, the marketing measure the blueprint grades by and nothing computed before. 437 tests.
 - 2026-12-07 — Simulation engine finished, steps 2 to 8 of 8 (`modules/strategy/engine/`). Step 2 `montecarlo.py`:
   the driver tree run forward in at least 10,000 seeded futures (own random stream per quantity), ranges per month,
   goal odds with margins, cash with days-to-get-paid, missing data said not guessed. Step 3 `sensitivity.py`: each

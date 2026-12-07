@@ -28,8 +28,11 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
 
 
 async def weekly(services: Services, business_id: uuid.UUID) -> None:
+    from projectx.spine import executives
+
     await service.weekly(services, business_id)
     await steering.weekly(services, business_id)
+    await executives.weekly(services, business_id)  # the AI CEO sets the week's agenda from what the rest found
 
 
 MODULE = register_module(
