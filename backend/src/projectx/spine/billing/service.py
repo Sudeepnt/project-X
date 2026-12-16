@@ -247,6 +247,10 @@ async def apply_dodo_event(
     data: dict[str, Any] = event.get("data") or {}
     if not await record_once(session, event_id, "dodo", kind, business_id):
         return "duplicate"
+    from projectx.spine.bench import wallet
+
+    if wallet.is_topup_event(event):  # a one-time wallet top-up, never the plan (a failed top-up isn't past due)
+        return await wallet.apply_payment_event(session, settings, event, business_id)
     if kind not in _ACTIVE | _TROUBLE | _ENDED:
         return "ignored"
     metadata = data.get("metadata") or {}

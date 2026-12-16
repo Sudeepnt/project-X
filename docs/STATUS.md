@@ -1,8 +1,8 @@
 # Project X: development status by component
 
-As of 2026-12-07. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 444 backend tests, 54 migrations, 82 packs in 9
-departments, 12 closed loops, 205 registered event types, 294 connector entries.
+As of 2026-12-16. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
+`main`; "Open" lists what code alone cannot settle. The numbers: 454 backend tests, 55 migrations, 82 packs in 9
+departments, 12 closed loops, 207 registered event types, 294 connector entries.
 
 How to read the status: **Built** = every blueprint item for the row has code and tests. **Needs the world** = built,
 and the remaining work is something only real customers, a lawyer, a provider or an account can supply.
@@ -23,6 +23,7 @@ and the remaining work is something only real customers, a lawyer, a provider or
 | 12 | Policy Engine, Security & Human Approvals | Built. Open: an independent security review before launch |
 | 13 | Connectors & Third-Party Integrations | Built. Needs the world: provider apps registered, real accounts tried |
 | 14 | Agentic Village | Built. Needs the world: real members, real deals |
+| 15 | Human Help (founder, team, Project X operators; prepaid wallet) | Built (2026-12-16). Needs the world: wallet top-up products in Dodo, real operators |
 
 ## What is behind each row
 
@@ -109,6 +110,17 @@ account; provider apps need registering; HTTP+SSE MCP transport is not built (St
 offers, agent-to-agent meetings, signed AP2 mandates, referrals and reputation, the partner marketplace. The blueprint's
 open question 3 (do deals between agents create real value outside a simulation?) is now measured by
 `/open-questions`. Open: needs real members.
+
+**15. Human Help.** Agents and people together from day one (`spine/bench/`). Every card that waits for a person,
+every approved action that fails ("take over"), every agent request to finalise something, and anything the founder
+asks for is a help item. The founder sends it to themselves (the default), a named team member, or a Project X
+operator, once or always (standing rules per action type, pack or everything). Operator touches are paid from a
+prepaid wallet: held when the item reaches an operator, charged only when that operator finishes, released when it's
+handed back or the founder does it first; an empty wallet keeps the work with the founder. A named operator and a
+backup per business; operators see only the queue until they claim an item, then only that item and its card. Staff
+see the scorecard (done, handed back, minutes, accuracy). `/help/minutes` gives the one number: human minutes per
+business per month, by who and by pack, with the trend. Open: the top-up products must be created in Dodo
+(`PX_DODO_WALLET_PRODUCT_IDS`); the price per touch (25 cents) is a placeholder until you set it.
 
 ## Checked this session, beyond the tests
 

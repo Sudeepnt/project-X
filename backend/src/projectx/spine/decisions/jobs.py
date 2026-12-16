@@ -143,6 +143,9 @@ async def undo_decision(ctx: JobContext) -> dict[str, Any] | None:
         assert d is not None
         d.status = "undone"
         d.result = {**(d.result or {}), "undo": detail}
+        from projectx.spine.bench.service import on_decision_undone
+
+        await on_decision_undone(session, business_id, d)
         await append(
             session,
             business_id=business_id,
@@ -183,6 +186,9 @@ async def _mark_failed(ctx: JobContext, business_id: uuid.UUID, decision_id: uui
             return
         d.status = "failed"
         d.result = {"error": error[:2000]}
+        from projectx.spine.bench.service import on_decision_failed
+
+        await on_decision_failed(session, business_id, d, error)
         await append(
             session,
             business_id=business_id,
@@ -229,6 +235,9 @@ async def expire_decisions(services: Services, now: datetime) -> None:
             )
             for d in rows:
                 d.status = "expired"
+                from projectx.spine.bench.service import on_decision_closed
+
+                await on_decision_closed(session, business_id, d, None, "expired")
                 await append(
                     session,
                     business_id=business_id,

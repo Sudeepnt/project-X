@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     desk_fee_managed_usd_cents: int = 0  # per month a professional owns a pack (tier 2)
     desk_fee_takeover_usd_cents: int = 0  # per matter concluded (tier 3)
 
+    # --- human help: Project X operators, paid per touch from a prepaid wallet (spine/bench) ---
+    help_touch_price_usd_cents: int = 25  # what one Project X touch costs; fixed per wallet at each top-up
+    help_topup_usd_cents: list[int] = [1500, 2000, 5000]  # shown when no top-up products are configured yet
+    help_backup_after_minutes: int = 120  # the backup operator sees an unclaimed item after this; anyone after 2x
+
     # --- success share (blueprint §12): a small cut of revenue collected through the platform, with a cap ---
     success_share_bps: int = 0  # 0: off
     success_share_cap_minor: dict[str, int] = {}  # per currency, per month, e.g. {"USD": 50000}
@@ -187,6 +192,8 @@ class Settings(BaseSettings):
     dodo_environment: Literal["test_mode", "live_mode"] = "test_mode"
     # Dodo product id per paid plan, e.g. PX_DODO_PRODUCT_IDS='{"autopilot":"pdt_…","growth":"pdt_…","scale":"pdt_…"}'
     dodo_product_ids: dict[str, str] = {}
+    # One-time Dodo product per wallet top-up amount in cents, e.g. PX_DODO_WALLET_PRODUCT_IDS='{"1500":"pdt_…"}'
+    dodo_wallet_product_ids: dict[str, str] = {}
     # Usage meter event name for Scale's share of ad spend (charged in USD; other currencies are flagged).
     dodo_ad_share_event: str = "ad_spend_share"
 

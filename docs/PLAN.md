@@ -67,6 +67,23 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-16 — Human help (`spine/bench/`, migration 0055): agents and people work together from day one, as the
+  BPO of the agentic era. Every card that waits for a person (approve, choose, a draft-only task), every approved
+  action that fails ("take over"), every agent request to finalise something (`request_help`), and anything the
+  founder asks for becomes a help item. The founder picks who handles it, once or always (`/help/{id}/send`, standing
+  rules per action type, pack or `*`): themselves (the default), a named team member (editor or above), or a Project X
+  operator. Operator touches are paid from a prepaid wallet: Dodo one-time top-ups ($15, $20, $50), credited only from
+  verified webhooks and only by our own price list; a touch is held when the item reaches an operator, charged only
+  when that operator finishes it, released when it is handed back or the founder does it first; an empty wallet keeps
+  the work with the founder and says top up. Operators (`/api/v1/bench`): a named operator and backup per business
+  (capacity 10), the backup sees unclaimed work after 2 hours and anyone after 4; before claiming they see only
+  business, pack, kind and age, after it only that item and its card; they approve (with edits), reject, finish by
+  hand, or hand back with a reason. Staff: operators, assignments, wallet credits ("we pay for our own mistakes"), and
+  the scorecard (done, handed back, minutes, accuracy = approvals not reversed later). The one number: human minutes
+  per business per month (`/help/minutes`: people's time in the product plus operator handling time, by who and by
+  pack, with the two months before). Every step is in the ledger (`spine.help.changed`, `spine.wallet.changed`).
+  Price per touch 25 cents by default (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up.
+
 - 2026-12-07 — The twin as one connected picture (`spine/twin/graph.py`, `/twin/ontology`, `/twin/customers/{id}`,
   `/twin/deadlines`): the map of what the business is made of and how the parts are linked (checked in tests against the
   real tables and foreign keys), 14 stated effects each tied to the simulation driver it moves (so a cause on the map

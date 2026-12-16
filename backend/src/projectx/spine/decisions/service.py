@@ -207,6 +207,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     elif kind in ("approval", "choice"):
         if kind == "approval":
             await _desk_trigger(session, business_id, decision, p)
+        await _help().on_decision_raised(session, business_id, decision)
         await notify(
             session,
             business_id,
@@ -217,6 +218,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
             level="warning" if p.priority <= 20 else "info",
         )
     else:
+        await _help().on_decision_raised(session, business_id, decision)
         await notify(
             session,
             business_id,
@@ -301,6 +303,7 @@ async def approve(
         d.executed_at = utcnow()
     elif d.kind == "manual_task":
         d.status, d.result, d.executed_at = "done", result or {}, utcnow()
+        await _help().on_decision_closed(session, business_id, d, user_id, "done")
         await append(
             session,
             business_id=business_id,
@@ -334,6 +337,8 @@ async def approve(
             business_id=business_id,
             idempotency_key=f"exec:{d.id}",
         )
+        outcome = "chose" if d.kind == "choice" else "approved"
+        await _help().on_decision_closed(session, business_id, d, user_id, outcome)
     await append(
         session,
         business_id=business_id,
@@ -370,6 +375,7 @@ async def _first_of_two(
     d.first_approved_by, d.first_approved_at = user_id, utcnow()
     if note:
         d.note = note
+    await _help().on_first_approval(session, business_id, d, user_id)
     await append(
         session,
         business_id=business_id,
@@ -406,6 +412,7 @@ async def reject(
         raise Conflict(f"This decision is already {d.status}")
     d.status, d.decided_by, d.decided_at = "rejected", user_id, utcnow()
     d.reason_code, d.note = reason_code, note
+    await _help().on_decision_closed(session, business_id, d, user_id, "rejected")
     await append(
         session,
         business_id=business_id,
@@ -443,6 +450,7 @@ async def cancel(session: AsyncSession, business_id: uuid.UUID, decision_id: uui
     d = await _load(session, business_id, decision_id)
     if d.status == "pending":
         d.status, d.note = "cancelled", reason
+        await _help().on_decision_closed(session, business_id, d, None, "cancelled")
 
 
 async def request_undo(
@@ -487,6 +495,13 @@ async def offer_promotion(session: AsyncSession, business_id: uuid.UUID, action_
     await session.flush()
     await notify(session, business_id, kind="decision.pending", title=d.title, link=f"/decisions/{d.id}")
     return d.id
+
+
+def _help() -> Any:
+    """Human help (spine/bench): every card that waits for a person is also a help item someone can be given."""
+    from projectx.spine.bench import service
+
+    return service
 
 
 def _subject(d: Decision) -> tuple[str, uuid.UUID] | None:

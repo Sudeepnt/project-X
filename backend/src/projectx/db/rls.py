@@ -20,6 +20,8 @@ RLS_EXEMPT: dict[str, str] = {
     "content_fingerprints": "cross-account duplicate checks; holds hashes only, no content",
     "billing_events": "provider webhooks arrive before the business is known; holds ids and types only",
     "desk_queue": "professionals look for work before a business is chosen; holds kind, tier and country only",
+    "bench_queue": "operators look for work across their businesses; holds pack, kind, timings and outcomes only",
+    "bench_assignments": "which operator looks after which business, read before a business is chosen; ids only",
     "handshake_invites": "the accepting business looks the code up before the two are linked; holds a hash only",
     "village_members": "public cards members chose to publish, read by other members' matching",
     "agent_keys": "public signing keys, published so anyone can verify a mandate; the private half is in the vault",

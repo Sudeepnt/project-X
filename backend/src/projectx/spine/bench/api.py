@@ -1,0 +1,343 @@
+"""Human help endpoints.
+
+The business: what needs a person, who it goes to (the founder, someone on the team, or a Project X person, once or
+always), finishing it, the standing rules, the wallet and its top-ups, and human minutes per month.
+Project X operators: their queue across the businesses they look after, claiming, the item's packet, approving,
+rejecting, finishing by hand, handing back. Staff: operators, who looks after which business, the scorecard, and
+wallet credits when we got something wrong.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+from typing import Any, Literal
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
+from projectx.kernel.errors import Forbidden, NotFound
+from projectx.kernel.time import utcnow
+from projectx.spine.bench import service as bench
+from projectx.spine.bench import wallet
+from projectx.spine.bench.models import HelpItem, HelpRule, Operator, OperatorAssignment
+from projectx.spine.identity.models import User
+
+router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["human help"])
+bench_router = APIRouter(prefix="/api/v1/bench", tags=["human help: Project X operators"])
+
+To = Literal["me", "founder", "team", "projectx"]
+
+
+# ---------------------------------------------------------------- the business
+
+
+@router.get("/help")
+async def list_help(ctx: BusinessDep, status: str | None = "open", mine: bool = False) -> dict[str, Any]:
+    """What needs a person. `mine=true`: only what was given to me as a team member."""
+    items = await bench.list_items(
+        ctx.session, ctx.business_id, status=status or None, mine=ctx.user.id if mine else None
+    )
+    return {
+        "items": items,
+        "wallet": wallet.view(await wallet.get(ctx.session, ctx.business_id), ctx.services.settings),
+    }
+
+
+class AskIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    details: str = Field(default="", max_length=20_000)
+    to: To = "projectx"
+    assignee_id: uuid.UUID | None = None
+    pack: str | None = Field(default=None, max_length=60)
+
+
+@router.post("/help", status_code=201)
+async def ask_for_help(body: AskIn, ctx: EditorDep) -> dict[str, Any]:
+    """The founder asks for a person on anything: "send this to a Project X human"."""
+    from projectx.spine.ledger.service import Actor
+
+    item = await bench.raise_item(
+        ctx.session,
+        ctx.business_id,
+        source="founder",
+        kind="ask",
+        title=body.title,
+        details=body.details,
+        pack=body.pack,
+        actor=Actor.user(ctx.user.id),
+        send_to={"me": "founder"}.get(body.to, body.to),
+        assignee_id=body.assignee_id,
+    )
+    return bench.item_view(item)
+
+
+@router.get("/help/minutes")
+async def human_minutes(ctx: BusinessDep, month: str | None = None) -> dict[str, Any]:
+    """The one number: human minutes for this business this month, who spent them, on which packs, and the trend."""
+    return await bench.the_one_number(ctx.session, ctx.business_id, month or utcnow().strftime("%Y-%m"))
+
+
+@router.get("/help/rules")
+async def list_rules(ctx: BusinessDep) -> dict[str, Any]:
+    rows = (
+        await ctx.session.scalars(
+            select(HelpRule).where(HelpRule.business_id == ctx.business_id).order_by(HelpRule.scope)
+        )
+    ).all()
+    return {
+        "rules": [
+            {"scope": r.scope, "to": r.handler, "assignee_id": str(r.assignee_id) if r.assignee_id else None}
+            for r in rows
+        ]
+    }
+
+
+class RuleIn(BaseModel):
+    scope: str = Field(min_length=1, max_length=100)  # a pack ("finance.billing"), an action type, or "*"
+    to: To
+    assignee_id: uuid.UUID | None = None
+
+
+@router.put("/help/rules")
+async def put_rule(body: RuleIn, ctx: AdminDep) -> dict[str, Any]:
+    rule = await bench.set_rule(
+        ctx.session, ctx.business_id, body.scope, {"me": "founder"}.get(body.to, body.to), body.assignee_id, ctx.user.id
+    )
+    return {"scope": rule.scope, "to": rule.handler, "assignee_id": str(rule.assignee_id) if rule.assignee_id else None}
+
+
+@router.delete("/help/rules/{scope}", status_code=204)
+async def delete_rule(scope: str, ctx: AdminDep) -> None:
+    await bench.delete_rule(ctx.session, ctx.business_id, scope)
+
+
+@router.get("/help/{item_id}")
+async def get_help(item_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    item = await bench.load(ctx.session, ctx.business_id, item_id, lock=True)
+    await bench.opened(ctx.session, item, ctx.user.id)
+    return bench.item_view(item)
+
+
+class SendIn(BaseModel):
+    to: To
+    assignee_id: uuid.UUID | None = None
+    always: bool = False  # and from now on, send this kind of work there by itself
+
+
+@router.post("/help/{item_id}/send")
+async def send(item_id: uuid.UUID, body: SendIn, ctx: EditorDep) -> dict[str, Any]:
+    """Do it myself, give it to someone on my team, or send it to a Project X person (paid from the wallet)."""
+    if body.always:
+        ctx.require("admin")  # a standing rule is a setting
+    item, scope = await bench.for_founder(
+        ctx.session, ctx.business_id, item_id, body.to, ctx.user.id, assignee_id=body.assignee_id, always=body.always
+    )
+    return {**bench.item_view(item), "rule_scope": scope}
+
+
+class DoneIn(BaseModel):
+    note: str = Field(default="", max_length=5000)
+
+
+@router.post("/help/{item_id}/done")
+async def done(item_id: uuid.UUID, body: DoneIn, ctx: EditorDep) -> dict[str, Any]:
+    return bench.item_view(await bench.finish(ctx.session, ctx.business_id, item_id, ctx.user.id, note=body.note))
+
+
+@router.post("/help/{item_id}/cancel")
+async def cancel(item_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    return bench.item_view(await bench.cancel(ctx.session, ctx.business_id, item_id, ctx.user.id))
+
+
+@router.get("/wallet")
+async def get_wallet(ctx: BusinessDep) -> dict[str, Any]:
+    return {
+        **wallet.view(await wallet.get(ctx.session, ctx.business_id), ctx.services.settings),
+        "entries": await wallet.entries(ctx.session, ctx.business_id, limit=50),
+    }
+
+
+class TopupIn(BaseModel):
+    amount_minor: int = Field(gt=0)
+
+
+@router.post("/wallet/topup")
+async def top_up(body: TopupIn, ctx: OwnerDep) -> dict[str, Any]:
+    return await wallet.start_topup(
+        ctx.session, ctx.services, ctx.business_id, body.amount_minor, email=ctx.user.email, name=ctx.user.name
+    )
+
+
+# ---------------------------------------------------------------- Project X operators
+
+
+async def _operator(services: ServicesDep, auth: AuthDep) -> Operator:
+    async with services.db.session() as session:
+        op = await bench.operator_for(session, auth.user.id)
+        session.expunge(op)
+        return op
+
+
+@bench_router.get("/me")
+async def me(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    async with services.db.session() as session:
+        op = await bench.operator_for(session, auth.user.id)
+        rows = (await session.scalars(select(OperatorAssignment).where(OperatorAssignment.operator_id == op.id))).all()
+        return {
+            "id": str(op.id),
+            "display_name": op.display_name,
+            "capacity": op.capacity,
+            "businesses": [{"business_id": str(a.business_id), "role": a.role} for a in rows],
+        }
+
+
+@bench_router.get("/queue")
+async def operator_queue(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    async with services.db.session() as session:
+        op = await bench.operator_for(session, auth.user.id)
+        return {"items": await bench.queue(session, op, services.settings)}
+
+
+@bench_router.post("/items/{business_id}/{item_id}/claim")
+async def claim(business_id: uuid.UUID, item_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    item = await bench.claim(services, await _operator(services, auth), business_id, item_id)
+    return bench.item_view(item)
+
+
+@bench_router.get("/items/{business_id}/{item_id}")
+async def item_packet(
+    business_id: uuid.UUID, item_id: uuid.UUID, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    return await bench.packet(services, await _operator(services, auth), business_id, item_id)
+
+
+class ApproveIn(BaseModel):
+    payload_patch: dict[str, Any] | None = None  # the operator's edits to the agent's draft
+    option: str | None = None
+    note: str | None = Field(default=None, max_length=5000)
+
+
+@bench_router.post("/items/{business_id}/{item_id}/approve")
+async def operator_approve(
+    business_id: uuid.UUID, item_id: uuid.UUID, body: ApproveIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    return await bench.operator_decide(
+        services,
+        await _operator(services, auth),
+        business_id,
+        item_id,
+        verdict="approve",
+        payload_patch=body.payload_patch,
+        option=body.option,
+        note=body.note,
+    )
+
+
+class RejectIn(BaseModel):
+    reason_code: str = "other"
+    note: str | None = Field(default=None, max_length=5000)
+
+
+@bench_router.post("/items/{business_id}/{item_id}/reject")
+async def operator_reject(
+    business_id: uuid.UUID, item_id: uuid.UUID, body: RejectIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    return await bench.operator_decide(
+        services,
+        await _operator(services, auth),
+        business_id,
+        item_id,
+        verdict="reject",
+        reason_code=body.reason_code,
+        note=body.note,
+    )
+
+
+class OperatorDoneIn(BaseModel):
+    note: str = Field(min_length=1, max_length=5000)
+
+
+@bench_router.post("/items/{business_id}/{item_id}/done")
+async def operator_done(
+    business_id: uuid.UUID, item_id: uuid.UUID, body: OperatorDoneIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    return await bench.operator_done(services, await _operator(services, auth), business_id, item_id, note=body.note)
+
+
+class ReturnIn(BaseModel):
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+@bench_router.post("/items/{business_id}/{item_id}/return")
+async def operator_return(
+    business_id: uuid.UUID, item_id: uuid.UUID, body: ReturnIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    return await bench.operator_return(
+        services, await _operator(services, auth), business_id, item_id, reason=body.reason
+    )
+
+
+# ---------------------------------------------------------------- staff
+
+
+def _staff(auth: AuthDep) -> None:
+    if not auth.user.is_staff:
+        raise Forbidden("Staff only")
+
+
+class OperatorIn(BaseModel):
+    user_id: uuid.UUID
+    display_name: str = Field(min_length=1, max_length=200)  # what businesses see, e.g. "Asha"
+    status: Literal["active", "paused"] = "active"
+    capacity: int = Field(default=10, ge=1, le=100)
+
+
+@bench_router.put("/operators")
+async def put_operator(body: OperatorIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    _staff(auth)
+    async with services.db.session() as session:
+        if await session.get(User, body.user_id) is None:
+            raise NotFound("No such user")
+        op = await bench.save_operator(session, body.user_id, body.display_name, body.status, body.capacity)
+        return {"id": str(op.id), "display_name": op.display_name, "status": op.status, "capacity": op.capacity}
+
+
+@bench_router.get("/operators")
+async def operators(auth: AuthDep, services: ServicesDep, days: int = 30) -> dict[str, Any]:
+    """The scorecard: done, handed back, speed, and accuracy (what they approved that was reversed later)."""
+    _staff(auth)
+    async with services.db.session() as session:
+        return {"days": days, "operators": await bench.scorecard(session, utcnow() - timedelta(days=days))}
+
+
+class AssignIn(BaseModel):
+    business_id: uuid.UUID
+    operator_id: uuid.UUID
+    role: Literal["primary", "backup"] = "primary"
+
+
+@bench_router.put("/assignments")
+async def put_assignment(body: AssignIn, auth: AuthDep, services: ServicesDep) -> dict[str, str]:
+    _staff(auth)
+    async with services.db.session() as session:
+        await bench.assign(session, body.business_id, body.operator_id, body.role)
+    return {"business_id": str(body.business_id), "operator_id": str(body.operator_id), "role": body.role}
+
+
+class AdjustIn(BaseModel):
+    amount_minor: int  # positive: a credit to the business (we pay for our own mistakes); negative: a correction
+    note: str = Field(min_length=3, max_length=300)
+
+
+@bench_router.post("/wallets/{business_id}/adjust")
+async def adjust_wallet(business_id: uuid.UUID, body: AdjustIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    _staff(auth)
+    async with services.db.tenant(business_id) as session:
+        await wallet.adjust(session, business_id, body.amount_minor, body.note, auth.user.id, services.settings)
+        return wallet.view(await wallet.get(session, business_id), services.settings)
+
+
+__all__ = ["HelpItem", "bench_router", "router"]
