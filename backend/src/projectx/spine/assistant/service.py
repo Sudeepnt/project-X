@@ -583,13 +583,37 @@ async def _run_step(
     return {"op": "agenda", "ok": True, "items": lines, "say": say}
 
 
+async def _mail_hits(services: Services, business_id: uuid.UUID, query: str) -> list[dict[str, Any]] | None:
+    """Matching mail, or None when no mailbox is connected."""
+    from projectx.spine.mailbox.models import Mailbox
+    from projectx.spine.mailbox.service import search
+
+    async with services.db.tenant(business_id) as session:
+        if await session.scalar(select(Mailbox.id).limit(1)) is None:
+            return None
+        rows = await search(session, query, limit=5)
+        return [
+            {
+                "app": "your email",
+                "title": f"{m.subject or '(no subject)'}, from {m.from_name or m.from_address}",
+                "snippet": " ".join(m.text.split())[:300],
+                "at": m.received_at.isoformat(),
+                "mail_id": str(m.id),
+            }
+            for m in rows
+        ]
+
+
 async def _look_up(services: Services, business_id: uuid.UUID, query: str) -> dict[str, Any]:
     from projectx.spine.apps.actions import search_everywhere
 
     found = await search_everywhere(services, business_id, query[:300])
+    mail = await _mail_hits(services, business_id, query)
+    if mail is not None:  # the connected mailbox first: it is the business's own
+        found["items"], found["searched"] = [*mail, *found["items"]], ["your email", *found["searched"]]
     items = found["items"][:8]
     if not found["searched"]:
-        say = "No apps are connected yet, so there's nothing to search. Connect Drive, Notion, email or others first."
+        say = "No apps are connected yet, so there's nothing to search. Connect email, Drive, Notion or others first."
     elif items:
         listed = "; ".join(f"{i['title']} ({i['app']})" for i in items)
         say = f"Found {len(found['items'])} for “{query}”: {listed}."

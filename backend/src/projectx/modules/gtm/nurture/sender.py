@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from projectx.services import Services
 from projectx.spine.billing.plans import add_usage, remaining
 from projectx.spine.integrations.mailing import sender_for
+from projectx.spine.mail import RecipientRefused
+from projectx.spine.mailbox.bounces import mark_bounced
 
 
 @periodic("gtm.schedule_sequences", every=timedelta(minutes=5))
@@ -218,16 +220,24 @@ async def send_message(ctx: JobContext) -> dict[str, Any] | None:
 
     headers = build_email(ctx.services, business, contact, subject="", body="")["headers"]
     mail = await sender_for(ctx.services, business_id)
-    provider_id = await mail.send(
-        from_name=from_name,
-        agent_for=from_name,
-        to=to_email,
-        subject=subject,
-        html=html,
-        text=text,
-        reply_to=reply_to,
-        headers=headers,
-    )
+    try:
+        provider_id = await mail.send(
+            from_name=from_name,
+            agent_for=from_name,
+            to=to_email,
+            subject=subject,
+            html=html,
+            text=text,
+            reply_to=reply_to,
+            headers=headers,
+        )
+    except RecipientRefused as exc:
+        async with ctx.services.db.tenant(business_id) as session:
+            message = await session.get(Message, message_id)
+            if message is not None:
+                message.status, message.error = "failed", f"the address refused the mail: {exc}"[:500]
+            await mark_bounced(session, business_id, [to_email])
+        return {"failed": "address refused"}
     async with ctx.services.db.tenant(business_id) as session:
         message = await session.get(Message, message_id)
         assert message is not None

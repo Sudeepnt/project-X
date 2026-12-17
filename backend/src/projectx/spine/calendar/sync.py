@@ -120,7 +120,7 @@ def authorization_url(provider: str, s: Settings, *, state: str, challenge: str)
     return f"{c.authorize_url}?{urlencode(params)}"
 
 
-def _with_expiry(tokens: dict[str, Any], previous: dict[str, Any] | None = None) -> dict[str, Any]:
+def with_expiry(tokens: dict[str, Any], previous: dict[str, Any] | None = None) -> dict[str, Any]:
     out = {
         "access_token": tokens["access_token"],
         "refresh_token": tokens.get("refresh_token") or (previous or {}).get("refresh_token"),
@@ -146,7 +146,7 @@ async def exchange_code(
     )
     if res.status_code >= 400:
         raise ValidationFailed(f"The calendar refused the connection: {res.text[:200]}")
-    return _with_expiry(res.json())
+    return with_expiry(res.json())
 
 
 async def account_label(provider: str, http: httpx.AsyncClient, access_token: str) -> str:
@@ -261,7 +261,7 @@ class CalendarClient:
             raise PermanentFailure("the calendar provider revoked access; reconnect the calendar")
         if res.status_code >= 400:
             raise RetryLater(120, "token refresh failed")
-        fresh = _with_expiry(res.json(), creds)
+        fresh = with_expiry(res.json(), creds)
         async with self.services.db.tenant(self.business_id) as session:
             await self.services.vault.update(session, self.business_id, secret_id, fresh)
         return str(fresh["access_token"])

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from email.message import EmailMessage
-from email.utils import formataddr, make_msgid, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,10 @@ from projectx.settings import Settings
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 _env = Environment(loader=FileSystemLoader(TEMPLATES_DIR), autoescape=select_autoescape(["html"]), enable_async=False)
+
+
+class RecipientRefused(Exception):
+    """The address doesn't exist or refuses mail for good: sending again won't help."""
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,7 @@ class Mailer:
     def __init__(self, settings: Settings) -> None:
         self._s = settings
 
-    async def send(
+    def build(
         self,
         *,
         to: str,
@@ -48,17 +52,14 @@ class Mailer:
         reply_to: str | None = None,
         headers: dict[str, str] | None = None,
         attachments: list[Attachment] | None = None,
-        server: dict[str, Any] | None = None,
-    ) -> str:
-        """`server`: a business's own SMTP settings (host, port, username, password, from_address, starttls)."""
+    ) -> EmailMessage:
         message = EmailMessage()
-        sender_name, sender_email = parseaddr(from_addr or (server or {}).get("from_address") or self._s.email_from)
+        sender_name, sender_email = parseaddr(from_addr or self._s.email_from)
         message["From"] = formataddr((sender_name, sender_email))
         message["To"] = to
-        message["Subject"] = subject
-        domain = sender_email.split("@")[-1] or "projectx.local"
-        message_id = make_msgid(domain=domain)
-        message["Message-ID"] = message_id
+        message["Subject"] = " ".join(subject.split())  # a line break here would be refused as a header injection
+        message["Date"] = formatdate(localtime=False)
+        message["Message-ID"] = make_msgid(domain=sender_email.split("@")[-1] or "projectx.local")
         if reply_to:
             message["Reply-To"] = reply_to
         for key, value in (headers or {}).items():
@@ -68,27 +69,26 @@ class Mailer:
         for a in attachments or []:
             maintype, _, subtype = a.mime.partition("/")
             message.add_attachment(a.data, maintype=maintype, subtype=subtype, filename=a.filename, params=a.params)
-        if server:
-            port = int(server.get("port") or 587)
+        return message
+
+    async def send(self, **content: Any) -> str:
+        """Send from the platform's own address."""
+        return await self.deliver(self.build(**content))
+
+    async def deliver(self, message: EmailMessage) -> str:
+        try:
             await aiosmtplib.send(
                 message,
-                hostname=server["host"],
-                port=port,
-                username=server.get("username") or None,
-                password=server.get("password") or None,
-                start_tls=str(server.get("starttls", True)).lower() not in ("false", "0", "no") and port != 465,
-                use_tls=port == 465,
+                hostname=self._s.smtp_host,
+                port=self._s.smtp_port,
+                username=self._s.smtp_username,
+                password=self._s.smtp_password.get_secret_value() if self._s.smtp_password else None,
+                start_tls=self._s.smtp_starttls,
+                use_tls=self._s.smtp_use_tls,
                 timeout=30,
             )
-            return message_id
-        await aiosmtplib.send(
-            message,
-            hostname=self._s.smtp_host,
-            port=self._s.smtp_port,
-            username=self._s.smtp_username,
-            password=self._s.smtp_password.get_secret_value() if self._s.smtp_password else None,
-            start_tls=self._s.smtp_starttls,
-            use_tls=self._s.smtp_use_tls,
-            timeout=30,
-        )
-        return message_id
+        except aiosmtplib.SMTPRecipientsRefused as exc:
+            if all(r.code >= 500 for r in exc.recipients):
+                raise RecipientRefused(str(exc.recipients[0].message)[:300]) from exc
+            raise
+        return str(message["Message-ID"])

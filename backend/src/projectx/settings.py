@@ -112,6 +112,8 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
     smtp_use_tls: bool = False
+    # A self-hosted install whose customers' mail servers are on its own network sets this; a shared one never should.
+    allow_private_mail_servers: bool = False
     email_from: str = "Project X <no-reply@projectx.local>"
 
     # --- files ---

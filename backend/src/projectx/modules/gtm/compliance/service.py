@@ -24,6 +24,7 @@ from projectx.modules.gtm.models import DataRequest, InboxItem, Message, Sequenc
 from projectx.services import Services
 from projectx.spine.calendar.models import CalendarEvent
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.mailbox.models import MailMessage
 from projectx.spine.twin.models import Consent, Contact, ContactStageChange, Deal, Payment, Touch
 
 
@@ -62,6 +63,7 @@ async def export_contact(session: AsyncSession, contact: Contact) -> dict[str, A
                 "stage_history": await rows(ContactStageChange, ContactStageChange.contact_id == cid),
                 "messages": await rows(Message, Message.contact_id == cid),
                 "inbox": await rows(InboxItem, InboxItem.contact_id == cid),
+                "mail": await rows(MailMessage, MailMessage.contact_id == cid),
                 "deals": await rows(Deal, Deal.contact_id == cid),
                 "payments": await rows(Payment, Payment.contact_id == cid),
                 "calendar_events": [
@@ -85,6 +87,20 @@ async def erase_contact(session: AsyncSession, contact: Contact, *, actor: Actor
         ]
         if event.contact_id == cid:
             event.contact_id = None
+    await session.execute(
+        update(MailMessage)
+        .where(
+            MailMessage.business_id == bid,
+            or_(
+                MailMessage.contact_id == cid,
+                MailMessage.from_address == (contact.email or "").strip().lower(),
+                MailMessage.to.contains([(contact.email or "").strip().lower()]),
+            )
+            if contact.email
+            else MailMessage.contact_id == cid,
+        )
+        .values(from_address="", from_name="", reply_to="", to=[], subject="[erased]", text="", attachments=[])
+    )
     contact.email = contact.phone = contact.name = contact.company = contact.job_title = None
     contact.handles, contact.attributes, contact.tags = {}, {}, []
     contact.first_touch = contact.last_touch = None

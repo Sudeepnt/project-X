@@ -92,7 +92,7 @@ class Outreach(IdMixin, TenantMixin, TimestampMixin, Base):
     contact_id: Mapped[uuid.UUID]
     subject: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft | sent | skipped
+    status: Mapped[str] = mapped_column(String(10), default="draft")  # draft | sent | skipped | answered
     decision_id: Mapped[uuid.UUID | None]
     sent_at: Mapped[datetime | None]
 
@@ -378,6 +378,7 @@ async def _send_outreach(ctx: ExecutionContext) -> ExecutionResult:
             business_id=business.id,
             headers=mail["headers"],
             agent=True,
+            ref=("outreach", o.id),
         )
         o.status, o.sent_at = "sent", utcnow()
         await _emit(session, business.id, "gtm.outreach.sent", "contact", contact.id, "sent")

@@ -235,3 +235,13 @@ async def test_bad_domains_are_refused(founder: Any, business: dict[str, Any]) -
     for bad in ("localhost", "not a domain", "-bad.com", "a.b"):
         res = await founder.post(b(business, f"/product/sites/{site['id']}/domains"), json={"hostname": bad})
         assert res.status_code == 422, bad
+
+
+def test_every_human_way_is_a_kind_the_desk_offers() -> None:
+    from projectx.spine.desk.models import KINDS
+    from projectx.spine.ways import JOBS
+
+    for job in JOBS.values():
+        human = job.option("human")
+        if human is not None and "(kind " in human.start:
+            assert human.start.split("(kind ")[1].rstrip(")") in KINDS, job.key

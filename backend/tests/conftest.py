@@ -162,3 +162,13 @@ async def founder(client: httpx.AsyncClient) -> Session:
 @pytest.fixture
 async def business(founder: Session) -> dict[str, Any]:
     return await new_business(founder)
+
+
+@pytest.fixture
+async def mail_server() -> AsyncIterator[Any]:
+    """A real (local) IMAP and SMTP server with one account."""
+    from tests.mail_servers import MailServer
+
+    server = await MailServer().start()
+    yield server
+    await server.stop()

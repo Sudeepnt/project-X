@@ -18,7 +18,7 @@ from sqlalchemy import select
 
 from projectx.kernel.time import utcnow, zone
 from projectx.spine.jobs.queue import enqueue
-from projectx.spine.jobs.registry import JobContext, job, periodic
+from projectx.spine.jobs.registry import JobContext, PermanentFailure, job, periodic
 from projectx.spine.modules import modules
 from projectx.spine.tenancy.models import Business
 
@@ -107,17 +107,35 @@ async def send_email(ctx: JobContext) -> dict[str, Any] | None:
     from sqlalchemy import text
 
     from projectx.spine.integrations.mailing import sender_for
+    from projectx.spine.mail import RecipientRefused
+    from projectx.spine.mailbox.bounces import mark_bounced
 
     p = ctx.payload
-    sender = await sender_for(ctx.services, ctx.business_id)  # the business's own domain, if it set one up
-    message_id = await sender.send(
-        to=p["to"],
-        subject=p["subject"],
-        html=p["html"],
-        text=p["text"],
-        reply_to=p.get("reply_to"),
-        headers=p.get("headers"),
-    )
+    name: str | None = None
+    if ctx.business_id:
+        async with ctx.services.db.tenant(ctx.business_id) as session:
+            business = await session.get(Business, ctx.business_id)
+            if business is not None:
+                name = business.name
+                p = {**p, "reply_to": p.get("reply_to") or (business.settings or {}).get("reply_to_email")}
+    sender = await sender_for(ctx.services, ctx.business_id, personal=True)
+    ref = (str(p["ref"][0]), uuid.UUID(p["ref"][1])) if p.get("ref") else None
+    try:
+        message_id = await sender.send(
+            from_name=name,
+            to=p["to"],
+            subject=p["subject"],
+            html=p["html"],
+            text=p["text"],
+            reply_to=p.get("reply_to"),
+            headers=p.get("headers"),
+            ref=ref,
+        )
+    except RecipientRefused as exc:
+        if ctx.business_id:
+            async with ctx.services.db.tenant(ctx.business_id) as session:
+                await mark_bounced(session, ctx.business_id, [p["to"]])
+        raise PermanentFailure(f"the address refused the mail: {exc}") from exc
     # The payload held an address and possibly a one-time link: drop it once delivered.
     async with ctx.services.db.session() as session:
         await session.execute(text("UPDATE jobs SET payload = '{}'::jsonb WHERE id = :id"), {"id": ctx.job_id})
@@ -135,8 +153,10 @@ async def queue_email(
     reply_to: str | None = None,
     headers: dict[str, str] | None = None,
     agent: bool = False,
+    ref: tuple[str, uuid.UUID] | None = None,
 ) -> None:
-    """`agent=True` for anything an agent wrote to a person: it is labelled as coming from an AI (spine/ai_label.py)."""
+    """`agent=True` for anything an agent wrote to a person: it is labelled as coming from an AI (spine/ai_label.py).
+    `ref` is the ticket or conversation the mail belongs to, so it joins that thread and the answer finds it."""
     if agent:
         from projectx.spine import ai_label
         from projectx.spine.tenancy.models import Business
@@ -147,7 +167,15 @@ async def queue_email(
     await enqueue(
         session,
         "spine.send_email",
-        {"to": to, "subject": subject, "html": html, "text": text, "reply_to": reply_to, "headers": headers or {}},
+        {
+            "to": to,
+            "subject": subject,
+            "html": html,
+            "text": text,
+            "reply_to": reply_to,
+            "headers": headers or {},
+            "ref": [ref[0], str(ref[1])] if ref else None,
+        },
         business_id=business_id,
     )
 

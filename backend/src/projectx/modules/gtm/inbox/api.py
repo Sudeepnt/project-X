@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from projectx.api.deps import BusinessDep, EditorDep
 from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import utcnow
-from projectx.modules.gtm.inbox.service import get_or_404, ingest, item_view
+from projectx.modules.gtm.inbox.service import get_or_404, ingest, item_view, reply_action
 from projectx.modules.gtm.models import ChannelAccount, InboxItem, Post
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
@@ -62,7 +62,7 @@ async def inbox(
 
 
 class ReplyIn(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(min_length=1, max_length=10_000)
 
 
 @router.post("/{item_id}/reply")
@@ -71,7 +71,7 @@ async def reply_now(item_id: uuid.UUID, body: ReplyIn, ctx: EditorDep) -> dict[s
     item = await get_or_404(ctx.session, item_id)
     if item.decision_id:
         await decisions.cancel(ctx.session, ctx.business_id, item.decision_id, reason="answered by a person")
-    action = "gtm.reply_private" if item.kind == "dm" else "gtm.reply_public"
+    action = reply_action(item.kind)
     outcome = await propose(
         ctx.session,
         ctx.business_id,

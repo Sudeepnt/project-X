@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,7 +103,7 @@ async def ingest(
     business: Business,
     *,
     platform: str,
-    kind: str,
+    kind: str,  # comment | dm | mention | reply | email
     external_id: str,
     text: str,
     author_handle: str | None = None,
@@ -169,6 +170,24 @@ async def ingest(
     return item
 
 
+def reply_action(kind: str) -> str:
+    return "gtm.reply_private" if kind in ("dm", "email") else "gtm.reply_public"
+
+
+async def _answered_lately(session: AsyncSession, item: InboxItem) -> bool:
+    found = await session.scalar(
+        select(InboxItem.id)
+        .where(
+            InboxItem.platform == item.platform,
+            InboxItem.author_handle == item.author_handle,
+            InboxItem.id != item.id,
+            InboxItem.replied_at > utcnow() - timedelta(hours=24),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 @job("gtm.triage_inbox", max_attempts=4, timeout_s=120, priority=25)
 async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
@@ -190,7 +209,9 @@ async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
                     task="gtm.inbox.triage",
                     system=brand_system_prompt(business, book) + "\nYou triage a comment or message and draft a short, "
                     "kind, specific reply in the brand voice. Never promise refunds, prices or anything legal.",
-                    messages=[ChatMessage("user", f"{kind} on {platform}: {text}")],
+                    messages=[
+                        ChatMessage("user", f"{'An email' if kind == 'email' else f'{kind} on {platform}'}: {text}")
+                    ],
                     output_schema=Triage,
                     max_tokens=800,
                     effort="low",
@@ -213,6 +234,17 @@ async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
         if category == "spam":
             item.status = "closed"
             return {"category": category}
+        if kind == "email" and category == "sales_intent" and item.contact_id is None and item.author_handle:
+            contact, _ = await upsert_contact(  # only now: a supplier or a recruiter writing in isn't a lead
+                session,
+                business,
+                source="email",
+                cause=Cause("inbox", item.id),
+                email=item.author_handle,
+                name=item.author_name,
+                stage="lead",
+            )
+            item.contact_id = contact.id
         if category in ("negative", "sensitive"):
             item.status, item.priority = "escalated", 10
             await notify(
@@ -233,7 +265,12 @@ async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
             violations = (
                 Violation("needs_person", "Only common questions are ever answered automatically", hard=False),
             )
-        action = "gtm.reply_private" if kind == "dm" else "gtm.reply_public"
+        if kind == "email" and await _answered_lately(session, item):
+            violations = (
+                *violations,
+                Violation("needs_person", "We already answered this conversation today", hard=False),
+            )  # two assistants writing to each other would otherwise never stop
+        action = reply_action(kind)
         outcome = await propose(
             session,
             business_id,
@@ -254,6 +291,38 @@ async def triage_inbox(ctx: JobContext) -> dict[str, Any] | None:
     return {"category": category, "status": outcome.status}
 
 
+async def _reply_by_email(services: Any, business_id: uuid.UUID, item_id: uuid.UUID, text: str) -> dict[str, Any]:
+    from projectx.modules.gtm.inbox.mail import answer_to, as_html
+    from projectx.spine.integrations.mailing import sender_for
+    from projectx.spine.mail import RecipientRefused
+
+    async with services.db.tenant(business_id) as session:
+        item = await session.get(InboxItem, item_id)
+        business = await session.get(Business, business_id)
+        assert item is not None
+        assert business is not None
+        to, subject = await answer_to(session, item)
+        name = business.name
+    sender = await sender_for(services, business_id, personal=True)
+    try:
+        message_id = await sender.send(
+            from_name=name,
+            agent_for=name,
+            to=to,
+            subject=subject,
+            text=text,
+            html=as_html(text),
+            ref=("inbox_item", item_id),
+        )
+    except RecipientRefused as exc:
+        raise PolicyBlocked(f"Their address refused the mail: {exc}") from exc
+    async with services.db.tenant(business_id) as session:
+        item = await session.get(InboxItem, item_id)
+        assert item is not None
+        item.status, item.reply_text, item.replied_at = "replied", text, utcnow()
+    return {"external_id": message_id}
+
+
 async def send_reply(services: Any, business_id: uuid.UUID, item_id: uuid.UUID, text: str) -> dict[str, Any]:
     from projectx.modules.gtm.channels.publisher import adapter_context
     from projectx.modules.gtm.channels.replies import reply
@@ -262,7 +331,11 @@ async def send_reply(services: Any, business_id: uuid.UUID, item_id: uuid.UUID, 
         item = await session.get(InboxItem, item_id)
         if item is None:
             raise NotFound("Message not found")
+        by_email = item.kind == "email"
         account = await session.get(ChannelAccount, item.account_id) if item.account_id else None
+    if by_email:
+        return await _reply_by_email(services, business_id, item_id, text)
+    async with services.db.tenant(business_id) as session:
         if account is None:
             raise PolicyBlocked("This message isn't linked to a connected account")
         actx = await adapter_context(services, session, account, f"reply to {item.external_id}")

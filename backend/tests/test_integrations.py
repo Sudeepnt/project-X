@@ -10,6 +10,7 @@ import json
 import time
 import uuid
 from datetime import timedelta
+from email import message_from_bytes, policy
 from email.utils import parseaddr
 from pathlib import Path
 from typing import Any
@@ -312,19 +313,22 @@ async def test_a_business_can_send_from_its_own_mail_server(
 
 
 async def test_everything_a_business_mails_leaves_from_its_own_server(
-    services: Services, founder: Any, business: dict[str, Any]
+    services: Services, founder: Any, business: dict[str, Any], mail_server: Any
 ) -> None:
     bid = uuid.UUID(business["id"])
-    tool = catalog.get_tool("smtp")
-    assert tool is not None
-    catalog.register_tool(dataclasses.replace(tool, test=None))  # no real mail server in tests
-    try:
-        own = {"host": "smtp.acme.example", "port": "587", "password": "pw", "from_address": "hi@acme.example"}
-        res = await founder.put(url(business, "/integrations/smtp"), json={"values": own})
-        assert res.status_code == 200, res.text
-    finally:
-        catalog.register_tool(tool)
-    before = len(services.sent_emails)  # type: ignore[attr-defined]
+    own = {
+        "host": "127.0.0.1",
+        "port": str(mail_server.smtp_port),
+        "starttls": "false",
+        "username": mail_server.address,
+        "password": "wrong",
+        "from_address": mail_server.address,
+    }
+    res = await founder.put(url(business, "/integrations/smtp"), json={"values": own})
+    assert res.status_code == 422 and "couldn't sign in" in res.text, "the settings are tried before they are saved"
+    own["password"] = mail_server.password
+    res = await founder.put(url(business, "/integrations/smtp"), json={"values": own})
+    assert res.status_code == 200, res.text
     tag = uuid.uuid4().hex[:6]
 
     # a welcome sequence step
@@ -357,32 +361,39 @@ async def test_everything_a_business_mails_leaves_from_its_own_server(
     assert (await founder.post(url(business, f"/decisions/{card}/approve"), json={})).status_code == 200
     await Worker(services).run_until_idle()
 
-    mails = services.sent_emails[before:]  # type: ignore[attr-defined]
-    welcome = next(m for m in mails if m["to"] == subscriber)
-    invite = next(m for m in mails if m["to"] == invited)
-    brief = next(m for m in mails if m["subject"].startswith("Good morning"))
+    mails = [(to, message_from_bytes(raw, policy=policy.default)) for to, raw in mail_server.delivered]
+    welcome = next(m for to, m in mails if to == subscriber)
+    invite = next(m for to, m in mails if to == invited)
+    brief = next(m for _, m in mails if m["Subject"].startswith("Good morning"))
     for mail in (welcome, invite, brief):
-        assert mail["server"]["host"] == "smtp.acme.example", mail["subject"]
-        assert parseaddr(mail["from_addr"])[1] == "hi@acme.example", mail["subject"]
+        assert parseaddr(mail["From"])[1] == mail_server.address, mail["Subject"]
     name = business["name"]
-    assert parseaddr(welcome["from_addr"])[0] == name and parseaddr(invite["from_addr"])[0] == name
-    ics = invite["attachments"][0].data.replace(b"\r\n ", b"")  # unfold long calendar lines
-    assert b"mailto:hi@acme.example" in ics
+    assert parseaddr(welcome["From"])[0] == name and parseaddr(invite["From"])[0] == name
+    calendar = next(part for part in invite.walk() if part.get_content_type() == "text/calendar")
+    ics = calendar.get_payload(decode=True).replace(b"\r\n ", b"")  # unfold long calendar lines
+    assert f"mailto:{mail_server.address}".encode() in ics
 
 
-async def test_sender_names_and_addresses(services: Services) -> None:
+async def test_sender_names_and_addresses(services: Services, mail_server: Any) -> None:
     platform = parseaddr(services.settings.email_from)[1]
     sent = services.sent_emails  # type: ignore[attr-defined]
     mail = {"to": "a@example.com", "subject": "s", "html": "h", "text": "t"}
 
     await Sender(services, None).send(from_name="Sen, Rao\r\n& Co", **mail)
-    assert parseaddr(sent[-1]["from_addr"]) == ("Sen, Rao & Co", platform) and "server" not in sent[-1]
+    assert parseaddr(sent[-1]["from_addr"]) == ("Sen, Rao & Co", platform)
     await Sender(services, None).send(**mail)
     assert "from_addr" not in sent[-1]  # the platform's own default
 
-    named = {"host": "h", "from_address": "Acme Billing <bills@acme.example>"}
+    named = {
+        "host": "127.0.0.1",
+        "port": mail_server.smtp_port,
+        "starttls": "no",
+        "from_address": "Acme Billing <bills@acme.example>",
+    }
     await Sender(services, named).send(from_name="Acme Pvt Ltd", **mail)
-    assert parseaddr(sent[-1]["from_addr"]) == ("Acme Billing", "bills@acme.example")  # their settings win
+    [(to, raw)] = mail_server.delivered
+    sender = parseaddr(message_from_bytes(raw, policy=policy.default)["From"])
+    assert to == "a@example.com" and sender == ("Acme Billing", "bills@acme.example")  # their settings win
 
 
 def test_nothing_mails_around_the_shared_sender() -> None:

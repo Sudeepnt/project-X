@@ -25,6 +25,8 @@ from projectx.spine.integrations.mailing import sender_for
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.mail import RecipientRefused
+from projectx.spine.mailbox.bounces import mark_bounced
 from projectx.spine.notifications.service import notify
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.models import Consent, Contact
@@ -263,18 +265,30 @@ async def send_issue_batch(ctx: JobContext) -> dict[str, Any] | None:
     mail = await sender_for(ctx.services, business_id)
     sent = 0
     for message_id, email, subject, html, text in jobs:
-        if not email:
+        if not email:  # erased after the issue was prepared
+            async with ctx.services.db.tenant(business_id) as session:
+                message = await session.get(Message, message_id)
+                if message is not None:
+                    message.status, message.error = "suppressed", "no address"
             continue
-        provider_id = await mail.send(
-            to=email,
-            subject=subject or "",
-            html=html or "",
-            text=text,
-            reply_to=reply_to,
-            from_name=from_name,
-            agent_for=from_name,
-            headers=headers_for.get(message_id),
-        )
+        try:
+            provider_id = await mail.send(
+                to=email,
+                subject=subject or "",
+                html=html or "",
+                text=text,
+                reply_to=reply_to,
+                from_name=from_name,
+                agent_for=from_name,
+                headers=headers_for.get(message_id),
+            )
+        except RecipientRefused as exc:  # one dead address must not stop the issue for everyone after it
+            async with ctx.services.db.tenant(business_id) as session:
+                message = await session.get(Message, message_id)
+                if message is not None:
+                    message.status, message.error = "failed", f"the address refused the mail: {exc}"[:500]
+                await mark_bounced(session, business_id, [email])
+            continue
         async with ctx.services.db.tenant(business_id) as session:
             message = await session.get(Message, message_id)
             if message is not None:

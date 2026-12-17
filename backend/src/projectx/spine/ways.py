@@ -207,6 +207,21 @@ JOBS: dict[str, Job] = {
             ),
         ),
         Job(
+            "email",
+            "Reading and answering business email",
+            "gtm",
+            (
+                Option(
+                    "free",
+                    "Your own mailbox, connected",
+                    "New mail is sorted and answers are drafted; customers become tickets. Works with any provider",
+                    "Free",
+                    "Minutes",
+                    "POST /mailboxes",
+                ),
+            ),
+        ),
+        Job(
             "ads",
             "Paid ads",
             "gtm",

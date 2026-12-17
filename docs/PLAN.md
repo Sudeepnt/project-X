@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — The business's own mailbox, read and answered (`spine/mailbox/`, migration 0057). Until now the platform could
+  only send. Connects free with any provider (address + app password; servers found from the address), or by signing in
+  with Google or Microsoft (same app as the calendar; Gmail scopes need Google's verification before launch). Reads every
+  3 minutes and never changes the mailbox. Customers become tickets (one per conversation), everyone else lands in the
+  shared inbox with a drafted answer, newsletters are kept 90 days for searching, "unsubscribe" is obeyed, a reply stops
+  sequences and marks outreach answered. Answers leave from the business's own address, in the same thread, with a copy in
+  Sent. The assistant can search the mail. Old mail is never acted on. All one-to-one mail now uses the mailbox when there
+  is one; otherwise it carries the business's name (it said "Project X" before) and answers go to the mailbox.
+  Fixed on the way: one dead address stopped a whole newsletter; nothing ever marked an address as bounced although four
+  places checked for it; a customer's own mail server setting could reach our internal network (now refused). Tested with
+  real local IMAP and SMTP servers (`tests/mail_servers.py`) and by hand against pymap; no real Gmail, Outlook or Zoho
+  account yet. Open: bounces of mail sent through the platform's own address need the mail provider's webhook.
+
 - 2026-12-17 — Posts now come with their pictures, free. The pipeline never made any (`media` was always empty), so every
   Instagram, TikTok or Pinterest post would have been refused by the real platform; practice mode hid it. New
   `content/visuals.py` draws cards, carousels, PDF documents (LinkedIn) and short text videos (ffmpeg) in the brand's

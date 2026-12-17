@@ -37,6 +37,8 @@ from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
+from projectx.spine.mailbox.models import MailMessage
+from projectx.spine.mailbox.parse import plain_subject, strip_quotes
 from projectx.spine.notifications.service import notify
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
@@ -334,6 +336,53 @@ async def open_ticket(
     return ticket
 
 
+@on("gtm.mail.sorted", "ops.mail_to_ticket", when=lambda d: d["to"] == "support")
+async def on_mail(ctx: BusContext) -> dict[str, Any] | None:
+    """A customer wrote: answer under their open ticket, or open one."""
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        mail = await session.get(MailMessage, uuid.UUID(ctx.data["mail_id"]), with_for_update=True)
+        business = await session.get(Business, ctx.business_id)
+        if mail is None or business is None:
+            return {"skipped": "gone"}
+        ticket = await session.get(Ticket, mail.ref_id) if mail.ref_type == "ticket" and mail.ref_id else None
+        if ticket is None and mail.ref_type is None and mail.contact_id:  # the thread headers were lost on the way
+            recent = await session.execute(
+                select(Ticket)
+                .where(Ticket.contact_id == mail.contact_id, Ticket.updated_at > utcnow() - timedelta(days=30))
+                .order_by(Ticket.created_at.desc())
+                .limit(20)
+            )
+            same = plain_subject(mail.subject)
+            ticket = next((t for t in recent.scalars() if same and plain_subject(t.subject) == same), None)
+        words = strip_quotes(mail.text)
+        if mail.attachments:
+            words += "\n\nAttached: " + ", ".join(str(a["name"]) for a in mail.attachments)
+        if ticket is None:
+            ticket = await open_ticket(
+                session,
+                business,
+                subject=mail.subject or "(no subject)",
+                body=words,
+                contact_id=mail.contact_id,
+                channel="email",
+                actor=Actor.system("mailbox"),
+            )
+            mail.ref_type, mail.ref_id = "ticket", ticket.id
+            return {"ticket_id": str(ticket.id), "opened": True}
+        mail.ref_type, mail.ref_id = "ticket", ticket.id
+        ticket.body = f"{words}\n\n--- earlier ---\n{ticket.body}"[:20_000]
+        ticket.status, ticket.solved_at, ticket.reply_draft = "open", None, None
+        ticket.sla_due_at, ticket.sla_warned = utcnow() + timedelta(hours=SLA_HOURS["normal"]), False
+        await enqueue(
+            session,
+            "ops.triage_ticket",
+            {"ticket_id": str(ticket.id)},
+            business_id=business.id,
+            idempotency_key=f"triage:{ticket.id}:{mail.id}",
+        )
+        return {"ticket_id": str(ticket.id), "opened": False}
+
+
 def _t(t: Ticket) -> dict[str, Any]:
     return {
         "ticket_id": str(t.id),
@@ -488,6 +537,7 @@ async def _reply(ctx: ExecutionContext) -> ExecutionResult:
                 text=text,
                 business_id=business.id,
                 agent=True,
+                ref=("ticket", ticket.id),
             )
         ticket.first_response_at = ticket.first_response_at or utcnow()
         ticket.status = "waiting"

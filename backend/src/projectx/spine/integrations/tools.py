@@ -6,6 +6,7 @@ from typing import Any
 
 import aiosmtplib
 
+from projectx.kernel.errors import ValidationFailed
 from projectx.services import Services
 from projectx.spine.integrations.catalog import KeyField, Tool, register_tool
 
@@ -18,16 +19,26 @@ async def _test_razorpay(services: Services, v: dict[str, Any]) -> str | None:
 
 
 async def _test_smtp(services: Services, v: dict[str, Any]) -> str | None:
+    from projectx.spine.integrations.mailing import wants_tls
+    from projectx.spine.mailbox.service import private_ok
+    from projectx.spine.mailbox.transport import MailError, smtp_client
+
     try:
-        smtp = aiosmtplib.SMTP(
-            hostname=v["host"], port=int(v.get("port") or 587), start_tls=bool(v.get("starttls", True)), timeout=10
+        smtp = await smtp_client(
+            str(v["host"]),
+            int(v.get("port") or 587),
+            starttls=wants_tls(v.get("starttls")),
+            private_ok=private_ok(services.settings),
         )
-        await smtp.connect()
+    except (MailError, ValidationFailed) as exc:
+        return str(exc)
+    try:
         if v.get("username"):
-            await smtp.login(v["username"], v["password"])
-        await smtp.quit()
-    except Exception as exc:
+            await smtp.login(v["username"], v.get("password") or "")
+    except (aiosmtplib.SMTPException, OSError) as exc:
         return f"couldn't sign in to the mail server ({type(exc).__name__})"
+    finally:
+        smtp.close()
     return None
 
 

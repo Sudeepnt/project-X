@@ -32,6 +32,7 @@ for _name in (
     "projectx.modules.gtm.reputation",
     "projectx.modules.gtm.media",
     "projectx.modules.gtm.sales",
+    "projectx.modules.gtm.inbox.mail",
 ):
     importlib.import_module(_name)
 
