@@ -36,7 +36,7 @@ from projectx.spine.lifecycle import queue_email
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
-from projectx.spine.twin.models import Contact, Deal
+from projectx.spine.twin.models import Contact, Deal, Payment
 
 M = "finance"
 AGENT = Actor.agent("finance")
@@ -226,6 +226,10 @@ async def create_invoice(
 async def propose_send(session: AsyncSession, business: Business, inv: Invoice, *, why: str) -> uuid.UUID | None:
     contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
     who = (contact.name or contact.company or "the customer") if contact else "the customer"
+    settings = await books.setup(session, business)
+    warning = ""
+    if not settings.payment_details.strip() and not await _takes_cards(session):
+        warning = "It doesn't say how to pay yet: add your bank or UPI details, or connect Razorpay, Stripe or PayPal."
     outcome = await decisions.propose(
         session,
         business.id,
@@ -235,7 +239,7 @@ async def propose_send(session: AsyncSession, business: Business, inv: Invoice, 
             summary=f"{len(inv.lines)} line(s), {format_money(inv.tax_minor, inv.currency)} tax.",
             payload={"invoice_id": str(inv.id)},
             preview={"invoice": invoice_view(inv)},
-            why_now=why,
+            why_now=f"{why} {warning}".strip(),
             if_no="The invoice stays a draft; nothing is sent or booked.",
             subject=("invoice", inv.id),
             requested_by="pack:finance.billing",
@@ -245,9 +249,21 @@ async def propose_send(session: AsyncSession, business: Business, inv: Invoice, 
     return outcome.decision_id
 
 
-async def issue(
-    session: AsyncSession, business: Business, inv: Invoice, *, actor: Actor, pay_link: str | None = None
-) -> None:
+async def _takes_cards(session: AsyncSession) -> bool:
+    from projectx.modules.finance.providers import PROVIDERS
+    from projectx.spine.integrations.models import Integration
+
+    return (
+        await session.scalar(
+            select(Integration.id)
+            .where(Integration.tool.in_(list(PROVIDERS)), Integration.mode != "off", Integration.status != "pending")
+            .limit(1)
+        )
+        is not None
+    )
+
+
+async def issue(session: AsyncSession, business: Business, inv: Invoice, *, actor: Actor, how: str = "") -> None:
     """Book the invoice (receivable, revenue, tax) and queue the email. Safe to call twice."""
     if inv.status != "draft":
         return
@@ -266,7 +282,7 @@ async def issue(
     )
     contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
     if contact and contact.email and not contact.erased_at:
-        text, html = _invoice_email(business, inv, contact.name, pay_link)
+        text, html = _invoice_email(business, inv, contact.name, how)
         await queue_email(
             session,
             to=contact.email,
@@ -278,7 +294,16 @@ async def issue(
     await _event(session, business.id, "finance.invoice.sent", inv, actor)
 
 
-def _invoice_email(business: Business, inv: Invoice, name: str | None, pay_link: str | None = None) -> tuple[str, str]:
+def how_to_pay(links: list[tuple[str, str]], details: str, number: str) -> str:
+    """The ways to pay, in words for the customer: the links, then the bank or UPI details."""
+    lines = [f"Pay online: {links[0][1]}"] if links else []
+    lines += [f"Or with {title}: {link}" for title, link in links[1:]]
+    if details.strip():
+        lines.append(f"{'Or pay' if links else 'Pay'} by transfer, with {number} as the reference:\n{details.strip()}")
+    return "\n".join(lines)
+
+
+def _invoice_email(business: Business, inv: Invoice, name: str | None, how: str = "") -> tuple[str, str]:
     rows = [
         f"{line['description']} x {line['quantity']}: {format_money(line['amount_minor'], inv.currency)}"
         for line in inv.lines
@@ -289,7 +314,7 @@ def _invoice_email(business: Business, inv: Invoice, name: str | None, pay_link:
         + f"\nSubtotal: {format_money(inv.subtotal_minor, inv.currency)}"
         + f"\nTax: {format_money(inv.tax_minor, inv.currency)}"
         + f"\nTotal due by {inv.due_date}: {format_money(inv.total_minor, inv.currency)}"
-        + (f"\n\nPay online: {pay_link}" if pay_link else "")
+        + (f"\n\n{how}" if how else "")
         + "\n\nThank you."
     )
     html = "<p>" + "<br>".join(line.replace("&", "&amp;").replace("<", "&lt;") for line in text.split("\n")) + "</p>"
@@ -303,15 +328,11 @@ async def _send_invoice(ctx: ExecutionContext) -> ExecutionResult:
         business = await session.get(Business, ctx.business_id)
         if inv is None or business is None:
             raise NotFound("Invoice not found")
-        from projectx.modules.finance.payments import pay_url
-        from projectx.spine.integrations.service import is_ready
+        from projectx.modules.finance.payments import pay_links
 
-        link = (
-            pay_url(ctx.services, ctx.business_id, inv.id)
-            if await is_ready(ctx.services, ctx.business_id, "stripe")
-            else None
-        )
-        await issue(session, business, inv, actor=AGENT, pay_link=link)
+        settings = await books.setup(session, business)
+        how = how_to_pay(await pay_links(ctx.services, ctx.business_id, inv), settings.payment_details, inv.number)
+        await issue(session, business, inv, actor=AGENT, how=how)
         return ExecutionResult(
             data={"invoice_id": str(inv.id), "number": inv.number},
             undo_payload={"invoice_id": str(inv.id)},
@@ -489,14 +510,16 @@ async def on_milestone(ctx: BusContext) -> dict[str, Any] | None:
 
 @on("gtm.payment.recorded", "finance.book_payment")
 async def on_payment(ctx: BusContext) -> dict[str, Any] | None:
-    from projectx.spine.twin.models import Payment
-
     async with ctx.services.db.tenant(ctx.business_id) as session:
         business = await session.get(Business, ctx.business_id)
         assert business is not None
         payment = await session.get(Payment, uuid.UUID(ctx.data["payment_id"]))
+        if payment is not None and payment.amount_minor < 0:
+            return await book_refund(session, business, payment)
         target = (payment.meta or {}).get("invoice_id") if payment else None
         paid_on = payment.paid_at.astimezone(zone(business.timezone)).date() if payment else None
+        if payment is not None:
+            await book_fee(session, business, payment)
         return await apply_payment(
             session,
             business,
@@ -593,8 +616,81 @@ async def propose_payment(session: AsyncSession, business: Business, bill: Bill,
     return outcome.decision_id
 
 
+async def book_fee(session: AsyncSession, business: Business, payment: Payment) -> None:
+    """What the payment provider kept for itself is a cost; what reaches the bank is the rest."""
+    fee = int((payment.meta or {}).get("fee_minor") or 0)
+    if fee <= 0:
+        return
+    day = payment.paid_at.astimezone(zone(business.timezone)).date()
+    await books.post(
+        session,
+        business.id,
+        entry_date=await books.open_day(session, business, min(day, today_in(business.timezone))),
+        memo=f"{payment.provider.title()} fee",
+        source=("payment", payment.id, "fee"),
+        currency=payment.currency,
+        lines=[(books.FEES, fee, 0), (books.CASH, 0, fee)],
+    )
+
+
+async def book_refund(session: AsyncSession, business: Business, payment: Payment) -> dict[str, Any]:
+    """Money given back at the provider. One that answers a credit note settles its bill; one made in the provider's
+    own dashboard takes the sale back out of the books."""
+    from projectx.modules.finance.selling import CreditNote
+
+    meta, amount = payment.meta or {}, -payment.amount_minor
+    if meta.get("bill_id"):
+        return {"booked_with": "bill"}
+    day = await books.open_day(session, business, today_in(business.timezone))
+    if meta.get("invoice_id"):
+        bill = await session.scalar(
+            select(Bill)
+            .join(CreditNote, CreditNote.refund_bill_id == Bill.id)
+            .where(
+                CreditNote.invoice_id == uuid.UUID(meta["invoice_id"]),
+                Bill.amount_minor == amount,
+                Bill.currency == payment.currency,
+                Bill.status != "paid",
+            )
+            .limit(1)
+            .with_for_update(of=Bill)
+        )
+        if bill is not None:
+            await _settle_refund_bill(session, business, bill, day)
+            return {"settled_bill": str(bill.id)}
+    settings = await books.setup(session, business)
+    net = amount * 10000 // (10000 + settings.tax_rate_bp)
+    await books.post(
+        session,
+        business.id,
+        entry_date=day,
+        memo=f"Refund through {payment.provider.title()}",
+        source=("payment", payment.id, "refund"),
+        currency=payment.currency,
+        lines=[(books.REVENUE, net, 0), (books.TAX, amount - net, 0), (books.CASH, 0, amount)],
+    )
+    return {"refunded_minor": amount}
+
+
+async def _settle_refund_bill(session: AsyncSession, business: Business, bill: Bill, day: date) -> None:
+    await books.post(
+        session,
+        business.id,
+        entry_date=day,
+        memo=f"Paid {bill.supplier}",
+        source=("bill", bill.id, "pay"),
+        currency=bill.currency,
+        lines=[(books.AP, bill.amount_minor, 0), (books.CASH, 0, bill.amount_minor)],
+    )
+    bill.status, bill.paid_at = "paid", utcnow()
+
+
 @executor(PAY_BILL.key)
 async def _pay_bill(ctx: ExecutionContext) -> ExecutionResult:
+    from projectx.modules.finance.collect import send_refund
+
+    # A refund of a card payment goes back by itself; every other bill is paid by a person from the bank.
+    returned = await send_refund(ctx.services, ctx.business_id, uuid.UUID(ctx.payload["bill_id"]))
     async with ctx.services.db.tenant(ctx.business_id) as session:
         bill = await session.get(Bill, uuid.UUID(ctx.payload["bill_id"]), with_for_update=True)
         business = await session.get(Business, ctx.business_id)
@@ -631,7 +727,7 @@ async def _pay_bill(ctx: ExecutionContext) -> ExecutionResult:
             data={"bill_id": str(bill.id)},
             amount_minor=bill.amount_minor,
             currency=bill.currency,
-            summary=f"Paid {bill.supplier}.",
+            summary=f"{'Sent back' if returned else 'Paid'}: {bill.supplier}.",
         )
 
 
@@ -762,11 +858,12 @@ async def _send_reminder(ctx: ExecutionContext) -> ExecutionResult:
             f"for {owed} was due on {inv.due_date}. If you've already paid, thank you, and please ignore this.\n\n"
             f"{business.name}"
         )
-        from projectx.modules.finance.payments import pay_url
-        from projectx.spine.integrations.service import is_ready
+        from projectx.modules.finance.payments import pay_links
 
-        if await is_ready(ctx.services, ctx.business_id, "stripe"):
-            text += f"\n\nPay online: {pay_url(ctx.services, ctx.business_id, inv.id)}"
+        settings = await books.setup(session, business)
+        how = how_to_pay(await pay_links(ctx.services, ctx.business_id, inv), settings.payment_details, inv.number)
+        if how:
+            text += f"\n\n{how}"
         await queue_email(
             session,
             to=contact.email,

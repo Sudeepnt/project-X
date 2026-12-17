@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — Getting paid through Razorpay and PayPal as well as Stripe (`finance/providers.py`, `finance/collect.py`,
+  migration 0058). One pay link per invoice opens the best connected provider for the currency (rupees: Razorpay first),
+  with the others offered in the mail, plus bank or UPI details (`payment_details`, the free way). What was paid is read
+  from the provider when the customer returns, when an event arrives, and by a regular check, so webhooks are optional;
+  Stripe's and PayPal's are now switched on automatically. Subscriptions work at all three. An approved refund goes back
+  by itself the way it was paid; refunds made in a provider's dashboard, provider fees (new account 6150) and payouts on
+  the bank statement are booked or recognised. Disputes reach the owner with the deadline.
+  Fixed on the way: Razorpay keys could be saved but nothing used them, and its events were refused; on Stripe accounts
+  made since March 2025 renewals weren't tied to their subscription; only the first of several partial refunds counted
+  and refunds were never booked; a provider error showed the customer a raw error page; an invoice could go out with no
+  way to pay it (the approval now says so). Formats checked against the published docs; no real account tried yet.
+
 - 2026-12-17 — The business's own mailbox, read and answered (`spine/mailbox/`, migration 0057). Until now the platform could
   only send. Connects free with any provider (address + app password; servers found from the address), or by signing in
   with Google or Microsoft (same app as the calendar; Gmail scopes need Google's verification before launch). Reads every

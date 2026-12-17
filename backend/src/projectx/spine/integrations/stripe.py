@@ -111,6 +111,30 @@ async def _test_keys(services: Services, values: dict[str, Any]) -> str | None:
     return None
 
 
+EVENTS = (
+    "checkout.session.completed",
+    "checkout.session.async_payment_succeeded",
+    "checkout.session.expired",
+    "invoice.paid",
+    "customer.subscription.created",
+    "customer.subscription.updated",
+    "customer.subscription.deleted",
+    "charge.refunded",
+    "charge.dispute.created",
+)
+
+
+async def _prepare(services: Services, url: str, values: dict[str, Any]) -> dict[str, Any]:
+    """Switch on Stripe's events for the business, so nobody has to copy a signing secret by hand."""
+    key = str(values["secret_key"])
+    listed = await call(services.http, key, "GET", "/webhook_endpoints", {"limit": 100})
+    for old in listed.get("data", []):
+        if old.get("url") == url:  # its secret is only shown once, so an old one can't be used again
+            await call(services.http, key, "DELETE", f"/webhook_endpoints/{old['id']}")
+    made = await call(services.http, key, "POST", "/webhook_endpoints", {"url": url, "enabled_events": list(EVENTS)})
+    return {"webhook_secret": str(made["secret"])}
+
+
 register_tool(
     Tool(
         key="stripe",
@@ -119,11 +143,17 @@ register_tool(
         description="Take card payments for invoices and subscriptions.",
         fields=(
             KeyField("secret_key", "Secret key", hint="sk_live_… or a restricted key"),
-            KeyField("webhook_secret", "Webhook signing secret", hint="whsec_… from the endpoint you add in Stripe"),
+            KeyField(
+                "webhook_secret",
+                "Webhook signing secret",
+                required=False,
+                hint="whsec_… from an endpoint you added in Stripe; we make one when left empty",
+            ),
         ),
         platform=lambda s: s.stripe_secret_key is not None and s.stripe_connect_webhook_secret is not None,
         platform_note="Use ours: you finish a short Stripe sign-up and the money lands in your own Stripe account.",
         test=_test_keys,
+        prepare=_prepare,
         webhook_path="/webhooks/stripe/{slug}",
     )
 )

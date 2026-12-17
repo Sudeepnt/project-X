@@ -250,7 +250,8 @@ async def test_plans_subscribe_and_track_subscriptions(
     )
     await client.post(f"/webhooks/stripe/{business['slug']}", content=raw, headers=headers)
     async with services.db.tenant(uuid.UUID(business["id"])) as s:
-        sub = (await s.execute(select(CustomerSubscription))).scalar_one()
+        mine = select(CustomerSubscription).where(CustomerSubscription.external_id == "sub_1")
+        sub = (await s.execute(mine)).scalar_one()
     assert sub.status == "canceled"
 
 

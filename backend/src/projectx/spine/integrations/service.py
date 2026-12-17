@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.kernel.errors import NotConfigured, NotFound, ValidationFailed
+from projectx.kernel.errors import ExternalServiceError, NotConfigured, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.integrations.catalog import Tool, all_tools, get_tool
@@ -110,6 +110,7 @@ async def save_own(
     problem = await tool.test(services, {**secrets, **settings}) if tool.test else None
     if problem:
         raise ValidationFailed(f"{tool.title} refused these keys: {problem}", code="integration_test_failed")
+    note = await _prepare(session, services, business_id, tool, secrets, settings)
     row = await _row(session, tool.key, lock=True)
     if row is None:
         row = Integration(business_id=business_id, tool=tool.key)
@@ -121,10 +122,40 @@ async def save_own(
             session, business_id, kind="api_key", label=f"tool:{tool.key}", secret=secrets
         )
     row.mode, row.settings, row.status = "own", settings, "ok" if tool.test else "unverified"
-    row.last_error, row.checked_at = None, utcnow()
+    row.last_error, row.checked_at = note, utcnow()
     await session.flush()
     await _event(session, business_id, row, actor)
     return row
+
+
+async def _prepare(
+    session: AsyncSession,
+    services: Services,
+    business_id: uuid.UUID,
+    tool: Tool,
+    secrets: dict[str, Any],
+    settings: dict[str, Any],
+) -> str | None:
+    """Let the tool set itself up at the provider and keep what that gives back. It can fail without stopping the
+    connection: the note says what is missing."""
+    from projectx.spine.tenancy.models import Business
+
+    wanted = [f for f in tool.fields if f.name.startswith("webhook_") and f.name not in (secrets | settings)]
+    if tool.prepare is None or tool.webhook_path is None or not wanted:
+        return None
+    if not services.settings.base_url.startswith("https://"):
+        return "This server has no public address yet, so the provider can't send events; payments are checked instead."
+    business = await session.get(Business, business_id)
+    assert business is not None
+    url = services.settings.base_url + tool.webhook_path.format(slug=business.slug)
+    try:
+        extra = await tool.prepare(services, url, {**settings, **secrets})
+    except ExternalServiceError as exc:
+        return f"Events couldn't be switched on ({exc.detail}); payments are checked every few minutes instead."
+    for f in wanted:
+        if extra.get(f.name):
+            (secrets if f.secret else settings)[f.name] = extra[f.name]
+    return None
 
 
 async def use_platform(

@@ -207,6 +207,23 @@ JOBS: dict[str, Job] = {
             ),
         ),
         Job(
+            "getting_paid",
+            "Getting paid by customers",
+            "finance",
+            (
+                Option(
+                    "free",
+                    "By bank transfer or UPI",
+                    "Your bank or UPI details on every invoice and reminder; what arrives is matched from your statement",
+                    "Free",
+                    "Minutes",
+                    "PUT /finance/settings (payment_details)",
+                ),
+            ),
+            notes="Online payment is there too, with your own Razorpay, Stripe or PayPal account: we add nothing, the "
+            "provider keeps its own fee from each payment (usually 2 to 4 percent).",
+        ),
+        Job(
             "email",
             "Reading and answering business email",
             "gtm",

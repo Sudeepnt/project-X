@@ -25,6 +25,8 @@ class KeyField:
 
 
 Tester = Callable[["Services", dict[str, Any]], Awaitable[str | None]]  # returns a problem, or None when it works
+# (services, the address for the provider's events, the values) -> extra fields to keep, such as a signing secret
+Preparer = Callable[["Services", str, dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,7 @@ class Tool:
     platform: Callable[[Settings], bool] = field(default=lambda s: False)  # does the platform offer its own?
     platform_note: str = ""
     test: Tester | None = None
+    prepare: Preparer | None = None  # runs after the test: sets up at the provider what the founder would do by hand
     webhook_path: str | None = None  # where the provider should send events for own keys ({slug} is filled in)
 
 

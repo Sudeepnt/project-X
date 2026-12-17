@@ -64,10 +64,16 @@ register_tool(
         fields=(
             KeyField("key_id", "Key id", secret=False),
             KeyField("key_secret", "Key secret"),
-            KeyField("webhook_secret", "Webhook secret"),
+            KeyField(
+                "webhook_secret",
+                "Webhook secret",
+                required=False,
+                hint="optional: the secret you chose for the webhook in Razorpay. Without it payments are still "
+                "found, a few minutes later",
+            ),
         ),
         test=_test_razorpay,
-        webhook_path="/webhooks/payments/razorpay/{slug}",
+        webhook_path="/webhooks/razorpay/{slug}",
     )
 )
 register_tool(

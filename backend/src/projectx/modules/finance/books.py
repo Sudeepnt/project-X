@@ -14,7 +14,7 @@ from projectx.modules.finance.models import Account, FinanceSettings, JournalEnt
 from projectx.spine.tenancy.models import Business
 
 CASH, AR, AP, TAX, PAYROLL_LIAB, EQUITY = "1000", "1100", "2000", "2100", "2200", "3000"
-REVENUE, COST, SALARIES, SOFTWARE, OTHER = "4000", "5000", "6000", "6100", "6200"
+REVENUE, COST, SALARIES, SOFTWARE, FEES, OTHER = "4000", "5000", "6000", "6100", "6150", "6200"
 CHART = (
     (CASH, "Cash and bank", "asset"),
     (AR, "Accounts receivable", "asset"),
@@ -26,6 +26,7 @@ CHART = (
     (COST, "Cost of sales", "expense"),
     (SALARIES, "Salaries and benefits", "expense"),
     (SOFTWARE, "Software and subscriptions", "expense"),
+    (FEES, "Payment fees", "expense"),
     (OTHER, "Other expenses", "expense"),
 )
 CATEGORY_ACCOUNT = {"payroll": PAYROLL_LIAB, "software": SOFTWARE, "tax": TAX, "cost": COST}

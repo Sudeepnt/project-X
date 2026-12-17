@@ -404,6 +404,7 @@ async def propose_credit(
 
 @executor(ISSUE_CREDIT.key)
 async def _issue_credit(ctx: ExecutionContext) -> ExecutionResult:
+    from projectx.modules.finance.collect import refund_way
     from projectx.modules.finance.service import book_bill, propose_payment
 
     async with ctx.services.db.tenant(ctx.business_id) as session:
@@ -460,7 +461,9 @@ async def _issue_credit(ctx: ExecutionContext) -> ExecutionResult:
                     lines=[(books.TAX, tax_refund, 0), (books.REVENUE, 0, tax_refund)],
                 )
             note.refund_bill_id = bill.id
-            await propose_payment(session, business, bill, why=f"Refund on credit note {note.number}.")
+            way = await refund_way(session, inv.id, refund)
+            sent = f"It goes back by itself through {way}, the way they paid." if way else "Send it from your bank."
+            await propose_payment(session, business, bill, why=f"Refund on credit note {note.number}. {sent}")
         note.status, note.credited_minor, note.refund_minor = "issued", credit, refund
         await append(
             session,

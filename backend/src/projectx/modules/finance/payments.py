@@ -1,38 +1,59 @@
-"""Getting paid by card: invoice pay links, subscription plans, and Stripe's events booked automatically.
+"""Getting paid online: invoice pay links, subscription plans, and the providers' events.
 
-- Every sent invoice carries a lasting pay link (/pay/<token>). Opening it creates a fresh Stripe Checkout for
-  what is still owed, so a link never goes stale and never charges twice for a paid invoice.
+- Every sent invoice carries a lasting pay link (/pay/<token>). Opening it opens a fresh checkout, at the provider that
+  suits the currency, for what is still owed; so a link never goes stale and never charges twice for a paid invoice.
 - Plans (a name, a price, monthly or yearly) get a subscribe link (/subscribe/<token>).
-- Stripe's events (own keys: /webhooks/stripe/<slug>; ours: /webhooks/stripe/connect) are verified, then recorded
-  as payments; Finance's normal flow matches them to the invoice and books them. Subscription changes are tracked.
+- Events from Stripe, Razorpay and PayPal are verified, then recorded as payments; Finance's normal flow matches them to
+  the invoice and books them. Nothing depends on an event arriving: see `collect` for the checks that find the rest.
 Tokens are HMAC-signed ids: unguessable, nothing personal inside, and they expire only when the thing is paid.
 """
 
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import hmac
+import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import orjson
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import ForeignKey, Index, String, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
-from projectx.kernel.errors import NotConfigured, ValidationFailed
+from projectx.kernel.errors import ExternalServiceError, NotConfigured
+from projectx.kernel.time import utcnow
+from projectx.modules.finance import collect
+from projectx.modules.finance.providers import (
+    Razorpay,
+    Received,
+    Stripe,
+    SubscriptionOrder,
+    SubscriptionState,
+    paypal_minor,
+    provider_for,
+    providers_for,
+    stripe_period_end,
+    stripe_status,
+    stripe_subscription_of,
+)
 from projectx.services import Services
+from projectx.spine.integrations import paypal
 from projectx.spine.integrations import service as integrations
-from projectx.spine.integrations.stripe import StripeFor
+from projectx.spine.jobs.queue import enqueue
+from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.routing.models import RoutingKey
 from projectx.spine.tenancy.models import Business
-from projectx.spine.twin.models import Contact
+
+log = logging.getLogger(__name__)
 
 
 class Plan(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -43,6 +64,7 @@ class Plan(IdMixin, TenantMixin, TimestampMixin, Base):
     currency: Mapped[str] = mapped_column(String(3))
     interval: Mapped[str] = mapped_column(String(5), default="month")  # month | year
     active: Mapped[bool] = mapped_column(default=True)
+    external: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")  # the plan's id per provider
 
 
 class CustomerSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -53,8 +75,10 @@ class CustomerSubscription(IdMixin, TenantMixin, TimestampMixin, Base):
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
     provider: Mapped[str] = mapped_column(String(20), default="stripe")
     external_id: Mapped[str] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(20), default="active")  # active | past_due | canceled | …
+    # pending (not paid yet) | trialing | active | past_due | paused | canceled
+    status: Mapped[str] = mapped_column(String(20), default="active")
     current_period_end: Mapped[datetime | None]
+    next_check_at: Mapped[datetime | None]
 
 
 class SubscriptionChanged(EventData):
@@ -67,7 +91,7 @@ register_event("finance.subscription.changed", "A customer subscription changed 
 
 
 async def _sub_changed(session: Any, business_id: uuid.UUID, sub: CustomerSubscription, previous: str | None) -> None:
-    if previous == sub.status:
+    if sub.status in (previous, "pending"):
         return
     await session.flush()
     await append(
@@ -115,96 +139,161 @@ def subscribe_url(services: Services, business_id: uuid.UUID, plan_id: uuid.UUID
 public_router = APIRouter(include_in_schema=False)
 
 
+async def pay_links(services: Services, business_id: uuid.UUID, inv: Any) -> list[tuple[str, str]]:
+    """(provider's name, link) for each way this invoice can be paid online, best first."""
+    owed = inv.total_minor - inv.paid_minor
+    link = pay_url(services, business_id, inv.id)
+    found = await providers_for(services, business_id, owed, inv.currency)
+    return [(p.title, link if i == 0 else f"{link}?via={p.key}") for i, p in enumerate(found)]
+
+
+def _back(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
 @public_router.get("/pay/{token}")
-async def pay(token: str, request: Request) -> RedirectResponse:
+async def pay(token: str, request: Request, via: str | None = None) -> RedirectResponse:
     from projectx.modules.finance.models import Invoice
 
     services: Services = request.app.state.services
     ids = _unsign(services.settings.secret_key.get_secret_value(), "pay", token)
     done = f"{services.settings.web_url}/paid"
     if ids is None:
-        return RedirectResponse(f"{done}?error=invalid", status_code=303)
+        return _back(f"{done}?error=invalid")
     business_id, invoice_id = ids
     async with services.db.tenant(business_id) as session:
         inv = await session.get(Invoice, invoice_id)
         if inv is None or inv.status in ("void", "draft"):
-            return RedirectResponse(f"{done}?error=unavailable", status_code=303)
+            return _back(f"{done}?error=unavailable")
         if inv.status == "paid":
-            return RedirectResponse(f"{done}?invoice={inv.number}", status_code=303)
-        owed, number, currency = inv.total_minor - inv.paid_minor, inv.number, inv.currency
-        contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
-        email = contact.email if contact and not contact.erased_at else None
-    stripe = await StripeFor.for_business(services, business_id)
-    fee = owed * stripe.fee_bp // 10000
-    session_obj = await stripe(
-        "POST",
-        "/checkout/sessions",
-        {
-            "mode": "payment",
-            "line_items": [
-                {
-                    "quantity": 1,
-                    "price_data": {
-                        "currency": currency.lower(),
-                        "unit_amount": owed,
-                        "product_data": {"name": f"Invoice {number}"},
-                    },
-                }
-            ],
-            "customer_email": email,
-            "metadata": {"invoice_id": str(invoice_id), "business_id": str(business_id)},
-            "payment_intent_data": {"metadata": {"invoice_id": str(invoice_id)}, "application_fee_amount": fee or None},
-            "success_url": f"{done}?invoice={number}",
-            "cancel_url": f"{done}?invoice={number}&cancelled=1",
-        },
-        idempotency_key=f"pay:{invoice_id}:{owed}:{datetime.now(UTC):%Y%m%d%H%M}",
+            return _back(f"{done}?invoice={inv.number}")
+        number = inv.number
+    page = await collect.open_checkout(
+        services,
+        business_id,
+        invoice_id,
+        done_url=f"{services.settings.base_url}/pay/{token}/done",
+        cancel_url=f"{done}?invoice={number}&cancelled=1",
+        via=via,
     )
-    return RedirectResponse(str(session_obj["url"]), status_code=303)
+    return _back(page or f"{done}?invoice={number}&error=unavailable")
+
+
+@public_router.get("/pay/{token}/done")
+async def paid(token: str, request: Request, c: str = "") -> RedirectResponse:
+    """Where the provider sends the customer back. What they say is ignored: the provider is asked instead."""
+    from projectx.modules.finance.models import Invoice
+
+    services: Services = request.app.state.services
+    ids = _unsign(services.settings.secret_key.get_secret_value(), "pay", token)
+    done = f"{services.settings.web_url}/paid"
+    if ids is None:
+        return _back(f"{done}?error=invalid")
+    business_id, invoice_id = ids
+    async with services.db.tenant(business_id) as session:
+        row = await session.get(collect.Checkout, _uuid(c)) if _uuid(c) else None
+        inv = await session.get(Invoice, invoice_id)
+        if inv is None or row is None or row.invoice_id != invoice_id:
+            return _back(f"{done}?error=invalid")
+        number = inv.number
+        checkout_id = row.id
+    try:
+        status = await collect.settle(services, business_id, checkout_id)
+    except ExternalServiceError:
+        status = "open"  # the regular check looks again in a few minutes
+    return _back(f"{done}?invoice={number}" + ("" if status == "paid" else "&pending=1"))
 
 
 @public_router.get("/subscribe/{token}")
-async def subscribe(token: str, request: Request) -> RedirectResponse:
+async def subscribe(token: str, request: Request, via: str | None = None) -> RedirectResponse:
     services: Services = request.app.state.services
     ids = _unsign(services.settings.secret_key.get_secret_value(), "sub", token)
     done = f"{services.settings.web_url}/subscribed"
     if ids is None:
-        return RedirectResponse(f"{done}?error=invalid", status_code=303)
+        return _back(f"{done}?error=invalid")
     business_id, plan_id = ids
     async with services.db.tenant(business_id) as session:
         plan = await session.get(Plan, plan_id)
-        if plan is None or not plan.active:
-            return RedirectResponse(f"{done}?error=unavailable", status_code=303)
+        business = await session.get(Business, business_id)
+        if plan is None or business is None or not plan.active:
+            return _back(f"{done}?error=unavailable")
         name, amount, currency, interval = plan.name, plan.amount_minor, plan.currency, plan.interval
-    stripe = await StripeFor.for_business(services, business_id)
-    session_obj = await stripe(
-        "POST",
-        "/checkout/sessions",
-        {
-            "mode": "subscription",
-            "line_items": [
-                {
-                    "quantity": 1,
-                    "price_data": {
-                        "currency": currency.lower(),
-                        "unit_amount": amount,
-                        "recurring": {"interval": interval},
-                        "product_data": {"name": name},
-                    },
-                }
-            ],
-            "metadata": {"plan_id": str(plan_id), "business_id": str(business_id)},
-            "subscription_data": {
-                "metadata": {"plan_id": str(plan_id)},
-                "application_fee_percent": (stripe.fee_bp / 100) or None,
-            },
-            "success_url": f"{done}?plan={plan_id}",
-            "cancel_url": f"{done}?plan={plan_id}&cancelled=1",
-        },
-    )
-    return RedirectResponse(str(session_obj["url"]), status_code=303)
+        known, seller = dict(plan.external or {}), business.name
+    choices = await providers_for(services, business_id, amount, currency)
+    choices.sort(key=lambda p: p.key != via)
+    for provider in choices:
+        sub_id = uuid.uuid4()
+        try:
+            opened = await provider.open_subscription(
+                SubscriptionOrder(
+                    key=sub_id.hex,
+                    plan_id=str(plan_id),
+                    plan_name=name,
+                    amount_minor=amount,
+                    currency=currency,
+                    interval=interval,
+                    business_name=seller,
+                    return_url=f"{services.settings.base_url}/subscribe/{token}/done?c={sub_id.hex}",
+                    cancel_url=f"{done}?plan={plan_id}&cancelled=1",
+                    provider_plan=known.get(provider.key),
+                )
+            )
+        except ExternalServiceError as exc:
+            log.warning("subscription not opened at %s: %s", provider.key, exc.detail)
+            continue
+        async with services.db.tenant(business_id) as session:
+            session.add(
+                CustomerSubscription(
+                    id=sub_id,
+                    business_id=business_id,
+                    plan_id=plan_id,
+                    provider=provider.key,
+                    external_id=opened.external_id,
+                    status="pending",
+                    next_check_at=utcnow() + collect.FIRST_CHECK,
+                )
+            )
+            plan = await session.get(Plan, plan_id, with_for_update=True)
+            if opened.provider_plan and plan is not None:
+                plan.external = {**(plan.external or {}), provider.key: opened.provider_plan}
+        return _back(opened.url)
+    return _back(f"{done}?plan={plan_id}&error=unavailable")
 
 
-# ---------------------------------------------------------------- Stripe events
+@public_router.get("/subscribe/{token}/done")
+async def subscribed(token: str, request: Request, c: str = "") -> RedirectResponse:
+    services: Services = request.app.state.services
+    ids = _unsign(services.settings.secret_key.get_secret_value(), "sub", token)
+    done = f"{services.settings.web_url}/subscribed"
+    if ids is None:
+        return _back(f"{done}?error=invalid")
+    business_id, plan_id = ids
+    async with services.db.tenant(business_id) as session:
+        row = await session.get(CustomerSubscription, _uuid(c)) if _uuid(c) else None
+        # An event may have arrived first and put the real subscription in this one's place.
+        known = (row.provider, row.external_id) if row is not None and row.plan_id == plan_id else None
+    status = "pending"
+    if known is not None:
+        with contextlib.suppress(ExternalServiceError):  # the regular check looks again
+            status = await refresh_subscription(services, business_id, *known)
+    return _back(f"{done}?plan={plan_id}" + ("&pending=1" if status == "pending" else ""))
+
+
+# ---------------------------------------------------------------- events from the providers
+
+
+async def _events_for(request: Request, slug: str, tool: str) -> tuple[uuid.UUID, integrations.Resolved] | JSONResponse:
+    """The business an event address belongs to, and its keys for that provider."""
+    services: Services = request.app.state.services
+    async with services.db.session() as session:
+        business = await session.scalar(select(Business).where(Business.slug == slug))
+    if business is None:
+        return JSONResponse({"error": "unknown business"}, status_code=404)
+    try:
+        creds = await integrations.resolve(services, business.id, tool, purpose=f"verify {tool} webhook")
+    except NotConfigured:
+        return JSONResponse({"error": "not configured"}, status_code=404)
+    return business.id, creds
 
 
 @public_router.post("/webhooks/stripe/connect")
@@ -230,129 +319,346 @@ async def connect_webhook(request: Request) -> JSONResponse:
 async def own_webhook(slug: str, request: Request) -> JSONResponse:
     from projectx.modules.gtm.crm.webhooks import verify_stripe
 
-    services: Services = request.app.state.services
-    async with services.db.session() as session:
-        business = await session.scalar(select(Business).where(Business.slug == slug))
-    if business is None:
-        return JSONResponse({"error": "unknown business"}, status_code=404)
-    try:
-        creds = await integrations.resolve(services, business.id, "stripe", purpose="verify stripe webhook")
-    except NotConfigured:
-        return JSONResponse({"error": "not configured"}, status_code=404)
+    found = await _events_for(request, slug, "stripe")
+    if isinstance(found, JSONResponse):
+        return found
+    business_id, creds = found
     payload = await request.body()
     secret = creds.secrets.get("webhook_secret") if creds.mode == "own" else None
     if not secret or not verify_stripe(payload, request.headers.get("stripe-signature", ""), str(secret)):
         return JSONResponse({"error": "bad signature"}, status_code=401)
-    return JSONResponse(await handle_event(services, business.id, orjson.loads(payload)))
+    return JSONResponse(await handle_event(request.app.state.services, business_id, orjson.loads(payload)))
 
 
-async def handle_event(services: Services, business_id: uuid.UUID, event: dict[str, Any]) -> dict[str, Any]:
-    from projectx.modules.finance.models import Invoice
-    from projectx.modules.gtm.crm.payments import record_payment
+@public_router.post("/webhooks/razorpay/{slug}")
+async def razorpay_webhook(slug: str, request: Request) -> JSONResponse:
+    from projectx.modules.gtm.crm.webhooks import verify_razorpay
 
-    kind = event.get("type")
-    obj = (event.get("data") or {}).get("object") or {}
-    actor = Actor.integration("stripe")
+    found = await _events_for(request, slug, "razorpay")
+    if isinstance(found, JSONResponse):
+        return found
+    business_id, creds = found
+    payload = await request.body()
+    secret = creds.secrets.get("webhook_secret")
+    if not secret or not verify_razorpay(payload, request.headers.get("x-razorpay-signature", ""), str(secret)):
+        return JSONResponse({"error": "bad signature"}, status_code=401)
+    return JSONResponse(await handle_razorpay(request.app.state.services, business_id, orjson.loads(payload)))
+
+
+@public_router.post("/webhooks/paypal/{slug}")
+async def paypal_webhook(slug: str, request: Request) -> JSONResponse:
+    found = await _events_for(request, slug, "paypal")
+    if isinstance(found, JSONResponse):
+        return found
+    business_id, creds = found
+    services: Services = request.app.state.services
+    payload = await request.body()
+    try:
+        event = orjson.loads(payload)
+    except orjson.JSONDecodeError:
+        return JSONResponse({"error": "not json"}, status_code=400)
+    headers = {k.lower(): v for k, v in request.headers.items()}
+    if not await paypal.verified(services.http, {**creds.settings, **creds.secrets}, headers, payload):
+        return JSONResponse({"error": "bad signature"}, status_code=401)
+    return JSONResponse(await handle_paypal(services, business_id, event))
+
+
+async def _record(
+    services: Services, business_id: uuid.UUID, provider: str, checkout: str | None, got: Received, invoice: Any
+) -> dict[str, Any]:
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         assert business is not None
-        if kind == "account.updated":
+        if checkout:
+            payment, created = await collect.checkout_paid(session, business, provider, checkout, got, invoice)
+        else:
+            payment, created = await collect.receive(session, business, provider, got, invoice_id=_uuid(invoice))
+        return {"payment_id": str(payment.id), "recorded": created}
+
+
+async def handle_event(services: Services, business_id: uuid.UUID, event: dict[str, Any]) -> dict[str, Any]:
+    """Stripe's events. Their shape depends on the version the business's Stripe account was made with."""
+    kind = event.get("type")
+    obj = (event.get("data") or {}).get("object") or {}
+    if kind == "account.updated":
+        async with services.db.tenant(business_id) as session:
             row = await integrations._row(session, "stripe", lock=True)
             if row is not None and row.mode == "platform" and row.settings.get("account_id") == obj.get("id"):
                 row.status = "ok" if obj.get("charges_enabled") else "pending"
             return {"account": row.status if row else "unknown"}
-        if (
-            kind == "checkout.session.completed"
-            and obj.get("payment_status") == "paid"
-            and obj.get("mode") == "payment"
-        ):
-            meta = obj.get("metadata") or {}
+    if kind in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        if obj.get("mode") == "payment" and obj.get("payment_status") == "paid":
+            invoice = (obj.get("metadata") or {}).get("invoice_id")
+            return await _record(services, business_id, "stripe", str(obj["id"]), Stripe.received(obj), invoice)
+        if obj.get("mode") == "subscription":  # from here on it goes by the subscription's own name
+            return {"subscription": await refresh_subscription(services, business_id, "stripe", str(obj["id"]))}
+        return {"ignored": "not paid yet"}
+    if kind == "invoice.paid":  # subscription renewals and first payments
+        sub_id, plan_id = stripe_subscription_of(obj)
+        out: dict[str, Any] = {"recorded": False}
+        async with services.db.tenant(business_id) as session:
+            business = await session.get(Business, business_id)
+            assert business is not None
             contact_id = None
-            if meta.get("invoice_id"):
-                inv = await session.get(Invoice, uuid.UUID(meta["invoice_id"]))
-                contact_id = inv.contact_id if inv else None
-            payment, created = await record_payment(
-                session,
-                business,
-                provider="stripe",
-                external_id=str(obj.get("payment_intent") or obj["id"]),
-                amount_minor=int(obj.get("amount_total", 0)),
-                currency=str(obj.get("currency", business.currency)).upper(),
-                email=(obj.get("customer_details") or {}).get("email"),
-                contact_id=contact_id,
-                description="Invoice payment" if meta.get("invoice_id") else "Card payment",
-                actor=actor,
-                meta={"invoice_id": meta["invoice_id"]} if meta.get("invoice_id") else None,
-            )
-            return {"payment_id": str(payment.id), "recorded": created}
-        if kind == "invoice.paid":  # subscription renewals and first payments
-            sub_id = str(obj.get("subscription") or "")
-            payment, created = await record_payment(
-                session,
-                business,
-                provider="stripe",
-                external_id=str(obj["id"]),
-                amount_minor=int(obj.get("amount_paid", 0)),
-                currency=str(obj.get("currency", business.currency)).upper(),
-                email=obj.get("customer_email"),
-                kind="subscription",
-                description="Subscription",
-                actor=actor,
-                meta={"subscription": sub_id} if sub_id else None,
-            )
+            if int(obj.get("amount_paid") or 0) > 0:  # a free trial's first invoice is paid with nothing
+                got = Received(
+                    str(obj["id"]),
+                    int(obj["amount_paid"]),
+                    str(obj.get("currency", business.currency)).upper(),
+                    email=obj.get("customer_email"),
+                )
+                payment, created = await collect.receive(
+                    session,
+                    business,
+                    "stripe",
+                    got,
+                    kind="subscription",
+                    description="Subscription",
+                    meta={"subscription": sub_id} if sub_id else None,
+                )
+                contact_id = payment.contact_id
+                out = {"payment_id": str(payment.id), "recorded": created}
             if sub_id:
-                await _upsert_sub(session, business_id, sub_id, {"status": "active"}, payment.contact_id, obj)
-            return {"payment_id": str(payment.id), "recorded": created}
-        if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
-            status = "canceled" if kind.endswith("deleted") else str(obj.get("status", "active"))
-            await _upsert_sub(session, business_id, str(obj["id"]), {"status": status}, None, obj)
-            return {"subscription": status}
-        if kind == "charge.refunded":
-            payment, created = await record_payment(
+                state = SubscriptionState("active", stripe_period_end(obj), obj.get("customer_email"))
+                await _upsert_sub(session, business_id, "stripe", sub_id, state, plan_id, contact_id)
+        return out
+    if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
+        status = "canceled" if kind.endswith("deleted") else stripe_status(str(obj.get("status", "active")))
+        async with services.db.tenant(business_id) as session:
+            state = SubscriptionState(status, stripe_period_end(obj))
+            plan = (obj.get("metadata") or {}).get("plan_id")
+            await _upsert_sub(session, business_id, "stripe", str(obj["id"]), state, plan, None)
+        return {"subscription": status}
+    if kind == "charge.refunded":
+        intent = str(obj.get("payment_intent") or "")
+        return {"refunds": await collect.sync_refunds(services, business_id, "stripe", intent)}
+    if kind == "charge.dispute.created":
+        due = (obj.get("evidence_details") or {}).get("due_by")
+        async with services.db.tenant(business_id) as session:
+            await collect.tell_dispute(
                 session,
-                business,
-                provider="stripe",
-                external_id=f"refund-{obj['id']}",
-                amount_minor=-int(obj.get("amount_refunded", 0)),
-                currency=str(obj.get("currency", business.currency)).upper(),
-                email=(obj.get("billing_details") or {}).get("email"),
-                kind="refund",
-                actor=actor,
+                business_id,
+                "stripe",
+                str(obj["id"]),
+                int(obj.get("amount") or 0),
+                str(obj.get("currency") or "usd").upper(),
+                datetime.fromtimestamp(int(due), UTC) if due else None,
             )
-            return {"refund": str(payment.id), "recorded": created}
+        return {"dispute": str(obj["id"])}
     return {"ignored": kind}
 
 
+async def handle_razorpay(services: Services, business_id: uuid.UUID, event: dict[str, Any]) -> dict[str, Any]:
+    kind = str(event.get("event") or "")
+    parts = event.get("payload") or {}
+
+    def entity(name: str) -> dict[str, Any]:
+        found = (parts.get(name) or {}).get("entity")
+        return found if isinstance(found, dict) else {}
+
+    payment = entity("payment")
+    if kind == "payment_link.paid":
+        link = entity("payment_link")
+        notes = link.get("notes") if isinstance(link.get("notes"), dict) else {}
+        got = Razorpay.received(payment)
+        return await _record(services, business_id, "razorpay", str(link["id"]), got, (notes or {}).get("invoice_id"))
+    if kind == "payment.captured":
+        if payment.get("invoice_id"):  # Razorpay's own invoice: usually a subscription's
+            provider = await provider_for(services, business_id, "razorpay")
+            assert isinstance(provider, Razorpay)
+            bill = await provider.call("GET", f"/invoices/{payment['invoice_id']}")
+            if bill.get("subscription_id"):
+                status = await refresh_subscription(services, business_id, "razorpay", str(bill["subscription_id"]))
+                return {"subscription": status}
+        # This can arrive before the link's own event and doesn't say which link: look at the open ones first.
+        await collect.settle_open(services, business_id, "razorpay", int(payment.get("amount") or 0))
+        return await _record(services, business_id, "razorpay", None, Razorpay.received(payment), None)
+    if kind.startswith("subscription."):
+        sub = entity("subscription")
+        return {"subscription": await refresh_subscription(services, business_id, "razorpay", str(sub["id"]))}
+    if kind in ("refund.processed", "refund.created"):
+        of = str(entity("refund").get("payment_id") or "")
+        return {"refunds": await collect.sync_refunds(services, business_id, "razorpay", of)}
+    if kind == "payment.dispute.created":
+        dispute = entity("dispute")
+        due = dispute.get("respond_by")
+        async with services.db.tenant(business_id) as session:
+            await collect.tell_dispute(
+                session,
+                business_id,
+                "razorpay",
+                str(dispute["id"]),
+                int(dispute.get("amount") or 0),
+                str(dispute.get("currency") or "INR").upper(),
+                datetime.fromtimestamp(int(due), UTC) if due else None,
+            )
+        return {"dispute": str(dispute["id"])}
+    return {"ignored": kind}
+
+
+async def handle_paypal(services: Services, business_id: uuid.UUID, event: dict[str, Any]) -> dict[str, Any]:
+    """PayPal's events only say where to look; what happened is always read from PayPal."""
+    kind = str(event.get("event_type") or "")
+    res = event.get("resource") or {}
+    if kind in ("CHECKOUT.ORDER.APPROVED", "PAYMENT.CAPTURE.COMPLETED"):
+        related = (res.get("supplementary_data") or {}).get("related_ids") or {}
+        order = str(res.get("id") if kind == "CHECKOUT.ORDER.APPROVED" else related.get("order_id") or "")
+        async with services.db.tenant(business_id) as session:
+            row_id = await session.scalar(
+                select(collect.Checkout.id).where(
+                    collect.Checkout.provider == "paypal", collect.Checkout.external_id == order
+                )
+            )
+        if row_id is not None:
+            return {"checkout": await collect.settle(services, business_id, row_id)}
+        if kind == "PAYMENT.CAPTURE.COMPLETED" and res.get("amount"):  # sold outside our links, on the same account
+            got = Received(str(res["id"]), paypal_minor(res["amount"]), str(res["amount"]["currency_code"]))
+            return await _record(services, business_id, "paypal", None, got, None)
+        return {"ignored": "not one of ours"}
+    if kind == "PAYMENT.CAPTURE.REFUNDED":
+        up = next((str(x.get("href")) for x in res.get("links", []) if x.get("rel") == "up"), "")
+        return {"refunds": await collect.sync_refunds(services, business_id, "paypal", up.rsplit("/", 1)[-1])}
+    if kind.startswith("BILLING.SUBSCRIPTION.") or kind == "PAYMENT.SALE.COMPLETED":
+        sub_id = res.get("id") if kind.startswith("BILLING.") else res.get("billing_agreement_id")
+        if sub_id:
+            return {"subscription": await refresh_subscription(services, business_id, "paypal", str(sub_id))}
+        return {"ignored": "not a subscription"}
+    if kind == "CUSTOMER.DISPUTE.CREATED":
+        amount = res.get("dispute_amount") or {"value": "0", "currency_code": "USD"}
+        due = res.get("seller_response_due_date")
+        async with services.db.tenant(business_id) as session:
+            await collect.tell_dispute(
+                session,
+                business_id,
+                "paypal",
+                str(res.get("dispute_id")),
+                paypal_minor(amount),
+                str(amount["currency_code"]),
+                datetime.fromisoformat(str(due).replace("Z", "+00:00")) if due else None,
+            )
+        return {"dispute": str(res.get("dispute_id"))}
+    return {"ignored": kind}
+
+
+# ---------------------------------------------------------------- subscriptions
+
+
+async def refresh_subscription(services: Services, business_id: uuid.UUID, provider_key: str, external_id: str) -> str:
+    """Read one subscription from its provider: its status, and every payment made on it lately."""
+    provider = await provider_for(services, business_id, provider_key)
+    state = await provider.look_subscription(external_id)
+    async with services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        assert business is not None
+        contact_id = None
+        for got in state.received:
+            payment, _ = await collect.receive(
+                session,
+                business,
+                provider_key,
+                got,
+                kind="subscription",
+                description="Subscription",
+                meta={"subscription": state.external_id or external_id},
+            )
+            contact_id = payment.contact_id or contact_id
+        await _upsert_sub(session, business_id, provider_key, external_id, state, state.plan_id, contact_id)
+    return state.status
+
+
 async def _upsert_sub(
-    session: Any, business_id: uuid.UUID, external_id: str, values: dict[str, Any], contact_id: Any, obj: dict[str, Any]
+    session: AsyncSession,
+    business_id: uuid.UUID,
+    provider: str,
+    external_id: str,
+    state: SubscriptionState,
+    plan_id: str | None,
+    contact_id: uuid.UUID | None,
 ) -> None:
-    sub = await session.scalar(
-        select(CustomerSubscription).where(
-            CustomerSubscription.provider == "stripe", CustomerSubscription.external_id == external_id
+    async def find(ref: str) -> CustomerSubscription | None:
+        row: CustomerSubscription | None = await session.scalar(
+            select(CustomerSubscription)
+            .where(CustomerSubscription.provider == provider, CustomerSubscription.external_id == ref)
+            .with_for_update()
         )
-    )
+        return row
+
+    sub = await find(external_id)
+    if state.external_id and state.external_id != external_id:  # Stripe names the subscription once it is paid
+        real = await find(state.external_id)
+        if real is None and sub is not None:
+            sub.external_id = state.external_id
+        elif real is not None:
+            if sub is not None:
+                real.plan_id = real.plan_id or sub.plan_id
+                await session.delete(sub)
+            sub = real
+        external_id = state.external_id
     if sub is None:
-        plan = (obj.get("metadata") or {}).get("plan_id") or (
-            (obj.get("subscription_details") or {}).get("metadata") or {}
-        ).get("plan_id")
-        sub = CustomerSubscription(
-            business_id=business_id,
-            external_id=external_id,
-            plan_id=uuid.UUID(plan) if plan else None,
-            contact_id=contact_id,
-        )
+        sub = CustomerSubscription(business_id=business_id, provider=provider, external_id=external_id)
         session.add(sub)
-    previous = sub.status  # None for a new subscription
-    sub.status = values["status"]
-    if contact_id and sub.contact_id is None:
-        sub.contact_id = contact_id
-    period_end = obj.get("current_period_end") or ((obj.get("lines") or {}).get("data") or [{}])[0].get(
-        "period", {}
-    ).get("end")
-    if period_end:
-        sub.current_period_end = datetime.fromtimestamp(int(period_end), UTC)
+    if sub.status == "pending" and state.status == "canceled" and not state.received:  # never became one
+        await session.delete(sub)
+        return
+    previous = None if sub.status == "pending" else sub.status  # None for a new subscription
+    sub.status = state.status
+    plan = _uuid(plan_id)
+    if sub.plan_id is None and plan is not None and await session.get(Plan, plan) is not None:
+        sub.plan_id = plan
+    sub.contact_id = sub.contact_id or contact_id
+    sub.current_period_end = state.period_end or sub.current_period_end
     await session.flush()
+    await session.refresh(sub, ["created_at"])
+    if sub.status == "pending":
+        age = utcnow() - sub.created_at
+        if age > timedelta(days=3):  # they never paid
+            await session.delete(sub)
+            return
+        sub.next_check_at = utcnow() + max(age / 3, collect.FIRST_CHECK)
+    else:
+        sub.next_check_at = None if sub.status == "canceled" else utcnow() + timedelta(days=1)
     await _sub_changed(session, business_id, sub, previous)
+
+
+@periodic("finance.check_subscriptions", every=timedelta(minutes=15))
+async def check_subscriptions(services: Services, now: datetime) -> None:
+    async with services.db.session() as session:
+        ids = (await session.execute(select(Business.id).where(Business.status == "active"))).scalars().all()
+    for business_id in ids:
+        async with services.db.tenant(business_id) as session:
+            due = (
+                await session.execute(
+                    select(CustomerSubscription)
+                    .where(CustomerSubscription.next_check_at <= now)
+                    .order_by(CustomerSubscription.next_check_at)
+                    .limit(100)
+                )
+            ).scalars()
+            for sub in due:
+                await enqueue(
+                    session,
+                    "finance.refresh_subscription",
+                    {"subscription_id": str(sub.id)},
+                    business_id=business_id,
+                    idempotency_key=f"sub:{sub.id}:{sub.next_check_at:%Y%m%d%H%M}",
+                )
+
+
+@job("finance.refresh_subscription", max_attempts=4, timeout_s=90)
+async def refresh_job(ctx: JobContext) -> None:
+    assert ctx.business_id is not None
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        sub = await session.get(CustomerSubscription, uuid.UUID(ctx.payload["subscription_id"]))
+        known = (sub.provider, sub.external_id) if sub else None
+    if known is None:
+        return
+    try:
+        await refresh_subscription(ctx.services, ctx.business_id, *known)
+    except NotConfigured:  # the provider was disconnected: what we know stays as it is
+        async with ctx.services.db.tenant(ctx.business_id) as session:
+            sub = await session.get(CustomerSubscription, uuid.UUID(ctx.payload["subscription_id"]))
+            if sub is not None:
+                sub.next_check_at = utcnow() + timedelta(days=1)
 
 
 async def register_connect_account(session: Any, business_id: uuid.UUID, account_id: str) -> None:
@@ -368,12 +674,16 @@ async def register_connect_account(session: Any, business_id: uuid.UUID, account
 async def cancel_subscription(
     services: Services, business_id: uuid.UUID, sub: CustomerSubscription, session: Any = None
 ) -> None:
-    if sub.status == "canceled":
+    if sub.status in ("canceled", "pending"):
         return
-    if sub.provider != "stripe":
-        raise ValidationFailed("Only Stripe subscriptions can be cancelled here")
-    stripe = await StripeFor.for_business(services, business_id)
-    await stripe("DELETE", f"/subscriptions/{sub.external_id}")
-    previous, sub.status = sub.status, "canceled"
+    await (await provider_for(services, business_id, sub.provider)).cancel_subscription(sub.external_id)
+    previous, sub.status, sub.next_check_at = sub.status, "canceled", None
     if session is not None:
         await _sub_changed(session, business_id, sub, previous)
+
+
+def _uuid(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None

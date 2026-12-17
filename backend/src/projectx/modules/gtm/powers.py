@@ -255,7 +255,7 @@ POWERS: dict[str, Power] = {
             "Checkout and payments",
             "Payment and subscription links that move a contact to customer when they pay.",
             ("Creates pay and subscribe links", "Marks deals won when payment lands"),
-            needs=(Need("integration", ("stripe", "razorpay"), "A payment provider"),),
+            needs=(Need("integration", ("razorpay", "stripe", "paypal"), "A payment provider"),),
             endpoints=("/gtm/payments",),
         ),
         Power(

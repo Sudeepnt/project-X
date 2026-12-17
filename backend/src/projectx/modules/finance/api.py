@@ -53,6 +53,8 @@ class SettingsIn(BaseModel):
     tax_due_day: int | None = Field(default=None, ge=1, le=28)
     dunning_days: list[int] | None = Field(default=None, max_length=6)
     escalate_after_days: int | None = Field(default=None, ge=7, le=365)
+    # How to pay by transfer, as it should read on an invoice: bank, account, IBAN or IFSC, UPI id
+    payment_details: str | None = Field(default=None, max_length=1000)
 
 
 @router.get("/settings")
@@ -218,7 +220,10 @@ async def retire_plan(plan_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
 async def subscriptions(ctx: BusinessDep) -> dict[str, Any]:
     rows = (
         await ctx.session.execute(
-            select(CustomerSubscription).order_by(CustomerSubscription.created_at.desc()).limit(500)
+            select(CustomerSubscription)
+            .where(CustomerSubscription.status != "pending")  # opened a payment page, hasn't paid
+            .order_by(CustomerSubscription.created_at.desc())
+            .limit(500)
         )
     ).scalars()
     return {
@@ -228,6 +233,7 @@ async def subscriptions(ctx: BusinessDep) -> dict[str, Any]:
                 "plan_id": str(s.plan_id) if s.plan_id else None,
                 "contact_id": str(s.contact_id) if s.contact_id else None,
                 "status": s.status,
+                "provider": s.provider,
                 "current_period_end": s.current_period_end.isoformat() if s.current_period_end else None,
             }
             for s in rows

@@ -37,6 +37,7 @@ from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.finance import books
 from projectx.modules.finance.models import Bill, FinanceSettings, Invoice
+from projectx.modules.finance.providers import Payout
 from projectx.services import Services
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
 from projectx.spine.ledger.events import EventData, register_event
@@ -46,7 +47,13 @@ from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
 
 AGENT = Actor.agent("finance.bank")
-EXPENSE_ACCOUNTS = {"cost": books.COST, "salaries": books.SALARIES, "software": books.SOFTWARE, "other": books.OTHER}
+EXPENSE_ACCOUNTS = {
+    "cost": books.COST,
+    "salaries": books.SALARIES,
+    "software": books.SOFTWARE,
+    "payment_fees": books.FEES,
+    "other": books.OTHER,
+}
 INCOME_ACCOUNTS = {"revenue": books.REVENUE, "equity": books.EQUITY}
 
 CLOSE = register_action(
@@ -91,7 +98,7 @@ class BankTransaction(IdMixin, TenantMixin, TimestampMixin, Base):
     description: Mapped[str] = mapped_column(Text, default="")
     balance_minor: Mapped[int | None] = mapped_column(BigInteger)  # the bank's running balance, if given
     status: Mapped[str] = mapped_column(String(10), default="unmatched")  # unmatched | matched | ignored
-    matched_type: Mapped[str | None] = mapped_column(String(20))  # invoice | bill | payment | account
+    matched_type: Mapped[str | None] = mapped_column(String(20))  # invoice | bill | payment | payout | account
     matched_id: Mapped[str | None] = mapped_column(String(100))
     confidence: Mapped[float | None] = mapped_column(Float)
     suggestions: Mapped[list[Any]] = mapped_column(default=list)
@@ -288,10 +295,32 @@ def _candidates_in(tx: BankTransaction, invoices: list[Invoice]) -> list[tuple[I
     return sorted(out, key=lambda c: -c[1])
 
 
-async def _match_one(session: AsyncSession, business: Business, tx: BankTransaction) -> bool:
+async def _match_one(
+    session: AsyncSession, business: Business, tx: BankTransaction, payouts: list[Payout] | None = None
+) -> bool:
     from projectx.spine.twin.models import Payment
 
     if tx.amount_minor > 0:
+        near = [
+            p
+            for p in payouts or []
+            if (p.amount_minor, p.currency) == (tx.amount_minor, tx.currency)
+            and abs((tx.posted_on - p.arrives_on).days) <= 5
+        ]
+        if near:  # a payment provider sent this: its payments are booked already, one by one
+            seen = set(
+                (
+                    await session.execute(
+                        select(BankTransaction.matched_id).where(BankTransaction.matched_type == "payout")
+                    )
+                ).scalars()
+            )
+            fresh = sorted(
+                (p for p in near if p.external_id not in seen), key=lambda p: abs((tx.posted_on - p.arrives_on).days)
+            )
+            if fresh:
+                await _mark(session, business, tx, "payout", fresh[0].external_id, 1.0)
+                return True
         invoices = list(
             (
                 await session.execute(select(Invoice).where(Invoice.status.in_(("sent", "overdue", "partially_paid"))))
@@ -415,7 +444,16 @@ async def _mark(
 
 
 async def match_all(services: Services, business_id: uuid.UUID) -> dict[str, int]:
+    from projectx.modules.finance.collect import payouts
+
     matched = left = 0
+    async with services.db.tenant(business_id) as session:
+        since = await session.scalar(
+            select(func.min(BankTransaction.posted_on)).where(
+                BankTransaction.status == "unmatched", BankTransaction.amount_minor > 0
+            )
+        )
+    sent = await payouts(services, business_id, since - timedelta(days=7)) if since else []
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         assert business is not None
@@ -430,7 +468,7 @@ async def match_all(services: Services, business_id: uuid.UUID) -> dict[str, int
             ).scalars()
         )
         for tx in rows:
-            if await _match_one(session, business, tx):
+            if await _match_one(session, business, tx, sent):
                 matched += 1
             else:
                 left += 1
