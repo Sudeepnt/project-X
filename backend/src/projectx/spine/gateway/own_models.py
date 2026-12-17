@@ -3,9 +3,10 @@
 "What we build is small specialised models, made by teaching open models our own work. The part that is truly
 ours is the data: every approved action, correction and outcome on the platform."
 
-1. Examples. A model call becomes a training example when the work it fed was approved without edits and done:
-   the call and the decision share a task id. Only businesses that said yes to shared learning contribute; names,
-   emails, phone numbers, links and long numbers are stripped first.
+1. Examples. A model call becomes a training example when the work it fed was approved without edits and done, or,
+   when a person changed it, with their correction in its place: the call and the decision share a task id. Only
+   businesses that said yes to shared learning contribute; names, emails, phone numbers, links and long numbers are
+   stripped first.
 2. Readiness. A task type is ready when it has a few thousand approved examples (`PX_OWN_MODEL_MIN_EXAMPLES`).
 3. A training set. Staff build one: chat-format JSONL in the blob store, with a fixed holdout share kept back.
    Training happens on a rented GPU outside this code; staff register the result (provider and model name).
@@ -121,6 +122,47 @@ async def _business_examples(
         text = (response or {}).get("text")
         if prompt and isinstance(text, str) and text.strip():
             out.append((str(t), prompt, text))
+    return out + await _corrected_examples(session, task, since, limit - len(out))
+
+
+async def _corrected_examples(
+    session: AsyncSession, task: str | None, since: datetime, limit: int
+) -> list[tuple[str, dict[str, Any], str]]:
+    """The same for work a person corrected: the answer as it should have been, never the one that was wrong."""
+    from projectx.spine.activation.models import PackCase
+    from projectx.spine.gateway.models import ModelCall
+
+    if limit <= 0:
+        return []
+    q = (
+        select(ModelCall.task, ModelCall.prompt, ModelCall.response, PackCase.before, PackCase.after)
+        .join(PackCase, PackCase.correlation_id == ModelCall.correlation_id)
+        .where(
+            ModelCall.status == "ok",
+            ModelCall.cached.is_(False),
+            ModelCall.prompt.is_not(None),
+            ModelCall.response.is_not(None),
+            ModelCall.created_at >= since,
+            PackCase.source.in_(("edited", "shadow")),
+            PackCase.retired.is_(False),
+        )
+        .limit(limit)
+    )
+    if task is not None:
+        q = q.where(ModelCall.task == task)
+    out = []
+    for t, prompt, response, before, after in (await session.execute(q)).all():
+        text = (response or {}).get("text")
+        if not prompt or not isinstance(text, str):
+            continue
+        fixed = text
+        for key, right in after.items():
+            wrong = before.get(key)
+            if isinstance(wrong, str) and isinstance(right, str) and len(wrong) >= 12:
+                # the answer is usually JSON, where the text sits escaped
+                fixed = fixed.replace(json.dumps(wrong)[1:-1], json.dumps(right)[1:-1]).replace(wrong, right)
+        if fixed != text:
+            out.append((str(t), prompt, fixed))
     return out
 
 

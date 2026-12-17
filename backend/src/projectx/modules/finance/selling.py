@@ -241,6 +241,8 @@ async def create_quote(
             action_type=SEND_QUOTE.key,
             title=f"Send quote {q.number} for {format_money(q.total_minor, q.currency)}",
             payload={"quote_id": str(q.id)},
+            value_minor=q.total_minor,
+            currency=q.currency,
             preview={"quote": quote_view(q)},
             why_now="A quote was asked for.",
             if_no="The quote stays a draft.",

@@ -78,6 +78,7 @@ def load_modules() -> list[Module]:
     """Import every module package once. Importing registers actions, events, jobs and routes."""
     global _loaded
     if not _loaded:
+        import projectx.spine.activation.service  # the activation contract: shadow mode ends, work is handed on
         import projectx.spine.assistant.service
         import projectx.spine.batch  # the overnight batch queue
         import projectx.spine.bench.service  # human help: founder, team, Project X operators; the wallet

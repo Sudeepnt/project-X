@@ -14,6 +14,7 @@ MODEL_MODULES = (
     "projectx.spine.jobs.models",
     "projectx.spine.policy.models",
     "projectx.spine.decisions.models",
+    "projectx.spine.activation.models",
     "projectx.spine.vault.models",
     "projectx.spine.gateway.models",
     "projectx.spine.notifications.models",

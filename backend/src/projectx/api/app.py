@@ -22,6 +22,7 @@ from projectx.modules.network.a2a_api import router as a2a_router
 from projectx.modules.network.a2a_api import verify_router as mandates_verify_router
 from projectx.services import Services
 from projectx.settings import Settings, get_settings
+from projectx.spine.activation.api import router as activation_router
 from projectx.spine.api import public_router as spine_public_router
 from projectx.spine.api import router as spine_router
 from projectx.spine.apps.api import public_router as apps_public_router
@@ -143,6 +144,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(help_router)
     app.include_router(bench_router)
     app.include_router(packs_router)
+    app.include_router(activation_router)
     app.include_router(tracing_router)
     app.include_router(browser_router)
     app.include_router(dashboard_router)

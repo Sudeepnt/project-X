@@ -368,6 +368,7 @@ async def propose_publication(
             "waiting_for_approval": "needs_review",
             "blocked": "rejected",
             "manual_task": "needs_review",
+            "shadow": "needs_review",
         }[outcome.status]
     for v in [*manual_variants, *waiting_for_media]:
         spec = PLATFORMS.get(v.platform)

@@ -19,6 +19,8 @@ from projectx.spine.policy.actions import ActionType
 from projectx.spine.policy.levels import Level
 
 ApprovalMode = Literal["approve_all", "approve_new", "auto"]
+PackMode = Literal["off", "shadow", "approve", "exception"]
+PACK_OFF, PACK_SHADOW = "pack_off", "pack_shadow"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +51,7 @@ class PolicyInput:
     degraded: bool = False
     violations: tuple[Violation, ...] = ()
     content_approved: bool = False  # a person already approved this exact public content
+    pack_mode: PackMode | None = None  # the activation contract; None where nothing is agreed
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +82,11 @@ class PolicyVerdict:
     def blocked(self) -> bool:
         return self.level == Level.NEVER
 
+    @property
+    def shadow(self) -> bool:
+        """Held back only because its pack is in shadow mode: prepared and graded, never shown as work to do."""
+        return self.level == Level.DRAFT and any(r.code == PACK_SHADOW for r in self.reasons)
+
     def explain(self) -> str:
         if not self.reasons:
             return f"{self.level.label}: earned through a clean record."
@@ -97,6 +105,12 @@ def evaluate(inp: PolicyInput) -> PolicyVerdict:
         caps.append(
             Reason("founder_rule", f"Your rule caps this action at '{inp.founder_cap.label}'.", inp.founder_cap)
         )
+    if inp.pack_mode == "off":
+        caps.append(Reason(PACK_OFF, "This pack isn't part of your agreement.", Level.NEVER))
+    elif inp.pack_mode == "shadow":
+        caps.append(Reason(PACK_SHADOW, "This pack is in shadow mode: it prepares, nothing goes out.", Level.DRAFT))
+    elif inp.pack_mode == "approve":
+        caps.append(Reason("pack_approve", "You agreed to approve each of these.", Level.ASK_FIRST))
     if inp.degraded:
         # Conditions changed: lose one level of independence, but never below Ask first.
         lowered = Level(max(int(inp.earned_level) - 1, int(Level.ASK_FIRST)))

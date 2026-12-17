@@ -125,7 +125,11 @@ async def gate(session: AsyncSession, business: Business) -> dict[str, Any]:
     from projectx.spine.ledger.models import LedgerEvent
     from projectx.spine.policy.actions import get_action
 
-    decisions = list((await session.execute(select(Decision).where(Decision.kind != "promotion"))).scalars())
+    decisions = list(
+        (
+            await session.execute(select(Decision).where(Decision.kind.not_in(("promotion", "activation", "shadow"))))
+        ).scalars()
+    )
     proposed = set(
         (
             await session.execute(

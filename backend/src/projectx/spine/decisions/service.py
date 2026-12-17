@@ -20,6 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.tasks import current_task
 from projectx.kernel.time import utcnow
+from projectx.spine.activation import cases
+from projectx.spine.activation import service as activation
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.service import Actor, append
@@ -28,6 +30,7 @@ from projectx.spine.notifications.service import notify
 from projectx.spine.policy import autonomy
 from projectx.spine.policy.actions import get_action
 from projectx.spine.policy.engine import (
+    PACK_OFF,
     MoneyContext,
     PolicyInput,
     PolicyVerdict,
@@ -70,6 +73,7 @@ class Proposal:
     options: list[dict[str, Any]] | None = None
     correlation_id: uuid.UUID | None = None
     content_approved: bool = False  # set only when a person approved these exact public words earlier
+    value_minor: int | None = None  # what it is worth when no money goes out (an invoice, a quote), for the gates
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,8 @@ class ProposalOutcome:
     def status(self) -> str:
         if self.verdict.blocked:
             return "blocked"
+        if self.verdict.shadow:
+            return "shadow"
         if self.verdict.runs_now:
             return "running"
         return "waiting_for_approval" if self.verdict.needs_approval else "manual_task"
@@ -96,6 +102,18 @@ async def assess(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> 
         state = await autonomy.get_state(session, business_id, action)
         earned = Level(state.level)
     cap_slug = policy.level_caps.get(p.action_type)
+    agreed = activation.Gate()
+    if action is not None:
+        agreed = await activation.gate(
+            session,
+            business_id,
+            action,
+            payload=p.payload,
+            subject=p.subject,
+            amount_minor=p.amount_minor or p.value_minor,
+            currency=p.currency,
+            requested_by=p.requested_by,
+        )
     money = None
     if p.amount_minor:
         money = MoneyContext(
@@ -113,8 +131,9 @@ async def assess(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> 
             money=money,
             new_kind=p.new_kind,
             degraded=bool(action and action.module in policy.degraded_modules),
-            violations=p.violations,
+            violations=(*p.violations, *agreed.violations),
             content_approved=p.content_approved,
+            pack_mode=agreed.mode,  # type: ignore[arg-type]
         )
     )
 
@@ -129,6 +148,10 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     reason_codes = [r.code for r in verdict.reasons]
     actor = Actor.agent(p.requested_by)
 
+    if PACK_OFF in reason_codes:
+        return ProposalOutcome(verdict, None, None)  # agents leave it alone: not worth a line in the record each day
+    if verdict.shadow:
+        return await _shadow(session, business_id, p, verdict, reason_codes)
     if verdict.blocked:
         await append(
             session,
@@ -175,6 +198,8 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     )
     session.add(decision)
     await session.flush()
+    if activation.person_asked(p.requested_by):
+        await activation.compare(session, decision)  # if its pack is in shadow mode, this is the answer to its draft
     await coordinator.settle(session, decision)
     await append(
         session,
@@ -230,6 +255,50 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     return ProposalOutcome(verdict, decision.id, job_id)
 
 
+async def _shadow(
+    session: AsyncSession, business_id: uuid.UUID, p: Proposal, verdict: PolicyVerdict, reason_codes: list[str]
+) -> ProposalOutcome:
+    """Shadow mode: keep what the agent would have done, for the founder to grade. Nothing runs and nobody is asked."""
+    if await activation.drafted(session, p.action_type, p.subject, p.payload) is None:
+        d = Decision(
+            business_id=business_id,
+            action_type=p.action_type,
+            kind="shadow",
+            status="shadow",
+            level=int(verdict.level),
+            title=p.title[:200],
+            summary=p.summary,
+            why_now=p.why_now,
+            cost_minor=p.amount_minor,
+            currency=p.currency,
+            payload=p.payload,
+            preview=p.preview,
+            reasons=[{"code": r.code, "message": r.message, "cap": r.cap.slug} for r in verdict.reasons],
+            subject_type=p.subject[0] if p.subject else None,
+            subject_id=p.subject[1] if p.subject else None,
+            priority=p.priority,
+            requested_by=p.requested_by[:100],
+            correlation_id=p.correlation_id or current_task.get(),
+        )
+        session.add(d)
+        await session.flush()
+        await append(
+            session,
+            business_id=business_id,
+            type="spine.action.proposed",
+            actor=Actor.agent(p.requested_by),
+            data={
+                "action_type": p.action_type,
+                "level": "shadow",
+                "decision_id": str(d.id),
+                "reasons": reason_codes,
+            },
+            subject=p.subject,
+            correlation_id=p.correlation_id,
+        )
+    return ProposalOutcome(verdict, None, None)
+
+
 async def _desk_trigger(session: AsyncSession, business_id: uuid.UUID, decision: Decision, p: Proposal) -> None:
     """The founder's desk rules may send a held action to a professional by itself (blueprint §10, step 1)."""
     from projectx.spine.desk.service import auto_trigger
@@ -273,7 +342,7 @@ async def approve(
     if d.expires_at is not None and d.expires_at < utcnow():
         d.status = "expired"
         raise Conflict("This decision has expired")
-    if d.kind != "promotion":
+    if d.kind not in ("promotion", "activation"):
         from projectx.spine import coordinator
 
         await coordinator.assert_free(session, d)  # a message held behind another to the same person waits its turn
@@ -299,6 +368,11 @@ async def approve(
 
     if d.kind == "promotion":
         await autonomy.promote(session, business_id, d.action_type, user_id=user_id)
+        await activation.on_promoted(session, business_id, d.action_type, user_id)
+        d.status = "executed"
+        d.executed_at = utcnow()
+    elif d.kind == "activation":
+        await activation.advance(session, business_id, d.payload["pack"], user_id)
         d.status = "executed"
         d.executed_at = utcnow()
     elif d.kind == "manual_task":
@@ -327,8 +401,11 @@ async def approve(
                 raise ValidationFailed("Pick one of the options")
             d.chosen_option = option
         if payload_patch:
+            before, after = cases.changed(d.payload, payload_patch)
             d.payload = {**d.payload, **payload_patch}
             d.edited = True
+            if after:
+                await cases.keep(session, d, "edited", before=before, after=after, note=note)
         d.status = "approved"
         await enqueue(
             session,
@@ -428,6 +505,10 @@ async def reject(
             state.promotion_pending = False
             state.clean_streak = 0
         return d
+    if d.kind == "activation":
+        await activation.stay_in_shadow(session, business_id, d.payload["pack"])
+        return d
+    await cases.keep(session, d, "rejected", reason_code=reason_code, note=note)
     policy = await get_policy(session, business_id)
     await autonomy.record_outcome(session, business_id, d.action_type, "rejected", threshold=policy.promotion_threshold)
     # Every rejection becomes a case in memory, so the next attempt is better (blueprint §10).

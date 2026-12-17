@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.db.database import set_tenant
 from projectx.kernel.errors import Forbidden, NotFound, Unauthorized
+from projectx.kernel.tasks import asked_by_person
 from projectx.services import Services
 from projectx.spine.identity.models import User
 from projectx.spine.identity.security import csrf_valid
@@ -106,9 +107,13 @@ async def business_context(
             from projectx.spine.dashboard import touch
 
             await touch(session, business_id, auth.user.id, today_in(business.timezone))
-        yield BusinessContext(
-            session=session, business=business, user=auth.user, role=membership.role, services=services
-        )
+        token = asked_by_person.set(request.method not in _SAFE_METHODS)
+        try:
+            yield BusinessContext(
+                session=session, business=business, user=auth.user, role=membership.role, services=services
+            )
+        finally:
+            asked_by_person.reset(token)
 
 
 BusinessDep = Annotated[BusinessContext, Depends(business_context, scope="function")]

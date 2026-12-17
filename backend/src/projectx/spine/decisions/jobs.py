@@ -146,6 +146,9 @@ async def undo_decision(ctx: JobContext) -> dict[str, Any] | None:
         from projectx.spine.bench.service import on_decision_undone
 
         await on_decision_undone(session, business_id, d)
+        from projectx.spine.activation import cases
+
+        await cases.keep(session, d, "undone", reason_code="reversed")
         await append(
             session,
             business_id=business_id,

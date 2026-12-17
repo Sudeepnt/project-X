@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — The activation contract and shadow mode (`spine/activation/`, migration 0060, `/activation`), from the
+  founder's mandate. Per pack: off, shadow, approve each, or by exception; an amount above which it asks (per pack or per
+  action); a customer who never paid before asks; who is asked first and who takes over after how many hours. Checked in
+  code on every proposal. Shadow mode lasts 14 days: agents prepare, nothing goes out, the founder marks each draft (or
+  does the thing themselves, which marks it), and then gets a card with the score; under 9 in 10, or fewer than 5 marks,
+  gets another week. "By exception" opens only with the clean record the autonomy rule already asks for. After the first
+  contract (the cash loop and what already runs) a new pack starts only when the last one has been clean for 60 days.
+  Owners only; every change is a new version. What a person does themselves is never blocked. A business that has agreed
+  nothing works exactly as before: the contract is offered, filled in, not imposed.
+  Every correction is now a test (`activation/cases.py`): proposing a value a person corrected, or exactly what was
+  turned down, always asks and says what happened last time. Our own models learn from the corrected answer too; until
+  now corrected work was left out of the training data.
+
 - 2026-12-17 — The accountant's app kept in step: Zoho Books, QuickBooks, Xero (`finance/accounting.py`,
   `finance/books_sync.py`, migration 0059, `/finance/accounting-app`). From a day the owner chooses, customers, sent
   invoices, voids, credit notes and payments are copied there once each; payments the accountant records there come back,
