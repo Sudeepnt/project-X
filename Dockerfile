@@ -23,6 +23,8 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 FROM python:3.13-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/backend/.venv/bin:$PATH" \
     PX_ENV=prod PX_LOG_JSON=true PX_BLOB_DIR=/data/blobs
+# ffmpeg makes the short videos; the Noto fonts draw the languages Inter has no letters for
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-noto-core && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --home /app app \
  && mkdir -p /data/blobs && chown app:app /data/blobs
 WORKDIR /app

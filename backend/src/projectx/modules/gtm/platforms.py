@@ -359,6 +359,12 @@ def text_length(platform: str, text: str) -> int:
     return links * 23 + sum(weight(ord(c)) for c in rest)
 
 
+def without_media(platform: str) -> str | None:
+    """The text format to use when there is no picture or video, or None where every post needs one."""
+    spec = PLATFORMS.get(platform)
+    return next((f for f in ("text_post", "channel_post") if spec and f in spec.formats), None)
+
+
 def format_for(platform: str, mix_kind: str) -> str | None:
     table = FORMAT_FOR_MIX.get(mix_kind, FORMAT_FOR_MIX["text"])
     fmt = table.get(platform)

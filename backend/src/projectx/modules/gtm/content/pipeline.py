@@ -14,17 +14,20 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.brand.service import current_book
-from projectx.modules.gtm.content.checks import run_checks
-from projectx.modules.gtm.content.generate import adapt_variants, write_core
+from projectx.modules.gtm.content import visuals
+from projectx.modules.gtm.content.checks import MEDIA_FORMATS, needs_media, run_checks
+from projectx.modules.gtm.content.generate import VariantsDraft, adapt_variants, write_core
 from projectx.modules.gtm.content.planner import plan_slots
 from projectx.modules.gtm.goals import restrictions as restrictions_svc
 from projectx.modules.gtm.growth.links import create_link, short_url
 from projectx.modules.gtm.models import Campaign, ChannelAccount, ContentItem, ContentTheme, ContentVariant, LandingPage
-from projectx.modules.gtm.platforms import PLATFORMS
+from projectx.modules.gtm.platforms import PLATFORMS, without_media
 from projectx.services import Services
-from projectx.spine.decisions.service import Proposal, propose
+from projectx.spine.decisions.models import Decision
+from projectx.spine.decisions.service import Proposal, cancel, propose
 from projectx.spine.gateway.contracts import ComputeCapReached, ModelsRateLimited
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, RetryLater, job
@@ -117,6 +120,28 @@ async def _landing_link(
     return short_url(services.settings.base_url, link.slug)
 
 
+async def _make_media(
+    services: Services, business: Business, look: visuals.Look, drafts: VariantsDraft, formats: dict[str, str]
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
+    """The files for each format these platforms need (each drawn once), and why any couldn't be made."""
+    media: dict[str, list[dict[str, Any]]] = {}
+    problems: dict[str, str] = {}
+    by_platform = {d.platform: d for d in drafts.variants}
+    planned = [visuals.Slide(s.heading, s.body) for s in drafts.slides]
+    for platform, fmt in formats.items():
+        draft = by_platform.get(platform)
+        if draft is None or fmt not in MEDIA_FORMATS or fmt in media or fmt in problems:
+            continue
+        try:
+            if fmt not in visuals.SIZES:
+                raise ValidationFailed("This format needs your own video")
+            slides = visuals.slides_for(fmt, title=draft.title, text=draft.text, parts=draft.thread, slides=planned)
+            media[fmt] = await visuals.make(services, business.id, look, fmt, slides)
+        except ValidationFailed as exc:
+            problems[fmt] = exc.detail
+    return media, problems
+
+
 @job("gtm.generate_content", max_attempts=5, timeout_s=600, priority=40)
 async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
@@ -162,6 +187,7 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
         raise RetryLater(3600, "daily compute cap reached") from exc
     except ModelsRateLimited as exc:
         raise RetryLater(exc.retry_after, "model provider rate limit") from exc
+    made, problems = await _make_media(services, business, visuals.look_of(business, book), drafts, formats)
 
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
@@ -178,22 +204,28 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
             draft = by_platform.get(platform)
             if draft is None:
                 continue
+            if fmt in problems:  # post the words alone where the platform takes them; elsewhere a person adds a file
+                ctx.log.info("content.no_media", platform=platform, format=fmt, reason=problems[fmt])
+                use = without_media(platform) or fmt
+            else:
+                use = fmt
             variant = ContentVariant(
                 business_id=business_id,
                 content_id=item.id,
                 platform=platform,
-                format=fmt,
+                format=use,
                 title=draft.title or None,
                 text=draft.text,
                 thread=draft.thread,
                 hashtags=draft.hashtags,
-                media=[],
+                media=made.get(use, []),
                 status="draft",
                 scheduled_at=item.planned_for,
             )
             session.add(variant)
             variants.append(variant)
         await session.flush()
+        await visuals.register(session, business_id, [m for files in made.values() for m in files])
         results = await run_checks(session, business, book, item, variants)
         item.checks = results
         await append(
@@ -249,7 +281,7 @@ async def propose_publication(
             )
         ).scalars()
     }
-    api_variants, manual_variants = [], []
+    api_variants, manual_variants, waiting_for_media = [], [], []
     for v in variants:
         if v.status == "blocked":
             continue
@@ -258,6 +290,9 @@ async def propose_publication(
         if v.platform in ("newsletter",):
             v.status = "ready"
             continue  # collected into the next newsletter issue
+        if needs_media(v):  # the platform would refuse it as it is
+            waiting_for_media.append(v)
+            continue
         if spec and (spec.api_posting == "manual_only" or account is None):
             manual_variants.append(v)
             continue
@@ -307,6 +342,10 @@ async def propose_publication(
                             "text": v.text,
                             "thread": v.thread,
                             "title": v.title,
+                            "media": [
+                                {k: m.get(k) for k in ("key", "url", "kind", "alt_text", "words") if m.get(k)}
+                                for m in v.media or []
+                            ],
                             "spec": v.spec,
                         }
                         for v in api_variants
@@ -330,13 +369,14 @@ async def propose_publication(
             "blocked": "rejected",
             "manual_task": "needs_review",
         }[outcome.status]
-    for v in manual_variants:
+    for v in [*manual_variants, *waiting_for_media]:
         spec = PLATFORMS.get(v.platform)
-        reason = (
-            "Connect the account to post automatically."
-            if v.platform not in accounts
-            else f"{spec.label if spec else v.platform} doesn't allow automatic posting yet."
-        )
+        if v in waiting_for_media:
+            reason = "It needs a picture or video. Attach one and it is posted for you, or post it yourself."
+        elif v.platform not in accounts:
+            reason = "Connect the account to post automatically."
+        else:
+            reason = f"{spec.label if spec else v.platform} doesn't allow automatic posting yet."
         await propose(
             session,
             business.id,
@@ -352,6 +392,32 @@ async def propose_publication(
                 expires_at=when + timedelta(days=2),
             ),
         )
-        v.status = "manual"
+        v.status = "needs_media" if v in waiting_for_media else "manual"
     if not api_variants and item.status == "draft":
-        item.status = "needs_review" if manual_variants else "approved"
+        item.status = "needs_review" if manual_variants or waiting_for_media else "approved"
+
+
+async def withdraw_manual_cards(
+    session: AsyncSession, business_id: uuid.UUID, variant_ids: list[uuid.UUID], reason: str
+) -> None:
+    """Close the "post this yourself" cards of versions that no longer need one."""
+    cards = await session.execute(
+        select(Decision.id).where(
+            Decision.business_id == business_id,
+            Decision.action_type == "gtm.publish_manual",
+            Decision.status == "pending",
+            Decision.payload["variant_id"].astext.in_([str(v) for v in variant_ids]),
+        )
+    )
+    for card in cards.scalars().all():
+        await cancel(session, business_id, card, reason=reason)
+
+
+async def media_added(session: AsyncSession, business: Business, item: ContentItem, variant: ContentVariant) -> None:
+    """A post that was waiting for a picture has one now: propose it instead of asking for it to be posted by hand."""
+    await withdraw_manual_cards(session, business.id, [variant.id], "a picture was added")
+    variant.status = "ready"
+    others, others_status = item.decision_id, item.status
+    await propose_publication(session, business, item, [variant], {**(item.checks or {}), "outcome": "passed"})
+    if others is not None:  # the idea's other versions keep their own decision
+        item.decision_id, item.status = others, others_status

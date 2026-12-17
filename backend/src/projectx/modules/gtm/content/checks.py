@@ -26,7 +26,17 @@ VIDEO_FORMATS = {"vertical_video", "long_video"}
 MEDIA_FORMATS = VIDEO_FORMATS | {"feed_image", "carousel", "story", "photo_post", "pin", "doc_carousel"}
 
 
-def spec_check(variant: ContentVariant, *, practice: bool) -> CheckResult:
+def needs_media(variant: ContentVariant) -> bool:
+    return variant.format in MEDIA_FORMATS and not variant.media
+
+
+def words_in(variant: ContentVariant) -> str:
+    """Everything people will read: the text, the parts of a thread, and the words drawn on its pictures."""
+    drawn = [str(m.get("words") or "") for m in (variant.media or []) if isinstance(m, dict)]
+    return "\n".join(x for x in (variant.text, *map(str, variant.thread or []), *dict.fromkeys(drawn)) if x)
+
+
+def spec_check(variant: ContentVariant) -> CheckResult:
     spec = PLATFORMS.get(variant.platform)
     if spec is None:
         return CheckResult("specs", False, "block", [f"Unknown platform {variant.platform}"])
@@ -49,7 +59,7 @@ def spec_check(variant: ContentVariant, *, practice: bool) -> CheckResult:
     if spec.extra.get("max_links") and len(links) > spec.extra["max_links"]:
         issues.append(f"More than {spec.extra['max_links']} links fails on {spec.label}")
         severity = "block"
-    if variant.format in MEDIA_FORMATS and not variant.media and not practice:
+    if needs_media(variant):
         issues.append("Needs an image or video before it can be posted")
         severity = "review" if severity == "info" else severity
     return CheckResult("specs", severity != "block", severity, issues)
@@ -115,12 +125,13 @@ async def run_checks(
     results.update(brand=brand.as_dict(), claims=claims.as_dict(), duplicates=dup.as_dict())
     label_policy = gtm_settings(business)["ai_label"]
     for variant in variants:
-        vbrand = brand_check(
-            variant.text + " " + " ".join(map(str, variant.thread or [])),
-            book,
-            extra_banned=restrictions_svc.banned_phrases(rules),
+        words = words_in(variant)
+        vbrand = brand_check(words, book, extra_banned=restrictions_svc.banned_phrases(rules))
+        # The core text is checked above, so here only claims a platform version or its pictures added count.
+        vclaims = claims_check(
+            find_claims(words), evidence=[*evidence, core_text], strict=restrictions_svc.claims_strict(rules)
         )
-        specs = spec_check(variant, practice=business.practice_mode)
+        specs = spec_check(variant)
         spec = PLATFORMS.get(variant.platform)
         ai_label = (
             "api_flag" if spec and spec.ai_label == "api_flag" else ("text" if label_policy == "text" else "none")
@@ -131,9 +142,15 @@ async def run_checks(
                 if spec and len(variant.text) + 16 <= spec.text_limit
                 else variant.text
             )
-        variant.spec = {"brand": vbrand.as_dict(), "specs": specs.as_dict(), "ai_label": ai_label}
+        variant.spec = {
+            "brand": vbrand.as_dict(),
+            "claims": vclaims.as_dict(),
+            "specs": specs.as_dict(),
+            "ai_label": ai_label,
+        }
         severities = {
             vbrand.severity if not vbrand.passed else "info",
+            vclaims.severity,
             specs.severity if not specs.passed else ("review" if specs.issues else "info"),
         }
         variant.status = "blocked" if "block" in severities else ("needs_review" if "review" in severities else "ready")

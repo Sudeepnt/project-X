@@ -71,6 +71,8 @@ def on(services: Services, monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
         ("founder_prompts_per_day", 8),
     ):
         monkeypatch.setattr(s, name, value)
+    # Otherwise every test here fails between 21:00 and 08:00 in the test business's time zone.
+    monkeypatch.setattr(fc, "in_quiet_hours", lambda prefs, local: False)
     return pem, public
 
 
@@ -212,6 +214,13 @@ async def test_the_daily_cap_keeps_prompts_few(
     await _card(services, bid, "Second")
     await Worker(services).run_until_idle()
     assert len(route.calls) - before == 1  # the second waits for the morning brief
+
+    monkeypatch.setattr(services.settings, "founder_prompts_per_day", 8)
+    monkeypatch.setattr(fc, "in_quiet_hours", lambda prefs, local: True)
+    before = len(route.calls)
+    await _card(services, bid, "Third")
+    await Worker(services).run_until_idle()
+    assert len(route.calls) == before, "nobody is messaged at night"
 
 
 async def test_push_sends_an_empty_signed_look_now(

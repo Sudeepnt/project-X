@@ -191,6 +191,22 @@ JOBS: dict[str, Job] = {
             ),
         ),
         Job(
+            "post_pictures",
+            "Pictures and short videos for posts",
+            "gtm",
+            (
+                Option(
+                    "free",
+                    "Drawn for you with every post",
+                    "Cards, carousels, documents and short text videos in your colours, or your own photos",
+                    "Free",
+                    "Seconds",
+                    "POST /gtm/variants/{id}/picture",
+                ),
+                _human("Photos, illustrations or edited video", "design", "$100 to $2,000"),
+            ),
+        ),
+        Job(
             "ads",
             "Paid ads",
             "gtm",

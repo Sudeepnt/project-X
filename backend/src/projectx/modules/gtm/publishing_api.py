@@ -305,10 +305,68 @@ async def edit_variant(variant_id: uuid.UUID, body: VariantPatch, ctx: EditorDep
     item = await ctx.session.get(ContentItem, variant.content_id)
     if item is not None:
         item.edited_by_human = True
-    specs = spec_check(variant, practice=ctx.business.practice_mode)
+    specs = spec_check(variant)
     variant.spec = {**(variant.spec or {}), "specs": specs.as_dict()}
-    if variant.status in ("blocked", "needs_review") and specs.passed:
+    await _after_edit(ctx, item, variant, passed=specs.passed)
+    return variant_view(variant, ctx.services.blobs)
+
+
+async def _after_edit(ctx: Any, item: ContentItem | None, variant: ContentVariant, *, passed: bool) -> None:
+    from projectx.modules.gtm.content.pipeline import media_added
+
+    if variant.status == "needs_media":
+        if passed and variant.media and item is not None:
+            business = await ctx.session.get(Business, ctx.business_id)
+            await media_added(ctx.session, business, item, variant)
+    elif variant.status in ("blocked", "needs_review") and passed:
         variant.status = "ready"
+
+
+class SlideIn(BaseModel):
+    heading: str = Field(min_length=1, max_length=160)
+    body: str = Field(default="", max_length=280)
+
+
+class PictureIn(BaseModel):
+    """The words for each picture; leave it out to take them from the post."""
+
+    slides: list[SlideIn] | None = Field(default=None, min_length=1, max_length=8)
+
+
+@router.post("/variants/{variant_id}/picture")
+async def draw_picture(variant_id: uuid.UUID, body: PictureIn, ctx: EditorDep) -> dict[str, Any]:
+    """Draw this version's picture, carousel, document or video again in the brand's colours (free)."""
+    from projectx.modules.gtm.brand.service import current_book
+    from projectx.modules.gtm.content import visuals
+    from projectx.modules.gtm.content.checks import spec_check
+
+    variant = await ctx.session.get(ContentVariant, variant_id)
+    if variant is None:
+        raise NotFound("Variant not found")
+    if variant.status in ("published", "publishing"):
+        raise ValidationFailed("This version is already published")
+    if variant.format not in visuals.SIZES:
+        raise ValidationFailed("This format has no picture")
+    item = await ctx.session.get(ContentItem, variant.content_id)
+    business = await ctx.session.get(Business, ctx.business_id)
+    if business is None:
+        raise NotFound("Business not found")
+    slides = visuals.slides_for(
+        variant.format,
+        title=variant.title or "",
+        text=variant.text,
+        parts=[str(t) for t in variant.thread or []],
+        slides=[visuals.Slide(x.heading, x.body) for x in body.slides] if body.slides else None,
+    )
+    look = visuals.look_of(business, await current_book(ctx.session, ctx.business_id))
+    media = await visuals.make(ctx.services, ctx.business_id, look, variant.format, slides)
+    await visuals.register(ctx.session, ctx.business_id, media)
+    variant.media = media
+    if item is not None:
+        item.edited_by_human = True
+    specs = spec_check(variant)
+    variant.spec = {**(variant.spec or {}), "specs": specs.as_dict()}
+    await _after_edit(ctx, item, variant, passed=specs.passed)
     return variant_view(variant, ctx.services.blobs)
 
 
@@ -321,7 +379,13 @@ async def regenerate(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
         raise ValidationFailed("Scheduled or published content can't be regenerated")
     if item.decision_id:
         await decisions.cancel(ctx.session, ctx.business_id, item.decision_id, reason="regenerated")
-    for v in (await ctx.session.execute(select(ContentVariant).where(ContentVariant.content_id == item.id))).scalars():
+    from projectx.modules.gtm.content.pipeline import withdraw_manual_cards
+
+    old = (
+        (await ctx.session.execute(select(ContentVariant).where(ContentVariant.content_id == item.id))).scalars().all()
+    )
+    await withdraw_manual_cards(ctx.session, ctx.business_id, [v.id for v in old], "regenerated")
+    for v in old:
         await ctx.session.delete(v)
     item.status, item.decision_id = "idea", None
     await enqueue(

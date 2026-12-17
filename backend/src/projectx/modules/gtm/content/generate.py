@@ -43,8 +43,14 @@ class VariantDraft(BaseModel):
     alt_text: str = Field(max_length=500)
 
 
+class SlideDraft(BaseModel):
+    heading: str = Field(max_length=160)
+    body: str = Field(max_length=280)
+
+
 class VariantsDraft(BaseModel):
     variants: list[VariantDraft]
+    slides: list[SlideDraft] = Field(default_factory=list, max_length=8)
 
 
 def brand_system_prompt(business: Business, book: BrandBook | None) -> str:
@@ -154,7 +160,10 @@ async def adapt_variants(
         f"Core post:\nTitle: {core.title}\nHook: {core.hook_text}\n{core.body}\nNext step: {core.cta}\n"
         f"Link (if relevant): {link or 'none'}\n\nWrite one native version for each of these:\n{briefs}\n"
         "For threads, put each part in `thread`. For video formats, `text` is the caption and `title` the "
-        "on-screen title."
+        "on-screen title.\n"
+        "In `slides`, write the words for the pictures, shared by all versions: 4 to 7 slides, the first one the "
+        "hook on its own, then one point per slide (heading of at most 8 words, body of at most 25), the last one "
+        "the next step. No emoji, links or hashtags, and only facts from the core post."
     )
     request = ModelRequest(
         task="gtm.content.adapt",
@@ -249,4 +258,8 @@ def _offline_variants(req: ModelRequest) -> dict[str, Any]:
                 "alt_text": core.get("visual_brief", "")[:500],
             }
         )
-    return {"variants": variants}
+    points = [x.strip() for x in re.split(r"(?<=[.!?])\s+|\n+", core.get("body", "")) if x.strip()]
+    slides = [{"heading": core.get("hook_text", "") or core.get("title", ""), "body": ""}]
+    slides += [{"heading": _trim(x, 160), "body": ""} for x in points if x != slides[0]["heading"]][:5]
+    slides.append({"heading": core.get("cta", ""), "body": ""})
+    return {"variants": variants, "slides": [{**x, "heading": x["heading"][:160]} for x in slides if x["heading"]]}

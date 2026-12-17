@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — Posts now come with their pictures, free. The pipeline never made any (`media` was always empty), so every
+  Instagram, TikTok or Pinterest post would have been refused by the real platform; practice mode hid it. New
+  `content/visuals.py` draws cards, carousels, PDF documents (LinkedIn) and short text videos (ffmpeg) in the brand's
+  colours from the post's own words, with the open Inter font; files go to the asset library (tag `made`). The words on
+  pictures pass the same brand and claims checks, and each platform version's own claims are now checked too. If a file
+  can't be made, the words go out alone where the platform allows it; elsewhere a person is asked to attach one and the
+  post is then proposed normally (`needs_media`). `POST /gtm/variants/{id}/picture` redraws with edited words. Docker
+  image gains ffmpeg and Noto fonts. Also fixed: founder-message tests failed every evening (quiet hours). 501 tests.
+
 - 2026-12-17 — Publishing made ready for real accounts. Found by reading every connector against the platforms' current
   docs (tests had only used mocks). Fixed: LinkedIn API version 202510 was retired on 15 Oct and the setting never
   reached the connector (now 202611 from settings; Graph v27.0; Google Ads v25, as v21 is retired); X and YouTube
