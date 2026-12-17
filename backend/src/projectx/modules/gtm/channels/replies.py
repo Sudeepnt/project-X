@@ -6,7 +6,7 @@ import hashlib
 from typing import Any
 
 from projectx.modules.gtm.channels.adapters.base import AdapterContext, PlatformRejected, raise_for_status
-from projectx.modules.gtm.channels.adapters.meta import GRAPH_VERSION
+from projectx.modules.gtm.channels.adapters.meta import GRAPH_VERSION, ThreadsAdapter
 from projectx.modules.gtm.models import ChannelAccount
 
 
@@ -61,7 +61,7 @@ async def reply(
         raise_for_status(response, "X")
         return {"external_id": str(response.json()["data"]["id"])}
     if platform == "threads":
-        api = "https://graph.threads.net/v1.0"
+        api = ThreadsAdapter.API
         token = ctx.credentials["access_token"]
         created = await http.post(
             f"{api}/{account.external_id}/threads",

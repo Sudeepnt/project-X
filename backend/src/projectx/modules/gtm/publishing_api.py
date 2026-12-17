@@ -5,7 +5,9 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
+from urllib.parse import urlencode
 
+import structlog
 from fastapi import APIRouter, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
@@ -15,8 +17,10 @@ from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.channels.accounts import (
+    NothingToConnect,
     accounts_from_tokens,
     authorization_url,
+    choices,
     connect_practice,
     connect_token,
     exchange_code,
@@ -40,6 +44,7 @@ from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm", tags=["gtm: content & channels"])
 public_router = APIRouter(include_in_schema=False)
+log = structlog.get_logger("gtm.channels")
 
 
 def media_view(media: list[Any], blobs: Any | None) -> list[dict[str, Any]]:
@@ -615,25 +620,30 @@ async def oauth_callback(platform: str, request: Request) -> RedirectResponse:
             platform, services.settings, services.http, code=code, verifier=payload.get("verifier")
         )
         found = await accounts_from_tokens(platform, services.settings, services.http, tokens)
-    except Exception:
-        return RedirectResponse(f"{web}/channels?error=connect_failed&platform={platform}", status_code=303)
+    except NothingToConnect as exc:
+        detail = urlencode({"error": "no_accounts", "platform": platform, "detail": str(exc)})
+        return RedirectResponse(f"{web}/channels?{detail}", status_code=303)
+    except Exception as exc:
+        log.warning("oauth.connect_failed", platform=platform, error=str(exc)[:500])
+        detail = urlencode({"error": "connect_failed", "platform": platform, "detail": str(exc)[:200]})
+        return RedirectResponse(f"{web}/channels?{detail}", status_code=303)
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         if business is None:
             return RedirectResponse(f"{web}/channels?error=unknown_business", status_code=303)
         scopes = str(tokens.get("scope", "")).replace(",", " ").split()
-        for info, credentials, settings in found:
+        for f in found:
             await save_account(
                 session,
                 services,
                 business,
                 platform=platform,
-                info=info,
-                credentials={**credentials, "refresh_token": tokens.get("refresh_token")},
-                settings=settings,
+                info=f.info,
+                credentials={**f.credentials, "refresh_token": tokens.get("refresh_token")},
+                settings=f.settings,
                 status="connected",
                 scopes=scopes,
-                expires_in=int(tokens["expires_in"]) if tokens.get("expires_in") else None,
+                expires_in=f.expires_in,
                 user_id=user_id,
             )
     return RedirectResponse(f"{web}/channels?connected={platform}&count={len(found)}", status_code=303)
@@ -664,6 +674,15 @@ async def update_account(account_id: uuid.UUID, body: AccountPatch, ctx: EditorD
         raise ValidationFailed(f"Unknown settings: {sorted(unknown)}")
     account.settings = {**(account.settings or {}), **body.settings}
     return account_view(account)
+
+
+@router.get("/channels/accounts/{account_id}/choices")
+async def account_choices(account_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    """Options to pick from for this account's settings, such as its Pinterest boards."""
+    account = await ctx.session.get(ChannelAccount, account_id)
+    if account is None:
+        raise NotFound("Account not found")
+    return await choices(ctx.services, ctx.session, account)
 
 
 @router.delete("/channels/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -715,13 +734,41 @@ async def retry_post(post_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
         raise NotFound("Post not found")
     if post.status != "failed":
         raise ValidationFailed("Only failed posts can be retried")
-    post.status, post.last_error = "queued", None
+    # Steps already done on the platform are kept, so a retry continues instead of posting the first half again.
+    # Asking for a retry also answers "did it go live?" with no.
+    post.status, post.last_error, post.progress = "queued", None, {**(post.progress or {}), "sending": None}
     await enqueue(
         ctx.session,
         "gtm.publish",
         {"post_id": str(post.id)},
         business_id=ctx.business_id,
         idempotency_key=f"publish:{post.id}:{uuid.uuid4().hex[:6]}",
+    )
+    return post_view(post)
+
+
+class LiveIn(BaseModel):
+    url: str | None = Field(default=None, max_length=600, pattern=r"^https://")
+
+
+@router.post("/posts/{post_id}/live")
+async def mark_live(post_id: uuid.UUID, body: LiveIn, ctx: EditorDep) -> dict[str, Any]:
+    """The platform never confirmed this post and a person looked: it is live."""
+    post = await ctx.session.get(Post, post_id)
+    if post is None:
+        raise NotFound("Post not found")
+    if post.status != "failed" or not (post.progress or {}).get("sending"):
+        raise ValidationFailed("Only a post whose outcome is unknown can be marked as live")
+    post.status, post.last_error, post.url = "published", None, body.url or post.url
+    post.published_at = post.published_at or utcnow()
+    post.progress = {**(post.progress or {}), "sending": None, "confirmed_by": str(ctx.user.id)}
+    await append(
+        ctx.session,
+        business_id=ctx.business_id,
+        type="gtm.post.changed",
+        actor=Actor.user(ctx.user.id),
+        subject=("post", post.id),
+        data={"post_id": str(post.id), "platform": post.platform, "status": "published"},
     )
     return post_view(post)
 

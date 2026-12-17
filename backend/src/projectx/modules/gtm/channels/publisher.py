@@ -3,19 +3,31 @@ respect platform limits, undo on request, and pull metrics for the learning loop
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import uuid
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+import httpcore
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from projectx.kernel.errors import NotFound
+from projectx.kernel.errors import AppError, NotFound
 from projectx.kernel.ids import uuid7
 from projectx.kernel.time import utcnow
+from projectx.modules.gtm.channels.accounts import ensure_fresh
 from projectx.modules.gtm.channels.adapters import adapter_for
-from projectx.modules.gtm.channels.adapters.base import AdapterContext, AdapterError, AuthExpired, PublishRequest
+from projectx.modules.gtm.channels.adapters.base import (
+    AdapterContext,
+    AdapterError,
+    AuthExpired,
+    OutcomeUnknown,
+    PublishRequest,
+)
 from projectx.modules.gtm.content.fingerprint import band
+from projectx.modules.gtm.content.images import fit
 from projectx.modules.gtm.learning.patterns import learn_from_post
 from projectx.modules.gtm.models import (
     ChannelAccount,
@@ -36,23 +48,67 @@ from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.service import notify
 from projectx.spine.policy import autonomy
 from projectx.spine.policy.levels import Level
+from projectx.spine.safe_fetch import fetch_file
 from projectx.spine.tenancy.models import Business
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 AGENT = Actor.agent("pack:gtm.publisher")
+MAX_FILE = 300_000_000
+MAX_RUNS = 12  # rate limits and slow processing don't count as failed job attempts, so posts count their own
+STUCK_AFTER = timedelta(hours=1)
+
+
+async def _read_media(services: Services, media: dict[str, Any]) -> tuple[bytes, str]:
+    if media.get("key"):
+        return await services.blobs.get(str(media["key"]))
+    try:
+        return await fetch_file(str(media.get("url") or ""), max_bytes=MAX_FILE)
+    except (httpcore.TimeoutException, httpcore.NetworkError, httpcore.ProtocolError) as exc:
+        raise AdapterError("The media file couldn't be downloaded", retry_after=120) from exc
+
+
+async def prepare_media(
+    services: Services, business_id: uuid.UUID, platform: str, fmt: str, media: list[Any]
+) -> list[dict[str, Any]]:
+    """Every file with a working link, and pictures changed to what the platform accepts (format, size, shape)."""
+    out: list[dict[str, Any]] = []
+    for m in media:
+        item = {"kind": "image", **dict(m)}
+        if item["kind"] == "image":
+            data, mime = await _read_media(services, item)
+            fitted, new_mime, width, height = await asyncio.to_thread(fit, data, mime, platform, fmt)
+            item |= {"width": width, "height": height}
+            if fitted is not data or not item.get("key"):
+                ext = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif"}.get(new_mime, "webp")
+                item["key"] = f"{business_id}/derived/{hashlib.sha256(fitted).hexdigest()[:40]}.{ext}"
+                await services.blobs.put(item["key"], fitted, new_mime)
+        if item.get("key"):
+            item["url"] = services.blobs.signed_url(str(item["key"]), ttl_s=86400)
+        out.append(item)
+    return out
 
 
 async def adapter_context(
     services: Services, session: AsyncSession, account: ChannelAccount, purpose: str
 ) -> AdapterContext:
+    """Everything an adapter needs for one piece of work, with a login that is valid right now."""
+    s = services.settings
     credentials: dict[str, Any] = {}
     if account.secret_id and account.status != "practice":
+        if account.token_expires_at is not None:
+            await ensure_fresh(services, account.business_id, account.id)
+            await session.refresh(account)
+            if account.status == "expired":
+                raise AuthExpired(account.last_error or "The connection expired; reconnect the account")
         credentials = await services.vault.borrow(
             session, account.business_id, account.secret_id, purpose=purpose, actor="pack:gtm.publisher"
         )
     settings = dict(account.settings or {})
+    # API versions retire every year or two, so they come from the platform's settings, not from the code.
+    settings["graph_version"] = s.whatsapp_graph_version if account.platform == "whatsapp" else s.meta_graph_version
+    settings["api_version"] = s.linkedin_api_version
     if account.status == "practice":
         business = await session.get(Business, account.business_id)
         settings.setdefault(
@@ -66,6 +122,7 @@ async def adapter_context(
         settings=settings,
         business_id=str(account.business_id),
         followers=int(account.followers or 0),
+        load=lambda media: _read_media(services, media),
     )
 
 
@@ -201,97 +258,164 @@ async def _published_last_24h(session: AsyncSession, account_id: uuid.UUID) -> i
     )
 
 
+async def _set_failed(services: Services, business_id: uuid.UUID, post_id: uuid.UUID, reason: str) -> None:
+    async with services.db.tenant(business_id) as session:
+        post = await session.get(Post, post_id)
+        if post is not None:
+            post.status, post.last_error = "failed", reason[:2000]
+
+
+async def _needs_reconnect(services: Services, business_id: uuid.UUID, account_id: uuid.UUID, reason: str) -> None:
+    async with services.db.tenant(business_id) as session:
+        acct = await session.get(ChannelAccount, account_id)
+        if acct is None or acct.status == "expired":
+            return  # already told
+        acct.status, acct.last_error = "expired", reason
+        await notify(
+            session,
+            business_id,
+            kind="account.expired",
+            level="critical",
+            title=f"Reconnect {acct.name}",
+            body="Posting stopped until the account is reconnected.",
+            link="/channels",
+        )
+
+
+async def _ask_if_live(services: Services, business_id: uuid.UUID, post_id: uuid.UUID, reason: str) -> None:
+    """Posting twice in public is worse than asking: a person looks, then says it's live or sends it again."""
+    async with services.db.tenant(business_id) as session:
+        post = await session.get(Post, post_id)
+        if post is None:
+            return
+        post.status, post.last_error = "failed", reason[:2000]
+        label = PLATFORMS[post.platform].label if post.platform in PLATFORMS else post.platform
+        await notify(
+            session,
+            business_id,
+            kind="post.outcome_unknown",
+            level="warning",
+            title=f"Did this post go live on {label}?",
+            body=f"{reason}. Check {label}, then mark it as live or try again.",
+            link="/content",
+        )
+
+
+async def _give_up(services: Services, business_id: uuid.UUID, post_id: uuid.UUID, reason: str) -> None:
+    """The platform kept failing. Not the agent's mistake, so no incident: just say so."""
+    async with services.db.tenant(business_id) as session:
+        await notify(
+            session,
+            business_id,
+            kind="post.failed",
+            level="warning",
+            title="A post couldn't go out",
+            body=f"Tried {MAX_RUNS} times. Last answer: {reason[:250]}",
+            link="/content",
+        )
+
+
 @job("gtm.publish", max_attempts=6, timeout_s=900, priority=10)
 async def publish(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
     post_id = uuid.UUID(ctx.payload["post_id"])
     services = ctx.services
-    async with services.db.tenant(business_id) as session:
-        post = await session.get(Post, post_id)
-        if post is None or post.status not in ("queued", "failed"):
-            return {"skipped": post.status if post else "missing"}
-        owner = await session.get(Business, business_id)
-        if owner is not None and not power_on(owner, "publishing"):
-            return {"skipped": "publishing is off; the post stays queued until it's back on"}
-        variant = await session.get(ContentVariant, post.variant_id)
-        account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
-        if variant is None or account is None:
-            post.status, post.last_error = "failed", "account or content missing"
-            raise PermanentFailure("account or content missing")
-        if account.status not in ("connected", "practice"):
-            post.status, post.last_error = "failed", f"account is {account.status}"
-            raise PermanentFailure(f"account is {account.status}")
-        if (account.settings or {}).get("paused"):
-            raise RetryLater(3600, "account paused by a safety trigger")
-        spec = PLATFORMS.get(account.platform)
-        if spec and spec.daily_post_limit and await _published_last_24h(session, account.id) >= spec.daily_post_limit:
-            raise RetryLater(3600, f"{spec.label} daily limit reached")
-        business = await session.get(Business, business_id)
-        if business is not None and await remaining(session, business, "posts_per_month") == 0:
-            post.status, post.last_error = "failed", "Monthly post limit reached on your plan"
-            await notify(
-                session,
-                business_id,
-                kind="billing.limit_reached",
-                level="warning",
-                title="Monthly post limit reached",
-                body="Posts pause until next month, or upgrade to keep publishing.",
-                link="/settings?tab=plan",
-            )
-            raise PermanentFailure("monthly post limit reached")
-        post.status = "publishing"
-        post.attempts += 1
-        actx = await adapter_context(services, session, account, f"publish post {post.id}")
-        adapter = adapter_for(account, services.settings)
-        media = [
-            {
-                "url": services.blobs.signed_url(m["key"], ttl_s=86400) if m.get("key") else m.get("url"),
-                "kind": m.get("kind", "image"),
-            }
-            for m in (variant.media or [])
-        ]
-        request = PublishRequest(
-            platform=variant.platform,
-            format=variant.format,
-            text=variant.text,
-            title=variant.title,
-            thread=[str(t) for t in (variant.thread or [])],
-            media=media,
-            ai_label=(variant.spec or {}).get("ai_label", "none"),
-            idempotency_key=post.idempotency_key,
-        )
-        item_simhash = (await session.get(ContentItem, post.content_id)).simhash  # type: ignore[union-attr]
+    account_id: uuid.UUID | None = None
+    runs = 0
     try:
-        result = await adapter.publish(actx, request)
-    except AuthExpired as exc:
         async with services.db.tenant(business_id) as session:
             post = await session.get(Post, post_id)
-            acct = await session.get(ChannelAccount, account.id)
-            if post is not None:
-                post.status, post.last_error = "failed", str(exc)
-            if acct is not None:
-                acct.status, acct.last_error = "expired", str(exc)
+            # "publishing" here means an earlier run of this job died halfway: its saved progress says how far it got.
+            if post is None or post.status not in ("queued", "failed", "publishing"):
+                return {"skipped": post.status if post else "missing"}
+            owner = await session.get(Business, business_id)
+            if owner is not None and not power_on(owner, "publishing"):
+                raise RetryLater(3600, "publishing is off; the post waits until it's back on")
+            variant = await session.get(ContentVariant, post.variant_id)
+            account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
+            if variant is None or account is None:
+                raise PermanentFailure("account or content missing")
+            if account.status not in ("connected", "practice"):
+                raise PermanentFailure(f"account is {account.status}")
+            if (account.settings or {}).get("paused"):
+                raise RetryLater(3600, "account paused by a safety trigger")
+            spec = PLATFORMS.get(account.platform)
+            if (
+                spec
+                and spec.daily_post_limit
+                and await _published_last_24h(session, account.id) >= spec.daily_post_limit
+            ):
+                raise RetryLater(3600, f"{spec.label} daily limit reached")
+            if owner is not None and await remaining(session, owner, "posts_per_month") == 0:
                 await notify(
                     session,
                     business_id,
-                    kind="account.expired",
-                    level="critical",
-                    title=f"Reconnect {acct.name}",
-                    body="Posting stopped until the account is reconnected.",
-                    link="/channels",
+                    kind="billing.limit_reached",
+                    level="warning",
+                    title="Monthly post limit reached",
+                    body="Posts pause until next month, or upgrade to keep publishing.",
+                    link="/settings?tab=plan",
                 )
-        raise PermanentFailure(str(exc)) from exc
-    except AdapterError as exc:
-        async with services.db.tenant(business_id) as session:
-            post = await session.get(Post, post_id)
-            if post is not None:
-                post.status, post.last_error = "failed", str(exc)[:2000]
-        if not exc.retryable:
-            await _incident(services, business_id, post_id, str(exc))
-            raise PermanentFailure(str(exc)) from exc
-        if exc.retry_after:
-            raise RetryLater(exc.retry_after, str(exc)) from exc
+                post.status, post.last_error = "failed", "Monthly post limit reached on your plan"
+                return {"failed": "monthly post limit reached"}
+            account_id = account.id
+            actx = await adapter_context(services, session, account, f"publish post {post.id}")
+            adapter = adapter_for(account, services.settings)
+            post.status = "publishing"
+            post.attempts += 1
+            runs = post.attempts
+            actx.progress = dict(post.progress or {})
+            raw_media = list(variant.media or [])
+            request = PublishRequest(
+                platform=variant.platform,
+                format=variant.format,
+                text=variant.text,
+                title=variant.title,
+                thread=[str(t) for t in (variant.thread or [])],
+                ai_label=(variant.spec or {}).get("ai_label", "none"),
+                idempotency_key=post.idempotency_key,
+            )
+            item_simhash = (await session.get(ContentItem, post.content_id)).simhash  # type: ignore[union-attr]
+
+        async def persist(progress: dict[str, Any]) -> None:
+            async with services.db.tenant(business_id) as own:
+                row = await own.get(Post, post_id)
+                if row is not None:
+                    row.progress = progress
+
+        actx.persist = persist
+        if account.status != "practice":
+            request.media = await prepare_media(services, business_id, request.platform, request.format, raw_media)
+        else:
+            request.media = [dict(m) for m in raw_media]
+        result = await adapter.publish(actx, request)
+    except PermanentFailure as exc:
+        await _set_failed(services, business_id, post_id, str(exc))
         raise
+    except AuthExpired as exc:
+        await _set_failed(services, business_id, post_id, str(exc))
+        if account_id is not None:
+            await _needs_reconnect(services, business_id, account_id, str(exc))
+        raise PermanentFailure(str(exc)) from exc
+    except OutcomeUnknown as exc:
+        await _ask_if_live(services, business_id, post_id, str(exc))
+        raise PermanentFailure(str(exc)) from exc
+    except AppError as exc:  # a file that can't be used: trying again won't change it
+        await _set_failed(services, business_id, post_id, exc.detail)
+        await _incident(services, business_id, post_id, exc.detail)
+        raise PermanentFailure(exc.detail) from exc
+    except (AdapterError, httpx.HTTPError) as exc:
+        # An httpx error can only come from a call that doesn't post; the saved progress covers the ones that do.
+        reason = str(exc) or type(exc).__name__
+        await _set_failed(services, business_id, post_id, reason)
+        if isinstance(exc, AdapterError) and not exc.retryable:
+            await _incident(services, business_id, post_id, reason)
+            raise PermanentFailure(reason) from exc
+        if runs >= MAX_RUNS:
+            await _give_up(services, business_id, post_id, reason)
+            raise PermanentFailure(reason) from exc
+        wait = exc.retry_after if isinstance(exc, AdapterError) else None
+        raise RetryLater(wait or min(30 * 2 ** max(runs - 1, 0), 3600), reason) from exc
 
     async with services.db.tenant(business_id) as session:
         post = await session.get(Post, post_id)
@@ -384,10 +508,18 @@ async def verify_post(ctx: JobContext) -> dict[str, Any] | None:
         actx = await adapter_context(ctx.services, session, account, f"verify post {post.id}")
         adapter = adapter_for(account, ctx.services.settings)
         external_id = post.external_id
-    live = await adapter.verify(actx, external_id)
+    try:
+        live = await adapter.verify(actx, external_id)
+    except (AdapterError, httpx.HTTPError) as exc:  # not being able to look is not the same as "not there"
+        if ctx.attempt < 4:
+            raise RetryLater(600, f"couldn't check the post: {exc}") from exc
+        live = None
     async with ctx.services.db.tenant(business_id) as session:
         post = await session.get(Post, post_id)
         assert post is not None
+        if live is None:  # accepted by the platform, which won't show it to us: say that, don't claim it was checked
+            post.progress = {**(post.progress or {}), "unverifiable": True}
+            return {"verified": None}
         if live:
             post.verified_at = utcnow()
             await append(
@@ -484,14 +616,18 @@ async def sync_metrics(ctx: JobContext) -> dict[str, Any] | None:
                 )
             ).all()
             if posts:
-                actx = await adapter_context(services, session, account, "read post metrics")
+                try:
+                    actx = await adapter_context(services, session, account, "read post metrics")
+                except AdapterError as exc:  # one lost login must not stop the other accounts' numbers
+                    ctx.log.warning("metrics.no_login", platform=account.platform, error=str(exc))
+                    continue
                 plan.append((account, actx, [(pid, str(ext)) for pid, ext in posts]))
         tz = business.timezone if business else "UTC"
     for account, actx, targets in plan:
         adapter = adapter_for(account, services.settings)
         try:
             numbers = await adapter.metrics(actx, [ext for _, ext in targets])
-        except AdapterError as exc:
+        except (AdapterError, httpx.HTTPError) as exc:
             ctx.log.warning("metrics.failed", platform=account.platform, error=str(exc))
             continue
         async with services.db.tenant(business_id) as session:
@@ -520,6 +656,39 @@ async def schedule_metrics(services: Services, now: datetime) -> None:
             await enqueue(
                 session, "gtm.sync_metrics", business_id=business_id, idempotency_key=f"metrics:{business_id}:{window}"
             )
+
+
+@periodic("gtm.stuck_posts", every=timedelta(minutes=30))
+async def stuck_posts(services: Services, now: datetime) -> None:
+    """A post left in "publishing" (its worker was killed for good) is picked up again, or a person is asked."""
+    async with services.db.session() as session:
+        ids = (await session.execute(select(Business.id).where(Business.status == "active"))).scalars().all()
+    for business_id in ids:
+        unclear: list[uuid.UUID] = []
+        async with services.db.tenant(business_id) as session:
+            rows = (
+                await session.execute(
+                    select(Post).where(
+                        Post.business_id == business_id,
+                        Post.status == "publishing",
+                        Post.updated_at < utcnow() - STUCK_AFTER,
+                    )
+                )
+            ).scalars()
+            for post in rows:
+                if (post.progress or {}).get("sending"):
+                    unclear.append(post.id)
+                    continue
+                post.status = "queued"
+                await enqueue(
+                    session,
+                    "gtm.publish",
+                    {"post_id": str(post.id)},
+                    business_id=business_id,
+                    idempotency_key=f"publish:{post.id}:stuck{post.attempts}",
+                )
+        for post_id in unclear:
+            await _ask_if_live(services, business_id, post_id, "The connection was cut off while posting")
 
 
 @executor("gtm.pause_account")
@@ -560,6 +729,10 @@ def post_view(p: Post) -> dict[str, Any]:
         "scheduled_at": p.scheduled_at.isoformat() if p.scheduled_at else None,
         "published_at": p.published_at.isoformat() if p.published_at else None,
         "verified_at": p.verified_at.isoformat() if p.verified_at else None,
+        # The platform doesn't let apps read this post back, so nobody claims it was checked.
+        "unverifiable": bool((p.progress or {}).get("unverifiable")),
+        # The platform never answered: a person has to say whether it is live (POST /posts/{id}/live or /retry).
+        "outcome_unknown": p.status == "failed" and bool((p.progress or {}).get("sending")),
         "attempts": p.attempts,
         "last_error": p.last_error,
         "metrics": p.metrics,

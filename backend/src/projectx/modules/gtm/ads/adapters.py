@@ -20,8 +20,8 @@ import httpx
 
 from projectx.modules.gtm.channels.adapters.base import AdapterError, AuthExpired, PlatformRejected
 
-META_GRAPH_VERSION = "v24.0"
-GOOGLE_ADS_VERSION = "v21"
+META_GRAPH_VERSION = "v27.0"
+GOOGLE_ADS_VERSION = "v25"  # the live value comes from settings (PX_GOOGLE_ADS_API_VERSION)
 
 # Special ad categories as Meta names them. Politics is never automated (see service.py).
 META_SPECIAL_CATEGORIES = {"housing": "HOUSING", "employment": "EMPLOYMENT", "credit": "FINANCIAL_PRODUCTS_SERVICES"}

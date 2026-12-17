@@ -17,7 +17,7 @@ from projectx.modules.gtm.config import gtm_settings
 from projectx.modules.gtm.content.fingerprint import NEAR_DUPLICATE_BITS, band, distance, simhash, to_signed
 from projectx.modules.gtm.goals import restrictions as restrictions_svc
 from projectx.modules.gtm.models import BrandBook, ContentFingerprint, ContentItem, ContentVariant
-from projectx.modules.gtm.platforms import PLATFORMS
+from projectx.modules.gtm.platforms import PLATFORMS, text_length
 from projectx.spine.tenancy.models import Business
 
 _URL = re.compile(r"https?://\S+")
@@ -34,8 +34,9 @@ def spec_check(variant: ContentVariant, *, practice: bool) -> CheckResult:
     severity = "info"
     parts = [variant.text, *[str(p) for p in (variant.thread or [])]]
     for i, part in enumerate(parts):
-        if len(part) > spec.text_limit:
-            issues.append(f"Part {i + 1} is {len(part)} characters; {spec.label} allows {spec.text_limit}")
+        length = text_length(variant.platform, part)
+        if length > spec.text_limit:
+            issues.append(f"Part {i + 1} is {length} characters; {spec.label} allows {spec.text_limit}")
             severity = "block"
     tags = _HASHTAG.findall(variant.text)
     if len(tags) > spec.hashtag_limit:

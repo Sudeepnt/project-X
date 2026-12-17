@@ -28,7 +28,7 @@ from projectx.spine.jobs.worker import Worker
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 
-GRAPH = "https://graph.facebook.com/v24.0/123/messages"
+GRAPH = "https://graph.facebook.com/v27.0/123/messages"
 PHONE = "+91 98765 43210"
 DIGITS = "919876543210"
 SECRET = "app-secret"

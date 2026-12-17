@@ -7,6 +7,7 @@ each platform's published API rules (late 2026); check them when a platform chan
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -134,6 +135,21 @@ PLATFORMS: dict[str, Platform] = {
             "none",
             "News, short text, threads",
             extra={"cost_usd": 0.015, "cost_link_usd": 0.20},
+        ),
+        Platform(
+            "bluesky",
+            "Bluesky",
+            "social",
+            ("text_post", "thread", "feed_image", "vertical_video"),
+            300,
+            3,
+            "yes",
+            "instant",
+            None,
+            "Free and instant: the handle plus an app password (Settings, Privacy and security, App passwords).",
+            "text",
+            "News, short text, threads",
+            oauth=False,
         ),
         Platform(
             "pinterest",
@@ -271,6 +287,7 @@ FORMAT_FOR_MIX = {
         "linkedin": "vertical_video",
         "x": "text_post",
         "threads": "text_post",
+        "bluesky": "text_post",
         "telegram": "channel_post",
         "newsletter": "newsletter_blurb",
         "discord": "discussion_question",
@@ -280,6 +297,7 @@ FORMAT_FOR_MIX = {
         "linkedin": "doc_carousel",
         "threads": "carousel",
         "x": "thread",
+        "bluesky": "thread",
         "facebook": "feed_image",
         "pinterest": "pin",
         "telegram": "channel_post",
@@ -290,6 +308,7 @@ FORMAT_FOR_MIX = {
         "facebook": "feed_image",
         "threads": "feed_image",
         "x": "feed_image",
+        "bluesky": "feed_image",
         "linkedin": "feed_image",
         "pinterest": "pin",
         "telegram": "channel_post",
@@ -298,6 +317,7 @@ FORMAT_FOR_MIX = {
     "text": {
         "x": "thread",
         "threads": "thread",
+        "bluesky": "thread",
         "linkedin": "text_post",
         "facebook": "text_post",
         "telegram": "channel_post",
@@ -320,6 +340,23 @@ ASPECT = {
     "doc_carousel": "4:5",
     "long_video": "16:9",
 }
+
+
+_LINK = re.compile(r"https?://\S+")
+
+
+def text_length(platform: str, text: str) -> int:
+    """Length the way the platform counts it. X: every link is 23, and emoji and most Asian letters count double."""
+    if platform != "x":
+        return len(text)
+    links = len(_LINK.findall(text))
+    rest = _LINK.sub("", text)
+
+    def weight(code: int) -> int:
+        light = code <= 4351 or 8192 <= code <= 8205 or 8208 <= code <= 8223 or 8242 <= code <= 8247
+        return 1 if light else 2
+
+    return links * 23 + sum(weight(ord(c)) for c in rest)
 
 
 def format_for(platform: str, mix_kind: str) -> str | None:

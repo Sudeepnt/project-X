@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+import structlog
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -25,7 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import Conflict, NotConfigured, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.channels.adapters import adapter_for
-from projectx.modules.gtm.channels.adapters.base import AccountInfo, AdapterContext, AdapterError
+from projectx.modules.gtm.channels.adapters.base import (
+    AccountInfo,
+    AdapterContext,
+    AdapterError,
+    AuthExpired,
+)
+from projectx.modules.gtm.channels.adapters.linkedin import LinkedInAdapter
 from projectx.modules.gtm.models import ChannelAccount
 from projectx.modules.gtm.platforms import PLATFORMS
 from projectx.services import Services
@@ -36,7 +43,18 @@ from projectx.spine.ledger.service import Actor, append
 from projectx.spine.routing.models import RoutingKey
 from projectx.spine.tenancy.models import Business
 
-TOKEN_PLATFORMS = {"telegram": ("bot_token",), "discord": ("webhook_url",), "whatsapp": ("access_token",)}
+TOKEN_PLATFORMS = {
+    "telegram": ("bot_token",),
+    "discord": ("webhook_url",),
+    "whatsapp": ("access_token",),
+    "bluesky": ("handle", "app_password"),
+}
+log = structlog.get_logger("gtm.accounts")
+
+# Logins that last hours are refreshed right before use; the rest are kept alive by the schedule.
+SHORT_LIVED = {"x", "youtube", "tiktok"}
+REFRESH_MARGIN = timedelta(minutes=5)
+KEEP_ALIVE = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -64,7 +82,7 @@ def oauth_config(platform: str, s: Settings) -> OAuthConfig:
         "x": OAuthConfig(
             "https://x.com/i/oauth2/authorize",
             "https://api.x.com/2/oauth2/token",
-            ("tweet.read", "tweet.write", "users.read", "offline.access"),
+            ("tweet.read", "tweet.write", "users.read", "media", "offline.access"),
             s.x_client_id,
             _secret(s.x_client_secret),
             basic_auth=True,
@@ -72,7 +90,16 @@ def oauth_config(platform: str, s: Settings) -> OAuthConfig:
         "linkedin": OAuthConfig(
             "https://www.linkedin.com/oauth/v2/authorization",
             "https://www.linkedin.com/oauth/v2/accessToken",
-            ("openid", "profile", "w_member_social"),
+            (
+                "openid",
+                "profile",
+                "w_member_social",
+                *(
+                    ("w_organization_social", "r_organization_social", "r_organization_admin")
+                    if s.linkedin_pages_enabled
+                    else ()
+                ),
+            ),
             s.linkedin_client_id,
             _secret(s.linkedin_client_secret),
             pkce=False,
@@ -109,8 +136,8 @@ def oauth_config(platform: str, s: Settings) -> OAuthConfig:
             scope_separator=",",
         ),
         "threads": OAuthConfig(
-            "https://threads.net/oauth/authorize",
-            "https://graph.threads.net/oauth/access_token",
+            "https://threads.com/oauth/authorize",
+            "https://graph.threads.com/oauth/access_token",
             (
                 "threads_basic",
                 "threads_content_publish",
@@ -126,16 +153,17 @@ def oauth_config(platform: str, s: Settings) -> OAuthConfig:
         "tiktok": OAuthConfig(
             "https://www.tiktok.com/v2/auth/authorize/",
             "https://open.tiktokapis.com/v2/oauth/token/",
-            ("user.info.basic", "video.publish", "video.list"),
+            ("user.info.basic", "user.info.stats", "video.publish", "video.list"),  # stats: the follower count
             s.tiktok_client_key,
             _secret(s.tiktok_client_secret),
+            pkce=False,  # only their mobile and desktop logins use it
             client_id_param="client_key",
             scope_separator=",",
         ),
         "youtube": OAuthConfig(
             "https://accounts.google.com/o/oauth2/v2/auth",
             "https://oauth2.googleapis.com/token",
-            ("https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"),
+            ("https://www.googleapis.com/auth/youtube.force-ssl",),  # upload, read numbers, and delete (undo)
             s.google_client_id,
             _secret(s.google_client_secret),
             extra=(("access_type", "offline"), ("prompt", "consent")),
@@ -337,6 +365,8 @@ async def connect_token(
         raise ValidationFailed("Use a Discord channel webhook URL (https://discord.com/api/webhooks/…)")
     if platform == "whatsapp" and not str(settings.get("phone_number_id", "")).isdigit():
         raise ValidationFailed("Add the WhatsApp phone number ID (digits) from Meta's WhatsApp Manager")
+    if platform == "bluesky":
+        credentials = {**credentials, "handle": str(credentials["handle"]).strip().removeprefix("@")}
     if platform == "telegram" and not settings.get("chat_id"):
         raise ValidationFailed("Add the channel's chat id or @username, and make the bot an admin of the channel")
     probe = ChannelAccount(
@@ -360,7 +390,7 @@ async def connect_token(
         platform=platform,
         info=info,
         credentials=credentials,
-        settings={**settings, "handle": info.handle},
+        settings={**settings, "handle": info.handle, **({"username": info.handle} if platform == "telegram" else {})},
         status="connected",
         scopes=[],
         expires_in=None,
@@ -411,6 +441,20 @@ async def exchange_code(
     if response.status_code >= 400:
         raise ValidationFailed(f"The platform refused the connection: {response.text[:200]}")
     tokens: dict[str, Any] = response.json()
+    if not tokens.get("access_token"):  # some platforms answer 200 with an error inside
+        raise ValidationFailed(f"The platform refused the connection: {str(tokens)[:200]}")
+    if platform == "threads":  # the first token lasts an hour; swap it for the 60-day one
+        longer = await http.get(
+            "https://graph.threads.com/access_token",
+            params={
+                "grant_type": "th_exchange_token",
+                "client_secret": config.client_secret or "",
+                "access_token": tokens["access_token"],
+            },
+        )
+        if longer.status_code >= 400:
+            raise ValidationFailed("Threads didn't give a lasting login; try connecting again")
+        tokens = {**tokens, **longer.json()}
     return tokens
 
 
@@ -422,7 +466,7 @@ async def refresh_tokens(
         return credentials  # long-lived page/user tokens are re-issued on reconnect
     if platform == "threads":
         response = await http.get(
-            "https://graph.threads.net/refresh_access_token",
+            "https://graph.threads.com/refresh_access_token",
             params={"grant_type": "th_refresh_token", "access_token": credentials["access_token"]},
         )
     else:
@@ -434,108 +478,257 @@ async def refresh_tokens(
             data[config.client_id_param] = config.client_id or ""
             data["client_secret"] = config.client_secret or ""
         response = await http.post(config.token_url, data=data, auth=refresh_auth or httpx.USE_CLIENT_DEFAULT)
-    if response.status_code >= 400:
-        raise AdapterError(f"refresh failed: {response.text[:200]}", retryable=False)
-    fresh = response.json()
+    if response.status_code >= 500 or response.status_code == 429:
+        raise AdapterError(f"{platform} couldn't refresh the login right now", retry_after=120)
+    fresh = response.json() if response.status_code < 400 else {}
+    if not fresh.get("access_token"):
+        raise AuthExpired(f"{PLATFORMS[platform].label} ended this connection; reconnect the account")
     return {**credentials, **fresh, "refresh_token": fresh.get("refresh_token") or credentials.get("refresh_token")}
+
+
+@dataclass(frozen=True)
+class Found:
+    """One account a login gave access to."""
+
+    info: AccountInfo
+    credentials: dict[str, Any]
+    settings: dict[str, Any]
+    expires_in: int | None  # None: this token doesn't run out by time
+
+
+class NothingToConnect(ValidationFailed):
+    """The login worked but holds no account we can post to."""
+
+
+def _seconds(value: Any) -> int | None:
+    return int(value) if value else None
+
+
+async def _meta_accounts(platform: str, s: Settings, http: httpx.AsyncClient, token: str) -> list[Found]:
+    graph = f"https://graph.facebook.com/{s.meta_graph_version}"
+    longer = await http.get(
+        f"{graph}/oauth/access_token",
+        params={
+            "grant_type": "fb_exchange_token",
+            "client_id": s.meta_app_id,
+            "client_secret": s.meta_app_secret.get_secret_value() if s.meta_app_secret else "",
+            "fb_exchange_token": token,
+        },
+    )
+    if longer.status_code >= 400:
+        raise ValidationFailed("Meta didn't give a lasting login; try connecting again")
+    user_token = longer.json()["access_token"]
+    user_expires = _seconds(longer.json().get("expires_in")) or 60 * 86400
+    rows: list[dict[str, Any]] = []
+    params: dict[str, Any] = {
+        "fields": "id,name,access_token,followers_count,instagram_business_account{id,username,followers_count}",
+        "limit": 100,
+        "access_token": user_token,
+    }
+    for _ in range(10):  # people with many Pages get them in batches
+        pages = await http.get(f"{graph}/me/accounts", params=params)
+        if pages.status_code >= 400:
+            raise ValidationFailed(f"Meta wouldn't list your Pages: {pages.text[:200]}")
+        body = pages.json()
+        rows += body.get("data", [])
+        after = ((body.get("paging") or {}).get("cursors") or {}).get("after")
+        if not after or not (body.get("paging") or {}).get("next"):
+            break
+        params = {**params, "after": after}
+    out: list[Found] = []
+    for page in rows:
+        if platform == "facebook" and page.get("access_token"):
+            info = AccountInfo(
+                external_id=str(page["id"]), name=page.get("name", "Page"), followers=page.get("followers_count")
+            )
+            out.append(Found(info, {"page_access_token": page["access_token"]}, {}, None))
+        elif platform == "instagram" and page.get("instagram_business_account"):
+            ig = page["instagram_business_account"]
+            info = AccountInfo(
+                external_id=str(ig["id"]),
+                name=ig.get("username", "Instagram"),
+                handle=ig.get("username"),
+                followers=ig.get("followers_count"),
+            )
+            credentials = {"access_token": user_token, "page_access_token": page.get("access_token")}
+            out.append(Found(info, credentials, {"page_id": page["id"]}, user_expires))
+    if not out:
+        raise NothingToConnect(
+            "No Instagram business or creator account is linked to a Facebook Page you manage"
+            if platform == "instagram"
+            else "This Facebook login doesn't manage any Page, or no Page was ticked during sign-in"
+        )
+    return out
 
 
 async def accounts_from_tokens(
     platform: str, s: Settings, http: httpx.AsyncClient, tokens: dict[str, Any]
-) -> list[tuple[AccountInfo, dict[str, Any], dict[str, Any]]]:
+) -> list[Found]:
     """Turn fresh tokens into one or more accounts (a Meta login can grant several Pages)."""
-    token = tokens["access_token"]
     if platform in ("facebook", "instagram"):
-        graph = f"https://graph.facebook.com/{s.meta_graph_version}"
-        long_lived = await http.get(
-            f"{graph}/oauth/access_token",
-            params={
-                "grant_type": "fb_exchange_token",
-                "client_id": s.meta_app_id,
-                "client_secret": s.meta_app_secret.get_secret_value() if s.meta_app_secret else "",
-                "fb_exchange_token": token,
-            },
-        )
-        user_token = long_lived.json().get("access_token", token) if long_lived.status_code == 200 else token
-        pages = await http.get(
-            f"{graph}/me/accounts",
-            params={
-                "fields": "id,name,access_token,followers_count,"
-                "instagram_business_account{id,username,followers_count}",
-                "access_token": user_token,
-            },
-        )
-        out: list[tuple[AccountInfo, dict[str, Any], dict[str, Any]]] = []
-        for page in pages.json().get("data", []) if pages.status_code == 200 else []:
-            if platform == "facebook":
-                out.append(
-                    (
-                        AccountInfo(
-                            external_id=str(page["id"]),
-                            name=page.get("name", "Page"),
-                            followers=page.get("followers_count"),
-                        ),
-                        {"page_access_token": page["access_token"]},
-                        {},
-                    )
-                )
-            elif page.get("instagram_business_account"):
-                ig = page["instagram_business_account"]
-                out.append(
-                    (
-                        AccountInfo(
-                            external_id=str(ig["id"]),
-                            name=ig.get("username", "Instagram"),
-                            handle=ig.get("username"),
-                            followers=ig.get("followers_count"),
-                        ),
-                        {"access_token": user_token, "page_access_token": page["access_token"]},
-                        {"page_id": page["id"]},
-                    )
-                )
-        return out
+        return await _meta_accounts(platform, s, http, tokens["access_token"])
     probe = ChannelAccount(platform=platform, external_id="probe", name="", status="connected", settings={})
-    ctx = AdapterContext(http=http, credentials=tokens, account_external_id="probe", settings={}, business_id="")
+    ctx = AdapterContext(
+        http=http,
+        credentials=tokens,
+        account_external_id="probe",
+        settings={"api_version": s.linkedin_api_version},
+        business_id="",
+    )
     info = await adapter_for(probe, s).account_info(ctx)
-    settings: dict[str, Any] = {"handle": info.handle}
-    return [(info, tokens, settings)]
+    expires_in = _seconds(tokens.get("expires_in"))
+    found = [Found(info, tokens, {"handle": info.handle}, expires_in)]
+    if platform == "linkedin" and s.linkedin_pages_enabled:
+        try:
+            pages = await LinkedInAdapter().pages(ctx)
+        except AdapterError as exc:  # the personal profile still connects
+            log.warning("linkedin.pages_unavailable", error=str(exc))
+            pages = []
+        for page in pages:
+            settings = {"handle": page.handle, "organization_urn": f"urn:li:organization:{page.external_id}"}
+            found.append(Found(page, tokens, settings, expires_in))
+    return found
+
+
+# ------------------------------------------------------------------ keeping logins alive
+
+
+async def _refresh(services: Services, session: AsyncSession, account: ChannelAccount) -> None:
+    """Swap the stored tokens for new ones. The row is locked by the caller: X refuses a refresh token used twice."""
+    assert account.secret_id is not None
+    current = await services.vault.borrow(
+        session, account.business_id, account.secret_id, purpose="refresh token", actor="gtm.refresh_tokens"
+    )
+    if account.platform not in ("threads", "facebook", "instagram") and not current.get("refresh_token"):
+        raise AuthExpired(f"{PLATFORMS[account.platform].label} logins run out; reconnect the account")
+    fresh = await refresh_tokens(account.platform, services.settings, services.http, current)
+    expires = _seconds(fresh.get("expires_in"))
+    account.token_expires_at = utcnow() + timedelta(seconds=expires) if expires else None
+    account.last_error = None
+    await services.vault.update(
+        session, account.business_id, account.secret_id, fresh, expires_at=account.token_expires_at
+    )
+
+
+async def _mark_expired(session: AsyncSession, account: ChannelAccount, reason: str) -> None:
+    from projectx.spine.notifications.service import notify
+
+    if account.status == "expired":
+        return
+    account.status, account.last_error = "expired", reason[:500]
+    await notify(
+        session,
+        account.business_id,
+        kind="account.expired",
+        level="critical",
+        title=f"Reconnect {account.name}",
+        body="Posting stopped until the account is reconnected.",
+        link="/channels",
+    )
+
+
+async def ensure_fresh(services: Services, business_id: uuid.UUID, account_id: uuid.UUID) -> None:
+    """Refresh a login that is about to run out, in its own transaction.
+
+    Its own, because some platforms cancel the old refresh token at once: if the caller's work later failed and
+    rolled back, the new token would be lost and the account with it."""
+    async with services.db.tenant(business_id) as session:
+        account = await session.scalar(select(ChannelAccount).where(ChannelAccount.id == account_id).with_for_update())
+        if (
+            account is None
+            or account.secret_id is None
+            or account.status != "connected"
+            or account.token_expires_at is None
+            or account.token_expires_at > utcnow() + REFRESH_MARGIN
+        ):
+            return  # fine, or another worker just did it
+        if account.platform in ("facebook", "instagram"):  # these are only re-issued by signing in again
+            if account.token_expires_at > utcnow():
+                return
+            await _mark_expired(session, account, "The login ran out; reconnect the account")
+            return
+        try:
+            await _refresh(services, session, account)
+        except AuthExpired as exc:
+            if account.token_expires_at > utcnow():
+                return  # still good for a few minutes; use it
+            await _mark_expired(session, account, str(exc))
+        except httpx.TransportError as exc:
+            if account.token_expires_at <= utcnow():
+                raise AdapterError(f"Couldn't reach {account.platform} to refresh the login", retry_after=120) from exc
+
+
+async def _keep_alive(services: Services, business_id: uuid.UUID, account_id: uuid.UUID) -> None:
+    from projectx.spine.notifications.service import notify
+
+    async with services.db.tenant(business_id) as session:
+        account = await session.scalar(select(ChannelAccount).where(ChannelAccount.id == account_id).with_for_update())
+        if account is None or account.secret_id is None or account.token_expires_at is None:
+            return
+        expires = account.token_expires_at
+        try:
+            if account.platform in ("facebook", "instagram"):
+                raise AuthExpired("Meta logins are only renewed by signing in again")
+            await _refresh(services, session, account)
+        except AuthExpired as exc:
+            if expires <= utcnow():
+                await _mark_expired(session, account, str(exc))
+                return
+            stamp = expires.date().isoformat()
+            if (account.settings or {}).get("expiry_warned") == stamp:
+                return
+            account.settings = {**(account.settings or {}), "expiry_warned": stamp}
+            label = PLATFORMS[account.platform].label
+            await notify(
+                session,
+                business_id,
+                kind="account.expiring",
+                level="warning",
+                title=f"Reconnect {label} by {expires:%d %b}",
+                body=f"{label} asks people to sign in again every couple of months. Posting to {account.name} "
+                "stops on that day otherwise.",
+                link="/channels",
+            )
 
 
 @periodic("gtm.refresh_tokens", every=timedelta(hours=6))
 async def refresh_expiring_tokens(services: Services, now: Any) -> None:
-    """Refresh OAuth tokens that expire within three days, so posting never stops by surprise."""
+    """Keep lasting logins alive, and warn a week ahead about the ones only a person can renew."""
     async with services.db.session() as session:
         business_ids = (await session.execute(select(Business.id).where(Business.status == "active"))).scalars().all()
     for business_id in business_ids:
         async with services.db.tenant(business_id) as session:
-            accounts = (
+            ids = (
                 (
                     await session.execute(
-                        select(ChannelAccount).where(
+                        select(ChannelAccount.id).where(
                             ChannelAccount.business_id == business_id,
                             ChannelAccount.status == "connected",
+                            ChannelAccount.platform.notin_(SHORT_LIVED),
                             ChannelAccount.token_expires_at.is_not(None),
-                            ChannelAccount.token_expires_at < utcnow() + timedelta(days=3),
+                            ChannelAccount.token_expires_at < utcnow() + KEEP_ALIVE,
                         )
                     )
                 )
                 .scalars()
                 .all()
             )
-            for account in accounts:
-                if account.secret_id is None:
-                    continue
-                try:
-                    current = await services.vault.borrow(
-                        session, business_id, account.secret_id, purpose="refresh token", actor="gtm.refresh_tokens"
-                    )
-                    fresh = await refresh_tokens(account.platform, services.settings, services.http, current)
-                    expires = int(fresh["expires_in"]) if fresh.get("expires_in") else None
-                    account.token_expires_at = utcnow() + timedelta(seconds=expires) if expires else None
-                    await services.vault.update(
-                        session, business_id, account.secret_id, fresh, expires_at=account.token_expires_at
-                    )
-                except Exception as exc:  # one bad account must not stop the others
-                    account.last_error = f"token refresh failed: {exc}"[:500]
-                    if account.token_expires_at and account.token_expires_at < utcnow():
-                        account.status = "expired"
+        for account_id in ids:
+            try:
+                await _keep_alive(services, business_id, account_id)
+            except Exception as exc:  # one bad account must not stop the others
+                log.warning("token.refresh_failed", account_id=str(account_id), error=str(exc))
+
+
+async def choices(services: Services, session: AsyncSession, account: ChannelAccount) -> dict[str, Any]:
+    """What the account lets you pick, read live from the platform (Pinterest boards today)."""
+    from projectx.modules.gtm.channels.adapters.others import PinterestAdapter
+    from projectx.modules.gtm.channels.publisher import adapter_context
+
+    if account.platform != "pinterest" or account.status != "connected":
+        return {}
+    ctx = await adapter_context(services, session, account, "list boards")
+    try:
+        return {"board_id": await PinterestAdapter().boards(ctx)}
+    except AdapterError as exc:
+        raise ValidationFailed(str(exc)) from exc

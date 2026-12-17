@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from projectx.kernel.errors import NotConfigured
 from projectx.modules.gtm.channels.adapters.base import Adapter
+from projectx.modules.gtm.channels.adapters.bluesky import BlueskyAdapter
+from projectx.modules.gtm.channels.adapters.linkedin import LinkedInAdapter
 from projectx.modules.gtm.channels.adapters.messaging import DiscordAdapter, TelegramAdapter
 from projectx.modules.gtm.channels.adapters.meta import FacebookPageAdapter, InstagramAdapter, ThreadsAdapter
 from projectx.modules.gtm.channels.adapters.others import (
     AyrshareAdapter,
-    LinkedInAdapter,
     PinterestAdapter,
     TikTokAdapter,
     YouTubeAdapter,
@@ -29,6 +30,7 @@ _NATIVE: dict[str, type] = {
     "pinterest": PinterestAdapter,
     "tiktok": TikTokAdapter,
     "youtube": YouTubeAdapter,
+    "bluesky": BlueskyAdapter,
 }
 
 

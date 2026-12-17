@@ -281,6 +281,8 @@ async def context_for(
         if account.platform == "google" and credentials.get("refresh_token"):
             credentials = {**credentials, "access_token": await _google_access_token(services, credentials)}
     settings = dict(account.settings or {})
+    settings["graph_version"] = services.settings.meta_graph_version
+    settings["api_version"] = services.settings.google_ads_api_version
     if campaign is not None:
         settings["daily_budget_minor"] = campaign.daily_budget_minor
         settings.update((campaign.rules or {}).get("simulation", {}))

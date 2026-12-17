@@ -136,19 +136,22 @@ class Settings(BaseSettings):
     meta_app_id: str | None = None
     meta_app_secret: SecretStr | None = None
     meta_webhook_verify_token: SecretStr | None = None
-    meta_graph_version: str = "v24.0"
+    meta_graph_version: str = "v27.0"
     threads_app_id: str | None = None
     threads_app_secret: SecretStr | None = None
     x_client_id: str | None = None
     x_client_secret: SecretStr | None = None
     linkedin_client_id: str | None = None
     linkedin_client_secret: SecretStr | None = None
-    linkedin_api_version: str = "202510"
+    linkedin_api_version: str = "202611"  # LinkedIn retires each version after about a year
+    # Posting as company pages: turn on once LinkedIn approves the app for the Community Management API.
+    linkedin_pages_enabled: bool = False
     tiktok_client_key: str | None = None
     tiktok_client_secret: SecretStr | None = None
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_ads_developer_token: SecretStr | None = None
+    google_ads_api_version: str = "v25"  # each version runs about a year (this one until August 2027)
     # Stripe for the businesses' own customers. "Ours" = Stripe Connect: each business gets a connected account.
     stripe_secret_key: SecretStr | None = None
     stripe_connect_webhook_secret: SecretStr | None = None
@@ -170,7 +173,7 @@ class Settings(BaseSettings):
     discord_bot_token: SecretStr | None = None
     discord_client_secret: SecretStr | None = None
     ayrshare_api_key: SecretStr | None = None
-    whatsapp_graph_version: str = "v24.0"
+    whatsapp_graph_version: str = "v27.0"
     # Approvals from the founder's phone (spine/founder_channels.py). All optional: without them the app and email work.
     # WhatsApp: the platform's own sender (not a business's customer-facing account).
     founder_whatsapp_token: SecretStr | None = None

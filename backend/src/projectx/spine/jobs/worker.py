@@ -149,6 +149,10 @@ class Worker:
         if spec is None:
             await self._finish(job_id, "dead", error=f"no handler registered for {kind!r}")
             return
+        if row["attempts"] > row["max_attempts"]:  # only reachable when workers keep dying on this job
+            await self._finish(job_id, "dead", error="the worker stopped every time it ran this job")
+            bound.error("job.dead", error="worker died repeatedly")
+            return
         ctx = JobContext(
             services=self.services,
             job_id=job_id,

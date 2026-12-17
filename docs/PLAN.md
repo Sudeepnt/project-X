@@ -67,6 +67,21 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — Publishing made ready for real accounts. Found by reading every connector against the platforms' current
+  docs (tests had only used mocks). Fixed: LinkedIn API version 202510 was retired on 15 Oct and the setting never
+  reached the connector (now 202611 from settings; Graph v27.0; Google Ads v25, as v21 is retired); X and YouTube
+  logins last 1 to 2 hours but were refreshed every 6 (now refreshed right before use, in their own transaction, because X
+  cancels a used refresh token); Threads kept its one-hour login (now swapped for the 60-day one); Meta logins recorded
+  the wrong expiry; LinkedIn text is escaped (an open bracket cut posts off). Media is really sent everywhere: X
+  (images, video), LinkedIn (images, PDF carousel, video), Facebook (reels, albums, link cards), Threads (video,
+  carousels), TikTok (file upload, photos), Pinterest (video, carousels), Telegram and Discord (files, long text split).
+  New: Bluesky (app password), LinkedIn company pages (`PX_LINKEDIN_PAGES_ENABLED` once approved), board picker, pictures
+  fitted to each platform (`content/images.py`). At most once: `gtm_posts.progress` (migration 0056) records finished
+  steps, so a retry continues a half-posted thread; if a platform never answers, the post is looked up there or a person
+  is asked (`POST /gtm/posts/{id}/live` or `/retry`). Posts stuck by a killed worker are picked up every 30 minutes;
+  retries are capped. A platform that won't show a post back is marked `unverifiable`, not "checked". Not checked against
+  docs: TikTok (its site doesn't answer from this network). 483 tests.
+
 - 2026-12-16 — Human help (`spine/bench/`, migration 0055): agents and people work together from day one, as the
   BPO of the agentic era. Every card that waits for a person (approve, choose, a draft-only task), every approved
   action that fails ("take over"), every agent request to finalise something (`request_help`), and anything the

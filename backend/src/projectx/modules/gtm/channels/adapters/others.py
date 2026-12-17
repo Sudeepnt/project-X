@@ -1,12 +1,11 @@
-"""LinkedIn (Posts API), Pinterest (v5), TikTok (Content Posting API), YouTube (Data API v3) and
-Ayrshare (a unified social API used to launch to many customers before our own app approvals)."""
+"""Pinterest (v5), TikTok (Content Posting API), YouTube (Data API v3) and Ayrshare (a unified social API used to
+launch to many customers before our own app approvals)."""
 
 from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import quote
 
 from projectx.modules.gtm.channels.adapters.base import (
     AccountInfo,
@@ -15,74 +14,15 @@ from projectx.modules.gtm.channels.adapters.base import (
     PlatformRejected,
     PublishRequest,
     PublishResult,
+    call,
+    forget,
+    once,
+    public_url,
     raise_for_status,
+    remember,
 )
 
-
-class LinkedInAdapter:
-    platform = "linkedin"
-    API = "https://api.linkedin.com/rest"
-
-    def _headers(self, ctx: AdapterContext) -> dict[str, str]:
-        return {
-            "Authorization": f"Bearer {ctx.credentials['access_token']}",
-            "LinkedIn-Version": str(ctx.settings.get("api_version", "202510")),
-            "X-Restli-Protocol-Version": "2.0.0",
-            "Content-Type": "application/json",
-        }
-
-    def _author(self, ctx: AdapterContext) -> str:
-        return str(ctx.settings.get("organization_urn") or f"urn:li:person:{ctx.account_external_id}")
-
-    async def publish(self, ctx: AdapterContext, req: PublishRequest) -> PublishResult:
-        body = {
-            "author": self._author(ctx),
-            "commentary": req.text,
-            "visibility": "PUBLIC",
-            "distribution": {
-                "feedDistribution": "MAIN_FEED",
-                "targetEntities": [],
-                "thirdPartyDistributionChannels": [],
-            },
-            "lifecycleState": "PUBLISHED",
-            "isReshareDisabledByAuthor": False,
-        }
-        response = await ctx.http.post(f"{self.API}/posts", json=body, headers=self._headers(ctx))
-        raise_for_status(response, "LinkedIn")
-        urn = response.headers.get("x-restli-id") or response.headers.get("x-linkedin-id") or ""
-        if not urn:
-            raise AdapterError("LinkedIn didn't return a post id", retryable=False)
-        return PublishResult(external_id=urn, url=f"https://www.linkedin.com/feed/update/{urn}")
-
-    async def verify(self, ctx: AdapterContext, external_id: str) -> bool:
-        response = await ctx.http.get(f"{self.API}/posts/{quote(external_id, safe='')}", headers=self._headers(ctx))
-        return response.status_code == 200
-
-    async def delete(self, ctx: AdapterContext, external_id: str) -> None:
-        response = await ctx.http.delete(f"{self.API}/posts/{quote(external_id, safe='')}", headers=self._headers(ctx))
-        if response.status_code != 404:
-            raise_for_status(response, "LinkedIn")
-
-    async def metrics(self, ctx: AdapterContext, external_ids: list[str]) -> dict[str, dict[str, float]]:
-        out: dict[str, dict[str, float]] = {}
-        for urn in external_ids:
-            response = await ctx.http.get(f"{self.API}/socialActions/{quote(urn, safe='')}", headers=self._headers(ctx))
-            if response.status_code != 200:
-                continue
-            d = response.json()
-            likes = float((d.get("likesSummary") or {}).get("totalLikes", 0))
-            comments = float((d.get("commentsSummary") or {}).get("aggregatedTotalComments", 0))
-            out[urn] = {"likes": likes, "comments": comments, "engagements": likes + comments}
-        return out
-
-    async def account_info(self, ctx: AdapterContext) -> AccountInfo:
-        response = await ctx.http.get(
-            "https://api.linkedin.com/v2/userinfo",
-            headers={"Authorization": f"Bearer {ctx.credentials['access_token']}"},
-        )
-        raise_for_status(response, "LinkedIn")
-        d = response.json()
-        return AccountInfo(external_id=str(d["sub"]), name=d.get("name", "LinkedIn"), avatar_url=d.get("picture"))
+TIKTOK_CHUNK = 32 * 1024 * 1024  # between TikTok's 5 MB minimum and 64 MB maximum
 
 
 class PinterestAdapter:
@@ -92,24 +32,107 @@ class PinterestAdapter:
     def _headers(self, ctx: AdapterContext) -> dict[str, str]:
         return {"Authorization": f"Bearer {ctx.credentials['access_token']}", "Content-Type": "application/json"}
 
+    async def boards(self, ctx: AdapterContext) -> list[dict[str, str]]:
+        response = await call(
+            ctx,
+            "GET",
+            f"{self.API}/boards",
+            platform="Pinterest",
+            params={"page_size": 100},
+            headers=self._headers(ctx),
+        )
+        return [{"id": str(b["id"]), "name": str(b.get("name", ""))} for b in response.json().get("items") or []]
+
+    async def _video(self, ctx: AdapterContext, media: dict[str, Any]) -> dict[str, Any]:
+        data, mime = await ctx.read(media)
+        opened = (
+            await call(
+                ctx,
+                "POST",
+                f"{self.API}/media",
+                platform="Pinterest",
+                json={"media_type": "video"},
+                headers=self._headers(ctx),
+            )
+        ).json()
+        await call(
+            ctx,
+            "POST",
+            opened["upload_url"],
+            platform="Pinterest",
+            data=opened.get("upload_parameters") or {},
+            files={"file": ("video.mp4", data, mime)},
+            timeout=300,
+        )
+        for _ in range(60):
+            state = (
+                await call(
+                    ctx,
+                    "GET",
+                    f"{self.API}/media/{opened['media_id']}",
+                    platform="Pinterest",
+                    headers=self._headers(ctx),
+                )
+            ).json()
+            if state.get("status") == "succeeded":
+                return {"id": str(opened["media_id"])}
+            if state.get("status") == "failed":
+                raise PlatformRejected("Pinterest couldn't process the video")
+            await asyncio.sleep(3)
+        raise AdapterError("Pinterest is still processing the video", retry_after=120)
+
     async def publish(self, ctx: AdapterContext, req: PublishRequest) -> PublishResult:
-        image = next((m["url"] for m in req.media if m.get("kind") == "image"), None)
-        if image is None:
-            raise PlatformRejected("Pins need an image")
+        if not req.images and not req.video:
+            raise PlatformRejected("Pins need an image or a video")
         board = ctx.settings.get("board_id")
         if not board:
-            raise PlatformRejected("Choose a Pinterest board in the account settings")
-        body = {
+            boards = await self.boards(ctx)
+            if len(boards) != 1:
+                raise PlatformRejected("Choose a Pinterest board in the account settings")
+            board = boards[0]["id"]
+        title = (req.title or "")[:100]
+        link = ctx.settings.get("link")
+        if video := req.video:
+            media_id = (await remember(ctx, "video", lambda: self._video(ctx, video)))["id"]
+            source: dict[str, Any] = {"source_type": "video_id", "media_id": media_id}
+            if req.images:
+                source["cover_image_url"] = public_url(req.images[0], "Pinterest")
+            else:
+                source["cover_image_key_frame_time"] = 1
+        elif len(req.images) > 1:
+            source = {
+                "source_type": "multiple_image_urls",
+                "items": [
+                    {"url": public_url(m, "Pinterest"), "title": title, **({"link": link} if link else {})}
+                    for m in req.images[:5]
+                ],
+            }
+        else:
+            source = {"source_type": "image_url", "url": public_url(req.images[0], "Pinterest")}
+        body: dict[str, Any] = {
             "board_id": board,
-            "title": (req.title or "")[:100],
+            "title": title,
             "description": req.text[:500],
-            "media_source": {"source_type": "image_url", "url": image},
+            "media_source": source,
         }
-        if ctx.settings.get("link"):
-            body["link"] = ctx.settings["link"]
-        response = await ctx.http.post(f"{self.API}/pins", json=body, headers=self._headers(ctx))
-        raise_for_status(response, "Pinterest")
-        pin_id = str(response.json()["id"])
+        if alt := (req.images[0].get("alt_text") if req.images else None):
+            body["alt_text"] = str(alt)[:500]
+        if link:
+            body["link"] = link
+
+        async def send() -> dict[str, Any]:
+            response = await call(
+                ctx,
+                "POST",
+                f"{self.API}/pins",
+                platform="Pinterest",
+                creates=True,
+                json=body,
+                headers=self._headers(ctx),
+            )
+            return {"id": str(response.json()["id"])}
+
+        pin_id = (await once(ctx, "post", send))["id"]
         return PublishResult(external_id=pin_id, url=f"https://www.pinterest.com/pin/{pin_id}/")
 
     async def verify(self, ctx: AdapterContext, external_id: str) -> bool:
@@ -168,42 +191,119 @@ class TikTokAdapter:
             "Content-Type": "application/json; charset=UTF-8",
         }
 
-    async def publish(self, ctx: AdapterContext, req: PublishRequest) -> PublishResult:
-        video = next((m["url"] for m in req.media if m.get("kind") == "video"), None)
-        if video is None:
-            raise PlatformRejected("TikTok posts need a video")
-        # Unaudited apps may only post privately (SELF_ONLY).
-        privacy = ctx.settings.get("privacy_level") or (
-            "PUBLIC_TO_EVERYONE" if ctx.settings.get("audited") else "SELF_ONLY"
+    async def _privacy(self, ctx: AdapterContext) -> tuple[str, dict[str, Any]]:
+        """TikTok wants the creator's own current choices respected, so ask before every post."""
+        response = await call(
+            ctx, "POST", f"{self.API}/post/publish/creator_info/query/", platform="TikTok", headers=self._headers(ctx)
         )
-        body = {
-            "post_info": {
-                "title": req.text[:2200],
-                "privacy_level": privacy,
-                "disable_comment": False,
-                "is_aigc": req.ai_label == "api_flag",
-            },
-            "source_info": {"source": "PULL_FROM_URL", "video_url": video},
-        }
-        response = await ctx.http.post(f"{self.API}/post/publish/video/init/", json=body, headers=self._headers(ctx))
-        raise_for_status(response, "TikTok")
-        publish_id = response.json()["data"]["publish_id"]
-        for _ in range(30):
-            await asyncio.sleep(3)
-            status = await ctx.http.post(
-                f"{self.API}/post/publish/status/fetch/", json={"publish_id": publish_id}, headers=self._headers(ctx)
+        creator = response.json().get("data") or {}
+        allowed = [str(x) for x in creator.get("privacy_level_options") or []]
+        # Unaudited apps may only post privately (SELF_ONLY).
+        wanted = str(
+            ctx.settings.get("privacy_level") or ("PUBLIC_TO_EVERYONE" if ctx.settings.get("audited") else "SELF_ONLY")
+        )
+        if allowed and wanted not in allowed:
+            raise PlatformRejected(f"This TikTok account doesn't allow {wanted}; it allows {', '.join(allowed)}")
+        return wanted, creator
+
+    async def _open(self, ctx: AdapterContext, req: PublishRequest) -> dict[str, Any]:
+        privacy, creator = await self._privacy(ctx)
+        comments_off = bool(creator.get("comment_disabled"))
+        if video := req.video:
+            data, mime = await ctx.read(video)
+            size = len(data)
+            chunk = size if size <= TIKTOK_CHUNK else TIKTOK_CHUNK
+            count = max(1, size // chunk)  # the last chunk carries the remainder
+            started = await call(
+                ctx,
+                "POST",
+                f"{self.API}/post/publish/video/init/",
+                platform="TikTok",
+                creates=True,
+                json={
+                    "post_info": {
+                        "title": req.text[:2200],
+                        "privacy_level": privacy,
+                        "disable_comment": comments_off,
+                        "is_aigc": req.ai_label == "api_flag",
+                    },
+                    "source_info": {
+                        "source": "FILE_UPLOAD",
+                        "video_size": size,
+                        "chunk_size": chunk,
+                        "total_chunk_count": count,
+                    },
+                },
+                headers=self._headers(ctx),
             )
-            raise_for_status(status, "TikTok")
+            opened = started.json()["data"]
+            for n in range(count):
+                start = n * chunk
+                end = size if n == count - 1 else start + chunk
+                await call(
+                    ctx,
+                    "PUT",
+                    opened["upload_url"],
+                    platform="TikTok",
+                    content=data[start:end],
+                    headers={"Content-Type": mime, "Content-Range": f"bytes {start}-{end - 1}/{size}"},
+                    timeout=300,
+                )
+            return {"id": str(opened["publish_id"])}
+        started = await call(
+            ctx,
+            "POST",
+            f"{self.API}/post/publish/content/init/",
+            platform="TikTok",
+            creates=True,
+            json={
+                "post_info": {
+                    "title": (req.title or req.text.split("\n")[0])[:90],
+                    "description": req.text[:4000],
+                    "privacy_level": privacy,
+                    "disable_comment": comments_off,
+                    "auto_add_music": True,
+                },
+                "source_info": {
+                    "source": "PULL_FROM_URL",  # the only way TikTok takes photos; needs a verified domain
+                    "photo_cover_index": 0,
+                    "photo_images": [public_url(m, "TikTok") for m in req.images[:35]],
+                },
+                "post_mode": "DIRECT_POST",
+                "media_type": "PHOTO",
+            },
+            headers=self._headers(ctx),
+        )
+        return {"id": str(started.json()["data"]["publish_id"])}
+
+    async def publish(self, ctx: AdapterContext, req: PublishRequest) -> PublishResult:
+        if not req.video and not req.images:
+            raise PlatformRejected("TikTok posts need a video or photos")
+        publish_id = (await once(ctx, "post", lambda: self._open(ctx, req)))["id"]
+        for _ in range(40):
+            await asyncio.sleep(3)
+            status = await call(
+                ctx,
+                "POST",
+                f"{self.API}/post/publish/status/fetch/",
+                platform="TikTok",
+                json={"publish_id": publish_id},
+                headers=self._headers(ctx),
+            )
             data = status.json().get("data", {})
             if data.get("status") == "PUBLISH_COMPLETE":
-                ids = data.get("publicaly_available_post_id") or []
-                post_id = str(ids[0]) if ids else publish_id
-                return PublishResult(external_id=post_id, extra={"publish_id": publish_id})
+                ids = data.get("publicaly_available_post_id") or []  # TikTok's own spelling; empty for private posts
+                return PublishResult(
+                    external_id=str(ids[0]) if ids else publish_id,
+                    extra={"publish_id": publish_id, "private": not ids},
+                )
             if data.get("status") == "FAILED":
                 raise PlatformRejected(f"TikTok failed the upload: {data.get('fail_reason')}")
-        raise AdapterError("TikTok is still processing", retry_after=300)
+        raise AdapterError("TikTok is still processing", retry_after=180)  # the next attempt only asks again
 
-    async def verify(self, ctx: AdapterContext, external_id: str) -> bool:
+    async def verify(self, ctx: AdapterContext, external_id: str) -> bool | None:
+        if not external_id.isdigit():
+            return None  # a private post has no public id to look up
         response = await ctx.http.post(
             f"{self.API}/video/query/",
             params={"fields": "id"},
@@ -261,43 +361,60 @@ class YouTubeAdapter:
         return {"Authorization": f"Bearer {ctx.credentials['access_token']}"}
 
     async def publish(self, ctx: AdapterContext, req: PublishRequest) -> PublishResult:
-        video = next((m["url"] for m in req.media if m.get("kind") == "video"), None)
-        if video is None:
+        if req.video is None:
             raise PlatformRejected("YouTube uploads need a video")
-        title = (req.title or req.text.split("\n")[0])[:100]
+        title = (req.title or req.text.split("\n")[0])[:100].replace("<", "").replace(">", "")
         if req.format == "vertical_video" and "#shorts" not in title.lower():
             title = f"{title[:91]} #Shorts"
         metadata = {
-            "snippet": {"title": title, "description": req.text[:5000]},
+            "snippet": {"title": title, "description": req.text[:5000].replace("<", "").replace(">", "")},
             "status": {
                 "privacyStatus": ctx.settings.get("privacy", "public"),
                 "selfDeclaredMadeForKids": False,
                 "containsSyntheticMedia": req.ai_label == "api_flag",
             },
         }
-        source = await ctx.http.get(video)
-        raise_for_status(source, "Media host")
-        if len(source.content) > self.MAX_BYTES:
+        data, mime = await ctx.read(req.video)
+        if len(data) > self.MAX_BYTES:
             raise PlatformRejected("The video is larger than 512 MB")
-        start = await ctx.http.post(
-            "https://www.googleapis.com/upload/youtube/v3/videos",
-            params={"uploadType": "resumable", "part": "snippet,status"},
-            json=metadata,
-            headers={
-                **self._auth(ctx),
-                "X-Upload-Content-Type": source.headers.get("content-type", "video/mp4"),
-                "X-Upload-Content-Length": str(len(source.content)),
-            },
-        )
-        raise_for_status(start, "YouTube")
-        upload = await ctx.http.put(
-            start.headers["location"],
-            content=source.content,
-            headers={"Content-Type": source.headers.get("content-type", "video/mp4")},
-            timeout=600,
-        )
-        raise_for_status(upload, "YouTube")
-        video_id = str(upload.json()["id"])
+
+        async def open_session() -> dict[str, Any]:
+            start = await call(
+                ctx,
+                "POST",
+                "https://www.googleapis.com/upload/youtube/v3/videos",
+                platform="YouTube",
+                params={"uploadType": "resumable", "part": "snippet,status"},
+                json=metadata,
+                headers={
+                    **self._auth(ctx),
+                    "X-Upload-Content-Type": mime,
+                    "X-Upload-Content-Length": str(len(data)),
+                },
+            )
+            return {"url": start.headers["location"]}
+
+        session = (await remember(ctx, "session", open_session))["url"]
+        # Ask how much arrived (nothing on the first try), then send the rest. The same session can't post twice.
+        asked = await ctx.http.put(session, headers={"Content-Range": f"bytes */{len(data)}", "Content-Length": "0"})
+        if asked.status_code == 404:
+            await forget(ctx, "session")
+            raise AdapterError("YouTube's upload session expired; starting again", retry_after=5)
+        if asked.status_code in (200, 201):
+            video_id = str(asked.json()["id"])
+        else:
+            got = asked.headers.get("range", "")
+            offset = int(got.rsplit("-", 1)[-1]) + 1 if got else 0
+            upload = await call(
+                ctx,
+                "PUT",
+                session,
+                platform="YouTube",
+                content=data[offset:],
+                headers={"Content-Type": mime, "Content-Range": f"bytes {offset}-{len(data) - 1}/{len(data)}"},
+                timeout=600,
+            )
+            video_id = str(upload.json()["id"])
         return PublishResult(external_id=video_id, url=f"https://www.youtube.com/watch?v={video_id}")
 
     async def verify(self, ctx: AdapterContext, external_id: str) -> bool:
@@ -316,15 +433,17 @@ class YouTubeAdapter:
             raise_for_status(response, "YouTube")
 
     async def metrics(self, ctx: AdapterContext, external_ids: list[str]) -> dict[str, dict[str, float]]:
-        response = await ctx.http.get(
-            "https://www.googleapis.com/youtube/v3/videos",
-            headers=self._auth(ctx),
-            params={"part": "statistics", "id": ",".join(external_ids[:50])},
-        )
-        if response.status_code != 200:
-            return {}
         out: dict[str, dict[str, float]] = {}
-        for item in response.json().get("items", []):
+        items: list[dict[str, Any]] = []
+        for i in range(0, len(external_ids), 50):
+            response = await ctx.http.get(
+                "https://www.googleapis.com/youtube/v3/videos",
+                headers=self._auth(ctx),
+                params={"part": "statistics", "id": ",".join(external_ids[i : i + 50])},
+            )
+            if response.status_code == 200:
+                items += response.json().get("items", [])
+        for item in items:
             s = {k: float(v) for k, v in item.get("statistics", {}).items()}
             out[str(item["id"])] = {
                 "impressions": s.get("viewCount", 0),

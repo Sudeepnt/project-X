@@ -24,7 +24,7 @@ from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.twin.models import Contact
 
-GRAPH = "https://graph.facebook.com/v24.0"
+GRAPH = "https://graph.facebook.com/v27.0"
 NUMBER_ID = "1098765"  # each test connects its own number (one number = one business)
 APP_SECRET = "meta-app-secret"
 

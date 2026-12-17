@@ -191,7 +191,7 @@ def _ctx(http: httpx.AsyncClient, platform: str) -> AdsContext:
 
 @respx.mock
 async def test_meta_adapter_builds_the_chain_and_reads_insights() -> None:
-    base = "https://graph.facebook.com/v24.0"
+    base = "https://graph.facebook.com/v27.0"
     camp = respx.post(f"{base}/act_123/campaigns").mock(return_value=httpx.Response(200, json={"id": "c1"}))
     adset = respx.post(f"{base}/act_123/adsets").mock(return_value=httpx.Response(200, json={"id": "s1"}))
     respx.post(f"{base}/act_123/adcreatives").mock(return_value=httpx.Response(200, json={"id": "cr1"}))
@@ -239,7 +239,7 @@ async def test_meta_adapter_builds_the_chain_and_reads_insights() -> None:
 
 @respx.mock
 async def test_meta_auth_errors_surface_as_reconnect() -> None:
-    respx.post("https://graph.facebook.com/v24.0/c1").mock(
+    respx.post("https://graph.facebook.com/v27.0/c1").mock(
         return_value=httpx.Response(400, json={"error": {"message": "Session expired", "code": 190}})
     )
     from projectx.modules.gtm.channels.adapters.base import AuthExpired
@@ -251,7 +251,7 @@ async def test_meta_auth_errors_surface_as_reconnect() -> None:
 
 @respx.mock
 async def test_google_adapter_links_budgets_and_reads_metrics() -> None:
-    base = "https://googleads.googleapis.com/v21/customers/1234567890"
+    base = "https://googleads.googleapis.com/v25/customers/1234567890"
 
     def search(request: httpx.Request) -> httpx.Response:
         query = orjson.loads(request.content)["query"]

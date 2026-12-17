@@ -61,7 +61,19 @@ class Power:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
-SOCIAL = ("instagram", "facebook", "threads", "tiktok", "youtube", "linkedin", "x", "pinterest", "reddit", "telegram")
+SOCIAL = (
+    "instagram",
+    "facebook",
+    "threads",
+    "tiktok",
+    "youtube",
+    "linkedin",
+    "x",
+    "bluesky",
+    "pinterest",
+    "reddit",
+    "telegram",
+)
 MODEL = Need(
     "integration",
     ("openai_compat", "anthropic"),

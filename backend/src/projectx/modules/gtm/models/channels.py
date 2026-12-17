@@ -58,6 +58,8 @@ class Post(IdMixin, TimestampMixin, TenantMixin, Base):
     verified_at: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
+    # What is already done on the platform (uploads, parts of a thread) and which step was being sent.
+    progress: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     idempotency_key: Mapped[str] = mapped_column(String(200))
     decision_id: Mapped[uuid.UUID | None]
     metrics: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")

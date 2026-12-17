@@ -29,6 +29,7 @@ dependencies = [
   "defusedxml>=0.7.1",
   "boto3>=1.40",
   "numpy>=2.1",
+  "pillow>=11",
 ]
 
 [project.optional-dependencies]

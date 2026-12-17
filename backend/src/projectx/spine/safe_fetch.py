@@ -180,3 +180,34 @@ async def post_public(
         async for _ in response.aiter_stream():
             break  # the answer body doesn't matter
         return int(response.status)
+
+
+async def fetch_file(
+    url: str, *, max_bytes: int, timeout_s: float = 60.0, user_agent: str = "ProjectX/0.1"
+) -> tuple[bytes, str]:
+    """Download a file from a public address: (bytes, content type). Too large or not there is an error, never a
+    cut-off file."""
+    timeouts = {"connect": 10.0, "read": timeout_s, "write": timeout_s, "pool": timeout_s}
+    async with httpcore.AsyncConnectionPool(
+        network_backend=_GuardedBackend(), ssl_context=ssl.create_default_context(), max_connections=2, retries=0
+    ) as pool:
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            _check_url(current)
+            headers = [(b"User-Agent", user_agent.encode()), (b"Accept", b"*/*")]
+            async with pool.stream("GET", current, headers=headers, extensions={"timeout": timeouts}) as response:
+                header_map = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in response.headers}
+                if response.status in (301, 302, 303, 307, 308) and "location" in header_map:
+                    current = urljoin(current, header_map["location"])
+                    continue
+                if response.status != 200:
+                    raise ValidationFailed(f"The file isn't available ({response.status})")
+                chunks: list[bytes] = []
+                size = 0
+                async for chunk in response.aiter_stream():
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise ValidationFailed(f"The file is larger than {max_bytes // 1_000_000} MB")
+                    chunks.append(chunk)
+                return b"".join(chunks), header_map.get("content-type", "").split(";")[0].strip()
+    raise ValidationFailed("Too many redirects")

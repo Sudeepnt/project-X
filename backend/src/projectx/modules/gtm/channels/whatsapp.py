@@ -69,7 +69,7 @@ def _raise(response: Any) -> None:
 
 
 def _base(ctx: AdapterContext) -> str:
-    return f"{GRAPH}/{ctx.settings.get('graph_version', 'v24.0')}"
+    return f"{GRAPH}/{ctx.settings.get('graph_version', 'v27.0')}"
 
 
 class WhatsAppAdapter:
