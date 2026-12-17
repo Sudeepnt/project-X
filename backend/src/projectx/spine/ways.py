@@ -214,7 +214,7 @@ JOBS: dict[str, Job] = {
                 Option(
                     "free",
                     "By bank transfer or UPI",
-                    "Your bank or UPI details on every invoice and reminder; what arrives is matched from your statement",
+                    "Your bank or UPI details on every invoice; what arrives is matched from your bank statement",
                     "Free",
                     "Minutes",
                     "PUT /finance/settings (payment_details)",
