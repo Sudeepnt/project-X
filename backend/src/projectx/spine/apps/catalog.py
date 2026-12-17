@@ -42,6 +42,7 @@ class App:
     description: str
     provider: str | None = None  # an OAuthProvider key; None means the app connects with keys
     scopes: tuple[str, ...] = ()
+    write_scopes: tuple[str, ...] = ()  # asked for instead of `scopes` when the platform keeps records there too
     fields: tuple[KeyField, ...] = ()
     actions: tuple[str, ...] = ()  # action keys, filled in by actions.py
     mcp_url: str | None = None  # the maker's own MCP server: tools discovered, sign-in discovered
@@ -446,9 +447,45 @@ _APPS = (
         "finance",
         "Read invoices, bills and reports.",
         "xero",
-        ("openid", "email", "offline_access", "accounting.transactions.read", "accounting.reports.read"),
+        # Xero apps made since 2 March 2026 only get these narrower permissions, not "accounting.transactions"
+        (
+            "openid",
+            "email",
+            "offline_access",
+            "accounting.invoices.read",
+            "accounting.payments.read",
+            "accounting.contacts.read",
+            "accounting.settings.read",
+        ),
+        (
+            "openid",
+            "email",
+            "offline_access",
+            "accounting.invoices",
+            "accounting.payments",
+            "accounting.contacts",
+            "accounting.settings.read",
+        ),
     ),
-    App("zoho_books", "Zoho Books", "finance", "Read invoices and expenses.", "zoho", ("ZohoBooks.fullaccess.READ",)),
+    App(
+        "zoho_books",
+        "Zoho Books",
+        "finance",
+        "Read invoices and expenses.",
+        "zoho",
+        ("ZohoBooks.fullaccess.READ",),
+        (
+            "ZohoBooks.settings.READ",
+            "ZohoBooks.contacts.READ",
+            "ZohoBooks.contacts.CREATE",
+            "ZohoBooks.invoices.READ",
+            "ZohoBooks.invoices.CREATE",
+            "ZohoBooks.customerpayments.READ",
+            "ZohoBooks.customerpayments.CREATE",
+            "ZohoBooks.creditnotes.READ",
+            "ZohoBooks.creditnotes.CREATE",
+        ),
+    ),
     App("freshbooks", "FreshBooks", "finance", "Read invoices and expenses.", fields=(K("token", "Access token"),)),
     App(
         "paypal",

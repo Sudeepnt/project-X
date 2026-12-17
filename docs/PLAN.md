@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — The accountant's app kept in step: Zoho Books, QuickBooks, Xero (`finance/accounting.py`,
+  `finance/books_sync.py`, migration 0059, `/finance/accounting-app`). From a day the owner chooses, customers, sent
+  invoices, voids, credit notes and payments are copied there once each; payments the accountant records there come back,
+  so nobody is reminded of an invoice they paid. It fills in the income account, bank account and taxes it can match and
+  asks only for the rest. What an app refuses is listed in its own words and tried again; it doesn't hold up the others.
+  Refund payouts are listed for the accountant, not copied. One tax per rate: where a country splits a rate by place
+  (India's IGST against CGST and SGST), a total that comes out different is pointed out, not corrected.
+  Fixed on the way: Zoho accounts outside the US (India included) could not connect at all; QuickBooks, Xero, Zoho Books,
+  Mailchimp and DocuSign connections didn't keep which company or server they belong to, so no call could work; Xero's
+  permission names changed in March 2026; two workers refreshing one sign-in at once could sign the business out.
+  Zoho's and Xero's formats were checked against their published references; QuickBooks' can't be read without an
+  account, so it is from memory. No real account has been tried with any of them.
+
 - 2026-12-17 — Getting paid through Razorpay and PayPal as well as Stripe (`finance/providers.py`, `finance/collect.py`,
   migration 0058). One pay link per invoice opens the best connected provider for the currency (rupees: Razorpay first),
   with the others offered in the mail, plus bank or UPI details (`payment_details`, the free way). What was paid is read

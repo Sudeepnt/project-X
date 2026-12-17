@@ -10,13 +10,13 @@ import base64
 import hashlib
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotConfigured, NotFound, ValidationFailed
@@ -146,9 +146,16 @@ def _pkce() -> tuple[str, str]:
 
 
 async def start(
-    session: AsyncSession, services: Services, business_id: uuid.UUID, user_id: uuid.UUID, app_key: str
+    session: AsyncSession,
+    services: Services,
+    business_id: uuid.UUID,
+    user_id: uuid.UUID,
+    app_key: str,
+    *,
+    write: bool = False,
 ) -> str:
-    """The provider's consent page. The person approves there and lands back on the callback, connected."""
+    """The provider's consent page. The person approves there and lands back on the callback, connected.
+    `write` asks for the app's writing permissions, where it has any (keeping an accounting app up to date)."""
     from projectx.spine.identity.service import issue_email_token
 
     app = app_or_404(app_key)
@@ -162,7 +169,7 @@ async def start(
         user_id=user_id,
         purpose=STATE_PURPOSE,
         ttl=timedelta(minutes=15),
-        payload={"business_id": str(business_id), "app": app.key, "verifier": verifier},
+        payload={"business_id": str(business_id), "app": app.key, "verifier": verifier, "write": write},
     )
     params: dict[str, str] = {
         "client_id": client.client_id,
@@ -171,11 +178,29 @@ async def start(
         "state": state,
         **dict(provider.extra),
     }
-    if app.scopes:
-        params["scope"] = provider.scope_sep.join(app.scopes)
+    if scopes := _scopes(app, write):
+        params["scope"] = provider.scope_sep.join(scopes)
     if provider.pkce:
         params |= {"code_challenge": challenge, "code_challenge_method": "S256"}
     return f"{provider.authorize_url}?{urlencode(params)}"
+
+
+def _scopes(app: App, write: bool) -> tuple[str, ...]:
+    return app.write_scopes if write and app.write_scopes else app.scopes
+
+
+# Zoho keeps each customer in one region, and a sign-in made there only works at that region's own server. Zoho says
+# which one on the way back; only these are believed, since our client secret is sent there.
+ZOHO_REGIONS = ("zoho.com", "zoho.eu", "zoho.in", "zoho.com.au", "zoho.jp", "zoho.sa", "zoho.uk", "zohocloud.ca")
+ZOHO_SERVERS = frozenset(f"https://accounts.{place}" for place in ZOHO_REGIONS)
+
+
+def _at_home(provider: OAuthProvider, settings: dict[str, Any]) -> OAuthProvider:
+    """The provider with the token address of this account's own region."""
+    server = settings.get("accounts_server")
+    if provider.key == "zoho" and server in ZOHO_SERVERS:
+        return replace(provider, token_url=f"{server}/oauth/v2/token")
+    return provider
 
 
 def _with_expiry(tokens: dict[str, Any], previous: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -208,8 +233,11 @@ async def _token_call(
     return data
 
 
-async def finish(services: Services, state: str, code: str) -> tuple[uuid.UUID, AppConnection, str]:
-    """Called by the public callback: swap the code for tokens and store the connection."""
+async def finish(
+    services: Services, state: str, code: str, came_with: dict[str, str] | None = None
+) -> tuple[uuid.UUID, AppConnection, str]:
+    """Called by the public callback: swap the code for tokens and store the connection. `came_with` is whatever else
+    the provider put in the address: Zoho's region and QuickBooks' company."""
     from projectx.spine.identity.service import consume_email_token
 
     async with services.db.session() as session:
@@ -222,7 +250,13 @@ async def finish(services: Services, state: str, code: str) -> tuple[uuid.UUID, 
     business_id = uuid.UUID(payload["business_id"])
     app = app_or_404(payload["app"])
     assert app.provider is not None
-    provider = PROVIDERS[app.provider]
+    came_with = came_with or {}
+    known: dict[str, Any] = {}
+    if app.provider == "zoho" and came_with.get("accounts-server", "").rstrip("/") in ZOHO_SERVERS:
+        known["accounts_server"] = came_with["accounts-server"].rstrip("/")
+    if app.provider == "intuit" and came_with.get("realmId", "").isdigit():
+        known["realm_id"] = came_with["realmId"]
+    provider = _at_home(PROVIDERS[app.provider], known)
     async with services.db.tenant(business_id) as session:
         client = await client_for(session, services, business_id, provider.key)
     form = {"grant_type": "authorization_code", "code": code, "redirect_uri": redirect_uri(services.settings)}
@@ -230,7 +264,7 @@ async def finish(services: Services, state: str, code: str) -> tuple[uuid.UUID, 
         form["code_verifier"] = payload["verifier"]
     tokens = await _token_call(services.http, provider, client, form)
     credentials = _with_expiry(tokens)
-    account, safe = await _identify(services.http, app, tokens)
+    account, safe = await _identify(services.http, app, tokens, known)
     async with services.db.tenant(business_id) as session:
         connection = await save(
             session,
@@ -240,20 +274,27 @@ async def finish(services: Services, state: str, code: str) -> tuple[uuid.UUID, 
             account=account,
             credentials=credentials,
             settings=safe,
-            scopes=list(app.scopes),
+            scopes=list(_scopes(app, bool(payload.get("write")))),
             user_id=user_id,
         )
         session.expunge(connection)
     return business_id, connection, app.key
 
 
-async def _identify(http: httpx.AsyncClient, app: App, tokens: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+async def _identify(
+    http: httpx.AsyncClient, app: App, tokens: dict[str, Any], known: dict[str, Any]
+) -> tuple[str, dict[str, Any]]:
     """Which account was connected (shown to the owner so two accounts can be told apart), plus safe details
-    some APIs need later (Salesforce's instance, Zoho's region)."""
+    some APIs need later (Salesforce's instance, Zoho's region, the company in an accounting app)."""
     token = str(tokens["access_token"])
     bearer = {"Authorization": f"Bearer {token}"}
-    safe: dict[str, Any] = {k: tokens[k] for k in ("instance_url", "api_domain", "workspace_id") if k in tokens}
+    safe: dict[str, Any] = {k: tokens[k] for k in ("instance_url", "api_domain", "workspace_id") if k in tokens} | known
     try:
+        if app.key in ("zoho_books", "quickbooks", "xero"):
+            companies = await _companies(http, app.key, token, safe)
+            if companies:
+                safe["companies"], safe["company"] = companies, companies[0]["id"]
+                return str(companies[0]["name"]), safe
         if app.provider == "slack":
             team = tokens.get("team") or {}
             safe["team_id"] = team.get("id")
@@ -270,6 +311,18 @@ async def _identify(http: httpx.AsyncClient, app: App, tokens: dict[str, Any]) -
             if res.status_code < 400:
                 me = res.json()
                 return str(me.get("email") or me.get("mail") or me.get("userPrincipalName") or me.get("login")), safe
+        if app.provider == "mailchimp":  # every account lives on its own server
+            meta = "https://login.mailchimp.com/oauth2/metadata"
+            me = (await http.get(meta, headers={"Authorization": f"OAuth {token}"})).json()
+            if str(me.get("api_endpoint", "")).endswith(".api.mailchimp.com"):
+                safe["api_endpoint"] = str(me["api_endpoint"])
+            return str(me.get("accountname") or "Mailchimp"), safe
+        if app.provider == "docusign":
+            me = (await http.get("https://account.docusign.com/oauth/userinfo", headers=bearer)).json()
+            accounts = sorted(me.get("accounts") or [], key=lambda a: not a.get("is_default"))
+            if accounts and str(accounts[0].get("base_uri", "")).endswith(".docusign.net"):
+                safe["base_uri"], safe["account_id"] = accounts[0]["base_uri"], str(accounts[0]["account_id"])
+                return str(accounts[0].get("account_name") or "Docusign"), safe
         if app.provider == "dropbox":
             res = await http.post("https://api.dropboxapi.com/2/users/get_current_account", headers=bearer)
             if res.status_code < 400:
@@ -277,6 +330,29 @@ async def _identify(http: httpx.AsyncClient, app: App, tokens: dict[str, Any]) -
     except (httpx.HTTPError, ValueError):
         pass
     return app.title, safe
+
+
+async def _companies(http: httpx.AsyncClient, app: str, token: str, safe: dict[str, Any]) -> list[dict[str, str]]:
+    """The companies an accounting sign-in covers: [{id, name}], the likeliest first."""
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+    if app == "xero":
+        res = await http.get("https://api.xero.com/connections", headers=headers)
+        rows = res.json() if res.status_code < 400 else []
+        return [{"id": str(t["tenantId"]), "name": str(t.get("tenantName") or "Xero")} for t in rows]
+    if app == "quickbooks":
+        realm = safe.get("realm_id")
+        if not realm:
+            return []
+        base = f"https://quickbooks.api.intuit.com/v3/company/{realm}"
+        res = await http.get(f"{base}/companyinfo/{realm}", headers=headers)
+        info = (res.json().get("CompanyInfo") or {}) if res.status_code < 400 else {}
+        name, country = info.get("CompanyName") or "QuickBooks", info.get("Country") or ""
+        return [{"id": str(realm), "name": str(name), "country": str(country)}]
+    host = str(safe.get("api_domain") or "https://www.zohoapis.com")
+    res = await http.get(f"{host}/books/v3/organizations", headers={"Authorization": f"Zoho-oauthtoken {token}"})
+    rows = res.json().get("organizations", []) if res.status_code < 400 else []
+    rows.sort(key=lambda o: not o.get("is_default_org"))
+    return [{"id": str(o["organization_id"]), "name": str(o.get("name") or "Zoho Books")} for o in rows]
 
 
 async def save(
@@ -429,27 +505,33 @@ class AppClient:
         return self._creds
 
     async def _refresh(self) -> None:
-        creds = await self.credentials()
-        if not creds.get("refresh_token") or self.app.provider is None:
-            await self._mark("error", f"{self.app.title} access expired; reconnect it")
-            raise AppProblem(f"{self.app.title} access expired; reconnect it")
-        provider = PROVIDERS[self.app.provider]
+        """One at a time per connection: some providers give a new refresh token each time and drop the old one, so two
+        workers refreshing together would sign the business out."""
+        before = await self.credentials()
         async with self.services.db.tenant(self.business_id) as session:
-            client = await client_for(session, self.services, self.business_id, provider.key)
-        try:
-            tokens = await _token_call(
-                self.services.http,
-                provider,
-                client,
-                {"grant_type": "refresh_token", "refresh_token": creds["refresh_token"]},
+            await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"app:{self.connection_id}"))))
+            creds = await self.services.vault.borrow(
+                session, self.business_id, self._secret_id, purpose="refresh", actor=f"app:{self.app.key}"
             )
-        except AppProblem as exc:
-            await self._mark("error", f"{self.app.title} revoked access; reconnect it")
-            raise AppProblem(f"{self.app.title} revoked access; reconnect it") from exc
-        fresh = {**creds, **_with_expiry(tokens, creds)}
-        async with self.services.db.tenant(self.business_id) as session:
-            await self.services.vault.update(session, self.business_id, self._secret_id, fresh)
-        self._creds = fresh
+            if creds.get("access_token") != before.get("access_token"):
+                self._creds = creds  # somebody else has just done it
+                return
+            if creds.get("refresh_token") and self.app.provider is not None:
+                provider = _at_home(PROVIDERS[self.app.provider], self.settings)
+                client = await client_for(session, self.services, self.business_id, provider.key)
+                form = {"grant_type": "refresh_token", "refresh_token": str(creds["refresh_token"])}
+                try:
+                    tokens = await _token_call(self.services.http, provider, client, form)
+                except AppProblem:
+                    problem = f"{self.app.title} revoked access; reconnect it"
+                else:
+                    self._creds = {**creds, **_with_expiry(tokens, creds)}
+                    await self.services.vault.update(session, self.business_id, self._secret_id, self._creds)
+                    return
+            else:
+                problem = f"{self.app.title} access expired; reconnect it"
+        await self._mark("error", problem)
+        raise AppProblem(problem)
 
     async def token(self) -> str:
         creds = await self.credentials()
@@ -459,13 +541,15 @@ class AppClient:
             creds = await self.credentials()
         return str(creds["access_token"])
 
-    async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+    async def send(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """The call with a fresh sign-in. Only a refused sign-in is an error here; the caller reads the rest."""
         headers = dict(kwargs.pop("headers", {}) or {})
+        prefix = "Zoho-oauthtoken" if self.app.provider == "zoho" else "Bearer"
         res: httpx.Response | None = None
         for attempt in (0, 1):
             if attempt:
                 await self._refresh()
-            headers["Authorization"] = f"Bearer {await self.token()}"
+            headers["Authorization"] = f"{prefix} {await self.token()}"
             res = await self.services.http.request(method, url, headers=headers, **kwargs)
             if res.status_code != 401:
                 break
@@ -473,6 +557,10 @@ class AppClient:
         if res.status_code == 401:
             await self._mark("error", f"{self.app.title} refused the connection; reconnect it")
             raise AppProblem(f"{self.app.title} refused the connection; reconnect it")
+        return res
+
+    async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        res = await self.send(method, url, **kwargs)
         if res.status_code == 429:
             raise AppProblem(f"{self.app.title} is limiting requests; try again in a minute")
         if res.status_code >= 400:

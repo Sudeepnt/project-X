@@ -18,7 +18,8 @@ from projectx.spine.desk.models import PlatformCharge
 from projectx.spine.desk.service import charge
 from projectx.spine.twin.models import Payment
 
-NOT_THROUGH_PLATFORM = {"manual", "import", "cash", "bank"}
+# The accounting apps are here too: a payment the accountant typed in there didn't come through us.
+NOT_THROUGH_PLATFORM = {"manual", "import", "cash", "bank", "zoho_books", "quickbooks", "xero"}
 
 
 @on("gtm.payment.recorded", "billing.success_share", when=lambda d: int(d.get("amount_minor") or 0) > 0)

@@ -301,6 +301,8 @@ JOBS: dict[str, Job] = {
                 ),
                 _human("An accountant reviews each month", "accounting", "$50 to $500 a month"),
             ),
+            notes="If your accountant works in Zoho Books, QuickBooks or Xero, connect it: invoices, credit notes and "
+            "payments are copied there by themselves, and payments they record come back.",
         ),
         Job(
             "tax_filing",

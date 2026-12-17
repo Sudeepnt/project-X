@@ -6,9 +6,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.modules.finance import bank, books, planning, selling, service
+from projectx.modules.finance import bank, books, books_sync, planning, selling, service
 from projectx.modules.finance.api import router
 from projectx.modules.finance.bank_api import router as bank_router
+from projectx.modules.finance.books_sync_api import router as books_sync_router
 from projectx.modules.finance.more_api import public_router as more_public
 from projectx.modules.finance.more_api import router as more_router
 from projectx.modules.finance.payments import public_router
@@ -31,12 +32,14 @@ async def _numbers(session: AsyncSession, business_id: Any) -> dict[str, Any]:
     return await service.numbers(session, business_id)
 
 
+JOBS = (books_sync.books_run, books_sync.hourly)  # importing it is what puts them on the worker's list
+
 MODULE = register_module(
     Module(
         key="finance",
         title="Finance",
         description="Billing and collections, double-entry accounting, and tax.",
-        routers=[router, bank_router, more_router],
+        routers=[router, bank_router, more_router, books_sync_router],
         public_routers=[public_router, more_public],
         weekly_cycle=planning.weekly,
         on_business_created=_created,

@@ -146,6 +146,7 @@ class ConnectIn(BaseModel):
     via: str | None = Field(default=None, pattern="^(oauth|mcp)$")
     url: str | None = Field(default=None, max_length=500, description="An MCP server's address (custom or personal)")
     token: str | None = Field(default=None, max_length=4000, description="For MCP servers that take a token")
+    write: bool = Field(default=False, description="Also allow writing, to keep an accounting app up to date")
 
 
 @router.post("/{app_key}/connect")
@@ -176,7 +177,7 @@ async def connect(app_key: str, ctx: OwnerDep, body: ConnectIn | None = None) ->
         }
     return {
         "connect": "oauth",
-        "url": await apps.start(ctx.session, ctx.services, ctx.business_id, ctx.user.id, app.key),
+        "url": await apps.start(ctx.session, ctx.services, ctx.business_id, ctx.user.id, app.key, write=body.write),
     }
 
 
@@ -236,7 +237,7 @@ async def callback(request: Request) -> RedirectResponse:
     if request.query_params.get("error") or not code or not state:
         return RedirectResponse(f"{back}?error=denied", status_code=303)
     try:
-        _, _, app_key = await apps.finish(services, state, code)
+        _, _, app_key = await apps.finish(services, state, code, dict(request.query_params))
     except ValidationFailed:
         return RedirectResponse(f"{back}?error=expired", status_code=303)
     except Exception:

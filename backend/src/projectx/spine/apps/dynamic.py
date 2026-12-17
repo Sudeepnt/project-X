@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import secrets
 import uuid
 from collections.abc import Callable
@@ -381,16 +382,20 @@ def is_read(tool: dict[str, Any], arguments: dict[str, Any]) -> bool:
     return bool(tool.get("read_only"))
 
 
-def _fill(base: str, values: dict[str, Any]) -> str:
-    def one(m: Any) -> str:
+def _words(text: str, values: dict[str, Any]) -> str:
+    """The text with this connection's own details in it: {company}, {shop}, {api_domain}…"""
+
+    def one(m: re.Match[str]) -> str:
         value = str(values.get(m.group(1)) or "").strip().rstrip("/")
         if not value:
             raise ValidationFailed(f"This connection is missing {m.group(1)}")
         return value
 
-    import re
+    return re.sub(r"\{(\w+)\}", one, text)
 
-    filled = re.sub(r"\{(\w+)\}", one, base)
+
+def _fill(base: str, values: dict[str, Any]) -> str:
+    filled = _words(base, values)
     return filled if filled.startswith("http") else f"https://{filled}"
 
 
@@ -439,7 +444,11 @@ async def call_api_request(
         kwargs["json"] = arguments["body"]
     if app.provider:  # OAuth apps: the client adds the token and refreshes it
         client = AppClient(services, business_id, row)
-        base = _fill(app.api["base"], row.settings) if app.api else ""
+        api = app.api or {}
+        base = _fill(api.get("base", ""), row.settings)
+        fixed = {k: {n: _words(v, row.settings) for n, v in (api.get(k) or {}).items()} for k in ("headers", "query")}
+        kwargs["headers"] = {"Accept": "application/json", **fixed["headers"]}
+        kwargs["params"] = {**kwargs["params"], **fixed["query"]}
         try:
             res = await client.request(method, check_address(base.rstrip("/") + path), **kwargs)
         except Exception as exc:
