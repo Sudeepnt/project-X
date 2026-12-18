@@ -23,6 +23,7 @@ PREFIXES = (
     "browser/{b}/",  # screenshots taken by the browser agent
     "documents/{b}/",  # filed documents
     "exports/{b}/",  # data exports for a person who asked for theirs
+    "invoices/{b}/",  # each issued invoice as the PDF that was sent
 )
 PLATFORM = ("own-models/",)
 

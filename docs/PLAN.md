@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Invoices as PDFs (`finance/invoice_pdf.py`, fpdf2). An Indian tax invoice shows what the GST rules ask
+  of one: supplier and recipient with address, GSTIN and state, number and date, place of supply, reverse charge, each
+  line with its SAC, the taxable value, each tax with rate and amount, the total, and the signatory line; elsewhere a
+  plain invoice with the parts that apply. Text is real (searchable), in the bundled brand font, so ₹ prints. Issuing
+  keeps the PDF as sent (`invoices/{business}/`, removed with the business's files) and attaches it to the email:
+  queued emails now carry attachments as blob keys, not bytes. `GET /finance/invoices/{id}/pdf` serves the kept copy,
+  or for a draft one drawn from today's details marked "Draft". The stored-files guard now follows key functions.
+
 - 2026-12-18 — GST on invoices (`finance/gst.py`, migration 0064). The business's legal name, address, GSTIN (checked,
   check character included; its state comes from it), state and SAC go in finance settings; a customer's billing
   details (legal name, address, country, GSTIN, state) in `PUT /finance/customers/{id}/billing`. An Indian invoice

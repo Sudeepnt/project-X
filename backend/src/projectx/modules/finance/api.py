@@ -6,7 +6,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -323,6 +323,36 @@ async def cancel(subscription_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
         raise NotFound("Subscription not found")
     await cancel_subscription(ctx.services, ctx.business_id, sub, ctx.session)
     return {"id": str(sub.id), "status": sub.status}
+
+
+@router.get("/invoices/{invoice_id}/pdf")
+async def invoice_pdf(invoice_id: uuid.UUID, ctx: BusinessDep) -> Response:
+    """The invoice as a PDF. Once issued it is the copy that was sent; a draft is drawn from today's details and
+    says it is a draft."""
+    from projectx.modules.finance import invoice_pdf as pdf
+    from projectx.modules.finance.payments import pay_links
+
+    inv = await ctx.session.get(Invoice, invoice_id)
+    if inv is None:
+        raise NotFound("Invoice not found")
+    data: bytes | None = None
+    if inv.status != "draft":
+        try:
+            data = (await ctx.services.blobs.get(pdf.key(ctx.business_id, inv.id)))[0]
+        except NotFound:
+            data = None  # issued before invoices were kept as PDFs: drawn again from what was issued
+    if data is None:
+        settings = await books.setup(ctx.session, ctx.business)
+        if inv.status == "draft":
+            await fin.apply_gst(ctx.session, ctx.business, settings, inv)
+        parties = inv.parties or await fin.parties_of(ctx.session, ctx.business, settings, inv)
+        links = await pay_links(ctx.services, ctx.business_id, inv) if inv.status != "draft" else []
+        how = fin.how_to_pay(links, settings.payment_details, inv.number)
+        data = pdf.render(inv, parties, how_to_pay=how, draft=inv.status == "draft")
+    name = "".join(c if c.isalnum() or c in "-_" else "-" for c in inv.number) or "invoice"
+    return Response(
+        data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}.pdf"'}
+    )
 
 
 @router.get("/invoices/{invoice_id}/pay-link")

@@ -107,7 +107,7 @@ async def send_email(ctx: JobContext) -> dict[str, Any] | None:
     from sqlalchemy import text
 
     from projectx.spine.integrations.mailing import sender_for
-    from projectx.spine.mail import RecipientRefused
+    from projectx.spine.mail import Attachment, RecipientRefused
     from projectx.spine.mailbox.bounces import mark_bounced
 
     p = ctx.payload
@@ -120,6 +120,8 @@ async def send_email(ctx: JobContext) -> dict[str, Any] | None:
                 p = {**p, "reply_to": p.get("reply_to") or (business.settings or {}).get("reply_to_email")}
     sender = await sender_for(ctx.services, ctx.business_id, personal=True)
     ref = (str(p["ref"][0]), uuid.UUID(p["ref"][1])) if p.get("ref") else None
+    files = [Attachment(name, mime, (await ctx.services.blobs.get(key))[0]) for name, mime, key in p.get("files") or []]
+    extra: dict[str, Any] = {"attachments": files} if files else {}
     try:
         message_id = await sender.send(
             from_name=name,
@@ -130,6 +132,7 @@ async def send_email(ctx: JobContext) -> dict[str, Any] | None:
             reply_to=p.get("reply_to"),
             headers=p.get("headers"),
             ref=ref,
+            **extra,
         )
     except RecipientRefused as exc:
         if ctx.business_id:
@@ -154,9 +157,11 @@ async def queue_email(
     headers: dict[str, str] | None = None,
     agent: bool = False,
     ref: tuple[str, uuid.UUID] | None = None,
+    files: list[tuple[str, str, str]] | None = None,
 ) -> None:
     """`agent=True` for anything an agent wrote to a person: it is labelled as coming from an AI (spine/ai_label.py).
-    `ref` is the ticket or conversation the mail belongs to, so it joins that thread and the answer finds it."""
+    `ref` is the ticket or conversation the mail belongs to, so it joins that thread and the answer finds it.
+    `files` are attachments already in the blob store, as (file name, type, key): the job carries keys, not bytes."""
     if agent:
         from projectx.spine import ai_label
         from projectx.spine.tenancy.models import Business
@@ -175,6 +180,7 @@ async def queue_email(
             "reply_to": reply_to,
             "headers": headers or {},
             "ref": [ref[0], str(ref[1])] if ref else None,
+            "files": [list(f) for f in files or []],
         },
         business_id=business_id,
     )

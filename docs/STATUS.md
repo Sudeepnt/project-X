@@ -82,7 +82,7 @@ the measure marketing is graded by, which had no code before. Open: needs connec
 
 **8. Finance, Accounting & Billing.** Double-entry books, quotes to invoices, collections, bills and vendor payments,
 bank matching and month-end close, sales tax, credit notes and refunds, usage billing, cash forecast, reports and data
-room, investor updates; plan billing and price tests. Open: payroll withholding is a single configurable rate, not tax
+room, investor updates; plan billing and price tests; GST on invoices and invoice PDFs. Open: payroll withholding is a single configurable rate, not tax
 tables; bank feeds are built read-only but no real bank has been connected.
 
 **9. Business Operations & Customer Support.** Delivery projects with milestone billing, quality checks, time and margin

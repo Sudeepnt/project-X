@@ -27,9 +27,29 @@ def _template(node: ast.JoinedStr) -> str:
     return BUSINESS.sub("{b}", out)
 
 
+def _key_functions() -> dict[str, ast.JoinedStr]:
+    """Small functions that only build a key, such as `invoice_pdf.key(business_id, invoice_id)`, by the name they
+    are called with from another module."""
+    found: dict[str, ast.JoinedStr] = {}
+    for path in SRC.rglob("*.py"):
+        for fn in ast.parse(path.read_text()).body:
+            if isinstance(fn, ast.FunctionDef):
+                body = [n for n in fn.body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))]
+                if len(body) == 1 and isinstance(body[0], ast.Return) and isinstance(body[0].value, ast.JoinedStr):
+                    found[f"{path.stem}.{fn.name}"] = body[0].value
+    return found
+
+
 def _key_templates() -> list[tuple[str, str]]:
     """Every key passed to `blobs.put`, as a template with the business written as {b}."""
     found: list[tuple[str, str]] = []
+    builders = _key_functions()
+
+    def built(node: ast.expr | None) -> ast.expr | None:
+        if isinstance(node, ast.Call) and ast.unparse(node.func) in builders:
+            return builders[ast.unparse(node.func)]
+        return node
+
     for path in SRC.rglob("*.py"):
         rel = str(path.relative_to(SRC))
         tree = ast.parse(path.read_text())
@@ -37,9 +57,9 @@ def _key_templates() -> list[tuple[str, str]]:
             if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue
             assigned = {
-                t.id: n.value
+                t.id: built(n.value)
                 for n in ast.walk(fn)
-                if isinstance(n, ast.Assign) and isinstance(n.value, ast.JoinedStr)
+                if isinstance(n, ast.Assign) and isinstance(built(n.value), ast.JoinedStr)
                 for t in n.targets
                 if isinstance(t, ast.Name)
             }
@@ -54,7 +74,7 @@ def _key_templates() -> list[tuple[str, str]]:
                 arg = call.args[0]
                 if (rel, ast.unparse(arg)) in REWRITES:
                     continue
-                value = assigned.get(arg.id) if isinstance(arg, ast.Name) else arg
+                value = assigned.get(arg.id) if isinstance(arg, ast.Name) else built(arg)
                 assert isinstance(value, ast.JoinedStr), f"{rel}: can't tell where {ast.unparse(arg)} is stored"
                 found.append((rel, _template(value)))
     return found
@@ -62,7 +82,8 @@ def _key_templates() -> list[tuple[str, str]]:
 
 def test_every_stored_file_is_under_a_known_prefix() -> None:
     templates = _key_templates()
-    assert len(templates) >= 9
+    assert len(templates) >= 10
+    assert ("modules/finance/service.py", "invoices/{b}/{invoice_id}.pdf") in templates
     known = (*files.PREFIXES, *files.PLATFORM)
     for rel, key in templates:
         assert key.startswith(known), f"{rel} stores {key!r}: add its prefix to spine/files.py (with the business id)"

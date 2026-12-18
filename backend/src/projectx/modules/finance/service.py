@@ -271,8 +271,17 @@ async def _takes_cards(session: AsyncSession) -> bool:
     )
 
 
-async def issue(session: AsyncSession, business: Business, inv: Invoice, *, actor: Actor, how: str = "") -> None:
-    """Book the invoice (receivable, revenue, tax) and queue the email. Safe to call twice."""
+async def issue(
+    session: AsyncSession,
+    business: Business,
+    inv: Invoice,
+    *,
+    actor: Actor,
+    how: str = "",
+    services: Services | None = None,
+) -> None:
+    """Book the invoice (receivable, revenue, tax) and queue the email. Safe to call twice. With `services`, the
+    PDF of the invoice as sent is kept and goes with the email."""
     if inv.status != "draft":
         return
     settings = await books.setup(session, business)
@@ -289,6 +298,10 @@ async def issue(session: AsyncSession, business: Business, inv: Invoice, *, acto
         currency=inv.currency,
         lines=[(books.AR, inv.total_minor, 0), (books.REVENUE, 0, inv.subtotal_minor), (books.TAX, 0, inv.tax_minor)],
     )
+    files = []
+    if services is not None:
+        stored = await keep_pdf(services, business.id, inv, how)
+        files.append((f"{inv.number}.pdf", "application/pdf", stored))
     contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
     if contact and contact.email and not contact.erased_at:
         text, html = _invoice_email(business, inv, contact.name, how)
@@ -299,6 +312,7 @@ async def issue(session: AsyncSession, business: Business, inv: Invoice, *, acto
             html=html,
             text=text,
             business_id=business.id,
+            files=files,
         )
     await _event(session, business.id, "finance.invoice.sent", inv, actor)
 
@@ -315,11 +329,18 @@ async def apply_gst(
             settings.state, buyer.country if buyer else None, buyer_state, inv.tax_rate_bp, inv.tax_minor
         )
         inv.place_of_supply, inv.tax_lines = found.place, found.lines
-    if not issuing:
-        return
+    if issuing:
+        inv.parties = await parties_of(session, business, settings, inv)
+
+
+async def parties_of(
+    session: AsyncSession, business: Business, settings: FinanceSettings, inv: Invoice
+) -> dict[str, Any]:
+    """Seller and buyer as an invoice prints them, from today's settings and billing details."""
+    buyer = await session.get(BillingDetails, inv.contact_id) if inv.contact_id else None
     contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
     known = contact if contact is not None and contact.erased_at is None else None
-    inv.parties = {
+    return {
         "seller": {
             "name": settings.legal_name or business.name,
             "address": settings.address,
@@ -336,6 +357,15 @@ async def apply_gst(
         },
         "place_of_supply": gst.label(inv.place_of_supply),
     }
+
+
+async def keep_pdf(services: Services, business_id: uuid.UUID, inv: Invoice, how: str = "") -> str:
+    """Store the PDF of an issued invoice, from the details it was issued with, and return its key."""
+    from projectx.modules.finance import invoice_pdf
+
+    stored = invoice_pdf.key(business_id, inv.id)
+    await services.blobs.put(stored, invoice_pdf.render(inv, inv.parties or {}, how_to_pay=how), "application/pdf")
+    return stored
 
 
 def how_to_pay(links: list[tuple[str, str]], details: str, number: str) -> str:
@@ -383,7 +413,7 @@ async def _send_invoice(ctx: ExecutionContext) -> ExecutionResult:
 
         settings = await books.setup(session, business)
         how = how_to_pay(await pay_links(ctx.services, ctx.business_id, inv), settings.payment_details, inv.number)
-        await issue(session, business, inv, actor=AGENT, how=how)
+        await issue(session, business, inv, actor=AGENT, how=how, services=ctx.services)
         return ExecutionResult(
             data={"invoice_id": str(inv.id), "number": inv.number},
             undo_payload={"invoice_id": str(inv.id)},

@@ -129,7 +129,7 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 
 ### 2. Open list
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
-`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · bounces of platform-address mail · retire the old
+`platforms.py` is outdated · Wise payouts · bounces of platform-address mail · retire the old
 `modules/strategy/simulation.py`?
 
 ### 3. Live smoke run
@@ -154,6 +154,7 @@ book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract 
 - Invoices in India now carry the place of supply and CGST + SGST or IGST, and the books app gets the matching tax
   (a GST group within the state, an IGST tax between states). Zoho Books' India fields (`place_of_supply` as a
   two-letter state code, `gst_treatment`, `gst_no`) were written from memory: its docs couldn't be reached.
+- Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
 - Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
   (its docs need a login).
 
@@ -179,6 +180,10 @@ state given); with no address on record it is the supplier's own state (IGST Act
 (exports under a letter of undertaking, at 0%, are not handled) · the odd paisa of a halved tax goes to SGST · the
 journal still books one tax account; the split is on the invoice · erasing a person deletes their billing details, but
 issued invoices keep the details they were issued with (tax law asks for them to be kept).
+**Invoice PDFs:** drawn with fpdf2 (LGPL-3.0, used unmodified as a library) · one signatory line, no signature image
+(a digital signature needs the owner's certificate) · a draft's PDF shows how to pay by transfer but no payment link
+(the link is made when the invoice is sent) · an invoice issued before PDFs were kept is drawn again from what it was
+issued with · amounts are not also written in words.
 **Earlier:** flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
 routing to the team is free · an empty wallet keeps work with the founder · retainer deal value = the monthly fee ·
 forecast half-life 8 weeks (4 when the change detector fires) · simulation guesses: price elasticity -0.5, marketing
