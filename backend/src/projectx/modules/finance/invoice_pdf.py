@@ -9,6 +9,7 @@ in the brand font that ships with the app, so the rupee sign and any name print 
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from projectx.kernel.money import format_money
 from projectx.modules.finance.models import Invoice
 
 FONTS = Path(__file__).resolve().parents[1] / "gtm" / "content" / "fonts"
+logging.getLogger("fontTools").setLevel(logging.WARNING)  # it logs every table of every font it subsets
 INK, MUTED, RULE = (20, 24, 38), (96, 104, 120), (214, 219, 228)
 
 
@@ -38,7 +40,9 @@ def render(inv: Invoice, parties: dict[str, Any], *, how_to_pay: str = "", draft
     pdf.set_auto_page_break(True, margin=18)
     pdf.add_font("Inter", "", str(FONTS / "Inter-Medium.ttf"))
     pdf.add_font("Inter", "B", str(FONTS / "InterDisplay-Bold.ttf"))
-    title = ("Draft " if draft else "") + ("Tax invoice" if india and inv.tax_minor > 0 else "Invoice")
+    # Only a registered supplier issues a tax invoice: without a GSTIN it is a plain invoice.
+    taxed = india and inv.tax_minor > 0 and bool(seller.get("tax_number"))
+    title = ("Draft " if draft else "") + ("Tax invoice" if taxed else "Invoice")
     pdf.set_title(f"{title} {inv.number}")
     pdf.set_author(str(seller.get("name") or ""))
     pdf.add_page()
@@ -60,7 +64,10 @@ def render(inv: Invoice, parties: dict[str, Any], *, how_to_pay: str = "", draft
         ("Due", inv.due_date.isoformat() if inv.due_date else ""),
     ]
     if india:
-        facts.append(("Place of supply", str(parties.get("place_of_supply") or "Outside India")))
+        abroad = (buyer.get("country") or "IN").upper() != "IN"
+        facts.append(
+            ("Place of supply", str(parties.get("place_of_supply") or ("Outside India" if abroad else "Not given")))
+        )
         facts.append(("Reverse charge", "No"))
     for label, value in facts:
         pdf.set_x(16 + width / 2)

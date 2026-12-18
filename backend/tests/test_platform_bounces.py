@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.models.nurture import Sequence, SequenceEnrollment
@@ -16,7 +16,7 @@ from projectx.settings import Settings
 from projectx.spine.integrations.mailing import sender_for
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.mail import Mailer
-from projectx.spine.mailbox.platform_bounces import PlatformMail, read_reports
+from projectx.spine.mailbox.platform_bounces import PlatformCursor, PlatformMail, read_reports
 from projectx.spine.twin.models import Contact
 from tests.mail_servers import MailServer
 from tests.test_mailbox import BOUNCE
@@ -29,6 +29,8 @@ async def test_a_report_to_the_platform_marks_the_address_dead_for_the_business_
     mail_server: MailServer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    async with services.db.session() as s:  # a platform table: start from the mailbox's beginning
+        await s.execute(delete(PlatformCursor))
     assert await read_reports(services, utcnow()) == {"read": 0, "marked": 0}  # no bounce mailbox set up: nothing
     bid = uuid.UUID(business["id"])
     tag = uuid.uuid4().hex[:8]

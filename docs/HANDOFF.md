@@ -78,10 +78,14 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-18)
 
-`main` has mandate step D (the ontology) on top of `506c801`; migrations `0001` to `0062`. Check the latest CI run
+`main` has mandate step D (the ontology), the open-list items below it and a live smoke run on top of `506c801`;
+migrations `0001` to `0065`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-18 After step D: GST on invoices (0064); invoice PDFs, kept as sent and attached to the email; bounces of
+  mail sent from the platform's address (0065); MCP servers on the older HTTP+SSE transport; the live smoke run
+  (`infra/scripts/smoke.sh`), which found and fixed an invoice PDF bug.
 - 2026-12-18 Step D, the business ontology:
   - **The cash loop is one path** (migration 0062): `legal_contracts.proposal_id`, `ops_projects.contract_id`,
     `fin_invoices.project_id`, `payments.invoice_id`, filled in for earlier records too. `spine/twin/cash_loop.py`
@@ -124,20 +128,26 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 ### 1. Mandate step D follow-ups (small)
 - A new pack or action: add it to `PACK_KINDS` / `ACTION_KIND` in `spine/twin/objects.py` (the test says which).
   A new table that is an object: add it to `TYPES`; a new `*_id` column without a foreign key: add it to `DECLARED`.
-- Incoming links on a much-linked object (a client) run one small query per linking column (about 40); add indexes on
-  the hot `contact_id` columns if the live smoke run shows it slow.
+- Incoming links on a much-linked object (a client) run one small query per linking column (about 40). The smoke run
+  answered a client's whole view in 84 to 127 ms, so no indexes were added; look again with real volumes.
 
-### 2. Open list
-Payroll tax tables · 49 connected apps without AI actions · the YouTube note in
-`platforms.py` is outdated · Wise payouts · bounce webhooks of mail providers that don't return reports by mail ·
-retire the old
-`modules/strategy/simulation.py`?
+### 2. Open list (each waits on something code alone can't settle)
+- **Payroll tax tables**: withholding is one configurable rate. Needs the countries to support and each year's
+  official tables (not written from memory).
+- **49 connected apps without AI actions of their own**: 45 reached only through a hub (Zapier, Make, Pipedream, n8n)
+  or the browser agent, 2 by a pasted MCP address (Zapier, Pipedream), 2 "custom". Giving one its own API means
+  checking that provider's current docs, which the cloud network can't reach (list them with
+  `[a.key for a in catalog.APPS.values() if not a.api and not a.mcp_url]` in `spine/apps/catalog.py`).
+- **The YouTube note in `platforms.py`** may be outdated; Google's docs can't be reached from here.
+- **Wise payouts**: Wise's API docs can't be reached from here either.
+- **Bounce webhooks** of mail providers that report bounces only that way (the IMAP reader covers the rest).
+- **Retire the old `modules/strategy/simulation.py`?** The owner's call (`docs/STATUS.md`).
 
-### 3. Live smoke run
-Start the API and the worker against the `projectx` database (`PX_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5433/projectx`,
-`uv run projectx migrate`, API on port 8010), with a local SMTP catcher on port 1025 (`PX_SMTP_HOST=127.0.0.1
-PX_SMTP_PORT=1025`). Drive it with small httpx scripts: create a business, connect practice channels, draft the brand
-book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract → invoice → payment). Record what broke.
+### 3. Live smoke run (done 2026-12-18; run it again after big changes)
+`PX_PG_PORT=5434 infra/scripts/smoke.sh` (port as the database runs): API on 8010 and the worker against the
+`projectx` database, a mail catcher on 1025, and `infra/smoke/run.py` driving a new business by HTTP only through
+practice channels, brand book, cockpit, help, and the cash loop with GST, the PDF in the email, payment and balanced
+books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
 - Step D is built: every object of a business, its links, actions, owner and rules, and trace, in one graph; the cash
@@ -157,6 +167,11 @@ book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract 
   two-letter state code, `gst_treatment`, `gst_no`) were written from memory: its docs couldn't be reached.
 - Mail that a business sends from the platform's address can now learn that an address is dead, once the install
   has a bounce mailbox (`PX_BOUNCE_*` in `docs/DEPLOY.md`); the mail provider must return reports by mail.
+- The first live run (API, worker, real database, a mail catcher) went through the whole cash loop. It found one bug,
+  now fixed: an Indian business that hadn't given its GSTIN sent a PDF titled "Tax invoice" with "Place of supply:
+  Outside India"; it is now a plain invoice, and the approval card says the GSTIN is missing.
+- With no mailbox connected and no reply-to address set, a customer's answer to mail from the platform's address goes
+  to that no-reply address. Onboarding should ask for one (or connect the mailbox).
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
 - Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
   (its docs need a login).
@@ -214,7 +229,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0065 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0066 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

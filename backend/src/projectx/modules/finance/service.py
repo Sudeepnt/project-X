@@ -233,9 +233,16 @@ async def propose_send(session: AsyncSession, business: Business, inv: Invoice, 
     contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
     who = (contact.name or contact.company or "the customer") if contact else "the customer"
     settings = await books.setup(session, business)
-    warning = ""
+    warnings = []
     if not settings.payment_details.strip() and not await _takes_cards(session):
-        warning = "It doesn't say how to pay yet: add your bank or UPI details, or connect Razorpay, Stripe or PayPal."
+        warnings.append(
+            "It doesn't say how to pay yet: add your bank or UPI details, or connect Razorpay, Stripe or PayPal."
+        )
+    if (business.country or "").upper() == "IN" and inv.tax_minor > 0 and not settings.tax_number:
+        warnings.append(
+            "It adds GST, but your GSTIN isn't in the finance settings, so it can't go out as a tax invoice and your "
+            "customer can't claim the tax back."
+        )
     outcome = await decisions.propose(
         session,
         business.id,
@@ -247,7 +254,7 @@ async def propose_send(session: AsyncSession, business: Business, inv: Invoice, 
             value_minor=inv.total_minor,
             currency=inv.currency,
             preview={"invoice": invoice_view(inv)},
-            why_now=f"{why} {warning}".strip(),
+            why_now=" ".join([why, *warnings]).strip(),
             if_no="The invoice stays a draft; nothing is sent or booked.",
             subject=("invoice", inv.id),
             requested_by="pack:finance.billing",

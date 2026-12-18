@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Live smoke run (`infra/scripts/smoke.sh`, `infra/smoke/`): the API and the worker against a real
+  database and a local mail catcher, driven by HTTP only: sign-up, a business, three practice channels, the brand book
+  drafted by the worker, cockpit, help, activation, GST settings, a client in another state, deal, proposal, won,
+  contract and invoice by the worker, the approval card, the invoice sent with IGST and its PDF in the email, payment,
+  invoice paid, balanced books, the client's whole view. All pass; the slowest call is 200 ms (rendering a PDF).
+  Found and fixed: an Indian business without a GSTIN sent a PDF titled "Tax invoice" with "Place of supply: Outside
+  India" beside CGST and SGST; it is now a plain invoice ("Not given" when the place is unknown), and the approval
+  card says the GSTIN is missing. fontTools logged every table of every subset font into the worker's log: quieted.
+
 - 2026-12-18 — MCP servers on the older transport (HTTP+SSE, protocol 2024-11-05, often an address ending `/sse`)
   now connect. As the spec's compatibility note says: an initialize POST refused with 400, 404 or 405 is followed by a
   GET that opens an event stream; its first event names where requests go (refused unless it is the same server, as

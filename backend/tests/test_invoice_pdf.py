@@ -117,3 +117,23 @@ def test_a_plain_invoice_outside_india_has_no_gst_parts() -> None:
     assert "Tax number 12-3456789" in text and "GSTIN" not in text and "Place of supply" not in text
     assert "Subtotal $200.00" in text and "Tax 10% $20.00" in text and "Total $220.00" in text
     assert "Paid $50.00" in text and "Balance due $170.00" in text and "Thanks for your business." in text
+
+
+async def test_without_a_gstin_it_is_a_plain_invoice_and_the_card_says_why(services: Services, founder: Any) -> None:
+    """Found in the live smoke run: an Indian business that hadn't given its GSTIN or state sent an invoice whose PDF
+    said "Tax invoice" and "Place of supply: Outside India" beside CGST and SGST."""
+    business = await new_business(founder, country="IN")
+    base = f"/api/v1/b/{business['id']}"
+    fin = f"{base}/finance"
+    assert (await founder.put(f"{fin}/settings", json={"tax_rate_bp": 1800})).status_code == 200
+    contact = (await founder.post(f"{base}/gtm/contacts", json={"email": f"{uuid.uuid4().hex[:8]}@example.com"})).json()
+    lines = [{"description": "Video edit", "quantity": 1, "unit_minor": 100_000}]
+    made = (await founder.post(f"{fin}/invoices", json={"contact_id": contact["id"], "lines": lines})).json()
+
+    text = words((await founder.get(f"{fin}/invoices/{made['id']}/pdf")).content)
+    assert text.startswith(f"Draft Invoice {made['number']}") and "Tax invoice" not in text
+    assert "Place of supply Not given" in text and "Outside India" not in text
+
+    sent = (await founder.post(f"{fin}/invoices/{made['id']}/send")).json()
+    card = (await founder.get(f"{base}/decisions/{sent['decision_id']}")).json()
+    assert "GSTIN isn't in the finance settings" in card["why_now"]
