@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from datetime import date
 from typing import Any
@@ -60,9 +61,8 @@ async def _approve(founder: Any, services: Services, bid: uuid.UUID, action_type
 # ---------------------------------------------------------------- the cash loop as one path
 
 
-async def test_the_cash_loop_is_one_path(services: Services, founder: Any, business: dict[str, Any]) -> None:
-    """Client → Deal → Proposal → Contract → Project → Invoice → Payment: each object records the one before it,
-    though four departments make them in their own jobs, in no fixed order."""
+async def _full_loop(services: Services, founder: Any, business: dict[str, Any]) -> dict[str, uuid.UUID]:
+    """A deal taken from proposal to paid invoice through the API and the bus. Returns each object's id."""
     bid = uuid.UUID(business["id"])
     contact, deal = await _deal(founder, business)
     written = await founder.post(
@@ -91,19 +91,43 @@ async def test_the_cash_loop_is_one_path(services: Services, founder: Any, busin
         )
     await Worker(services).run_until_idle()  # Finance matches the money to the invoice
 
+    deal_id = uuid.UUID(deal["id"])
     async with services.db.tenant(bid) as s:
-        d = await s.get(Deal, uuid.UUID(deal["id"]))
-        proposal = (await s.execute(select(SalesProposal).where(SalesProposal.deal_id == d.id))).scalar_one()  # type: ignore[union-attr]
-        contract = (await s.execute(select(Contract).where(Contract.deal_id == d.id))).scalar_one()  # type: ignore[union-attr]
-        project = (await s.execute(select(Project).where(Project.deal_id == d.id))).scalar_one()  # type: ignore[union-attr]
-        invoice = (await s.execute(select(Invoice).where(Invoice.deal_id == d.id))).scalar_one()  # type: ignore[union-attr]
+        proposal = (await s.execute(select(SalesProposal).where(SalesProposal.deal_id == deal_id))).scalar_one()
+        contract = (await s.execute(select(Contract).where(Contract.deal_id == deal_id))).scalar_one()
+        project = (await s.execute(select(Project).where(Project.deal_id == deal_id))).scalar_one()
+        invoice = (await s.execute(select(Invoice).where(Invoice.deal_id == deal_id))).scalar_one()
         payment = (await s.execute(select(Payment).where(Payment.contact_id == uuid.UUID(contact["id"])))).scalar_one()
-    assert d is not None and str(d.contact_id) == contact["id"]  # client → deal
-    assert proposal.id == uuid.UUID(written.json()["id"])  # deal → proposal
-    assert contract.proposal_id == proposal.id  # proposal → contract
-    assert project.contract_id == contract.id  # contract → project
-    assert invoice.project_id == project.id  # project → invoice
-    assert invoice.status == "paid" and payment.invoice_id == invoice.id  # invoice → payment
+    assert proposal.id == uuid.UUID(written.json()["id"])
+    return {
+        "client": uuid.UUID(contact["id"]),
+        "deal": deal_id,
+        "proposal": proposal.id,
+        "contract": contract.id,
+        "project": project.id,
+        "invoice": invoice.id,
+        "payment": payment.id,
+    }
+
+
+async def test_the_cash_loop_is_one_path(services: Services, founder: Any, business: dict[str, Any]) -> None:
+    """Client → Deal → Proposal → Contract → Project → Invoice → Payment: each object records the one before it,
+    though four departments make them in their own jobs, in no fixed order."""
+    ids = await _full_loop(services, founder, business)
+    async with services.db.tenant(uuid.UUID(business["id"])) as s:
+        deal = await s.get(Deal, ids["deal"])
+        proposal = await s.get(SalesProposal, ids["proposal"])
+        contract = await s.get(Contract, ids["contract"])
+        project = await s.get(Project, ids["project"])
+        invoice = await s.get(Invoice, ids["invoice"])
+        payment = await s.get(Payment, ids["payment"])
+    assert deal and proposal and contract and project and invoice and payment
+    assert deal.contact_id == ids["client"]  # client → deal
+    assert proposal.deal_id == ids["deal"]  # deal → proposal
+    assert contract.proposal_id == ids["proposal"]  # proposal → contract
+    assert project.contract_id == ids["contract"]  # contract → project
+    assert invoice.project_id == ids["project"]  # project → invoice
+    assert invoice.status == "paid" and payment.invoice_id == ids["invoice"]  # invoice → payment
 
 
 async def test_links_are_tied_whatever_order_the_parts_are_made_in(
@@ -176,3 +200,160 @@ async def test_milestone_invoices_name_their_project_and_count_in_its_margin(
         assert biz is not None
         margin = await cost_job(s, biz, project)
     assert margin.revenue_minor == invoice.subtotal_minor == 50_000  # milestone revenue used to be left out
+
+
+# ---------------------------------------------------------------- object types and the maps
+
+
+def test_every_action_and_pack_maps_to_objects_that_exist() -> None:
+    """How "every new pack must map to existing objects before any agent is built for it" is enforced."""
+    from projectx.spine.modules import load_modules
+    from projectx.spine.packs.registry import PACKS
+    from projectx.spine.policy.actions import all_actions
+    from projectx.spine.twin import objects as o
+
+    load_modules()
+    actions = [a for a in all_actions() if not a.key.startswith("test.")]  # other tests register their own
+    assert {a.key for a in actions} == set(o.ACTION_KIND), "every registered action acts on one kind"
+    assert set(PACKS) == set(o.PACK_KINDS), "every pack names the kinds it works on"
+    named = (
+        set(o.ACTION_KIND.values()) | {k for kinds in o.PACK_KINDS.values() for k in kinds} | set(o.DECLARED.values())
+    )
+    assert named <= set(o.BY_KIND), named - set(o.BY_KIND)
+    for a in actions:
+        if a.pack in PACKS:
+            assert o.ACTION_KIND[a.key] in o.PACK_KINDS[a.pack], (a.key, a.pack)
+    # The connected-apps tool acts only when a person asks, so it has no pack (and no gate) of its own.
+    assert {a.key for a in actions if a.pack not in PACKS} == {"spine.apps.write"}
+    worked_on = {k for kinds in o.PACK_KINDS.values() for k in kinds}
+    # A decision is the record every pack leaves; a connected app is that tool's.
+    assert set(o.BY_KIND) - worked_on == {"decision", "app_connection"}
+    for t in o.TYPES:
+        assert t.models and t.title and t.what, t.kind
+        for path in t.models:
+            assert o.key_columns(path), path  # each object can be named by one key
+    assert len({t.kind for t in o.TYPES}) == len(o.TYPES)
+
+
+def test_the_cash_loop_and_the_eight_it_links_to_are_in_the_graph() -> None:
+    from projectx.db.base import Base
+    from projectx.spine.twin import objects as o
+    from projectx.spine.twin.cash_loop import PATH
+    from projectx.spine.twin.object_view import STEP_VIA
+
+    assert PATH == ("client", "deal", "proposal", "contract", "project", "invoice", "payment")
+    assert [t.kind for t in o.TYPES if t.on_cash_loop] == list(PATH)
+    for kind in ("person", "vendor", "employee", "expense", "document", "task", "decision", "rule"):
+        assert kind in o.BY_KIND
+    arrows = {(x.source, x.column, x.to) for x in o.links()}
+    for before, after in itertools.pairwise(PATH):
+        assert (after, STEP_VIA[after], before) in arrows, (after, before)  # each step records the one before it
+
+    tables = Base.metadata.tables
+    for where, kind in o.DECLARED.items():
+        table, column = where.split(".")
+        assert column in tables[table].columns, where
+        assert not tables[table].columns[column].foreign_keys, f"{where} has a foreign key: no need to declare it"
+        assert kind in o.BY_KIND
+
+
+def test_properties_mark_money_dates_status_and_links_and_hide_keys_and_secrets() -> None:
+    from projectx.spine.twin import objects as o
+
+    invoice = {p["name"]: p for p in o.properties(o.BY_KIND["invoice"].models[0])}
+    assert "id" not in invoice and "business_id" not in invoice
+    assert invoice["total_minor"] == {"name": "total_minor", "type": "money", "currency": "currency"}
+    assert invoice["due_date"]["type"] == "date" and invoice["created_at"]["type"] == "datetime"
+    assert invoice["status"]["type"] == "status"
+    assert invoice["project_id"] == {"name": "project_id", "type": "link", "to": "project"}
+    assert invoice["contact_id"]["to"] == "client"  # a contact on the money side is a client
+
+    accounts = {p["name"] for p in o.properties(o.BY_KIND["channel_account"].models[0])}
+    assert "secret_id" not in accounts
+    outreach = {p["name"]: p for p in o.properties(o.BY_KIND["outreach"].models[0])}
+    assert outreach["contact_id"]["to"] == "person"  # a prospect is a person until they buy
+
+
+# ---------------------------------------------------------------- one object, whole
+
+
+async def test_one_object_whole(services: Services, founder: Any, business: dict[str, Any]) -> None:
+    ids = await _full_loop(services, founder, business)
+    twin = url(business, "/twin/objects")
+
+    res = await founder.get(f"{twin}/invoice/{ids['invoice']}")
+    assert res.status_code == 200, res.text
+    inv = res.json()
+    assert (inv["kind"], inv["type"], inv["department"], inv["id"]) == (
+        "invoice",
+        "Invoice",
+        "finance",
+        str(ids["invoice"]),
+    )
+    props = {p["name"]: p for p in inv["properties"]}
+    assert props["status"]["value"] == "paid" and props["total_minor"]["currency"] == props["currency"]["value"]
+    out = {x["via"]: x for x in inv["links"]["out"]}
+    assert out["project_id"]["id"] == str(ids["project"]) and out["project_id"]["name"] == "Brand refresh"
+    assert out["contact_id"]["kind"] == "client" and out["deal_id"]["kind"] == "deal"
+    assert inv["cash_loop"]["step"] == 6 and inv["cash_loop"]["before"]["id"] == str(ids["project"])
+    assert [x["id"] for x in inv["cash_loop"]["after"]] == [str(ids["payment"])]
+    assert inv["cash_loop"]["after"][0]["name"].startswith("Payment of ")  # nameless objects go by their amount
+    sending = next(a for a in inv["actions"] if a["key"] == "finance.send_invoice")
+    assert sending["level"]["slug"] == "ask_first" and sending["recent"][0]["status"] in ("executed", "approved")
+    assert {a["key"] for a in inv["actions"]} == {
+        "finance.send_invoice",
+        "finance.send_reminder",
+        "legal.send_demand_letter",
+    }
+    billing = next(p for p in inv["owner_and_rules"] if p["pack"] == "finance.billing")
+    assert billing["by"] == "agent" and billing["actions"] == ["finance.send_invoice"]
+    assert billing["steps"]["by"] == "built in" and billing["steps"]["steps"]
+    assert billing["gate"]["agreed"] is False and billing["gate"]["approval"]
+    events = [e["type"] for e in inv["trace"]["events"]]
+    assert "finance.invoice.created" in events and "finance.invoice.paid" in events
+    assert any(d["action"] == "finance.send_invoice" for d in inv["trace"]["decisions"])
+
+    # Each step of the loop shows the one before it and the ones after it.
+    for kind, before, after in (
+        ("deal", "client", "proposal"),
+        ("proposal", "deal", "contract"),
+        ("contract", "proposal", "project"),
+        ("project", "contract", "invoice"),
+        ("payment", "invoice", None),
+    ):
+        view = (await founder.get(f"{twin}/{kind}/{ids[kind]}")).json()
+        assert view["cash_loop"]["before"]["id"] == str(ids[before]), kind
+        assert [x["id"] for x in view["cash_loop"]["after"]] == ([str(ids[after])] if after else []), kind
+    client = (await founder.get(f"{twin}/client/{ids['client']}")).json()
+    assert client["cash_loop"]["before"] is None and [x["id"] for x in client["cash_loop"]["after"]] == [
+        str(ids["deal"])
+    ]
+    linked = {g["via"] for g in client["links"]["in"]}
+    assert {"deals.contact_id", "fin_invoices.contact_id", "payments.contact_id"} <= linked
+
+    # The older map's names open here too; what doesn't exist is a 404, and another business sees nothing.
+    assert (await founder.get(f"{twin}/contact/{ids['client']}")).json()["kind"] == "person"
+    assert (await founder.get(f"{twin}/spaceship/{ids['client']}")).status_code == 404
+    assert (await founder.get(f"{twin}/invoice/{uuid.uuid4()}")).status_code == 404
+    assert (await founder.get(f"{twin}/invoice/not-an-id")).status_code == 404
+    other = (await founder.post("/api/v1/businesses", json={"name": "Elsewhere", "country": "IN"})).json()
+    assert (await founder.get(url(other, f"/twin/objects/invoice/{ids['invoice']}"))).status_code == 404
+
+    types = (await founder.get(twin)).json()
+    assert types["cash_loop"][0] == "client" and len(types["types"]) > 100
+    assert (await founder.get(url(business, "/twin/ontology"))).json()["objects"][0]["kind"] == "client"
+
+
+async def test_owner_and_rules_follow_the_activation_contract(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    ids = await _full_loop(services, founder, business)
+    agreed = await founder.post(url(business, "/activation/agree"), json={"packs": [{"pack": "finance.billing"}]})
+    assert agreed.status_code in (200, 201), agreed.text
+    inv = (await founder.get(url(business, f"/twin/objects/invoice/{ids['invoice']}"))).json()
+    packs = {p["pack"]: p for p in inv["owner_and_rules"]}
+    assert packs["finance.billing"]["gate"]["agreed"] is True and packs["finance.billing"]["gate"]["mode"] == "shadow"
+    assert packs["finance.billing"]["by"] == "person"  # in shadow a person still does the real work
+    assert packs["finance.collections"]["gate"] == {"agreed": True, "mode": "off"}  # not named: switched off
+    rule = await founder.get(url(business, "/twin/objects/rule/finance.billing"))
+    assert rule.status_code == 200 and rule.json()["name"] == "finance.billing" and rule.json()["trace"] is None

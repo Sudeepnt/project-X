@@ -78,10 +78,33 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-18)
 
-`main` at `506c801`, 586 backend tests, migrations `0001` to `0061`. CI was green through `0d05bba`; check the run
-for `506c801` first (`gh run list --limit 3`, if `gh` works in the session).
+`main` has mandate step D (the ontology) on top of `506c801`; migrations `0001` to `0062`. Check the latest CI run
+first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-18 Step D, the business ontology:
+  - **The cash loop is one path** (migration 0062): `legal_contracts.proposal_id`, `ops_projects.contract_id`,
+    `fin_invoices.project_id`, `payments.invoice_id`, filled in for earlier records too. `spine/twin/cash_loop.py`
+    `tie(session, deal_id)` fills a deal's empty links under a per-deal advisory lock; it is called wherever a
+    proposal, contract, project or invoice is made (`write_proposal`, `draft_contract`, `upload_contract`,
+    `start_project`, `create_invoice`); `apply_payment` records the first invoice a payment settled. Milestone invoices
+    name their project and deal.
+  - **Object types** `spine/twin/objects.py`: `TYPES` (110 kinds: department, tables, `on_cash_loop`), properties read
+    from columns (money/date/status/link marked; `id`, `business_id`, secrets, hashes, search vectors hidden), `links()`
+    (foreign keys + `DECLARED` columns; a contact is a client on the money side, a person elsewhere), `ACTION_KIND`
+    (every registered action → one kind), `PACK_KINDS` (every pack → its kinds). `tests/test_ontology.py` fails when a
+    new action or pack is not mapped, names a kind that doesn't exist, or a pack's action acts outside its kinds: that
+    is how "every new pack must map to existing objects before any agent is built" is enforced.
+  - **One object whole** `spine/twin/object_view.py`, `GET /api/v1/b/{id}/twin/objects/{kind}/{object_id}`: properties
+    with values, links out and in (newest 10 per link), its step on the cash loop with the object before and after,
+    actions on it (level earned, one-way door, money, recent decisions), owner and rules per pack (who does it: from
+    the activation contract when one is agreed, else from each action's level; its steps in force; its gate; the
+    licensed expert; the department's specialists), and its trace (ledger events and decisions whose subject is its
+    id; new indexes on `subject_id`). `GET /twin/objects` is the whole map; `/twin/ontology` now includes it.
+    Old kind names (`contact`, `bill`, `event`, used by `/twin/deadlines`) open as `person`, `expense`, `meeting`.
+  - Fixed on the way: job margins left milestone revenue out; the worker never loaded `spine/apps/actions.py`, so an
+    approved write to a connected app had no executor there; the cloud start script never started Postgres (the
+    `postgres` user could not write its log) and now takes `PX_PG_PORT`.
 - `506c801` How the work is done: steps (SOPs) per pack in three layers (built-in playbook, a module specialist's
   version, the business's own), put in front of every model call of that pack's work by the gateway
   (`gateway._with_house_rules`, `sops.TASK_PACK`); module specialists own departments; operators' notes from hand
@@ -98,47 +121,13 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 
 ## Next, in order
 
-### 1. Mandate step D: the ontology (in progress, nothing written yet)
-
-Today `spine/twin/graph.py` has `ENTITIES` (16 kinds: contact, deal, payment, invoice, bill, subscription,
-tax_filing, ticket, project, contract, obligation, employee, compliance_item, licence, event, reminder), `RELATIONS`
-(column-based arrows), `EFFECTS` (cause → simulation driver), `customer_story()`, `deadlines()`, and
-`/api/v1/b/{id}/twin/ontology`, `/customers/{id}`, `/deadlines` (`spine/twin/api.py`).
-
-To build (a new module, e.g. `spine/twin/objects.py`, used by `graph.ontology()`):
-- **Object types** with title, department, model class(es), and `on_cash_loop`. Add the missing ones. Suggested
-  tables: client = `contacts`, deal = `deals`, proposal = `gtm_proposals` (`modules/gtm/sales.py:SalesProposal`;
-  `fin_quotes` `finance/selling.py:Quote` is the priced quote), contract = `legal_contracts`, project =
-  `ops_projects`, invoice = `fin_invoices`, payment = `payments`, vendor = `ops_vendors` (`ops/delivery.py:Vendor`),
-  employee = `people_employees`, expense = `people_expense_claims` and `fin_bills`, document = `admin_documents`
-  (`legal/admin.py:Document`), task = `ops_tasks`, decision = `decisions`, rule = the business's rules (activation
-  `pack_rules`, `help_rules`, `compliance_rules`: decide and write down which). Person = the people at a client
-  (today also `contacts`; decide how a person differs from a client and write it down). GTM actions also need kinds
-  for posts, campaigns, ad campaigns, messages, reviews, newsletters, landing pages, episodes, goals, brand book.
-- **Properties** read from the model's columns (skip `id`, `business_id`, secrets, embeddings); mark money
-  (`*_minor` + currency), dates, status, links.
-- **Links** from foreign keys plus declared columns. Many `*_id` columns have no foreign key (e.g.
-  `gtm_proposals.deal_id`, `fin_quotes.invoice_id`, `ops_purchase_orders.vendor_id`), so declare those.
-- **The cash loop must be one path.** Found missing: a contract does not record its proposal, a project does not
-  record its contract, an invoice does not record its project, a payment does not record its invoice. Check first how
-  each is created today (sales proposal accepted → contract; milestone billing in `modules/ops`; how a payment
-  settles an invoice in `modules/finance`), then add the columns (migration 0062) and set them where the next object
-  is made from the last. Test: each consecutive pair on the path is linked.
-- **Actions:** all 58 registered actions (`spine/policy/actions.py:all_actions()`, after `load_modules()`) map to an
-  object kind. Keep one explicit map, action → kind.
-- **Packs:** all 82 packs (`spine/packs/registry.py:PACKS`; 36 have no actions of their own) map to the objects they
-  work on. One explicit map, pack → kinds. Tests: every registered action and every pack is in the maps, every kind
-  named exists, every action of a pack acts on one of the pack's kinds. That test is how "every new pack must map to
-  existing objects before any agent is built" is enforced.
-- **Owner and rules, per business** (each business gets its own copy of the graph): for each pack on an object, who
-  does it (agent or human: activation `rules()` / `terms_view()` mode and who is asked, plus each action's autonomy
-  level from `policy.autonomy.get_state`), its SOP (`sops.in_force`), its gate (mode, money limits, new-customer
-  rule, licensed expert `pack.handshake`) and the module specialist who owns the department.
-- **Trace:** `decisions` and `ledger_events` both have `subject_type` and `subject_id`; an object's trace is the
-  rows whose `subject_id` is its id (about 75 subject names are used in the code today).
-- **Per-object view** `GET /api/v1/b/{id}/twin/objects/{kind}/{object_id}`: properties with values, links both ways,
-  actions (with recent decisions on it), owner and rules, trace. Personal details only in the API answer, never in
-  the ledger. Tests for all of it; update `docs/STATUS.md` row 4.
+### 1. Mandate step D follow-ups (small)
+- A new pack or action: add it to `PACK_KINDS` / `ACTION_KIND` in `spine/twin/objects.py` (the test says which).
+  A new table that is an object: add it to `TYPES`; a new `*_id` column without a foreign key: add it to `DECLARED`.
+- `spine.apps.write` has pack `spine.apps`, which is not a registered pack, so the activation contract never covers it
+  (it acts only when a person asks). Decide whether it should become a pack.
+- Incoming links on a much-linked object (a client) run one small query per linking column (about 40); add indexes on
+  the hot `contact_id` columns if the live smoke run shows it slow.
 
 ### 2. Small leftovers from step A
 - `spine/calendar/service.py` near line 413: `assert outcome.decision_id is not None` would crash if pack
@@ -159,6 +148,9 @@ PX_SMTP_PORT=1025`). Drive it with small httpx scripts: create a business, conne
 book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract → invoice → payment). Record what broke.
 
 ## Tell the owner (not yet said)
+- Step D is built: every object of a business, its links, actions, owner and rules, and trace, in one graph; the cash
+  loop is one path from client to payment. Two bugs found on the way are fixed (job margins without milestone
+  revenue; connected-app writes the worker could not carry out). Cloud sessions now get their database.
 - Without an agreed activation contract every business works as before; agreeing one switches unnamed packs off
   (the protection packs `gtm.safety`, `gtm.learning` and `spine.*` tools stay on). The first contract is the cash loop
   only (`start_small`).
@@ -173,7 +165,15 @@ price per human touch · real operators · lawyers per country · an independent
 (below).
 
 ## Decided by default (the owner can change any of these)
-Flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
+**Ontology (step D):** a client and a person are the same `contacts` row: "client" is the contact as a buyer (what the
+cash loop, quotes, subscriptions and customer success link to), "person" the contact as a human (leads, people at a
+client, messages, meetings, tickets, outreach) · an expense is a bill or a team member's claim · a rule is what the
+business wrote down: a pack's gate (`pack_rules`, named by its pack key), who is asked first (`help_rules`), its
+compliance date rules (`compliance_rules`) · a contract's proposal is the one whose quote was accepted, else the newest
+· a project's contract is the deal's newest customer contract · a payment that settles several invoices records the
+first (the rest are in the journal) · links are only filled when empty, never overwritten · `strategy.change_price`
+acts on the price test (the book line is its payload).
+**Earlier:** flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
 routing to the team is free · an empty wallet keeps work with the founder · retainer deal value = the monthly fee ·
 forecast half-life 8 weeks (4 when the change detector fires) · simulation guesses: price elasticity -0.5, marketing
 0.5 extra deals per 100k a month with diminishing returns, a salesperson ramps over 3 months to 1 deal a month,
@@ -184,8 +184,10 @@ customers pay about 1 month after invoice.
 **Cloud session:** `.claude/settings.json` runs `infra/scripts/cloud-start.sh` at start. It installs uv and the
 backend's packages and starts PostgreSQL 18 + pgvector on port 5433 with the non-superuser role `projectx` and the
 databases `projectx` and `projectx_test`, and sets `PX_TEST_DATABASE_URL`. Its log is in `/tmp/projectx-start/`. If it
-says PostgreSQL 18 could not be installed, it falls back to the newest Postgres with a stand-in `uuidv7()`; CI on
-GitHub (PostgreSQL 18) stays the real check.
+says PostgreSQL 18 could not be installed (the cloud network may refuse the PostgreSQL apt repository), it falls back
+to the newest Postgres there is with a stand-in `uuidv7()`; CI on GitHub (PostgreSQL 18) stays the real check. Run by
+hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --force`, then
+`export PX_TEST_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5434/projectx_test`.
 
 **Locally (macOS):** `PGPORT=5433 ./infra/scripts/dev-db.sh start`, then
 `export PX_TEST_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5433/projectx_test`.
@@ -206,7 +208,10 @@ otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test 
 - Tenant tables need RLS; no personal details in ledger events; only registered event types.
 - A module whose import registers events must be imported by `load_modules()` (its department's `module.py`), or the
   event is unknown until something imports it lazily.
+  The same goes for actions and executors: the worker only runs `load_modules()`, never the API's imports.
+- If port 5433 is taken, start ours on another with `PX_PG_PORT`.
 - Two tests compare the exact set of fields in an answer (`test_human_help` packet, `test_packs_and_loops` parts):
   adding a field means adding it there.
-- Known flaky: the practice test in `test_blueprint_gaps` fails about 1 in 10 (random business id); rerun.
+- Known flaky: the practice test in `test_blueprint_gaps` fails about 1 in 10 (random business id); rerun. (The renewal
+  test in `test_success` was flaky too, two renewals ending the same day; fixed 2026-12-18.)
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (or the model the session runs on).

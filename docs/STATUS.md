@@ -1,8 +1,9 @@
 # Project X: development status by component
 
-As of 2026-12-16. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 454 backend tests, 55 migrations, 82 packs in 9
-departments, 12 closed loops, 207 registered event types, 294 connector entries.
+As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
+`main`; "Open" lists what code alone cannot settle. The numbers: 593 backend tests, 62 migrations, 82 packs in 9
+departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
+294 connector entries.
 
 How to read the status: **Built** = every blueprint item for the row has code and tests. **Needs the world** = built,
 and the remaining work is something only real customers, a lawyer, a provider or an account can supply.
@@ -51,10 +52,16 @@ retainer's value is its monthly fee; the memory half-life is 8 weeks, 4 when con
 and "a salesperson adds one deal a month after three months" are named on the card as guesses, never hidden; the older
 `simulation.py` and its `/simulate*` endpoints are kept until you say retire them.
 
-**4. Business Twin & Ontology.** Completed 2026-12-07. The record becomes customers, deals, invoices, people,
-contracts and deadlines across every department, joined by `spine/twin/graph.py`: the map (16 kinds of thing, 14 links
-checked against the real tables and foreign keys), 14 stated effects each tied to the simulation driver it moves, one
-customer's whole story across departments, and every deadline from every department in one list with overdue first.
+**4. Business Twin & Ontology.** Completed 2026-12-07; the full ontology of the founder's mandate (step D) added
+2026-12-18. The record becomes customers, deals, invoices, people, contracts and deadlines across every department,
+joined by `spine/twin/graph.py`: 14 stated effects each tied to the simulation driver it moves, one customer's whole
+story across departments, and every deadline from every department in one list with overdue first. The ontology
+(`spine/twin/objects.py`, `object_view.py`, `cash_loop.py`): 110 kinds of object with their properties, links (foreign
+keys and declared columns, checked against the tables), the action map (every registered action acts on one kind) and
+the pack map (every pack names its kinds; tests fail on a gap). The cash loop Client → Deal → Proposal → Contract →
+Project → Invoice → Payment is one path, each object recording the one before it (migration 0062). Each object's view
+(`/twin/objects/{kind}/{id}`) shows its properties, links both ways, place on the loop, actions, owner and rules for
+this business, and its trace.
 
 **5. Closed Loops & Event Ledger.** Append-only ledger with registered event types and no personal details in it;
 row-level security on every tenant table (a test fails if one is missed); 12 loops and 82 packs, each with a verifier

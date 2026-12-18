@@ -37,7 +37,7 @@ async def health(ctx: BusinessDep, band: str | None = None) -> dict[str, Any]:
 
 @router.get("/renewals")
 async def renewals(ctx: BusinessDep) -> dict[str, Any]:
-    rows = await ctx.session.execute(select(success.Renewal).order_by(success.Renewal.ends_on))
+    rows = await ctx.session.execute(select(success.Renewal).order_by(success.Renewal.ends_on, success.Renewal.id))
     return {
         "items": [
             {

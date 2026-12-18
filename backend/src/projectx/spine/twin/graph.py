@@ -155,7 +155,14 @@ EFFECTS: tuple[dict[str, str], ...] = (
 
 
 def ontology() -> dict[str, Any]:
+    """`objects` is the full map (`twin.objects`): every kind, its properties, links, actions and packs; the cash loop
+    is one path through it. `entities` and `relations` are the earlier short map, kept for what reads it."""
+    from projectx.spine.twin.cash_loop import PATH
+    from projectx.spine.twin.objects import types_view
+
     return {
+        "cash_loop": list(PATH),
+        "objects": types_view(),
         "entities": [{"kind": k, **v} for k, v in ENTITIES.items()],
         "relations": [{"from": a, "to": b, "via": via} for a, b, via in RELATIONS],
         "effects": list(EFFECTS),

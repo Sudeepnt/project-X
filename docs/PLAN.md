@@ -67,6 +67,22 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — The business ontology (founder's mandate, step D). The cash loop is one path: a contract records its
+  proposal, a project its contract, an invoice its project and a payment its invoice (migration 0062, which also fills
+  these in for earlier records). Four departments make those objects in their own jobs and in no fixed order, so
+  `spine/twin/cash_loop.py` ties a deal's parts together, under a lock per deal, wherever one of them is made.
+  `spine/twin/objects.py` names 110 kinds of object (the seven on the cash loop, the eight every one of them links to,
+  and the rest), each with its department, tables, properties (money, dates, status and links marked; keys and
+  secrets hidden) and links (foreign keys plus declared `*_id` columns). Every registered action acts on one kind and
+  every pack names the kinds it works on; a test fails if a new action or pack isn't mapped, or a pack's action acts
+  outside its kinds. `GET /twin/objects` is the map; `GET /twin/objects/{kind}/{id}` is one object whole: properties
+  with values, links both ways, its place on the cash loop, the actions on it with their level and recent decisions,
+  owner and rules per pack for this business (who does it, its written steps, its gate, the licensed expert, the
+  department's specialist), and its trace (ledger events and decisions about it). Found on the way: milestone invoices
+  had no deal, so job margins left their revenue out (fixed); the worker never loaded the connected-apps action, so an
+  approved write to a connected app had no executor there (fixed). The cloud start script now actually starts Postgres
+  (the server could not write its log).
+
 - 2026-12-18 — Ready for cloud sessions: `docs/HANDOFF.md` rewritten as the one resume file (the owner's rules, the
   source summarised, state, next steps), `infra/scripts/cloud-start.sh` (SessionStart hook: uv, packages, PostgreSQL 18
   + pgvector on 5433) and `infra/scripts/check-backend.sh`. The risk register and demand checks now register their

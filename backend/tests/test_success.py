@@ -134,6 +134,9 @@ async def test_renewals_quote_and_renew_or_lose(
 
     from projectx.modules.finance import selling
 
+    async with services.db.tenant(bid) as s:  # both end the same day: accept A's renewal and decline B's, by name
+        first = await s.scalar(select(Contract.id).where(Contract.title == "Retainer A"))
+    rens.sort(key=lambda r: r["contract_id"] != str(first))
     tokens = [selling.quote_url(services, bid, uuid.UUID(r["quote_id"])).rsplit("/", 1)[1] for r in rens]
     assert (await client.post(f"/api/v1/public/quotes/{tokens[0]}/answer", json={"accept": True})).status_code == 200
     assert (await client.post(f"/api/v1/public/quotes/{tokens[1]}/answer", json={"accept": False})).status_code == 200

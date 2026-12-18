@@ -79,6 +79,7 @@ def load_modules() -> list[Module]:
     global _loaded
     if not _loaded:
         import projectx.spine.activation.service  # the activation contract: shadow mode ends, work is handed on
+        import projectx.spine.apps.actions  # writing to connected apps: the action and its executor, for the worker
         import projectx.spine.assistant.service
         import projectx.spine.batch  # the overnight batch queue
         import projectx.spine.bench.service  # human help: founder, team, Project X operators; the wallet
