@@ -61,6 +61,7 @@ MINUTES_CAP = 30  # one touch counts at most this long, so a tab left open overn
 LOW_TOUCHES = wallet.LOW_TOUCHES
 DECISION_KIND = {"approval": "approve", "choice": "choose", "manual_task": "do"}
 OPEN = ("open", "claimed")
+BY_HAND = ("do", "finalise", "take_over", "ask")
 
 
 class HelpChanged(EventData):
@@ -847,10 +848,14 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
                     "reasons": d.reasons,
                     "result": d.result if d.status == "failed" else None,
                 }
+        from projectx.spine import sops
+        from projectx.spine.packs.registry import PACKS
+
         return {
             "item": item_view(item),
             "business": {"id": str(business_id), "name": business.name if business else None},
             "decision": card,
+            "how_its_done": await sops.in_force(session, item.pack) if item.pack in PACKS else None,
         }
 
 
@@ -894,9 +899,10 @@ async def operator_decide(
 
 
 async def operator_done(
-    services: Services, op: Operator, business_id: uuid.UUID, item_id: uuid.UUID, *, note: str
+    services: Services, op: Operator, business_id: uuid.UUID, item_id: uuid.UUID, *, note: str, learned: str = ""
 ) -> dict[str, Any]:
-    """The operator finished the work by hand (a take-over, a finalise, or a card that was already decided)."""
+    """The operator finished the work by hand (a take-over, a finalise, or a card that was already decided).
+    `learned` is what should be written down so it needn't be done by hand next time; its specialist reads it."""
     from projectx.spine.decisions import service as decisions
     from projectx.spine.decisions.models import Decision
 
@@ -904,14 +910,20 @@ async def operator_done(
         raise ValidationFailed("Say what you did, for the record")
     async with services.db.tenant(business_id) as session:
         item = await _mine(session, op, business_id, item_id)
-        if item.decision_id is not None:
-            d = await session.get(Decision, item.decision_id)
-            if d is not None and d.status == "pending":
-                if d.kind != "manual_task":
-                    raise Conflict("Approve or reject its decision card", code="use_decision")
-                await decisions.approve(session, business_id, d.id, op.user_id, note=note, result={"by": "projectx"})
-                return {"item": item_view(item)}
-        await _finish(session, item, op.user_id, "done", note=note)
+        d = await session.get(Decision, item.decision_id) if item.decision_id is not None else None
+        if d is not None and d.status == "pending":
+            if d.kind != "manual_task":
+                raise Conflict("Approve or reject its decision card", code="use_decision")
+            await decisions.approve(session, business_id, d.id, op.user_id, note=note, result={"by": "projectx"})
+        else:
+            await _finish(session, item, op.user_id, "done", note=note)
+        if learned.strip() and item.pack:
+            from projectx.spine import sops
+
+            await sops.leave_note(session, business_id, item.pack, learned, op, item.handled_seconds)
+            row = await session.get(BenchQueueItem, item.id, with_for_update=True)
+            if row is not None:
+                row.left_note = True
         return {"item": item_view(item)}
 
 
@@ -946,17 +958,27 @@ async def operator_return(
 
 
 async def save_operator(
-    session: AsyncSession, user_id: uuid.UUID, display_name: str, status: str = "active", capacity: int = 10
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    display_name: str,
+    status: str = "active",
+    capacity: int = 10,
+    modules: list[str] | None = None,
 ) -> Operator:
+    """`modules`: the departments they own as the specialist; None leaves what is there."""
+    from projectx.spine.packs.registry import PACKS
+
     if status not in ("active", "paused"):
         raise ValidationFailed("active or paused")
+    if unknown := sorted(set(modules or []) - {p.module for p in PACKS.values()}):
+        raise ValidationFailed(f"There is no department called {unknown[0]}")
+    values: dict[str, Any] = {"display_name": display_name[:200], "status": status, "capacity": capacity}
+    if modules is not None:
+        values["modules"] = sorted(set(modules))
     await session.execute(
         insert(Operator)
-        .values(user_id=user_id, display_name=display_name[:200], status=status, capacity=capacity)
-        .on_conflict_do_update(
-            index_elements=[Operator.user_id],
-            set_={"display_name": display_name[:200], "status": status, "capacity": capacity, "updated_at": func.now()},
-        )
+        .values(user_id=user_id, **values)
+        .on_conflict_do_update(index_elements=[Operator.user_id], set_={**values, "updated_at": func.now()})
     )
     op = await session.scalar(
         select(Operator).where(Operator.user_id == user_id).execution_options(populate_existing=True)
@@ -1035,6 +1057,10 @@ async def scorecard(session: AsyncSession, since: datetime) -> list[dict[str, An
                 else None,
                 "median_minutes_waiting": round(statistics.median(waits) / 60, 1) if waits else None,
                 "accuracy": round(1 - len(undone) / len(done), 3) if done else None,
+                # every hour of hand work should leave something written down
+                "hand_minutes": round(sum(r.handled_seconds for r in done if r.kind in BY_HAND) / 60, 1),
+                "notes_left": sum(1 for r in done if r.left_note),
+                "specialist_for": list(op.modules or []),
             }
         )
     return out

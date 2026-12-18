@@ -1761,6 +1761,7 @@ def trigger_registered(name: str) -> bool:
 
 async def pack_view(session: AsyncSession, business_id: uuid.UUID, pack: Pack, since: datetime) -> dict[str, Any]:
     from projectx.spine.policy.autonomy import get_state
+    from projectx.spine.sops import in_force
 
     levels = {}
     for a in pack.actions():
@@ -1773,7 +1774,8 @@ async def pack_view(session: AsyncSession, business_id: uuid.UUID, pack: Pack, s
         "loop": pack.loop,
         "stage": stage_of([int(Level.from_slug(v)) for v in levels.values()]),
         "parts": {
-            "playbook": list(pack.playbook),
+            "playbook": (steps := await in_force(session, pack.key))["steps"],
+            "playbook_by": steps["by"],
             "tools": list(pack.tools),
             "policy": levels,
             "verifier": await verify(session, business_id, pack, since),
@@ -1837,8 +1839,19 @@ async def loop_status(
 async def ship_versions(session: AsyncSession, business_id: uuid.UUID) -> list[str]:
     """A new pack version drops its actions one level (never below Ask first) until it earns them back."""
     from projectx.spine.policy.autonomy import demote_pack
+    from projectx.spine.sops import versions
 
-    changed: list[str] = []
+    written, changed = await versions(session), []
     for pack in PACKS.values():
-        changed += await demote_pack(session, business_id, pack.key, version=pack.version)
+        version = f"{pack.version}{written.get(pack.key, '')}"
+        changed += await demote_pack(session, business_id, pack.key, version=version)
     return changed
+
+
+async def ship_version(session: AsyncSession, business_id: uuid.UUID, key: str) -> list[str]:
+    """The same for one pack, at once, when a business changes its own steps."""
+    from projectx.spine.policy.autonomy import demote_pack
+    from projectx.spine.sops import versions
+
+    written = (await versions(session)).get(key, "")
+    return await demote_pack(session, business_id, key, version=f"{PACKS[key].version}{written}")

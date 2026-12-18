@@ -12,6 +12,7 @@ from projectx.kernel.errors import NotFound
 from projectx.kernel.time import utcnow
 from projectx.spine import playbooks as pb
 from projectx.spine.packs.registry import PACKS
+from projectx.spine.sops import in_force
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/playbooks", tags=["playbooks"])
 
@@ -50,7 +51,7 @@ async def one(pack_key: str, ctx: BusinessDep) -> dict[str, Any]:
     ).scalars()
     return {
         "pack": pack_key,
-        "steps": list(PACKS[pack_key].playbook),
+        "steps": (await in_force(ctx.session, pack_key))["steps"],
         "versions": [pb.version_view(v) for v in rows],
         "notes": await pb.lessons_for(ctx.session, ctx.business_id, pack_key),
     }

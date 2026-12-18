@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import BigInteger, ForeignKey, Index, Integer, SmallInteger, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -114,6 +115,8 @@ class Operator(IdMixin, TimestampMixin, Base):
     display_name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(12), default="active")  # active | paused
     capacity: Mapped[int] = mapped_column(SmallInteger, default=10)  # businesses as primary operator
+    # Departments whose quality they own as the specialist: they write the SOPs of its packs (spine/sops.py).
+    modules: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
 
 
 class OperatorAssignment(Base):
@@ -148,3 +151,5 @@ class BenchQueueItem(Base):
     outcome: Mapped[str | None] = mapped_column(String(12))  # done | returned | withdrawn
     handled_seconds: Mapped[int] = mapped_column(Integer, default=0)
     later_undone: Mapped[bool] = mapped_column(default=False)  # what they approved was reversed afterwards
+    # Hand work that left something for the SOP (spine/sops.py).
+    left_note: Mapped[bool] = mapped_column(default=False, server_default="false")

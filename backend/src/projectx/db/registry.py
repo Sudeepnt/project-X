@@ -36,6 +36,7 @@ MODEL_MODULES = (
     "projectx.spine.incidents",
     "projectx.spine.batch",
     "projectx.spine.playbooks",
+    "projectx.spine.sops",
     "projectx.spine.history_import",
     "projectx.spine.billing.pricing_test",
     "projectx.spine.marketplace.service",

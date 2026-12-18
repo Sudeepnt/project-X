@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-17 — How the work is done, written down (`spine/sops.py`, migration 0061, `/sops`, `/bench/sops`), from the
+  founder's mandate. Three layers, the closest one wins: the pack's playbook in code, the version a module specialist
+  writes for every business, and the business's own steps. The gateway puts the steps in force and the lessons the founder
+  approved in front of every model that does that pack's work; until now those lessons reached only the content writer.
+  New steps make the pack earn working alone again (its actions drop one level). A specialist is an operator who owns one
+  or more departments: their desk shows each pack's steps, how often its work was changed, turned down or undone (counts
+  only), and what operators noted after doing it by hand. Those notes lose the names, addresses and numbers of the
+  business, its team and its customers before they leave it. The scorecard shows hand minutes next to notes left.
+
 - 2026-12-17 — The activation contract and shadow mode (`spine/activation/`, migration 0060, `/activation`), from the
   founder's mandate. Per pack: off, shadow, approve each, or by exception; an amount above which it asks (per pack or per
   action); a customer who never paid before asks; who is asked first and who takes over after how many hours. Checked in

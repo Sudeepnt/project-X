@@ -20,6 +20,7 @@ from sqlalchemy import select
 from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import Forbidden, NotFound
 from projectx.kernel.time import utcnow
+from projectx.spine import sops
 from projectx.spine.bench import service as bench
 from projectx.spine.bench import wallet
 from projectx.spine.bench.models import HelpItem, HelpRule, Operator, OperatorAssignment
@@ -258,13 +259,40 @@ async def operator_reject(
 
 class OperatorDoneIn(BaseModel):
     note: str = Field(min_length=1, max_length=5000)
+    learned: str = Field(default="", max_length=4000, description="What to write down so it isn't done by hand again")
 
 
 @bench_router.post("/items/{business_id}/{item_id}/done")
 async def operator_done(
     business_id: uuid.UUID, item_id: uuid.UUID, body: OperatorDoneIn, auth: AuthDep, services: ServicesDep
 ) -> dict[str, Any]:
-    return await bench.operator_done(services, await _operator(services, auth), business_id, item_id, note=body.note)
+    return await bench.operator_done(
+        services, await _operator(services, auth), business_id, item_id, note=body.note, learned=body.learned
+    )
+
+
+# ---------------------------------------------------------------- module specialists
+
+
+@bench_router.get("/sops")
+async def specialist_desk(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """The specialist's packs: the steps, how well they work across businesses, and notes from hand work."""
+    return await sops.desk(services, await _operator(services, auth))
+
+
+class SopIn(BaseModel):
+    steps: list[str] = Field(min_length=1, max_length=100)
+    change: str = Field(min_length=3, max_length=2000, description="What is different and why")
+    notes: list[uuid.UUID] = Field(default_factory=list, max_length=200, description="The notes it answers")
+
+
+@bench_router.put("/sops/{pack}")
+async def publish_sop(pack: str, body: SopIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """A new version of a pack's steps, for every business that hasn't written its own."""
+    op = await _operator(services, auth)
+    async with services.db.session() as session:
+        row = await sops.publish(session, op, pack, body.steps, body.change, body.notes)
+        return {"pack": pack, "version": row.version, "steps": row.steps}
 
 
 class ReturnIn(BaseModel):
@@ -293,6 +321,7 @@ class OperatorIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=200)  # what businesses see, e.g. "Asha"
     status: Literal["active", "paused"] = "active"
     capacity: int = Field(default=10, ge=1, le=100)
+    modules: list[str] | None = Field(default=None, description="Departments they own as the specialist")
 
 
 @bench_router.put("/operators")
@@ -301,8 +330,16 @@ async def put_operator(body: OperatorIn, auth: AuthDep, services: ServicesDep) -
     async with services.db.session() as session:
         if await session.get(User, body.user_id) is None:
             raise NotFound("No such user")
-        op = await bench.save_operator(session, body.user_id, body.display_name, body.status, body.capacity)
-        return {"id": str(op.id), "display_name": op.display_name, "status": op.status, "capacity": op.capacity}
+        op = await bench.save_operator(
+            session, body.user_id, body.display_name, body.status, body.capacity, body.modules
+        )
+        return {
+            "id": str(op.id),
+            "display_name": op.display_name,
+            "status": op.status,
+            "capacity": op.capacity,
+            "specialist_for": op.modules,
+        }
 
 
 @bench_router.get("/operators")

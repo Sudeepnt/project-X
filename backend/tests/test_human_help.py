@@ -240,7 +240,8 @@ async def test_always_send_to_project_x_then_an_operator_claims_edits_approves_a
     assert (await ravi.post(f"{path}/claim")).status_code in (404, 409)
     packet = (await asha.get(path)).json()
     assert packet["decision"]["payload"] == {"to": "lead-1", "subject": "Hello"}
-    assert set(packet) == {"item", "business", "decision"}  # the item and its card, nothing else of the business
+    # the item, its card and the written steps for its pack; nothing else of the business
+    assert set(packet) == {"item", "business", "decision", "how_its_done"}
 
     async with services.db.tenant(bid) as s:  # five minutes of work
         await s.execute(

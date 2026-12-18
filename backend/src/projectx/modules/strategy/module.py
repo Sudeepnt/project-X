@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from projectx.modules.strategy import ask, service, steering  # noqa: F401  (ask registers its offline parser)
+from projectx.modules.strategy import ask, demand, risks, service, steering  # noqa: F401  (they register events)
 from projectx.modules.strategy.api import router
 from projectx.modules.strategy.engine.api import router as engine_router
 from projectx.modules.strategy.steering_api import router as steering_router
@@ -18,7 +18,6 @@ if TYPE_CHECKING:
 
 async def daily(services: Services, business_id: uuid.UUID) -> None:
     """Running demand checks pass or fail on their own, once a day."""
-    from projectx.modules.strategy import demand
     from projectx.spine.tenancy.models import Business
 
     async with services.db.tenant(business_id) as session:

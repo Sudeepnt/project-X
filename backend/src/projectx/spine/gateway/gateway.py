@@ -13,7 +13,7 @@ import hashlib
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -149,6 +149,16 @@ class ModelGateway:
             async with self._db.session() as session:
                 self._own = (time.monotonic() + ROUTE_TTL_S, await live_map(session))
         return self._own[1].get(task)
+
+    async def _with_house_rules(self, business_id: uuid.UUID, req: ModelRequest) -> ModelRequest:
+        """The written steps and approved lessons for this kind of work go in front of every model that does it."""
+        from projectx.spine.sops import TASK_PACK, house_rules
+
+        if req.task not in TASK_PACK:
+            return req
+        async with self._db.tenant(business_id) as session:
+            rules = await house_rules(session, business_id, req.task)
+        return replace(req, system=f"{req.system}\n\n{rules}") if rules else req
 
     def set_cap_resolver(self, resolver: CapResolver) -> None:
         self._cap_resolver = resolver
@@ -331,6 +341,7 @@ class ModelGateway:
         self, business_id: uuid.UUID, req: ModelRequest, *, correlation_id: uuid.UUID | None = None
     ) -> ModelResult:
         correlation_id = correlation_id or current_task.get()
+        req = await self._with_house_rules(business_id, req)
         route = await self._route(business_id)
         region = await self._region(business_id)
         chain = self._chain(req, route, region)

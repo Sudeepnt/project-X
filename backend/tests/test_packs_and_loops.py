@@ -27,6 +27,7 @@ TESTS = Path(__file__).parent
 
 
 def test_every_pack_has_its_seven_parts_and_ships_only_with_existing_tests() -> None:
+    load_modules()  # as the app does: every module registers its events before a proof is looked up
     for pack in registry.PACKS.values():
         assert pack.loop in registry.LOOPS, pack.key
         assert len(pack.playbook) >= 3, f"{pack.key}: a playbook is steps, not a sentence"
@@ -96,7 +97,16 @@ async def test_a_loop_is_closed_only_from_the_records_and_unproven_work_shows(
     assert billing["parts"]["verifier"]["claimed"] == 2 and billing["parts"]["verifier"]["proven"] == 1
     assert billing["parts"]["verifier"]["unproven"] == 1  # "marked done" that the records don't show
     assert billing["parts"]["handshake"] == "accounting" and billing["stage"] in ("supervised", "trusted")
-    assert set(billing["parts"]) == {"playbook", "tools", "policy", "verifier", "memory", "handshake", "version"}
+    assert set(billing["parts"]) == {
+        "playbook",
+        "playbook_by",
+        "tools",
+        "policy",
+        "verifier",
+        "memory",
+        "handshake",
+        "version",
+    }
     assert len((await founder.get(f"/api/v1/b/{bid}/packs")).json()["items"]) == len(registry.PACKS)
 
 

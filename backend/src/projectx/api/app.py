@@ -62,6 +62,7 @@ from projectx.spine.open_questions_api import router as open_questions_router
 from projectx.spine.packs.api import router as packs_router
 from projectx.spine.playbooks_api import router as playbooks_router
 from projectx.spine.region_api import router as region_router
+from projectx.spine.sops_api import router as sops_router
 from projectx.spine.stages_api import router as stages_router
 from projectx.spine.tenancy.api import router as tenancy_router
 from projectx.spine.tracing_api import router as tracing_router
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(founder_webhooks)
     app.include_router(coordinator_router)
     app.include_router(playbooks_router)
+    app.include_router(sops_router)
     app.include_router(history_import_router)
     app.include_router(price_prices_router)
     app.include_router(price_tests_router)
