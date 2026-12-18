@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 608 backend tests, 65 migrations, 83 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 611 backend tests, 65 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -111,7 +111,7 @@ independent one: have one done before public launch.
 **13. Connectors & Third-Party Integrations.** 294 catalogued tools: an MCP client with automatic sign-in, an OpenAPI
 engine that turns any described API into tools, `api_request` on every keyed or OAuth app, hubs for the rest, custom MCP
 or API per founder, own keys or ours; the browser agent as the fallback. Open: no provider has been tried against a real
-account; provider apps need registering; HTTP+SSE MCP transport is not built (Streamable HTTP is).
+account; provider apps need registering.
 
 **14. Agentic Village.** Member cards, mandates, market hours, three or more options in random order, structured
 offers, agent-to-agent meetings, signed AP2 mandates, referrals and reputation, the partner marketplace. The blueprint's

@@ -71,6 +71,7 @@ async def connect_mcp(
         probe = mcp.Session(server_url, http, token=token)
         try:
             info = await probe.open()
+            tools = await probe.tools()
         except mcp.NeedsAuth as needed:
             if token:
                 raise ValidationFailed("The server refused that token") from needed
@@ -107,7 +108,8 @@ async def connect_mcp(
             return {"connect": "oauth", "url": f"{server.authorization_endpoint}?{urlencode(params)}"}
         except mcp.McpError as exc:
             raise ValidationFailed(f"Couldn't reach that MCP server: {exc}") from exc
-        tools = await probe.tools()
+        finally:
+            await probe.close()
     name = str((info.get("serverInfo") or {}).get("name") or app.title)
     row = await save(
         session,
@@ -143,9 +145,9 @@ async def finish_mcp(
             },
             payload.get("client_secret"),
         )
-        live = mcp.Session(payload["url"], http, token=tokens["access_token"])
-        info = await live.open()
-        tools = await live.tools()
+        async with mcp.Session(payload["url"], http, token=tokens["access_token"]) as live:
+            info = await live.open()
+            tools = await live.tools()
     credentials = {
         "access_token": tokens["access_token"],
         "refresh_token": tokens.get("refresh_token"),
@@ -297,10 +299,10 @@ async def call(
     if row.settings.get("mcp_url"):
         token = await _mcp_token(services, business_id, row)
         async with guarded_client() as http:
-            live = mcp.Session(row.settings["mcp_url"], http, token=token)
             try:
-                await live.open()
-                return await live.call(name, arguments)
+                async with mcp.Session(row.settings["mcp_url"], http, token=token) as live:
+                    await live.open()
+                    return await live.call(name, arguments)
             except mcp.McpError as exc:
                 raise ValidationFailed(f"{row.account}: {exc}") from exc
     api = row.settings.get("api")
@@ -333,8 +335,7 @@ async def refresh_tools(services: Services, business_id: uuid.UUID, row: AppConn
     if not row.settings.get("mcp_url"):
         return list(row.settings.get("tools", []))
     token = await _mcp_token(services, business_id, row)
-    async with guarded_client() as http:
-        live = mcp.Session(row.settings["mcp_url"], http, token=token)
+    async with guarded_client() as http, mcp.Session(row.settings["mcp_url"], http, token=token) as live:
         await live.open()
         tools = [t.as_dict() for t in await live.tools()]
     async with services.db.tenant(business_id) as session:

@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — MCP servers on the older transport (HTTP+SSE, protocol 2024-11-05, often an address ending `/sse`)
+  now connect. As the spec's compatibility note says: an initialize POST refused with 400, 404 or 405 is followed by a
+  GET that opens an event stream; its first event names where requests go (refused unless it is the same server, as
+  the sign-in token goes there), and answers are read off the stream, skipping pings and the server's own requests.
+  The protocol version the server agreed to is now the one sent on later requests. Sessions close their stream when
+  done (`async with mcp.Session(...)`).
+
 - 2026-12-18 — Bounces of mail sent from the platform's address (`spine/mailbox/platform_bounces.py`, migration
   0065). A business with no mailbox or mail server of its own sends from the platform's address, so reports of failed
   delivery came back to the platform and nobody read them. Now each such mail is noted (Message-ID, business, a keyed

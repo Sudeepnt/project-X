@@ -11,7 +11,11 @@ Implemented here (MCP spec 2025-06-18):
 - Authorization: protected-resource metadata (RFC 9728) from the 401's `WWW-Authenticate` or the well-known path,
   authorization-server metadata (RFC 8414, with the OpenID fallback), dynamic client registration (RFC 7591),
   PKCE (S256), and the `resource` indicator (RFC 8707) on authorize, token and refresh.
-Not implemented: the older HTTP+SSE transport (servers offering only `/sse`), and server-to-client requests.
+- The older HTTP+SSE transport (2024-11-05), for servers that offer only an event stream (often at `/sse`): as the
+  spec's compatibility note says, an initialize POST refused with 400, 404 or 405 is followed by a GET that opens
+  the stream; its first event names the address requests are POSTed to (it must be on the same server, as the
+  sign-in token goes there), and the answers come back on the stream.
+Not implemented: server-to-client requests (a server asking us something mid-call is ignored).
 
 Tool annotations decide what's a read: a tool with `readOnlyHint: true` runs at once; everything else is a write
 and becomes a decision card.
@@ -19,8 +23,10 @@ and becomes a decision card.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -30,6 +36,7 @@ import httpx
 PROTOCOL = "2025-06-18"
 CLIENT = {"name": "Project X", "version": "1.0"}
 MAX_TOOLS = 500
+STREAM_WAIT_S = 60  # the older transport: how long to wait for an answer on the stream
 
 
 class McpError(Exception):
@@ -40,6 +47,14 @@ class NeedsAuth(McpError):
     def __init__(self, resource_metadata: str | None) -> None:
         super().__init__("This MCP server needs you to sign in")
         self.resource_metadata = resource_metadata
+
+
+class _MaybeOlder(McpError):
+    """The address refused an initialize POST the way a server on the older transport does."""
+
+
+class _NotAStream(McpError):
+    """A GET at the address didn't open an event stream: not a server on the older transport either."""
 
 
 @dataclass(frozen=True)
@@ -79,12 +94,94 @@ def _parse(res: httpx.Response, want_id: int) -> dict[str, Any]:
             raise McpError("The server didn't answer in MCP's format") from exc
         messages = body if isinstance(body, list) else [body]
     for m in messages:
-        if m.get("id") == want_id:
-            if "error" in m:
-                err = m["error"] or {}
-                raise McpError(f"MCP error {err.get('code')}: {str(err.get('message'))[:200]}")
-            return dict(m.get("result") or {})
+        found = _answer(m, want_id)
+        if found is not None:
+            return found
     raise McpError("The server didn't answer the request")
+
+
+def _answer(message: Any, want_id: int) -> dict[str, Any] | None:
+    """The result of the request `want_id`, if this message is its answer (a request from the server is not)."""
+    if not isinstance(message, dict) or message.get("id") != want_id or "method" in message:
+        return None
+    if "error" in message:
+        err = message["error"] or {}
+        raise McpError(f"MCP error {err.get('code')}: {str(err.get('message'))[:200]}")
+    return dict(message.get("result") or {})
+
+
+async def _events(lines: AsyncIterator[str]) -> AsyncIterator[tuple[str, str]]:
+    """(event type, data) for each server-sent event."""
+    kind, data = "message", []
+    async for line in lines:
+        if line.startswith("event:"):
+            kind = line[6:].strip()
+        elif line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+        elif not line:
+            if data:
+                yield kind, "\n".join(data)
+            kind, data = "message", []
+
+
+def _origin(url: str) -> tuple[str, str]:
+    parts = urlsplit(url)
+    return parts.scheme, parts.netloc.lower()
+
+
+class _Stream:
+    """The older transport: an event stream opened with GET carries the answers; requests go by POST to the address
+    its first event names."""
+
+    def __init__(self, response: httpx.Response, events: AsyncIterator[tuple[str, str]], endpoint: str) -> None:
+        self.response, self.events, self.endpoint = response, events, endpoint
+
+    @classmethod
+    async def open(cls, http: httpx.AsyncClient, url: str, headers: dict[str, str]) -> _Stream:
+        request = http.build_request("GET", url, headers={**headers, "Accept": "text/event-stream"})
+        response = await http.send(request, stream=True)
+        try:
+            if response.status_code == 401:
+                raise NeedsAuth(_resource_metadata(response.headers.get("www-authenticate", "")))
+            if response.status_code >= 400 or "text/event-stream" not in response.headers.get("content-type", ""):
+                raise _NotAStream("not an event stream")
+            events = _events(response.aiter_lines())
+            async with asyncio.timeout(STREAM_WAIT_S):
+                kind, data = await anext(events)
+            if kind != "endpoint":
+                raise McpError("The server's stream didn't say where to send requests")
+            endpoint = urljoin(url, data.strip())
+            if _origin(endpoint) != _origin(url):
+                raise McpError("The server asked for requests to go to another address")
+        except (McpError, StopAsyncIteration, TimeoutError, httpx.HTTPError) as exc:
+            await response.aclose()
+            if isinstance(exc, McpError):
+                raise
+            raise McpError("The server's stream ended before it said where to send requests") from exc
+        return cls(response, events, endpoint)
+
+    async def answer(self, want_id: int) -> dict[str, Any]:
+        try:
+            async with asyncio.timeout(STREAM_WAIT_S):
+                async for kind, data in self.events:
+                    if kind != "message":
+                        continue
+                    try:
+                        body = json.loads(data)
+                    except ValueError:
+                        continue
+                    for m in body if isinstance(body, list) else [body]:
+                        found = _answer(m, want_id)
+                        if found is not None:
+                            return found
+        except TimeoutError as exc:
+            raise McpError("The MCP server didn't answer in time") from exc
+        except httpx.HTTPError as exc:
+            raise McpError("The MCP server's stream broke") from exc
+        raise McpError("The MCP server closed its stream")
+
+    async def close(self) -> None:
+        await self.response.aclose()
 
 
 @dataclass
@@ -93,13 +190,26 @@ class Session:
     http: httpx.AsyncClient
     token: str | None = None
     session_id: str | None = None
+    version: str = PROTOCOL  # what the server agreed to in initialize
     _next: int = field(default=0)
+    _stream: _Stream | None = None  # only for a server on the older transport
+
+    async def __aenter__(self) -> Session:
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self.close()
+
+    async def close(self) -> None:
+        stream, self._stream = self._stream, None
+        if stream is not None:
+            await stream.close()
 
     def _headers(self) -> dict[str, str]:
         h = {
             "Accept": "application/json, text/event-stream",
             "Content-Type": "application/json",
-            "MCP-Protocol-Version": PROTOCOL,
+            "MCP-Protocol-Version": self.version,
         }
         if self.token:
             h["Authorization"] = f"Bearer {self.token}"
@@ -108,11 +218,15 @@ class Session:
         return h
 
     async def _post(self, body: dict[str, Any]) -> httpx.Response:
-        res = await self.http.post(self.url, json=body, headers=self._headers())
+        res = await self.http.post(
+            self._stream.endpoint if self._stream else self.url, json=body, headers=self._headers()
+        )
         if res.status_code == 401:
             raise NeedsAuth(_resource_metadata(res.headers.get("www-authenticate", "")))
         if res.status_code == 404 and self.session_id:
             raise McpError("The MCP session expired")
+        if res.status_code in (400, 404, 405) and body.get("method") == "initialize" and not self._stream:
+            raise _MaybeOlder(f"The MCP server answered {res.status_code}")
         if res.status_code >= 400:
             raise McpError(f"The MCP server answered {res.status_code}")
         return res
@@ -123,6 +237,8 @@ class Session:
         if params is not None:
             body["params"] = params
         res = await self._post(body)
+        if self._stream:
+            return await self._stream.answer(self._next)
         if res.headers.get("mcp-session-id"):
             self.session_id = res.headers["mcp-session-id"]
         return _parse(res, self._next)
@@ -131,7 +247,16 @@ class Session:
         await self._post({"jsonrpc": "2.0", "method": method})
 
     async def open(self) -> dict[str, Any]:
-        info = await self.request("initialize", {"protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": CLIENT})
+        hello = {"protocolVersion": PROTOCOL, "capabilities": {}, "clientInfo": CLIENT}
+        try:
+            info = await self.request("initialize", hello)
+        except _MaybeOlder as refused:
+            try:
+                self._stream = await _Stream.open(self.http, self.url, self._headers())
+            except _NotAStream:
+                raise McpError(str(refused)) from refused  # not the older transport either: the first answer stands
+            info = await self.request("initialize", hello)
+        self.version = str(info.get("protocolVersion") or PROTOCOL)
         await self.notify("notifications/initialized")
         return info
 

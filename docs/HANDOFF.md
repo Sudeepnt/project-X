@@ -128,7 +128,7 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
   the hot `contact_id` columns if the live smoke run shows it slow.
 
 ### 2. Open list
-HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
+Payroll tax tables · 49 connected apps without AI actions · the YouTube note in
 `platforms.py` is outdated · Wise payouts · bounce webhooks of mail providers that don't return reports by mail ·
 retire the old
 `modules/strategy/simulation.py`?
