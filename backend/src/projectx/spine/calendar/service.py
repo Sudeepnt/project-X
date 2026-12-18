@@ -374,7 +374,11 @@ def _local_label(moment: datetime, tz_name: str) -> str:
     return f"{local:%a %d %b, %H:%M} ({tz_name})"
 
 
-async def _propose_invite(session: AsyncSession, business: Business, event: CalendarEvent, method: str) -> uuid.UUID:
+async def _propose_invite(
+    session: AsyncSession, business: Business, event: CalendarEvent, method: str
+) -> uuid.UUID | None:
+    """The card that emails the invitation, or None when a rule holds it back (the founder capped it at Never, or a
+    broken rule): the event stands, nobody is emailed, and the ledger says why."""
     who = ", ".join(a.get("name") or a["email"] for a in event.attendees[:5])
     more = f" and {len(event.attendees) - 5} more" if len(event.attendees) > 5 else ""
     when = _local_label(event.starts_at, business.timezone)
@@ -410,7 +414,6 @@ async def _propose_invite(session: AsyncSession, business: Business, event: Cale
             expires_at=event.starts_at,
         ),
     )
-    assert outcome.decision_id is not None  # the action is registered, so it is never blocked
     return outcome.decision_id
 
 

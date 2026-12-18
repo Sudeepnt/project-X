@@ -12,10 +12,12 @@ from sqlalchemy import func, select
 from projectx.services import Services
 from projectx.spine.browser import service as browser
 from projectx.spine.browser.models import BrowserRun
+from projectx.spine.decisions import service as decisions_service
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.registry import PermanentFailure
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.ledger.models import LedgerEvent
+from projectx.spine.policy.engine import PACK_SHADOW, PolicyVerdict, Reason
 from projectx.spine.policy.levels import Level
 from projectx.spine.vault.models import VaultAccess
 from tests.test_blueprint_gaps import b
@@ -192,6 +194,40 @@ async def test_leaving_the_allowed_sites_or_a_missing_proof_fails_the_run(
             d = await s.get(Decision, uuid.UUID(queued["decision_id"]))
         assert run is not None and run.status == "failed" and expected in (run.error or ""), run.error if run else None
         assert d is not None and d.status == "failed"
+
+
+async def test_a_run_that_is_held_back_does_not_sit_waiting(
+    services: Services, founder: Any, business: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = await founder.post(
+        b(business, "/browser/scripts"),
+        json={
+            "name": "Read the notice",
+            "allowed_hosts": ["portal.example.gov"],
+            "steps": STEPS[:1],
+            "read_only": True,
+        },
+    )
+    assert made.status_code == 201, made.text
+    run_url = b(business, f"/browser/scripts/{made.json()['id']}/run")
+
+    capped = await founder.patch(b(business, "/policy"), json={"level_caps": {browser.READ.key: "never"}})
+    assert capped.status_code == 200, capped.text
+    queued = (await founder.post(run_url)).json()
+    assert queued["decision"] == "blocked" and queued["status"] == "blocked" and queued["decision_id"] is None
+
+    # If its pack were ever in shadow mode, the run is prepared for grading and never runs.
+    await founder.patch(b(business, "/policy"), json={"level_caps": {}})
+    shadow = PolicyVerdict(Level.DRAFT, (Reason(PACK_SHADOW, "In shadow mode.", Level.DRAFT),))
+
+    async def in_shadow(*_: Any) -> PolicyVerdict:
+        return shadow
+
+    monkeypatch.setattr(decisions_service, "assess", in_shadow)
+    queued = (await founder.post(run_url)).json()
+    assert queued["decision"] == "shadow" and queued["status"] == "shadow", queued
+    await Worker(services).run_until_idle()
+    assert (await founder.get(b(business, f"/browser/runs/{queued['id']}"))).json()["status"] == "shadow"
 
 
 async def test_submitting_is_a_one_way_door_and_a_missing_browser_says_so() -> None:

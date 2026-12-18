@@ -31,7 +31,7 @@ class BrowserRun(IdMixin, TenantMixin, TimestampMixin, Base):
 
     script_id: Mapped[uuid.UUID]
     decision_id: Mapped[uuid.UUID | None]
-    status: Mapped[str] = mapped_column(String(10), default="waiting")  # waiting|running|done|failed|blocked
+    status: Mapped[str] = mapped_column(String(10), default="waiting")  # waiting|running|done|failed|blocked|shadow
     outputs: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     screenshots: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")  # name -> blob key
     log: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")  # step, action, ok, ms; never values

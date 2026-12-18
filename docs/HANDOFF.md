@@ -127,19 +127,14 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 - Incoming links on a much-linked object (a client) run one small query per linking column (about 40); add indexes on
   the hot `contact_id` columns if the live smoke run shows it slow.
 
-### 2. Small leftovers from step A
-- `spine/calendar/service.py` near line 413: `assert outcome.decision_id is not None` would crash if pack
-  `spine.calendar` were off or in shadow. Today `spine.*` packs are skipped by the activation gate, but re-check.
-- `spine/browser/service.py` sets run status "blocked" only for the "blocked" outcome; handle "shadow".
-
-### 3. Open list
+### 2. Open list
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
 `platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · re-approval when an approved post
 is edited · `docs/DEPLOY.md`: redirect URLs (`{BASE}/oauth/mail/{provider}/callback`, `/oauth/apps/callback`) and
 webhook notes · books sync: one tax per rate (India IGST vs CGST/SGST) · no per-business purge of stored files ·
 bounces of platform-address mail · retire the old `modules/strategy/simulation.py`?
 
-### 4. Live smoke run
+### 3. Live smoke run
 Start the API and the worker against the `projectx` database (`PX_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5433/projectx`,
 `uv run projectx migrate`, API on port 8010), with a local SMTP catcher on port 1025 (`PX_SMTP_HOST=127.0.0.1
 PX_SMTP_PORT=1025`). Drive it with small httpx scripts: create a business, connect practice channels, draft the brand

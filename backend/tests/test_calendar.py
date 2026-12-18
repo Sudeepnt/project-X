@@ -22,6 +22,7 @@ from projectx.spine.calendar.timing import (
     validate_working_hours,
 )
 from projectx.spine.jobs.worker import Worker
+from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.notifications.models import Notification
 
 HOURS = {d: [["09:00", "17:00"]] for d in ("mon", "tue", "wed", "thu", "fri")}
@@ -228,6 +229,34 @@ async def test_invitations_wait_for_approval_and_follow_changes(
     assert cancel_card["payload"]["method"] == "CANCEL"
     meeting_reminders = (await founder.get(f"{base}/reminders", params={"status": "dismissed"})).json()["items"]
     assert any(r["event_id"] == event["id"] for r in meeting_reminders)
+
+
+async def test_a_rule_that_holds_invitations_back_keeps_the_event(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    base = f"/api/v1/b/{business['id']}"
+    capped = await founder.patch(f"{base}/policy", json={"level_caps": {"spine.calendar.send_invite": "never"}})
+    assert capped.status_code == 200, capped.text
+    res = await founder.post(
+        f"{base}/calendar/events",
+        json={
+            "title": "Quarterly review",
+            "starts_at": _next_monday(11).isoformat(),
+            "duration_minutes": 30,
+            "attendees": [{"email": "sam@example.com"}],
+            "allow_overlap": True,
+        },
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["status"] == "scheduled" and res.json()["invite_decision_id"] is None
+    moved = await founder.post(
+        f"{base}/calendar/events/{res.json()['id']}/reschedule",
+        json={"starts_at": _next_monday(12).isoformat(), "allow_overlap": True},
+    )
+    assert moved.status_code == 200 and moved.json()["invite_decision_id"] is None, moved.text
+    async with services.db.tenant(uuid.UUID(business["id"])) as s:
+        held = (await s.scalars(select(LedgerEvent).where(LedgerEvent.type == "spine.action.blocked"))).all()
+        assert [e.data["action_type"] for e in held] == ["spine.calendar.send_invite"] * 2
 
 
 async def test_model_captures_what_to_remember(services: Services, founder: Any, business: dict[str, Any]) -> None:

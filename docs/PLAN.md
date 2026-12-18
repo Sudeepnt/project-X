@@ -67,6 +67,10 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — A founder rule set to Never on sending calendar invitations made creating or moving an event with
+  people on it fail (the code assumed the invite could never be held back). Now the event stands, nobody is emailed,
+  and the ledger records why. A browser run held back by a rule, or by shadow mode, no longer sits as "waiting".
+
 - 2026-12-18 — Connected apps are a pack (`spine.apps`, module spine, 83 packs). Its one action, writing into a
   connected app, was the only action whose pack wasn't registered, so it had no playbook, verifier or grade and
   owner-and-rules showed nothing for a connected app. Like the calendar and the browser it acts only when a person

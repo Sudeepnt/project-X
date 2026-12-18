@@ -232,8 +232,8 @@ async def queue_run(session: AsyncSession, business_id: uuid.UUID, script: Brows
         ),
     )
     run.decision_id = out.decision_id
-    if out.status == "blocked":
-        run.status = "blocked"
+    if out.status in ("blocked", "shadow"):
+        run.status = out.status  # it will never run, so it must not sit as "waiting"
     return run, out
 
 
