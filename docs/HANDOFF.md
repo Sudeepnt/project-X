@@ -129,8 +129,7 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 
 ### 2. Open list
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
-`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · `docs/DEPLOY.md`: redirect URLs
-(`{BASE}/oauth/mail/{provider}/callback`, `/oauth/apps/callback`) and webhook notes · books sync: one tax per rate
+`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · books sync: one tax per rate
 (India IGST vs CGST/SGST) · bounces of platform-address mail · retire the old
 `modules/strategy/simulation.py`?
 
@@ -213,4 +212,7 @@ otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test 
   adding a field means adding it there.
 - Known flaky: the practice test in `test_blueprint_gaps` fails about 1 in 10 (random business id); rerun. (The renewal
   test in `test_success` was flaky too, two renewals ending the same day; fixed 2026-12-18.)
+- The ledger holds one lock per business from a transaction's first entry until it commits, so two jobs of one
+  business can deadlock when they also lock other rows in another order; the worker retries the loser 3 s later. In a
+  test, approve one decision and run the worker before approving the next, or the retry isn't due when it stops.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (or the model the session runs on).

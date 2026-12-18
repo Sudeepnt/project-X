@@ -80,10 +80,14 @@ sends only the few notes it needs, and providers keep nothing between calls.
 | YouTube, Google Ads | `PX_GOOGLE_CLIENT_ID`, `PX_GOOGLE_CLIENT_SECRET`, `PX_GOOGLE_ADS_DEVELOPER_TOKEN` | `{BASE}/oauth/youtube/callback` |
 | Stripe "ours" (Connect, for founders who don't bring keys) | `PX_STRIPE_SECRET_KEY`, `PX_STRIPE_CONNECT_WEBHOOK_SECRET`, optional `PX_STRIPE_APPLICATION_FEE_BP` (platform cut, basis points) | Connect webhook `{BASE}/webhooks/stripe/connect` (events: account.updated, checkout.session.completed, invoice.paid, customer.subscription.*, charge.refunded) |
 | Stripe "own keys" | set per business at `PUT /api/v1/b/{id}/integrations/stripe` | the business adds `{BASE}/webhooks/stripe/{business-slug}` in its Stripe dashboard |
+| Razorpay, PayPal (invoices paid through the business's own account) | set per business in Settings → Business → Payments | the business adds `{BASE}/webhooks/razorpay/{business-slug}` or `{BASE}/webhooks/paypal/{business-slug}`; collection does not depend on them (payments are also checked by polling) |
 | Google Calendar | same Google client; enable the Google Calendar API, scope `calendar.events` | `{BASE}/oauth/calendar/google/callback` |
 | Microsoft Outlook calendar | `PX_MICROSOFT_CLIENT_ID`, `PX_MICROSOFT_CLIENT_SECRET` (Entra app, any account type, delegated `Calendars.ReadWrite`, `User.Read`, `offline_access`) | `{BASE}/oauth/calendar/microsoft/callback` |
+| The business's own mailbox (Gmail, Outlook) | the Google client (enable the Gmail API; scopes `gmail.readonly`, `gmail.send`; Google's verification is needed for these) and the Microsoft client (delegated `Mail.Read`, `Mail.Send`, `User.Read`, `offline_access`) | `{BASE}/oauth/mail/google/callback`, `{BASE}/oauth/mail/microsoft/callback` |
+| Connected apps (Slack, Notion, HubSpot… see `docs/CONNECTORS.md`) | `PX_OAUTH_CLIENT_IDS` and `PX_OAUTH_CLIENT_SECRETS`, JSON by provider key, e.g. `{"slack": "123.456"}`; Google and Microsoft apps use the clients above. A business can also bring its own client in Settings → Apps | one address for every app: `{BASE}/oauth/apps/callback` |
+| Approvals on the founder's WhatsApp (the platform's own sender) | `PX_FOUNDER_WHATSAPP_TOKEN`, `PX_FOUNDER_WHATSAPP_NUMBER_ID`, `PX_FOUNDER_WHATSAPP_APP_SECRET`, `PX_FOUNDER_WHATSAPP_VERIFY_TOKEN`, optional `PX_FOUNDER_WHATSAPP_TEMPLATE` | webhook `{BASE}/webhooks/founder/whatsapp` (Meta checks it with the verify token; messages are checked with the app secret) |
 | Pinterest | `PX_PINTEREST_APP_ID`, `PX_PINTEREST_APP_SECRET` | `{BASE}/oauth/pinterest/callback` |
-| Telegram | `PX_TELEGRAM_WEBHOOK_SECRET` | set per bot automatically |
+| Telegram | `PX_TELEGRAM_WEBHOOK_SECRET` | set per bot automatically: `{BASE}/webhooks/telegram/{account-id}` |
 | Discord bot | `PX_DISCORD_APPLICATION_ID`, `PX_DISCORD_PUBLIC_KEY`, `PX_DISCORD_BOT_TOKEN`, `PX_DISCORD_CLIENT_SECRET` | interactions `{BASE}/webhooks/discord/interactions`; redirect `{BASE}/oauth/discord/bot/callback`; then run `projectx discord-commands` once |
 
 **Billing (Dodo Payments)**: `PX_DODO_API_KEY`, `PX_DODO_WEBHOOK_SECRET`, `PX_DODO_ENVIRONMENT=live_mode`,
@@ -91,7 +95,9 @@ sends only the few notes it needs, and providers keep nothing between calls.
 usage meter. Webhook: `{BASE}/webhooks/billing/dodo`.
 
 Customers' own payment providers (Stripe, Razorpay, Dodo) are set per business in Settings → Business → Payments;
-their webhook URL is shown there.
+their webhook URL is shown there: `{BASE}/webhooks/payments/{provider}/{business-slug}` (a payment that closes a
+deal). Every webhook checks its signature before reading anything; a test fails if a sign-in callback or a webhook
+is missing from this page.
 
 ## 4. Releasing
 

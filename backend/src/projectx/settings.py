@@ -158,11 +158,11 @@ class Settings(BaseSettings):
     stripe_secret_key: SecretStr | None = None
     stripe_connect_webhook_secret: SecretStr | None = None
     stripe_application_fee_bp: int = 0  # the platform's cut of each payment through "ours", in basis points
+    # Customer websites: the hostname their CNAME records point at (the web server in front of the app).
+    sites_cname_target: str = "sites.projectx.local"
     # The platform's own OAuth apps for connected tools, by provider key (see spine/apps/catalog.py), e.g.
     # PX_OAUTH_CLIENT_IDS='{"slack": "123.456"}' and PX_OAUTH_CLIENT_SECRETS='{"slack": "…"}'. Google and
     # Microsoft fall back to google_client_* and microsoft_client_*.
-    # Customer websites: the hostname their CNAME records point at (the web server in front of the app).
-    sites_cname_target: str = "sites.projectx.local"
     oauth_client_ids: dict[str, str] = {}
     oauth_client_secrets: dict[str, SecretStr] = {}
     microsoft_client_id: str | None = None

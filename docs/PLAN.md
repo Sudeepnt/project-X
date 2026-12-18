@@ -67,6 +67,11 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — `docs/DEPLOY.md` lists every sign-in callback and webhook to register: the business's own mailbox
+  (Gmail, Outlook), connected apps (one address for all), approvals on the founder's WhatsApp, Razorpay and PayPal per
+  business, payments that close a deal, Telegram. A test reads every route the server answers and fails if one is
+  missing from the guide.
+
 - 2026-12-18 — A business's files can be removed all at once. Every stored file lives under a prefix with the
   business's id (`spine/files.py`; a test reads every place the code stores a file and fails if one is elsewhere);
   both file stores can remove a folder (S3 a thousand objects per request). `projectx purge-files <id> --yes` removes

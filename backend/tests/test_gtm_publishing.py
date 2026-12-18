@@ -309,9 +309,9 @@ async def test_a_post_goes_out_only_with_the_words_that_were_approved(
 
     # 2. Changed behind the card's back, then approved: the approval doesn't cover it; it is asked again.
     await _set_text(services, bid, c, "Changed after the card was made.")
-    for card in cards[2:4]:
+    for card in cards[2:4]:  # one at a time: two at once can deadlock on the ledger and retry seconds later
         assert (await founder.post(approve.format(card.id), json={})).status_code == 200
-    await Worker(services).run_until_idle()
+        await Worker(services).run_until_idle()
     async with services.db.tenant(bid) as s:
         scheduled = {str(p.variant_id) for p in (await s.execute(select(Post))).scalars()}
     assert scheduled == {d}
@@ -321,7 +321,7 @@ async def test_a_post_goes_out_only_with_the_words_that_were_approved(
     # 3. Edited after approval: its queued post stops and a person is asked about the new words.
     for card_id in (first.id, cards[1].id):
         assert (await founder.post(approve.format(card_id), json={})).status_code == 200
-    await Worker(services).run_until_idle()
+        await Worker(services).run_until_idle()
     async with services.db.tenant(bid) as s:
         post_b = await s.scalar(select(Post).where(Post.variant_id == uuid.UUID(b)))
     assert post_b is not None and post_b.status == "queued" and post_b.approved_words
