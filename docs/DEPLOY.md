@@ -58,6 +58,13 @@ unsafe values (development keys, plain-http URLs, no real mail server, S3 withou
 | `PX_BLOB_BACKEND=s3`, `PX_S3_BUCKET`, `PX_S3_REGION`, `PX_S3_ACCESS_KEY_ID`, `PX_S3_SECRET_ACCESS_KEY` | `PX_S3_ENDPOINT_URL` for non-AWS stores |
 | `PX_FORWARDED_ALLOW_IPS` | your load balancer's IPs/CIDRs, so rate limits see real client IPs. Never `*` if the API is reachable directly |
 
+**Bounces of mail sent from the platform's address** (optional). A business without its own mailbox or mail server
+sends from `PX_EMAIL_FROM`; reports that a mail couldn't be delivered come back to the platform. Set
+`PX_BOUNCE_ADDRESS` (the envelope sender those reports go to; default the From address) and a mailbox to read them
+from: `PX_BOUNCE_IMAP_HOST`, `PX_BOUNCE_IMAP_PORT` (993), `PX_BOUNCE_IMAP_USERNAME`, `PX_BOUNCE_IMAP_PASSWORD`. It is
+read every 10 minutes and never changed. The mail provider must return reports by mail (some send them on to the
+envelope sender; check yours): one that reports bounces only through its own webhook is not read yet.
+
 **AI models** (without keys the app uses deterministic offline drafts)
 
 Open-weight models do the everyday work; Claude does only hard jobs. Point `PX_OPENAI_COMPAT_BASE_URL` at any

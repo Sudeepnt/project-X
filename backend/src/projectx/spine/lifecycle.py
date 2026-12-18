@@ -198,6 +198,7 @@ async def prune(services: Services, now: datetime) -> None:
         "DELETE FROM user_sessions WHERE expires_at < now() - interval '1 day'",
         "DELETE FROM jobs WHERE status = 'succeeded' AND finished_at < now() - interval '14 days'",
         "DELETE FROM jobs WHERE status = 'dead' AND finished_at < now() - interval '90 days'",
+        "DELETE FROM platform_mail_sent WHERE sent_at < now() - interval '30 days'",
     )
     async with services.db.session() as session:
         for sql in statements:

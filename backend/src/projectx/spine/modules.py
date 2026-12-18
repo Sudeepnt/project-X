@@ -102,6 +102,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.integrations.stripe
         import projectx.spine.integrations.tools
         import projectx.spine.lifecycle
+        import projectx.spine.mailbox.platform_bounces  # delivery reports for mail sent from the platform address
         import projectx.spine.mailbox.service
         import projectx.spine.mandates  # signed mandates (events)
         import projectx.spine.marketplace.service  # partner packs: runtime, charges, signals

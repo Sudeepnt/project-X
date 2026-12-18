@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Bounces of mail sent from the platform's address (`spine/mailbox/platform_bounces.py`, migration
+  0065). A business with no mailbox or mail server of its own sends from the platform's address, so reports of failed
+  delivery came back to the platform and nobody read them. Now each such mail is noted (Message-ID, business, a keyed
+  hash of the address; dropped after 30 days), platform mail names `PX_BOUNCE_ADDRESS` as its envelope sender, and
+  the bounce mailbox (`PX_BOUNCE_IMAP_*`) is read every 10 minutes. A report counts only for the address the noted
+  mail went to; a full mailbox or a busy server doesn't count. However a dead address is found, the person's
+  sequences now stop (`gtm.stop_after_bounce`), not only when the business's own mailbox gets the report.
+
 - 2026-12-18 — Invoices as PDFs (`finance/invoice_pdf.py`, fpdf2). An Indian tax invoice shows what the GST rules ask
   of one: supplier and recipient with address, GSTIN and state, number and date, place of supply, reverse charge, each
   line with its SAC, the taxable value, each tax with rate and amount, the total, and the signatory line; elsewhere a

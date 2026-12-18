@@ -86,7 +86,12 @@ class Sender:
             return str(mail["Message-ID"])
         if name:
             message["from_addr"] = formataddr((name, self.address))
-        return await self.services.mailer.send(**message)
+        message_id = await self.services.mailer.send(**message)
+        if self.business_id:  # a report that it bounced comes back to the platform: note whose mail it was
+            from projectx.spine.mailbox.platform_bounces import note_sent
+
+            await note_sent(self.services, self.business_id, message_id, str(message["to"]))
+        return message_id
 
 
 def wants_tls(value: Any) -> bool:

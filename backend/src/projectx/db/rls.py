@@ -25,6 +25,8 @@ RLS_EXEMPT: dict[str, str] = {
     "handshake_invites": "the accepting business looks the code up before the two are linked; holds a hash only",
     "village_members": "public cards members chose to publish, read by other members' matching",
     "agent_keys": "public signing keys, published so anyone can verify a mandate; the private half is in the vault",
+    "platform_mail_sent": "delivery reports reach the platform before the business is known; a message id and a keyed "
+    "hash of the address only",
 }
 
 TENANT_PREDICATE = "business_id = NULLIF(current_setting('app.business_id', true), '')::uuid"

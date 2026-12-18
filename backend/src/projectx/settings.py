@@ -115,6 +115,13 @@ class Settings(BaseSettings):
     # A self-hosted install whose customers' mail servers are on its own network sets this; a shared one never should.
     allow_private_mail_servers: bool = False
     email_from: str = "Project X <no-reply@projectx.local>"
+    # Delivery reports for mail sent from the platform's address (spine/mailbox/platform_bounces.py): the envelope
+    # sender they go back to (default: the From address), and the mailbox they are read from (IMAP, optional).
+    bounce_address: str | None = None
+    bounce_imap_host: str | None = None
+    bounce_imap_port: int = 993
+    bounce_imap_username: str | None = None
+    bounce_imap_password: SecretStr | None = None
 
     # --- files ---
     blob_dir: str = ".local/blobs"

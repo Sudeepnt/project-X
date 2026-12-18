@@ -19,6 +19,7 @@ MODEL_MODULES = (
     "projectx.spine.gateway.models",
     "projectx.spine.notifications.models",
     "projectx.spine.mailbox.models",
+    "projectx.spine.mailbox.platform_bounces",
     "projectx.spine.memory.models",
     "projectx.spine.twin.models",
     "projectx.spine.billing.models",

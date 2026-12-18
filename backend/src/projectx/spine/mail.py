@@ -86,6 +86,7 @@ class Mailer:
                 start_tls=self._s.smtp_starttls,
                 use_tls=self._s.smtp_use_tls,
                 timeout=30,
+                sender=self._s.bounce_address or None,  # where reports of failed delivery go; None: the From
             )
         except aiosmtplib.SMTPRecipientsRefused as exc:
             if all(r.code >= 500 for r in exc.recipients):

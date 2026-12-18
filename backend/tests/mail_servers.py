@@ -20,6 +20,7 @@ class MailServer:
     sent_folder: list[bytes] = field(default_factory=list)
     delivered: list[tuple[str, bytes]] = field(default_factory=list)  # (recipient, raw mail)
     refuses: set[str] = field(default_factory=set)  # recipients that don't exist
+    envelope_from: list[str] = field(default_factory=list)  # MAIL FROM: where reports of failed delivery go
     validity: int = 7
     imap_port: int = 0
     smtp_port: int = 0
@@ -132,6 +133,7 @@ class MailServer:
                     say("235 ok" if (user, word) == (self.address, self.password) else "535 wrong")
                 elif command == "MAIL":
                     to = []
+                    self.envelope_from.append((re.search(r"<(.*?)>", line) or ["", ""])[1])
                     say("250 ok")
                 elif command == "RCPT":
                     address = re.search(r"<(.+?)>", line)[1].lower()  # type: ignore[index]

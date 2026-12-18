@@ -57,6 +57,17 @@ async def sort_mail(ctx: BusContext) -> dict[str, Any] | None:
         return {"to": to}
 
 
+@on("spine.mail.bounced", "gtm.stop_after_bounce")
+async def stop_after_bounce(ctx: BusContext) -> dict[str, Any]:
+    """However the dead address was found (the mailbox, the mail server refusing it, a report to the platform), the
+    person's sequences stop."""
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        stopped = await stop_enrollments(
+            session, ctx.business_id, uuid.UUID(ctx.data["contact_id"]), reason="address bounced"
+        )
+    return {"stopped": stopped}
+
+
 async def _bounce(session: AsyncSession, business: Business, mail: MailMessage) -> str:
     """A delivery report. Only addresses we did write to are believed: anyone can send a fake report."""
     written = set(
