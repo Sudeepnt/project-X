@@ -40,7 +40,6 @@ fireflies|Fireflies.ai|meetings|mcp|https://api.fireflies.ai/mcp|Meeting transcr
 fathom_video|Fathom (meetings)|meetings|rest|https://api.fathom.ai/external/v1;header:X-Api-Key|Meeting notes and recordings
 tldv|tl;dv|meetings|rest|https://pasta.tldv.io/v1alpha1;header:x-api-key|Meeting recordings and notes
 otter|Otter.ai|meetings|bridge||Meeting transcripts
-google_meet|Google Meet|meetings|bridge||Meeting spaces and recordings (through Google Workspace)
 webex|Webex|meetings|rest|https://webexapis.com/v1;bearer|Meetings, messages, recordings
 whereby|Whereby|meetings|rest|https://api.whereby.dev/v1;bearer|Meeting rooms
 twilio|Twilio|communication|rest|https://api.twilio.com/2010-04-01;basic_user|SMS, voice calls, WhatsApp
@@ -56,7 +55,6 @@ front|Front|chat|rest|https://api2.frontapp.com;bearer|Shared inbox conversation
 missive|Missive|chat|rest|https://public.missiveapp.com/v1;bearer|Shared inbox
 mattermost|Mattermost|chat|rest|https://{server}/api/v4;bearer|Channels and messages
 rocket_chat|Rocket.Chat|chat|rest|https://{server}/api/v1;header:X-Auth-Token|Channels and messages
-google_chat|Google Chat|chat|bridge||Spaces and messages (through Google Workspace)
 aircall|Aircall|communication|rest|https://api.aircall.io/v1;basic_user|Calls and contacts
 ringcentral|RingCentral|communication|rest|https://platform.ringcentral.com/restapi/v1.0;bearer|Calls, SMS, fax
 dialpad|Dialpad|communication|rest|https://dialpad.com/api/v2;bearer|Calls, SMS, contacts
@@ -180,7 +178,6 @@ nocodb|NocoDB|docs|rest|https://{server}/api/v2;header:xc-token|Tables and recor
 baserow|Baserow|docs|rest|https://api.baserow.io/api;header:Authorization:Token |Tables and records
 okta|Okta|admin|rest|https://{domain}/api/v1;header:Authorization:SSWS |Users, groups, apps
 jumpcloud|JumpCloud|admin|rest|https://console.jumpcloud.com/api;header:x-api-key|Users, devices, groups
-google_workspace_admin|Google Workspace admin|admin|bridge||Users and groups (through Google Workspace)
 one_password|1Password|admin|rest|https://events.1password.com/api/v2;bearer|Sign-in and item-usage events
 bitwarden|Bitwarden|admin|rest|https://api.bitwarden.com/public;bearer|Members, groups, collections
 kandji|Kandji|admin|rest|https://{subdomain}.api.kandji.io/api/v1;bearer|Devices
@@ -279,6 +276,9 @@ ENRICH: dict[str, dict[str, object]] = {
     "google_analytics": {"api": {"base": "https://analyticsdata.googleapis.com/v1beta"}},
     "google_search_console": {"api": {"base": "https://searchconsole.googleapis.com"}},
     "google_forms": {"api": {"base": "https://forms.googleapis.com/v1"}},
+    "google_chat": {"api": {"base": "https://chat.googleapis.com/v1"}},
+    "google_meet": {"api": {"base": "https://meet.googleapis.com/v2"}},
+    "google_workspace_admin": {"api": {"base": "https://admin.googleapis.com/admin/directory/v1"}},
     "onedrive": {"api": {"base": "https://graph.microsoft.com/v1.0"}},
     "sharepoint": {"api": {"base": "https://graph.microsoft.com/v1.0"}},
     "outlook_mail": {"api": {"base": "https://graph.microsoft.com/v1.0"}},

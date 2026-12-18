@@ -72,6 +72,14 @@ class NoParams(BaseModel):
     pass
 
 
+class SpaceRef(BaseModel):
+    space: str = Field(min_length=1, max_length=200, pattern=r"^(spaces/)?[\w-]+$")
+
+
+class MeetingRef(BaseModel):
+    meeting: str = Field(min_length=1, max_length=200, pattern=r"^(conferenceRecords/)?[\w-]+$")
+
+
 class SlackPost(BaseModel):
     channel: str = Field(min_length=1, max_length=100)
     text: str = Field(min_length=1, max_length=4000)
@@ -368,6 +376,103 @@ async def _notion_read(c: AppClient, p: ItemRef) -> dict[str, Any]:
         if text:
             lines.append(text)
     return _clip("\n".join(lines))
+
+
+# ---------------------------------------------------------------- Google Chat, Meet and the Workspace directory
+# Paths and fields as in Google's discovery documents (chat v1, meet v2, admin directory_v1; revisions of Dec 2026).
+
+CHAT = "https://chat.googleapis.com/v1"
+MEET = "https://meet.googleapis.com/v2"
+DIRECTORY = "https://admin.googleapis.com/admin/directory/v1"
+PAGES = 20  # pages of one transcript read at most (100 entries each)
+
+
+def _named(prefix: str, ref: str) -> str:
+    return ref if ref.startswith(prefix) else prefix + ref
+
+
+@action("google_chat.spaces", "List spaces", NoParams)
+async def _chat_spaces(c: AppClient, p: NoParams) -> dict[str, Any]:
+    res = await c.request("GET", f"{CHAT}/spaces", params={"pageSize": 200})
+    return {
+        "items": [
+            _hit(s.get("displayName") or "Direct message", s.get("spaceUri"), s["name"], kind="space")
+            for s in res.json().get("spaces", [])
+        ]
+    }
+
+
+@action("google_chat.history", "Read a space", SpaceRef)
+async def _chat_history(c: AppClient, p: SpaceRef) -> dict[str, Any]:
+    space = _named("spaces/", p.space)
+    res = await c.request("GET", f"{CHAT}/{space}/messages", params={"pageSize": 30, "orderBy": "create_time DESC"})
+    newest_first = res.json().get("messages", [])
+    return {
+        "messages": [
+            {
+                "when": m.get("createTime"),
+                "who": (m.get("sender") or {}).get("displayName") or (m.get("sender") or {}).get("name"),
+                "text": str(m.get("text", ""))[:2000],
+            }
+            for m in reversed(newest_first)
+        ]
+    }
+
+
+@action("google_meet.recent", "See recent meetings", NoParams)
+async def _meet_recent(c: AppClient, p: NoParams) -> dict[str, Any]:
+    res = await c.request("GET", f"{MEET}/conferenceRecords", params={"pageSize": 20})  # newest first
+    items = []
+    for r in res.json().get("conferenceRecords", []):
+        start = str(r.get("startTime") or "")
+        title = f"Meeting of {start[:16].replace('T', ' ')} UTC" if start else "Meeting"
+        snippet = f"ended {r['endTime']}" if r.get("endTime") else "still going"
+        items.append(_hit(title, None, r["name"], kind="meeting", when=start or None, snippet=snippet))
+    return {"items": items}
+
+
+@action("google_meet.transcript", "Read what was said in a meeting", MeetingRef)
+async def _meet_transcript(c: AppClient, p: MeetingRef) -> dict[str, Any]:
+    record = _named("conferenceRecords/", p.meeting)
+    transcripts = (await c.request("GET", f"{MEET}/{record}/transcripts")).json().get("transcripts", [])
+    if not transcripts:
+        return {"text": "", "truncated": False, "note": "No transcript was made of this meeting."}
+    people = (await c.request("GET", f"{MEET}/{record}/participants", params={"pageSize": 250})).json()
+    names: dict[str, str] = {}
+    for who in people.get("participants", []):
+        kind = who.get("signedinUser") or who.get("anonymousUser") or who.get("phoneUser") or {}
+        names[str(who.get("name"))] = kind.get("displayName") or "Someone"
+    lines: list[str] = []
+    size, more = 0, False
+    for transcript in transcripts:  # one for each time transcription was switched on
+        token: str | None = None
+        for _ in range(PAGES):
+            params: dict[str, Any] = {"pageSize": 100, **({"pageToken": token} if token else {})}
+            body = (await c.request("GET", f"{MEET}/{transcript['name']}/entries", params=params)).json()
+            for e in body.get("transcriptEntries", []):
+                lines.append(f"{names.get(str(e.get('participant')), 'Someone')}: {e.get('text', '')}")
+                size += len(lines[-1]) + 1
+            token = body.get("nextPageToken")
+            if not token or size > MAX_TEXT:
+                break
+        more = more or bool(token)
+        if size > MAX_TEXT:
+            break
+    out = _clip("\n".join(lines))
+    return {**out, "truncated": out["truncated"] or more}
+
+
+@action("google_workspace_admin.people", "Find people in the organisation", Query)
+async def _directory_people(c: AppClient, p: Query) -> dict[str, Any]:
+    res = await c.request(
+        "GET", f"{DIRECTORY}/users", params={"customer": "my_customer", "query": p.query, "maxResults": 20}
+    )
+    items = []
+    for u in res.json().get("users", []):
+        name = (u.get("name") or {}).get("fullName") or u.get("primaryEmail")
+        state = "suspended" if u.get("suspended") else (u.get("orgUnitPath") or "")
+        items.append(_hit(name, None, u.get("id"), kind="person", snippet=f"{u.get('primaryEmail', '')} {state}"))
+    return {"items": items}
 
 
 # ---------------------------------------------------------------- Slack, HubSpot, GitHub

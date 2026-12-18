@@ -373,6 +373,22 @@ _APPS = (
         ("openid", "email", "offline_access", "User.Read", "Team.ReadBasic.All", "Channel.ReadBasic.All"),
     ),
     App(
+        "google_chat",
+        "Google Chat",
+        "chat",
+        "Read your spaces and their messages.",
+        "google",
+        ("openid", "email", G + "chat.spaces.readonly", G + "chat.messages.readonly", G + "chat.memberships.readonly"),
+    ),
+    App(
+        "google_meet",
+        "Google Meet",
+        "meetings",
+        "See your meetings, who came and what was said (where a transcript was made).",
+        "google",
+        ("openid", "email", G + "meetings.space.readonly"),
+    ),
+    App(
         "zoom",
         "Zoom",
         "meetings",
@@ -560,6 +576,21 @@ _APPS = (
         fields=(K("domain", "Domain", secret=False, hint="yourcompany.freshdesk.com"), K("api_key", "API key")),
     ),
     App("helpscout", "Help Scout", "support", "Read conversations.", "helpscout"),
+    # The organisation's own accounts (read by an administrator of the Google Workspace)
+    App(
+        "google_workspace_admin",
+        "Google Workspace admin",
+        "admin",
+        "See the people and groups in your organisation (sign in as a Workspace administrator).",
+        "google",
+        (
+            "openid",
+            "email",
+            G + "admin.directory.user.readonly",
+            G + "admin.directory.group.readonly",
+            G + "admin.directory.group.member.readonly",
+        ),
+    ),
     # Website and store
     App(
         "shopify",

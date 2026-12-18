@@ -2,7 +2,7 @@
 
 Generated from `backend/src/projectx/spine/apps/catalog.py` and `directory.py`. Regenerate after changing them.
 
-**294 tools.** Key or token: 190, Through a hub (Zapier, Make, Pipedream, n8n): 45, One click (OAuth): 44, One click (maker's MCP server): 13, Paste an address: 2.
+**294 tools.** Key or token: 190, Through a hub (Zapier, Make, Pipedream, n8n): 42, One click (OAuth): 47, One click (maker's MCP server): 13, Paste an address: 2.
 
 What the AI gets once connected:
 - MCP apps: every tool the maker's server offers (reads at once; writes become decision cards).
@@ -56,7 +56,7 @@ Addresses come from each maker's public docs and haven't been tried with real ac
 | Tool | Connects by | Also | AI actions |
 |---|---|---|---|
 | Front | Key or token | API request tool |  |
-| Google Chat | Through a hub (Zapier, Make, Pipedream, n8n) |  |  |
+| Google Chat | One click (OAuth) | API request tool | 2 |
 | Mattermost | Key or token | API request tool |  |
 | Microsoft Teams | One click (OAuth) | API request tool |  |
 | Missive | Key or token | API request tool |  |
@@ -71,7 +71,7 @@ Addresses come from each maker's public docs and haven't been tried with real ac
 | Calendly | One click (OAuth) | API request tool |  |
 | Fathom (meetings) | Key or token | API request tool |  |
 | Fireflies.ai | One click (maker's MCP server) |  |  |
-| Google Meet | Through a hub (Zapier, Make, Pipedream, n8n) |  |  |
+| Google Meet | One click (OAuth) | API request tool | 2 |
 | Otter.ai | Through a hub (Zapier, Make, Pipedream, n8n) |  |  |
 | tl;dv | Key or token | API request tool |  |
 | Webex | Key or token | API request tool |  |
@@ -425,7 +425,7 @@ Addresses come from each maker's public docs and haven't been tried with real ac
 | 1Password | Key or token | API request tool |  |
 | Bitwarden | Key or token | API request tool |  |
 | Drata | Key or token | API request tool |  |
-| Google Workspace admin | Through a hub (Zapier, Make, Pipedream, n8n) |  |  |
+| Google Workspace admin | One click (OAuth) | API request tool | 1 |
 | JumpCloud | Key or token | API request tool |  |
 | Kandji | Key or token | API request tool |  |
 | Okta | Key or token | API request tool |  |

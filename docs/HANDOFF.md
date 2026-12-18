@@ -134,11 +134,13 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 ### 2. Open list (each waits on something code alone can't settle)
 - **Payroll tax tables**: withholding is one configurable rate. Needs the countries to support and each year's
   official tables (not written from memory).
-- **49 connected apps without AI actions of their own**: 45 reached only through a hub (Zapier, Make, Pipedream, n8n)
+- **46 connected apps without AI actions of their own**: 42 reached only through a hub (Zapier, Make, Pipedream, n8n)
   or the browser agent, 2 by a pasted MCP address (Zapier, Pipedream), 2 "custom". Giving one its own API means
-  checking that provider's current docs, which the cloud network can't reach (list them with
-  `[a.key for a in catalog.APPS.values() if not a.api and not a.mcp_url]` in `spine/apps/catalog.py`).
-- **The YouTube note in `platforms.py`** may be outdated; Google's docs can't be reached from here.
+  checking that provider's current docs, which the cloud network mostly can't reach (list them with
+  `[a.key for a in catalog.APPS.values() if not a.api and not a.mcp_url]` in `spine/apps/catalog.py`). Google's can:
+  `https://{api}.googleapis.com/$discovery/rest?version=...` is the published description of every Google API (its
+  paths, fields and scopes), so check Google work against it. Google Business Profile (access needs Google's
+  approval), Google Cloud and Firebase (only broad scopes) stay with the hubs.
 - **Wise payouts**: Wise's API docs can't be reached from here either.
 - **Bounce webhooks** of mail providers that report bounces only that way (the IMAP reader covers the rest).
 - **Retire the old `modules/strategy/simulation.py`?** The owner's call (`docs/STATUS.md`).
@@ -173,6 +175,9 @@ books. All 38 steps pass. Add a step for each new flow.
 - With no mailbox connected and no reply-to address set, a customer's answer to mail from the platform's address goes
   to that no-reply address. Onboarding should ask for one (or connect the mailbox).
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
+- Google Chat, Google Meet (what was said, where a transcript was made) and the Workspace directory now connect with
+  one Google sign-in and are read only. YouTube uploads share one Google project for the whole platform: by default
+  100 a day (Google's figure), so more must be asked of Google before launch.
 - Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
   (its docs need a login).
 
@@ -198,6 +203,14 @@ state given); with no address on record it is the supplier's own state (IGST Act
 (exports under a letter of undertaking, at 0%, are not handled) · the odd paisa of a halved tax goes to SGST · the
 journal still books one tax account; the split is on the invoice · erasing a person deletes their billing details, but
 issued invoices keep the details they were issued with (tax law asks for them to be kept).
+**Google Chat, Meet, Workspace admin:** read only, with the narrowest read scopes Google publishes for each (Chat:
+spaces, messages, members; Meet: `meetings.space.readonly`; directory: users, groups, group members) · Chat history is
+the 30 newest messages, asked for with `orderBy=create_time DESC` (the form the discovery text gives) and shown oldest
+first · a meeting's transcript is read up to 20 pages of 100 lines or 20,000 characters, speakers named from its
+participants ("Someone" otherwise) · Google deletes a meeting's record 30 days after it ends (discovery
+`expireTime`) · the directory searches the signed-in administrator's whole organisation (`customer=my_customer`) ·
+the note in `docs/DEPLOY.md` that the Chat API needs its configuration page filled in is from memory, not from the
+discovery document.
 **Invoice PDFs:** drawn with fpdf2 (LGPL-3.0, used unmodified as a library) · one signatory line, no signature image
 (a digital signature needs the owner's certificate) · a draft's PDF shows how to pay by transfer but no payment link
 (the link is made when the invoice is sent) · an invoice issued before PDFs were kept is drawn again from what it was

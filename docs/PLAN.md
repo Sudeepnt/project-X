@@ -67,6 +67,15 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Google checked against Google's own API descriptions (the discovery documents at
+  `*.googleapis.com/$discovery/rest`, which the cloud network can reach; revisions of 15 to 17 Dec 2026): every
+  Google scope in the code exists, the seven Google app addresses match published methods, as do the calendar, Gmail and Google Ads
+  calls (Ads v25 is current). The YouTube note was out of date: videos from unverified projects are no longer kept private, but uploads
+  have their own quota, by default 100 a day for the platform's whole Google project (noted in `docs/DEPLOY.md`).
+  Google Chat, Google Meet and Google Workspace admin left the hubs: each signs in with Google, read only, and the AI
+  can list Chat spaces and read one, list recent meetings and read what was said (from the transcript, speakers
+  named), and find people in the organisation. 4 new tests.
+
 - 2026-12-18 — Live smoke run (`infra/scripts/smoke.sh`, `infra/smoke/`): the API and the worker against a real
   database and a local mail catcher, driven by HTTP only: sign-up, a business, three practice channels, the brand book
   drafted by the worker, cockpit, help, activation, GST settings, a client in another state, deal, proposal, won,

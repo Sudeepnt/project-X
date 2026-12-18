@@ -102,7 +102,8 @@ PLATFORMS: dict[str, Platform] = {
             "yes",
             "review_required",
             None,
-            "Uploads from unverified API projects may stay private until an audit passes; test one upload first.",
+            "Uploads count against the platform's own Google project: by default 100 a day across every business"
+            " (ask Google for more before launch). Videos from unverified projects are no longer kept private.",
             "api_flag",
             "Long videos and Shorts",
         ),
