@@ -22,6 +22,10 @@ owner must be told) and add the day's entry to the status log in `docs/PLAN.md`.
    the owner's source documents (their technical content is summarised below).
 9. The nine design laws in `CLAUDE.md` govern the released product, not the build: never trim a feature because of
    them.
+10. **The focus (the owner, 2026-12-18).** Project X is where a business runs itself: social media, sending email,
+   marketing, sales, campaigns, data analytics, the simulation (how to run one), and connecting the business's tools
+   together. Work there. Don't spend sessions on the accounting-app sync (Zoho Books, QuickBooks, Xero) or payroll;
+   touch them only if the owner asks. Project X has nothing to do with any other project on the machine.
 
 ## The source: what Project X is and how it is built
 
@@ -134,8 +138,6 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
   answered a client's whole view in 84 to 127 ms, so no indexes were added; look again with real volumes.
 
 ### 2. Open list (each waits on something code alone can't settle)
-- **Payroll tax tables**: withholding is one configurable rate. Needs the countries to support and each year's
-  official tables (not written from memory).
 - **46 connected apps without AI actions of their own**: 42 reached only through a hub (Zapier, Make, Pipedream, n8n)
   or the browser agent, 2 by a pasted MCP address (Zapier, Pipedream), 2 "custom". Giving one its own API means
   checking that provider's current docs, which the cloud network mostly can't reach (list them with
@@ -190,6 +192,8 @@ books. All 38 steps pass. Add a step for each new flow.
   sync with `operation=void` (the API reference's form for an invoice); a real account settles it.
 
 ## Waiting on the owner
+Only if the owner asks for finance work: payroll tax tables (withholding is one configurable rate; needs the countries
+and each year's official tables).
 Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`) and plan products · the real
 price per human touch · real operators · lawyers per country · an independent security review · simulation numbers
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
