@@ -129,8 +129,7 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 
 ### 2. Open list
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
-`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · books sync: one tax per rate
-(India IGST vs CGST/SGST) · bounces of platform-address mail · retire the old
+`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · bounces of platform-address mail · retire the old
 `modules/strategy/simulation.py`?
 
 ### 3. Live smoke run
@@ -152,6 +151,9 @@ book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract 
   is append-only by design.
 - Nothing has been tried against real Zoho, QuickBooks, Xero, Gmail, Stripe, Razorpay, PayPal or social accounts:
   no keys yet. Gmail scopes need Google's verification. TikTok's docs time out from the build network.
+- Invoices in India now carry the place of supply and CGST + SGST or IGST, and the books app gets the matching tax
+  (a GST group within the state, an IGST tax between states). Zoho Books' India fields (`place_of_supply` as a
+  two-letter state code, `gst_treatment`, `gst_no`) were written from memory: its docs couldn't be reached.
 - Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
   (its docs need a login).
 
@@ -171,6 +173,12 @@ first (the rest are in the journal) · links are only filled when empty, never o
 acts on the price test (the book line is its payload) · connected apps are a pack (`spine.apps`) so the one action on
 them has a playbook, verifier and grade; like the calendar and the browser, the activation contract leaves it out
 (it acts only when a person asks, and asks first every time).
+**GST (India):** a customer's billing details (legal name, address, GSTIN, state) live in finance
+(`fin_billing_details`), not on the contact · the place of supply is the customer's state (from the GSTIN, else the
+state given); with no address on record it is the supplier's own state (IGST Act s.12(2)); a customer abroad is IGST
+(exports under a letter of undertaking, at 0%, are not handled) · the odd paisa of a halved tax goes to SGST · the
+journal still books one tax account; the split is on the invoice · erasing a person deletes their billing details, but
+issued invoices keep the details they were issued with (tax law asks for them to be kept).
 **Earlier:** flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
 routing to the team is free · an empty wallet keeps work with the founder · retainer deal value = the monthly fee ·
 forecast half-life 8 weeks (4 when the change detector fires) · simulation guesses: price elasticity -0.5, marketing
@@ -195,7 +203,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0064 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0065 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

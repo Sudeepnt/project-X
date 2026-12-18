@@ -24,8 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow, zone
-from projectx.modules.finance import books
-from projectx.modules.finance.models import Bill, FinanceSettings, Invoice, TaxFiling
+from projectx.modules.finance import books, gst
+from projectx.modules.finance.models import Bill, BillingDetails, FinanceSettings, Invoice, TaxFiling
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
 from projectx.spine.decisions import service as decisions
@@ -221,6 +221,7 @@ async def create_invoice(
         total_minor=subtotal + tax,
         notes=notes,
     )
+    await apply_gst(session, business, settings, inv)
     session.add(inv)
     await session.flush()
     await tie(session, deal_id)
@@ -278,6 +279,7 @@ async def issue(session: AsyncSession, business: Business, inv: Invoice, *, acto
     today = today_in(business.timezone)
     inv.issue_date, inv.due_date = today, today + timedelta(days=settings.payment_terms_days)
     inv.status = "sent"
+    await apply_gst(session, business, settings, inv, issuing=True)
     await books.post(
         session,
         business.id,
@@ -301,6 +303,41 @@ async def issue(session: AsyncSession, business: Business, inv: Invoice, *, acto
     await _event(session, business.id, "finance.invoice.sent", inv, actor)
 
 
+async def apply_gst(
+    session: AsyncSession, business: Business, settings: FinanceSettings, inv: Invoice, *, issuing: bool = False
+) -> None:
+    """India: the place of supply and the taxes that make up the invoice's tax. Issuing also keeps a copy of the
+    seller's and buyer's details, so that later edits don't change an invoice that was sent."""
+    buyer = await session.get(BillingDetails, inv.contact_id) if inv.contact_id else None
+    if (business.country or "").upper() == "IN":
+        buyer_state = (buyer.state or gst.state_of(buyer.tax_number)) if buyer else None
+        found = gst.supply(
+            settings.state, buyer.country if buyer else None, buyer_state, inv.tax_rate_bp, inv.tax_minor
+        )
+        inv.place_of_supply, inv.tax_lines = found.place, found.lines
+    if not issuing:
+        return
+    contact = await session.get(Contact, inv.contact_id) if inv.contact_id else None
+    known = contact if contact is not None and contact.erased_at is None else None
+    inv.parties = {
+        "seller": {
+            "name": settings.legal_name or business.name,
+            "address": settings.address,
+            "tax_number": settings.tax_number,
+            "state": gst.label(settings.state),
+            "service_code": settings.service_code,
+        },
+        "buyer": {
+            "name": (buyer.legal_name if buyer else None) or (known.company or known.name if known else None),
+            "address": buyer.address if buyer else "",
+            "tax_number": buyer.tax_number if buyer else None,
+            "state": gst.label(buyer.state or gst.state_of(buyer.tax_number)) if buyer else None,
+            "country": buyer.country if buyer else None,
+        },
+        "place_of_supply": gst.label(inv.place_of_supply),
+    }
+
+
 def how_to_pay(links: list[tuple[str, str]], details: str, number: str) -> str:
     """The ways to pay, in words for the customer: the links, then the bank or UPI details."""
     lines = [f"Pay online: {links[0][1]}"] if links else []
@@ -308,6 +345,13 @@ def how_to_pay(links: list[tuple[str, str]], details: str, number: str) -> str:
     if details.strip():
         lines.append(f"{'Or pay' if links else 'Pay'} by transfer, with {number} as the reference:\n{details.strip()}")
     return "\n".join(lines)
+
+
+def tax_rows(inv: Invoice) -> list[tuple[str, int]]:
+    """The tax as it is shown: each GST part with its rate, or one line."""
+    if inv.tax_lines:
+        return [(f"{t['name']} {float(t['rate_bp']) / 100:g}%", int(t["minor"])) for t in inv.tax_lines]
+    return [("Tax", inv.tax_minor)]
 
 
 def _invoice_email(business: Business, inv: Invoice, name: str | None, how: str = "") -> tuple[str, str]:
@@ -319,7 +363,7 @@ def _invoice_email(business: Business, inv: Invoice, name: str | None, how: str 
         f"Hello{(' ' + name) if name else ''},\n\nInvoice {inv.number} from {business.name}.\n\n"
         + "\n".join(rows)
         + f"\nSubtotal: {format_money(inv.subtotal_minor, inv.currency)}"
-        + f"\nTax: {format_money(inv.tax_minor, inv.currency)}"
+        + "".join(f"\n{t}: {format_money(m, inv.currency)}" for t, m in tax_rows(inv))
         + f"\nTotal due by {inv.due_date}: {format_money(inv.total_minor, inv.currency)}"
         + (f"\n\n{how}" if how else "")
         + "\n\nThank you."
@@ -493,6 +537,19 @@ async def on_deal_won(ctx: BusContext) -> dict[str, Any] | None:
             return {"skipped": "already invoiced", "invoice": inv.number}
         decision_id = await propose_send(session, business, inv, why="The deal was just won.")
         return {"invoice": inv.number, "decision_id": decision_id}
+
+
+@on("gtm.contact.erased", "finance.erase_billing_details")
+async def on_erased(ctx: BusContext) -> dict[str, Any] | None:
+    """Privacy: a person asked to be forgotten. Their billing details go; invoices already issued are kept, as tax law
+    requires, with the details they were issued with."""
+    from sqlalchemy import delete
+
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        result = await session.execute(
+            delete(BillingDetails).where(BillingDetails.contact_id == uuid.UUID(ctx.data["id"]))
+        )
+        return {"erased_billing_details": result.rowcount}  # type: ignore[attr-defined]
 
 
 @on("ops.milestone.completed", "finance.invoice_milestone", when=lambda d: d.get("billable_minor", 0) > 0)
@@ -1040,6 +1097,9 @@ def invoice_view(i: Invoice) -> dict[str, Any]:
         "status": i.status,
         "reminders_sent": i.reminders_sent,
         "escalated": i.escalated_at is not None,
+        "place_of_supply": gst.label(i.place_of_supply),
+        "tax_lines": i.tax_lines,
+        "parties": i.parties,
     }
 
 

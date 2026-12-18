@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — GST on invoices (`finance/gst.py`, migration 0064). The business's legal name, address, GSTIN (checked,
+  check character included; its state comes from it), state and SAC go in finance settings; a customer's billing
+  details (legal name, address, country, GSTIN, state) in `PUT /finance/customers/{id}/billing`. An Indian invoice
+  records its place of supply and the taxes that make up its tax: CGST and SGST (UTGST in a union territory without
+  a legislature) within a state, IGST between states and abroad. Issuing keeps a copy of seller and buyer, so later
+  edits don't change it; the email lists each tax. The books sync now asks for one tax per rate and kind: the GST group
+  within the state and the IGST tax between states, picked by name where the app has both, and tells Zoho Books the
+  place of supply and the customer's GST status. Before, every invoice at 18% went to one tax. Erasing a person deletes
+  their billing details.
+
 - 2026-12-18 — `docs/DEPLOY.md` lists every sign-in callback and webhook to register: the business's own mailbox
   (Gmail, Outlook), connected apps (one address for all), approvals on the founder's WhatsApp, Razorpay and PayPal per
   business, payments that close a deal, Telegram. A test reads every route the server answers and fails if one is

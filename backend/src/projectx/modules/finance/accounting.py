@@ -78,6 +78,10 @@ class DocOut:
     total_minor: int
     tax: str | None  # the app's tax, None when nothing is charged
     notes: str = ""
+    # India (Zoho Books): the place of supply's state code, the customer's GST treatment and GSTIN.
+    place_of_supply: str | None = None
+    gst_treatment: str | None = None
+    buyer_tax_number: str | None = None
 
 
 @dataclass(frozen=True)
@@ -233,7 +237,20 @@ class ZohoBooks(Accounting):
                 for item in doc.lines
             ],
             "reference_number": doc.local_id.hex,
+            **self._gst(doc),
         }
+
+    @staticmethod
+    def _gst(doc: DocOut) -> dict[str, Any]:
+        """Zoho Books India works out CGST and SGST or IGST from the place of supply, so it must be told it."""
+        out: dict[str, Any] = {}
+        if doc.place_of_supply:
+            out["place_of_supply"] = doc.place_of_supply
+        if doc.gst_treatment:
+            out["gst_treatment"] = doc.gst_treatment
+        if doc.buyer_tax_number:
+            out["gst_no"] = doc.buyer_tax_number
+        return out
 
     async def invoice(self, doc: DocOut) -> Made:
         found = (await self._call("GET", "/invoices", invoice_number=doc.number)).get("invoices", [])

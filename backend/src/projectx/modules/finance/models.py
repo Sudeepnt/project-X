@@ -27,6 +27,12 @@ class FinanceSettings(TimestampMixin, Base):
     escalate_after_days: Mapped[int] = mapped_column(Integer, default=30)
     payment_details: Mapped[str] = mapped_column(Text, default="", server_default="")  # bank or UPI, shown on invoices
     locked_through: Mapped[date | None]  # the last day of the last closed month: no entries on or before it
+    # Who issues the invoices, as the law wants it printed on them.
+    legal_name: Mapped[str | None] = mapped_column(String(200))
+    address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    tax_number: Mapped[str | None] = mapped_column(String(30))  # GSTIN in India, VAT or tax number elsewhere
+    state: Mapped[str | None] = mapped_column(String(2))  # India: the GST state code, from the GSTIN when it is given
+    service_code: Mapped[str | None] = mapped_column(String(10))  # India: the SAC of the services sold, on every line
 
 
 class Account(IdMixin, TenantMixin, Base):
@@ -102,6 +108,25 @@ class Invoice(IdMixin, TenantMixin, TimestampMixin, Base):
     escalated_at: Mapped[datetime | None]
     paid_at: Mapped[datetime | None]
     notes: Mapped[str] = mapped_column(Text, default="")
+    # India: the GST state code of the place of supply (None abroad) and the taxes that make up tax_minor, e.g.
+    # [{"name": "CGST", "rate_bp": 900, "minor": 4500}, {"name": "SGST", …}]; empty outside India.
+    place_of_supply: Mapped[str | None] = mapped_column(String(2))
+    tax_lines: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
+    # Seller and buyer as they were when it was issued: later edits don't change an issued invoice.
+    parties: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+
+
+class BillingDetails(TenantMixin, TimestampMixin, Base):
+    """What an invoice to this customer must say about them: legal name, address, tax number, state."""
+
+    __tablename__ = "fin_billing_details"
+
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"), primary_key=True)
+    legal_name: Mapped[str | None] = mapped_column(String(200))
+    address: Mapped[str] = mapped_column(Text, default="", server_default="")
+    country: Mapped[str | None] = mapped_column(String(2))
+    tax_number: Mapped[str | None] = mapped_column(String(30))
+    state: Mapped[str | None] = mapped_column(String(2))  # India: GST state code
 
 
 class Bill(IdMixin, TenantMixin, TimestampMixin, Base):

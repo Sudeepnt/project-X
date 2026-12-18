@@ -27,7 +27,7 @@ from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.finance import accounting as acc
-from projectx.modules.finance import books
+from projectx.modules.finance import books, gst
 from projectx.modules.finance.models import Account, Invoice, JournalEntry, JournalLine
 from projectx.modules.finance.selling import CreditNote
 from projectx.services import Services
@@ -122,7 +122,21 @@ def _pick(options: list[acc.Choice], *names: str) -> str | None:
     return usual[0].id if len(usual) == 1 else None
 
 
-def prefill(choices: acc.Choices, chosen: dict[str, Any], rates: set[int]) -> tuple[dict[str, Any], list[str]]:
+def tax_key(inv: Invoice) -> str:
+    """Which of the app's taxes an invoice needs: one per rate, and in India one per rate between states (IGST)."""
+    igst = bool(inv.tax_lines) and inv.tax_lines[0].get("name") == "IGST"
+    return f"{inv.tax_rate_bp}:igst" if igst else str(inv.tax_rate_bp)
+
+
+def tax_label(key: str, india: bool = False) -> str:
+    rate, _, kind = key.partition(":")
+    words = f"{int(rate) / 100:g}%"
+    if kind == "igst":
+        return f"{words} between states (IGST)"
+    return f"{words} within your state (CGST + SGST)" if india else words
+
+
+def prefill(choices: acc.Choices, chosen: dict[str, Any], rates: set[str]) -> tuple[dict[str, Any], list[str]]:
     """(what goes where, what only the owner can answer)."""
     out = {k: v for k, v in chosen.items() if v}
     missing = []
@@ -138,29 +152,41 @@ def prefill(choices: acc.Choices, chosen: dict[str, Any], rates: set[int]) -> tu
             missing.append(key)
     taxes = dict(out.get("taxes") or {})
     known = {t.id for t in choices.taxes}
-    for rate in sorted(rates):
-        if taxes.get(str(rate)) in known:
+    india = any(k.endswith(":igst") for k in rates)
+    for key in sorted(rates):
+        if taxes.get(key) in known:
             continue
-        taxes.pop(str(rate), None)
-        same = [t for t in choices.taxes if t.rate_bp == rate]
-        if len(same) == 1:
-            taxes[str(rate)] = same[0].id
+        taxes.pop(key, None)
+        if picked := _same_tax(choices.taxes, key):
+            taxes[key] = picked
         else:
-            missing.append(f"tax {rate / 100:g}%")
+            missing.append(f"tax {tax_label(key, india)}")
     out["taxes"] = taxes
     return out, missing
 
 
-async def rates_used(session: AsyncSession, business: Business, since: date) -> set[int]:
+def _same_tax(taxes: list[acc.TaxChoice], key: str) -> str | None:
+    """The app's one tax at this rate. Between states it must be an IGST tax; where there are several (a GST group
+    and an IGST tax), the name decides."""
+    rate, _, kind = key.partition(":")
+    same = [t for t in taxes if t.rate_bp == int(rate)]
+    if kind == "igst" or len(same) > 1:
+        same = [t for t in same if ("IGST" in t.name.upper()) == (kind == "igst")]
+    return same[0].id if len(same) == 1 else None
+
+
+async def rates_used(session: AsyncSession, business: Business, since: date) -> set[str]:
+    """The taxes the books will need, as `tax_key` names them. In India both kinds of the usual rate are asked for."""
     settings = await books.setup(session, business)
-    used = set(
-        (
-            await session.execute(
-                select(Invoice.tax_rate_bp).where(Invoice.issue_date >= since, Invoice.status != "draft").distinct()
-            )
-        ).scalars()
-    )
-    return {r for r in used | {settings.tax_rate_bp} if r > 0}
+    sent = (
+        await session.execute(select(Invoice).where(Invoice.issue_date >= since, Invoice.status != "draft"))
+    ).scalars()
+    used = {tax_key(inv) for inv in sent if inv.tax_rate_bp > 0}
+    if settings.tax_rate_bp > 0:
+        used.add(str(settings.tax_rate_bp))
+        if (business.country or "").upper() == "IN":
+            used.add(f"{settings.tax_rate_bp}:igst")
+    return used
 
 
 @dataclass(frozen=True)
@@ -394,7 +420,7 @@ async def _tell(session: AsyncSession, business_id: uuid.UUID, problem: str | No
 class Run:
     def __init__(self, services: Services, business_id: uuid.UUID) -> None:
         self.services, self.business_id = services, business_id
-        self.looked_up: set[int] = set()
+        self.looked_up: set[str] = set()
 
     async def go(self) -> None:
         async with self.services.db.tenant(self.business_id) as session:
@@ -479,21 +505,20 @@ class Run:
         await self._once("customer", local_id, "Customer", found)
         return made
 
-    async def _tax(self, rate_bp: int) -> str | None:
-        chosen = self.taxes.get(str(rate_bp))
-        if rate_bp <= 0 or chosen:
+    async def _tax(self, key: str) -> str | None:
+        chosen = self.taxes.get(key)
+        if int(key.partition(":")[0]) <= 0 or chosen:
             return chosen  # some countries want a "0%" or "exempt" named too; the owner can give one under "0"
-        if rate_bp not in self.looked_up:  # a rate that wasn't in use when this was set up
-            self.looked_up.add(rate_bp)
-            same = [t.id for t in (await self.there.choices()).taxes if t.rate_bp == rate_bp]
-            if len(same) == 1:
-                self.taxes[str(rate_bp)] = same[0]
+        if key not in self.looked_up:  # a rate that wasn't in use when this was set up
+            self.looked_up.add(key)
+            if picked := _same_tax((await self.there.choices()).taxes, key):
+                self.taxes[key] = picked
                 async with self.services.db.tenant(self.business_id) as session:
                     sync = await session.get(BookSync, self.business_id, with_for_update=True)
                     if sync is not None and sync.book == self.book:
                         sync.chosen = {**sync.chosen, "taxes": dict(self.taxes)}
-                return same[0]
-        raise acc.Refused(f"Say which tax in {self.there.title} is your {rate_bp / 100:g}%, then try again.")
+                return picked
+        raise acc.Refused(f"Say which tax in {self.there.title} is your {tax_label(key)}, then try again.")
 
     def _compared(self, made: acc.Made, total_minor: int, currency: str) -> tuple[str, str | None]:
         if made.total_minor == total_minor:
@@ -521,7 +546,7 @@ class Run:
             await self._once("invoice", inv.id, f"Invoice {inv.number}", partial(self._invoice, inv), before)
 
     async def _invoice(self, inv: Invoice) -> tuple[str, str | None]:
-        tax = await self._tax(inv.tax_rate_bp)
+        tax = await self._tax(tax_key(inv))
         issued = inv.issue_date or utcnow().date()
         doc = acc.DocOut(
             local_id=inv.id,
@@ -534,6 +559,7 @@ class Run:
             total_minor=inv.total_minor,
             tax=tax,
             notes=inv.notes,
+            **_gst_of(inv),
         )
         return self._compared(await self.there.invoice(doc), inv.total_minor, inv.currency)
 
@@ -568,7 +594,8 @@ class Run:
             due=day,
             lines=[acc.LineOut(f"Credit on {inv.number}: {note.reason}"[:300], 1, note.credited_minor - tax_part)],
             total_minor=note.credited_minor,
-            tax=await self._tax(inv.tax_rate_bp) if tax_part else None,
+            tax=await self._tax(tax_key(inv)) if tax_part else None,
+            **_gst_of(inv),
         )
         made = await self.there.credit(doc, to, note.credited_minor)
         return self._compared(made, note.credited_minor, inv.currency)
@@ -691,3 +718,16 @@ class Run:
                 actor=Actor.integration(self.app),
                 meta={"invoice_id": str(inv.id)},
             )
+
+
+def _gst_of(inv: Invoice) -> dict[str, Any]:
+    """India: the place of supply and the customer's GSTIN, as the invoice was issued with them."""
+    if not inv.tax_lines and not inv.place_of_supply:
+        return {}
+    buyer = (inv.parties or {}).get("buyer") or {}
+    abroad = bool(buyer.get("country")) and buyer.get("country") != "IN"
+    return {
+        "place_of_supply": gst.STATES[inv.place_of_supply][1] if inv.place_of_supply in gst.STATES else None,
+        "gst_treatment": "overseas" if abroad else ("business_gst" if buyer.get("tax_number") else "consumer"),
+        "buyer_tax_number": buyer.get("tax_number"),
+    }
