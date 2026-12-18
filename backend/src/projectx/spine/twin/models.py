@@ -198,10 +198,13 @@ class Payment(IdMixin, TimestampMixin, TenantMixin, Base):
     __table_args__ = (
         Index("uq_payments_external", "business_id", "provider", "external_id", unique=True),
         Index("ix_payments_time", "business_id", "paid_at"),
+        Index("ix_payments_invoice", "business_id", "invoice_id"),
     )
 
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
+    # The invoice this money paid (the first it settled; a payment that covers several also shows in the journal).
+    invoice_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("fin_invoices.id", ondelete="SET NULL"))
     provider: Mapped[str] = mapped_column(String(30))
     external_id: Mapped[str] = mapped_column(String(200))
     amount_minor: Mapped[int]

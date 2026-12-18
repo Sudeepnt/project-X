@@ -18,7 +18,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Date, Index, Integer, String, Text, func, select
+from sqlalchemy import Date, Index, Integer, String, Text, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -353,16 +353,15 @@ async def _cost_rate(session: AsyncSession, entry: TimeEntry, default_rate: int)
 async def cost_job(session: AsyncSession, business: Business, project: Project) -> JobMargin:
     from projectx.modules.finance.models import Bill, Invoice
 
-    revenue = 0
+    billed = Invoice.project_id == project.id
     if project.deal_id:
-        revenue = int(
-            await session.scalar(
-                select(func.coalesce(func.sum(Invoice.subtotal_minor), 0)).where(
-                    Invoice.deal_id == project.deal_id, Invoice.status != "void"
-                )
-            )
-            or 0
+        billed = or_(billed, Invoice.deal_id == project.deal_id)
+    revenue = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(Invoice.subtotal_minor), 0)).where(billed, Invoice.status != "void")
         )
+        or 0
+    )
     default_rate = int(_ops_settings(business).get("default_cost_per_hour_minor", 0))
     time_cost = 0
     for t in (await session.execute(select(TimeEntry).where(TimeEntry.project_id == project.id))).scalars():

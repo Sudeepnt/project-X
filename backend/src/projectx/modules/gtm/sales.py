@@ -48,6 +48,7 @@ from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
 from projectx.spine.tenancy.models import Business
+from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Contact, Deal
 
 AGENT = Actor.agent("gtm.sales")
@@ -672,6 +673,7 @@ async def write_proposal(
     if deal.value_minor <= 0:
         deal.value_minor = quote.subtotal_minor
     await session.flush()
+    await tie(session, deal.id)
     await _emit(session, business.id, "gtm.proposal.created", "deal", deal.id, "written")
     return prop
 

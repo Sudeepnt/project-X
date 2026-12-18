@@ -28,6 +28,7 @@ class Contract(IdMixin, TenantMixin, TimestampMixin, Base):
     __table_args__ = (
         Index("uq_legal_contracts_source", "business_id", "source_key", unique=True),
         Index("ix_legal_contracts_dates", "business_id", "status", "end_date"),
+        Index("ix_legal_contracts_proposal", "business_id", "proposal_id"),
     )
 
     kind: Mapped[str] = mapped_column(String(12))  # customer | supplier | employment | nda | other
@@ -36,6 +37,9 @@ class Contract(IdMixin, TenantMixin, TimestampMixin, Base):
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
     employee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("people_employees.id", ondelete="SET NULL"))
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
+    # The cash loop as one path (Client → Deal → Proposal → Contract → Project → Invoice → Payment): the proposal
+    # this contract came from. Set by `twin.cash_loop.tie`, whichever was made first.
+    proposal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("gtm_proposals.id", ondelete="SET NULL"))
     source_key: Mapped[str] = mapped_column(String(120))
     value_minor: Mapped[int] = mapped_column(default=0)
     currency: Mapped[str] = mapped_column(String(3))

@@ -77,11 +77,15 @@ class Invoice(IdMixin, TenantMixin, TimestampMixin, Base):
         Index("uq_fin_invoices_number", "business_id", "number", unique=True),
         Index("uq_fin_invoices_source", "business_id", "source_key", unique=True),
         Index("ix_fin_invoices_open", "business_id", "status", "due_date"),
+        Index("ix_fin_invoices_project", "business_id", "project_id"),
     )
 
     number: Mapped[str] = mapped_column(String(30))
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
+    # The project the invoice bills (the cash loop as one path; milestone invoices name it when made, the rest are
+    # tied by `twin.cash_loop.tie`).
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ops_projects.id", ondelete="SET NULL"))
     source_key: Mapped[str] = mapped_column(String(120))  # e.g. "deal:<id>" — one invoice per source
     currency: Mapped[str] = mapped_column(String(3))
     lines: Mapped[list[Any]] = mapped_column(default=list)  # [{description, quantity, unit_minor, amount_minor}]

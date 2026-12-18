@@ -33,6 +33,7 @@ class LedgerEvent(Base):
         UniqueConstraint("business_id", "seq"),
         Index("ix_ledger_events_business_type_time", "business_id", "type", "occurred_at"),
         Index("ix_ledger_events_business_subject", "business_id", "subject_type", "subject_id"),
+        Index("ix_ledger_events_subject_id", "business_id", "subject_id"),  # an object's trace, whatever it's called
         Index(
             "uq_ledger_events_idempotency",
             "business_id",

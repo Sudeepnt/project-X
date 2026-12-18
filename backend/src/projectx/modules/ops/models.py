@@ -53,10 +53,15 @@ class Article(IdMixin, TenantMixin, TimestampMixin, Base):
 
 class Project(IdMixin, TenantMixin, TimestampMixin, Base):
     __tablename__ = "ops_projects"
-    __table_args__ = (Index("uq_ops_projects_deal", "business_id", "deal_id", unique=True),)
+    __table_args__ = (
+        Index("uq_ops_projects_deal", "business_id", "deal_id", unique=True),
+        Index("ix_ops_projects_contract", "business_id", "contract_id"),
+    )
 
     deal_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    # The contract the work is done under (the cash loop as one path; set by `twin.cash_loop.tie`).
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("legal_contracts.id", ondelete="SET NULL"))
     name: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(10), default="active")  # active | on_hold | done
     hold_reason: Mapped[str | None] = mapped_column(String(300))

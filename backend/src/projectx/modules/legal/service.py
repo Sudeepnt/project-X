@@ -42,6 +42,7 @@ from projectx.spine.notifications.service import notify
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
+from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Contact, Deal
 
 AGENT = Actor.agent("legal")
@@ -227,6 +228,7 @@ async def draft_contract(
     )
     session.add(c)
     await session.flush()
+    await tie(session, deal_id)
     await append(
         session,
         business_id=business.id,
@@ -728,6 +730,7 @@ async def upload_contract(session: AsyncSession, business: Business, **fields: A
     )
     session.add(c)
     await session.flush()
+    await tie(session, c.deal_id)
     await append(
         session,
         business_id=business.id,

@@ -36,6 +36,7 @@ from projectx.spine.lifecycle import queue_email
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
+from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Contact, Deal, Payment
 
 M = "finance"
@@ -174,11 +175,13 @@ async def create_invoice(
     currency: str | None = None,
     contact_id: uuid.UUID | None = None,
     deal_id: uuid.UUID | None = None,
+    project_id: uuid.UUID | None = None,
     notes: str = "",
     actor: Actor = AGENT,
     cause: dict[str, Any] | None = None,
 ) -> tuple[Invoice, bool]:
-    """Draft an invoice once per source. Returns (invoice, created)."""
+    """Draft an invoice once per source. Returns (invoice, created). An invoice for a deal is tied into the cash loop
+    (it records the deal's project)."""
     existing = await session.scalar(select(Invoice).where(Invoice.source_key == source_key))
     if existing is not None:
         return existing, False
@@ -208,6 +211,7 @@ async def create_invoice(
         number=number,
         contact_id=contact_id,
         deal_id=deal_id,
+        project_id=project_id,
         source_key=source_key[:120],
         currency=currency or business.currency,
         lines=clean,
@@ -219,6 +223,7 @@ async def create_invoice(
     )
     session.add(inv)
     await session.flush()
+    await tie(session, deal_id)
     await _event(session, business.id, "finance.invoice.created", inv, actor, **(cause or {}))
     return inv, True
 
@@ -394,6 +399,7 @@ async def apply_payment(
         today = settings.locked_through + timedelta(days=1)
     left = amount_minor
     applied: list[str] = []
+    first_paid: uuid.UUID | None = None
     open_states = ("sent", "partially_paid", "overdue")
     candidates: list[Invoice] = []
     if invoice_id is not None:  # paid through that invoice's own link: it comes first, whoever paid
@@ -432,6 +438,7 @@ async def apply_payment(
             inv.paid_minor += take
             left -= take
             applied.append(inv.number)
+            first_paid = first_paid or inv.id
             if inv.paid_minor >= inv.total_minor:
                 inv.status, inv.paid_at = "paid", utcnow()
                 await _event(session, business.id, "finance.invoice.paid", inv, AGENT, **cause)
@@ -449,6 +456,10 @@ async def apply_payment(
             currency=currency,
             lines=[(books.CASH, left, 0), (books.REVENUE, 0, net), (books.TAX, 0, left - net)],
         )
+    if first_paid is not None:  # the cash loop's last link: the payment records the invoice it paid
+        payment = await session.get(Payment, payment_id)
+        if payment is not None and payment.invoice_id is None:
+            payment.invoice_id = first_paid
     return {"applied_to": applied, "unapplied_minor": left}
 
 
@@ -486,9 +497,12 @@ async def on_deal_won(ctx: BusContext) -> dict[str, Any] | None:
 
 @on("ops.milestone.completed", "finance.invoice_milestone", when=lambda d: d.get("billable_minor", 0) > 0)
 async def on_milestone(ctx: BusContext) -> dict[str, Any] | None:
+    from projectx.modules.ops.models import Project
+
     async with ctx.services.db.tenant(ctx.business_id) as session:
         business = await session.get(Business, ctx.business_id)
         assert business is not None
+        project = await session.get(Project, uuid.UUID(ctx.data["project_id"]))
         inv, created = await create_invoice(
             session,
             business,
@@ -502,6 +516,8 @@ async def on_milestone(ctx: BusContext) -> dict[str, Any] | None:
             ],
             currency=ctx.data.get("currency") or business.currency,
             contact_id=uuid.UUID(ctx.data["contact_id"]) if ctx.data.get("contact_id") else None,
+            deal_id=project.deal_id if project else None,
+            project_id=project.id if project else None,
             cause=ctx.cause,
         )
         if not created:

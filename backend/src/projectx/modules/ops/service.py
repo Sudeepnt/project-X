@@ -43,6 +43,7 @@ from projectx.spine.notifications.service import notify
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
+from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Contact, Deal
 
 M = "ops"
@@ -167,6 +168,7 @@ async def start_project(session: AsyncSession, business: Business, deal: Deal, *
             )
         )
     await session.flush()
+    await tie(session, deal.id)
     await _project_event(session, business.id, "ops.project.started", project, **cause)
     contact = await session.get(Contact, deal.contact_id) if deal.contact_id else None
     if contact and contact.email and not contact.erased_at:

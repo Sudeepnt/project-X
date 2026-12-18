@@ -38,6 +38,7 @@ class Decision(IdMixin, TimestampMixin, TenantMixin, Base):
     __table_args__ = (
         Index("ix_decisions_queue", "business_id", "status", "priority", "created_at"),
         Index("ix_decisions_subject", "business_id", "subject_type", "subject_id"),
+        Index("ix_decisions_subject_id", "business_id", "subject_id"),  # an object's trace, whatever it's called
     )
 
     action_type: Mapped[str] = mapped_column(String(100))
