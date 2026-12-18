@@ -6,8 +6,8 @@ that the address was dead. Now each such mail is noted: its Message-ID, the busi
 (no address is kept; `spine.prune` drops notes after 30 days). Every few minutes the platform's bounce mailbox is
 read. A report counts only when it is about a mail we sent to that very address: anyone can send a fake report.
 
-Mail providers that return delivery reports by mail (or send them on as mail) work with this. One that reports
-bounces only through its own webhook is not read yet.
+Mail providers that return delivery reports by mail (or send them on as mail) work with this. Those that report
+bounces only through their own webhook (Resend, Postmark, SendGrid, Mailgun) are in `bounce_webhooks.py`.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, func, select
+from sqlalchemy import DateTime, ForeignKey, Index, String, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,6 +38,7 @@ class PlatformMail(Base):
     """A mail that left from the platform's address for a business: enough to believe a report about it."""
 
     __tablename__ = "platform_mail_sent"
+    __table_args__ = (Index("ix_platform_mail_sent_to_hash_sent_at", "to_hash", "sent_at"),)  # webhook reports
 
     message_id: Mapped[str] = mapped_column(String(400), primary_key=True)
     business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="CASCADE"), index=True)

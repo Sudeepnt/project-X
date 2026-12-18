@@ -55,6 +55,7 @@ from projectx.spine.incidents_api import router as incidents_router
 from projectx.spine.integrations.api import router as integrations_router
 from projectx.spine.mailbox.api import public_router as mailbox_public_router
 from projectx.spine.mailbox.api import router as mailbox_router
+from projectx.spine.mailbox.bounce_webhooks import public_router as bounce_public_router
 from projectx.spine.marketplace.api import business_router as marketplace_business_router
 from projectx.spine.marketplace.api import router as marketplace_router
 from projectx.spine.modules import load_modules
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(calendar_public_router)
     app.include_router(mailbox_router)
     app.include_router(mailbox_public_router)
+    app.include_router(bounce_public_router)
     app.include_router(assistant_router)
     app.include_router(context_router)
     app.include_router(integrations_router)

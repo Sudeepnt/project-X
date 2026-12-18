@@ -62,8 +62,13 @@ unsafe values (development keys, plain-http URLs, no real mail server, S3 withou
 sends from `PX_EMAIL_FROM`; reports that a mail couldn't be delivered come back to the platform. Set
 `PX_BOUNCE_ADDRESS` (the envelope sender those reports go to; default the From address) and a mailbox to read them
 from: `PX_BOUNCE_IMAP_HOST`, `PX_BOUNCE_IMAP_PORT` (993), `PX_BOUNCE_IMAP_USERNAME`, `PX_BOUNCE_IMAP_PASSWORD`. It is
-read every 10 minutes and never changed. The mail provider must return reports by mail (some send them on to the
-envelope sender; check yours): one that reports bounces only through its own webhook is not read yet.
+read every 10 minutes and never changed. This works where the mail provider returns reports by mail (some send
+them on to the envelope sender; check yours). Resend, Postmark, SendGrid and Mailgun report bounces by webhook
+instead: register `{BASE}/webhooks/mail/resend`, `{BASE}/webhooks/mail/postmark`, `{BASE}/webhooks/mail/sendgrid` or
+`{BASE}/webhooks/mail/mailgun` for bounce events and set the matching secret: `PX_RESEND_WEBHOOK_SECRET` (the
+webhook's `whsec_…` signing secret), `PX_POSTMARK_WEBHOOK_PASSWORD` (give the Postmark webhook a basic-auth user
+name and this password), `PX_SENDGRID_WEBHOOK_PUBLIC_KEY` (the signed event webhook's verification key) or
+`PX_MAILGUN_WEBHOOK_SIGNING_KEY`. Without its secret a webhook answers 404.
 
 **AI models** (without keys the app uses deterministic offline drafts)
 

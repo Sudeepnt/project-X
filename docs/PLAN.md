@@ -67,14 +67,28 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — QuickBooks checked against Intuit's own SDK (`ipp-v3-java-data` and `-devkit` 6.7.0, Maven
+  Central): the field names of invoices, credit notes, payments, customers, items, accounts and tax codes, the values
+  used (`TaxExcluded`, `SalesItemLineDetail`, `Invoice`, `CreditMemo`, `Service`, `NonInventory`, `Bank`, `Other
+  Current Asset`), the address, minor version 75 and `requestid` all match. The SDK voids with `include=void` where
+  the sync sends `operation=void`; left for a real account to settle.
+
+- 2026-12-18 — Bounce webhooks (`spine/mailbox/bounce_webhooks.py`, migration 0066): Resend, Postmark, SendGrid
+  and Mailgun keep delivery reports and post them to a webhook instead of returning them by mail, so the bounce
+  mailbox never saw them. `POST /webhooks/mail/{provider}` takes them once that provider's secret is set, checked as
+  each provider's own library checks them (read from the packages on npm and PyPI: Standard Webhooks for Resend,
+  basic auth for Postmark, ECDSA for SendGrid, tested against SendGrid's own signed samples, HMAC for Mailgun). Only
+  an address that can't take mail at all counts, and only for an address the platform mailed: the business is the one
+  whose mail the report names, else the one that last mailed it in the week before. 4 new tests.
+
 - 2026-12-18 — Google checked against Google's own API descriptions (the discovery documents at
   `*.googleapis.com/$discovery/rest`, which the cloud network can reach; revisions of 15 to 17 Dec 2026): every
-  Google scope in the code exists, the seven Google app addresses match published methods, as do the calendar, Gmail and Google Ads
-  calls (Ads v25 is current). The YouTube note was out of date: videos from unverified projects are no longer kept private, but uploads
-  have their own quota, by default 100 a day for the platform's whole Google project (noted in `docs/DEPLOY.md`).
-  Google Chat, Google Meet and Google Workspace admin left the hubs: each signs in with Google, read only, and the AI
-  can list Chat spaces and read one, list recent meetings and read what was said (from the transcript, speakers
-  named), and find people in the organisation. 4 new tests.
+  Google scope in the code exists, the seven Google app addresses match published methods, as do the calendar,
+  Gmail and Google Ads calls (Ads v25 is current). The YouTube note was out of date: videos from unverified projects
+  are no longer kept private, but uploads have their own quota, by default 100 a day for the platform's whole Google
+  project (noted in `docs/DEPLOY.md`). Google Chat, Google Meet and Google Workspace admin left the hubs: each signs
+  in with Google, read only, and the AI can list Chat spaces and read one, list recent meetings and read what was said
+  (from the transcript, speakers named), and find people in the organisation. 4 new tests.
 
 - 2026-12-18 — Live smoke run (`infra/scripts/smoke.sh`, `infra/smoke/`): the API and the worker against a real
   database and a local mail catcher, driven by HTTP only: sign-up, a business, three practice channels, the brand book

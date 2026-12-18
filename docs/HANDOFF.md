@@ -79,13 +79,15 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 ## Where it stands (2026-12-18)
 
 `main` has mandate step D (the ontology), the open-list items below it and a live smoke run on top of `506c801`;
-migrations `0001` to `0065`. Check the latest CI run
+migrations `0001` to `0066`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
 - 2026-12-18 After step D: GST on invoices (0064); invoice PDFs, kept as sent and attached to the email; bounces of
   mail sent from the platform's address (0065); MCP servers on the older HTTP+SSE transport; the live smoke run
-  (`infra/scripts/smoke.sh`), which found and fixed an invoice PDF bug.
+  (`infra/scripts/smoke.sh`), which found and fixed an invoice PDF bug; Google checked against Google's own API
+  descriptions, and Google Chat, Meet and Workspace admin connected directly; bounce webhooks of Resend, Postmark,
+  SendGrid and Mailgun (0066).
 - 2026-12-18 Step D, the business ontology:
   - **The cash loop is one path** (migration 0062): `legal_contracts.proposal_id`, `ops_projects.contract_id`,
     `fin_invoices.project_id`, `payments.invoice_id`, filled in for earlier records too. `spine/twin/cash_loop.py`
@@ -140,9 +142,10 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
   `[a.key for a in catalog.APPS.values() if not a.api and not a.mcp_url]` in `spine/apps/catalog.py`). Google's can:
   `https://{api}.googleapis.com/$discovery/rest?version=...` is the published description of every Google API (its
   paths, fields and scopes), so check Google work against it. Google Business Profile (access needs Google's
-  approval), Google Cloud and Firebase (only broad scopes) stay with the hubs.
+  approval), Google Cloud and Firebase (only broad scopes) stay with the hubs. Elsewhere, a provider's own library on
+  npm or PyPI (both reachable) often carries its formats, and sometimes signed test data: the bounce webhooks were
+  built that way.
 - **Wise payouts**: Wise's API docs can't be reached from here either.
-- **Bounce webhooks** of mail providers that report bounces only that way (the IMAP reader covers the rest).
 - **Retire the old `modules/strategy/simulation.py`?** The owner's call (`docs/STATUS.md`).
 
 ### 3. Live smoke run (done 2026-12-18; run it again after big changes)
@@ -168,7 +171,8 @@ books. All 38 steps pass. Add a step for each new flow.
   (a GST group within the state, an IGST tax between states). Zoho Books' India fields (`place_of_supply` as a
   two-letter state code, `gst_treatment`, `gst_no`) were written from memory: its docs couldn't be reached.
 - Mail that a business sends from the platform's address can now learn that an address is dead, once the install
-  has a bounce mailbox (`PX_BOUNCE_*` in `docs/DEPLOY.md`); the mail provider must return reports by mail.
+  has a bounce mailbox (`PX_BOUNCE_*` in `docs/DEPLOY.md`) or, for Resend, Postmark, SendGrid and Mailgun, their
+  bounce webhook and its secret. None of them has been tried with a real account.
 - The first live run (API, worker, real database, a mail catcher) went through the whole cash loop. It found one bug,
   now fixed: an Indian business that hadn't given its GSTIN sent a PDF titled "Tax invoice" with "Place of supply:
   Outside India"; it is now a plain invoice, and the approval card says the GSTIN is missing.
@@ -178,8 +182,10 @@ books. All 38 steps pass. Add a step for each new flow.
 - Google Chat, Google Meet (what was said, where a transcript was made) and the Workspace directory now connect with
   one Google sign-in and are read only. YouTube uploads share one Google project for the whole platform: by default
   100 a day (Google's figure), so more must be asked of Google before launch.
-- Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
-  (its docs need a login).
+- Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks' formats, once written from memory,
+  now match Intuit's own SDK (Java, 6.7.0 on Maven Central): every field and value the sync writes and reads, the
+  address, minor version 75 and `requestid`. One difference is left as it is: the SDK voids with `include=void`, the
+  sync with `operation=void` (the API reference's form for an invoice); a real account settles it.
 
 ## Waiting on the owner
 Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`) and plan products · the real
@@ -215,9 +221,17 @@ discovery document.
 (a digital signature needs the owner's certificate) · a draft's PDF shows how to pay by transfer but no payment link
 (the link is made when the invoice is sent) · an invoice issued before PDFs were kept is drawn again from what it was
 issued with · amounts are not also written in words.
-**Platform bounces:** read from a mailbox (IMAP), not a provider's webhook, so any provider that returns reports by
-mail works · only a permanent failure (5.x.x, not 5.2.2 "mailbox full") marks an address dead · the address is
-marked dead only in the business that sent the mail, never across businesses · notes kept 30 days.
+**Platform bounces:** read from a mailbox (IMAP), so any provider that returns reports by mail works · only a
+permanent failure (5.x.x, not 5.2.2 "mailbox full") marks an address dead · the address is marked dead only in the
+business that sent the mail, never across businesses · notes kept 30 days.
+**Bounce webhooks:** formats and checks from each provider's own library (versions in `bounce_webhooks.py`), not from
+memory, except two words: Mailgun's `severity` "permanent" (the library types it only as a string) and SendGrid's
+`dropped` reason "Bounced Address" (seen in its library's test data) · what counts as dead: Resend `bounce.type`
+Permanent; Postmark `HardBounce` and `BadEmailAddress`; SendGrid `bounce` (not `blocked`) and `dropped` for a bounced
+address; Mailgun `failed` with severity permanent · a report goes to the business whose mail it names by Message-ID
+(when sent to that address), else to the one that last mailed that address in the week before the report · Postmark
+signs nothing, so its webhook must carry a basic-auth password · replays are harmless (marking is idempotent), so only
+Resend's (5 minutes) and Mailgun's (15 minutes) own time limits are applied.
 **Earlier:** flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
 routing to the team is free · an empty wallet keeps work with the founder · retainer deal value = the monthly fee ·
 forecast half-life 8 weeks (4 when the change detector fires) · simulation guesses: price elasticity -0.5, marketing
@@ -242,7 +256,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0066 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0067 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

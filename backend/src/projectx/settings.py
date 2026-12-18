@@ -122,6 +122,12 @@ class Settings(BaseSettings):
     bounce_imap_port: int = 993
     bounce_imap_username: str | None = None
     bounce_imap_password: SecretStr | None = None
+    # The same reports from a mail provider that sends them only by webhook (spine/mailbox/bounce_webhooks.py):
+    # set the one for the provider in use. Postmark's is the password given to its webhook's basic auth.
+    resend_webhook_secret: SecretStr | None = None
+    postmark_webhook_password: SecretStr | None = None
+    sendgrid_webhook_public_key: str | None = None
+    mailgun_webhook_signing_key: SecretStr | None = None
 
     # --- files ---
     blob_dir: str = ".local/blobs"
