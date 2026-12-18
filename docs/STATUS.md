@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 593 backend tests, 62 migrations, 82 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 593 backend tests, 62 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -64,7 +64,7 @@ Project → Invoice → Payment is one path, each object recording the one befor
 this business, and its trace.
 
 **5. Closed Loops & Event Ledger.** Append-only ledger with registered event types and no personal details in it;
-row-level security on every tenant table (a test fails if one is missed); 12 loops and 82 packs, each with a verifier
+row-level security on every tenant table (a test fails if one is missed); 12 loops and 83 packs, each with a verifier
 that reads outcomes from records and never from what the agent says it did; stage gates for the seven build stages.
 Open: the later stage gates need real customers to pass.
 

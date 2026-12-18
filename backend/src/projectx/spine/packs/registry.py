@@ -1185,6 +1185,23 @@ PACKS: dict[str, Pack] = {
             ("test_assistant.py::test_people_resolve_from_contacts_and_invites_wait_for_approval",),
         ),
         Pack(
+            "spine.apps",
+            "spine",
+            "Connected apps",
+            "plan_to_learn",
+            (
+                "Read and search the apps the business connected, only where it allowed the AI to read",
+                "Acting in an app (a message, a row, a file) always asks first: it can't be taken back",
+                "Check the app's answer and record what was done",
+            ),
+            ("slack", "google_drive", "notion", "mcp"),
+            (Proof("spine.app.used"),),
+            "Work done in connected apps without a correction",
+            "1.0.0",
+            V1,
+            ("test_powers_and_apps.py::test_writing_into_an_app_waits_for_approval",),
+        ),
+        Pack(
             "gtm.pr",
             "gtm",
             "Press list and pitching",

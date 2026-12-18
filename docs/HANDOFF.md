@@ -124,8 +124,6 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 ### 1. Mandate step D follow-ups (small)
 - A new pack or action: add it to `PACK_KINDS` / `ACTION_KIND` in `spine/twin/objects.py` (the test says which).
   A new table that is an object: add it to `TYPES`; a new `*_id` column without a foreign key: add it to `DECLARED`.
-- `spine.apps.write` has pack `spine.apps`, which is not a registered pack, so the activation contract never covers it
-  (it acts only when a person asks). Decide whether it should become a pack.
 - Incoming links on a much-linked object (a client) run one small query per linking column (about 40); add indexes on
   the hot `contact_id` columns if the live smoke run shows it slow.
 
@@ -172,7 +170,9 @@ business wrote down: a pack's gate (`pack_rules`, named by its pack key), who is
 compliance date rules (`compliance_rules`) · a contract's proposal is the one whose quote was accepted, else the newest
 · a project's contract is the deal's newest customer contract · a payment that settles several invoices records the
 first (the rest are in the journal) · links are only filled when empty, never overwritten · `strategy.change_price`
-acts on the price test (the book line is its payload).
+acts on the price test (the book line is its payload) · connected apps are a pack (`spine.apps`) so the one action on
+them has a playbook, verifier and grade; like the calendar and the browser, the activation contract leaves it out
+(it acts only when a person asks, and asks first every time).
 **Earlier:** flat 25 cents per touch (`PX_HELP_TOUCH_PRICE_USD_CENTS`), fixed per wallet at each top-up · top-ups 15/20/50 USD ·
 routing to the team is free · an empty wallet keeps work with the founder · retainer deal value = the monthly fee ·
 forecast half-life 8 weeks (4 when the change detector fires) · simulation guesses: price elasticity -0.5, marketing
@@ -197,7 +197,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0062 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0063 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

@@ -606,6 +606,7 @@ PACK_KINDS: dict[str, tuple[str, ...]] = {
     "product.bugs": ("product_item", "release"),
     "product.monitoring": ("monitor",),
     "product.website": ("site",),
+    "spine.apps": ("app_connection",),
     "spine.browser": ("browser_run",),
     "spine.calendar": ("meeting", "reminder"),
     "strategy.board": ("board_pack",),

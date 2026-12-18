@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Connected apps are a pack (`spine.apps`, module spine, 83 packs). Its one action, writing into a
+  connected app, was the only action whose pack wasn't registered, so it had no playbook, verifier or grade and
+  owner-and-rules showed nothing for a connected app. Like the calendar and the browser it acts only when a person
+  asks, so the activation contract still leaves it out; the write asks first every time. The ontology test now
+  requires every action's pack to be registered.
+
 - 2026-12-18 — The business ontology (founder's mandate, step D). The cash loop is one path: a contract records its
   proposal, a project its contract, an invoice its project and a payment its invoice (migration 0062, which also fills
   these in for earlier records). Four departments make those objects in their own jobs and in no fixed order, so

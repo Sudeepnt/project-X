@@ -221,13 +221,10 @@ def test_every_action_and_pack_maps_to_objects_that_exist() -> None:
     )
     assert named <= set(o.BY_KIND), named - set(o.BY_KIND)
     for a in actions:
-        if a.pack in PACKS:
-            assert o.ACTION_KIND[a.key] in o.PACK_KINDS[a.pack], (a.key, a.pack)
-    # The connected-apps tool acts only when a person asks, so it has no pack (and no gate) of its own.
-    assert {a.key for a in actions if a.pack not in PACKS} == {"spine.apps.write"}
+        assert a.pack in PACKS, f"{a.key}: its pack {a.pack} is not registered"
+        assert o.ACTION_KIND[a.key] in o.PACK_KINDS[a.pack], (a.key, a.pack)
     worked_on = {k for kinds in o.PACK_KINDS.values() for k in kinds}
-    # A decision is the record every pack leaves; a connected app is that tool's.
-    assert set(o.BY_KIND) - worked_on == {"decision", "app_connection"}
+    assert set(o.BY_KIND) - worked_on == {"decision"}  # the record every pack leaves, not something one works on
     for t in o.TYPES:
         assert t.models and t.title and t.what, t.kind
         for path in t.models:
