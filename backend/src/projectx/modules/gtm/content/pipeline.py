@@ -11,19 +11,27 @@ from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.brand.service import current_book
-from projectx.modules.gtm.content import visuals
+from projectx.modules.gtm.content import approval, visuals
 from projectx.modules.gtm.content.checks import MEDIA_FORMATS, needs_media, run_checks
 from projectx.modules.gtm.content.generate import VariantsDraft, adapt_variants, write_core
 from projectx.modules.gtm.content.planner import plan_slots
 from projectx.modules.gtm.goals import restrictions as restrictions_svc
 from projectx.modules.gtm.growth.links import create_link, short_url
-from projectx.modules.gtm.models import Campaign, ChannelAccount, ContentItem, ContentTheme, ContentVariant, LandingPage
+from projectx.modules.gtm.models import (
+    Campaign,
+    ChannelAccount,
+    ContentItem,
+    ContentTheme,
+    ContentVariant,
+    LandingPage,
+    Post,
+)
 from projectx.modules.gtm.platforms import PLATFORMS, without_media
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
@@ -325,7 +333,11 @@ async def propose_publication(
                 action_type="gtm.publish_post",
                 title=item.title,
                 summary=item.core_idea or item.body[:280],
-                payload={"content_id": str(item.id), "variant_ids": [str(v.id) for v in api_variants]},
+                payload={
+                    "content_id": str(item.id),
+                    "variant_ids": [str(v.id) for v in api_variants],
+                    "words": {str(v.id): approval.words(v) for v in api_variants},  # what the person sees here
+                },
                 preview={
                     "intent": item.intent,
                     "pillar": item.pillar,
@@ -418,3 +430,82 @@ async def media_added(session: AsyncSession, business: Business, item: ContentIt
     await propose_publication(session, business, item, [variant], {**(item.checks or {}), "outcome": "passed"})
     if others is not None:  # the idea's other versions keep their own decision
         item.decision_id, item.status = others, others_status
+
+
+async def ask_again(
+    session: AsyncSession,
+    business: Business,
+    item: ContentItem,
+    variant_ids: list[uuid.UUID],
+    *,
+    reason: str,
+    held: bool = False,
+) -> bool:
+    """A post goes out only as a person approved it. When a version's words or pictures change after its card was made
+    or approved, the card and anything it queued stop, and the new words go in front of a person. The other versions on
+    that card are asked again with it. `held`: the caller already held them back (an approval being carried out that
+    doesn't cover the new words). False when nothing was waiting or queued, so there is nothing to ask again."""
+    changed = {str(v) for v in variant_ids}
+    cards = (
+        (
+            await session.execute(
+                select(Decision).where(
+                    Decision.business_id == business.id,
+                    Decision.action_type == "gtm.publish_post",
+                    Decision.status == "pending",
+                    or_(*(Decision.payload.contains({"variant_ids": [v]}) for v in changed)),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    posts = (
+        (
+            await session.execute(
+                select(Post).where(
+                    Post.business_id == business.id,
+                    Post.variant_id.in_(variant_ids),
+                    Post.status.in_(("queued", "failed", "publishing")),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not cards and not posts and not held:
+        return False
+    again = set(changed)
+    for card in cards:
+        again |= {str(v) for v in (card.payload or {}).get("variant_ids", [])}
+        await cancel(session, business.id, card.id, reason=reason)
+    for post in posts:
+        post.status, post.last_error = "cancelled", reason
+        await append(
+            session,
+            business_id=business.id,
+            type="gtm.post.changed",
+            actor=AGENT,
+            subject=("post", post.id),
+            data={"post_id": str(post.id), "platform": post.platform, "status": "cancelled"},
+        )
+    variants = (
+        (await session.execute(select(ContentVariant).where(ContentVariant.id.in_([uuid.UUID(v) for v in again]))))
+        .scalars()
+        .all()
+    )
+    by_item: dict[uuid.UUID, list[ContentVariant]] = {}
+    for v in variants:
+        if v.status in ("published", "blocked"):
+            continue
+        if v.status == "scheduled":
+            v.status = "ready"
+        by_item.setdefault(v.content_id, []).append(v)
+    for content_id, versions in by_item.items():
+        owner = item if content_id == item.id else await session.get(ContentItem, content_id)
+        if owner is None:
+            continue
+        checks = owner.checks or {}
+        outcome = "review" if checks.get("outcome") == "review" else "passed"
+        await propose_publication(session, business, owner, versions, {**checks, "outcome": outcome})
+    return True

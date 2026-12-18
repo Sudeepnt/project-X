@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — A post goes out only with the words a person approved. The approval card and each scheduled post keep
+  a fingerprint of the exact words and pictures (`gtm/content/approval.py`, migration 0063). Edited while its card
+  waits: the card is replaced by one showing the new words. Edited after approval: its queued post stops and a person
+  is asked about the new words. Changed by any other path: caught when the approval is carried out, and again just
+  before posting. A stopped post that is approved again is sent under the new approval (before, a post once stopped
+  could never be scheduled again, also after an undo). Editing is refused while a version is being posted.
+
 - 2026-12-18 — A founder rule set to Never on sending calendar invitations made creating or moving an event with
   people on it fail (the code assumed the invite could never be held back). Now the event stands, nobody is emailed,
   and the ledger records why. A browser run held back by a rule, or by shadow mode, no longer sits as "waiting".

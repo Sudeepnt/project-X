@@ -129,10 +129,10 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 
 ### 2. Open list
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
-`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · re-approval when an approved post
-is edited · `docs/DEPLOY.md`: redirect URLs (`{BASE}/oauth/mail/{provider}/callback`, `/oauth/apps/callback`) and
-webhook notes · books sync: one tax per rate (India IGST vs CGST/SGST) · no per-business purge of stored files ·
-bounces of platform-address mail · retire the old `modules/strategy/simulation.py`?
+`platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · `docs/DEPLOY.md`: redirect URLs
+(`{BASE}/oauth/mail/{provider}/callback`, `/oauth/apps/callback`) and webhook notes · books sync: one tax per rate
+(India IGST vs CGST/SGST) · no per-business purge of stored files · bounces of platform-address mail · retire the old
+`modules/strategy/simulation.py`?
 
 ### 3. Live smoke run
 Start the API and the worker against the `projectx` database (`PX_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5433/projectx`,
@@ -192,7 +192,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0063 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0064 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

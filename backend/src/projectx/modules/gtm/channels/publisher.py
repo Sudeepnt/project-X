@@ -26,6 +26,7 @@ from projectx.modules.gtm.channels.adapters.base import (
     OutcomeUnknown,
     PublishRequest,
 )
+from projectx.modules.gtm.content import approval
 from projectx.modules.gtm.content.fingerprint import band
 from projectx.modules.gtm.content.images import fit
 from projectx.modules.gtm.learning.patterns import learn_from_post
@@ -132,7 +133,9 @@ async def adapter_context(
 @executor("gtm.publish_post")
 async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
     edits: dict[str, Any] = ctx.payload.get("edits") or {}
+    shown: dict[str, Any] = ctx.payload.get("words") or {}  # what the card showed (older cards have none)
     scheduled: list[str] = []
+    changed: list[uuid.UUID] = []
     touched: set[uuid.UUID] = set()
     async with ctx.services.db.tenant(ctx.business_id) as session:
         item = await session.get(ContentItem, uuid.UUID(ctx.payload["content_id"]))
@@ -142,11 +145,16 @@ async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
             variant = await session.get(ContentVariant, uuid.UUID(variant_id))
             if variant is None or variant.account_id is None:
                 continue
+            if variant_id in shown and approval.words(variant) != shown[variant_id]:
+                changed.append(variant.id)  # edited after the card was made: this approval doesn't cover it
+                continue
             if variant_id in edits and isinstance(edits[variant_id], dict) and edits[variant_id].get("text"):
                 variant.text = str(edits[variant_id]["text"])
                 item.edited_by_human = True
             run_at = max(variant.scheduled_at or utcnow(), utcnow())
             key = f"{variant.id}:{variant.account_id}"
+            approved = approval.words(variant)
+            job_key = None
             post_id = await session.scalar(
                 insert(Post)
                 .values(
@@ -161,13 +169,25 @@ async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
                     scheduled_at=run_at,
                     idempotency_key=key,
                     decision_id=ctx.decision_id,
+                    approved_words=approved,
                     metrics={},
                 )
                 .on_conflict_do_nothing(index_elements=[Post.business_id, Post.idempotency_key])
                 .returning(Post.id)
             )
             if post_id is None:
-                continue
+                # Already scheduled once. Only a post that was stopped (its words changed, or it was undone) and
+                # never went out is sent again, under this approval.
+                old = await session.scalar(
+                    select(Post).where(Post.business_id == ctx.business_id, Post.idempotency_key == key)
+                )
+                if old is None or old.status != "cancelled" or old.published_at is not None:
+                    continue
+                if old.approved_words != approved:
+                    old.progress = {}  # nothing of the old words carries over
+                old.status, old.last_error, old.scheduled_at = "queued", None, run_at
+                old.decision_id, old.approved_words, old.attempts = ctx.decision_id, approved, 0
+                post_id, job_key = old.id, f"publish:{old.id}:{uuid.uuid4().hex[:6]}"
             variant.status = "scheduled"
             touched.add(variant.content_id)
             await enqueue(
@@ -176,7 +196,7 @@ async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
                 {"post_id": str(post_id)},
                 business_id=ctx.business_id,
                 run_at=run_at,
-                idempotency_key=f"publish:{post_id}",
+                idempotency_key=job_key or f"publish:{post_id}",
             )
             await append(
                 session,
@@ -197,6 +217,13 @@ async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
             if scheduled_item is not None:
                 scheduled_item.status = "scheduled"
                 scheduled_item.approved_at = scheduled_item.approved_at or utcnow()
+        if changed:
+            from projectx.modules.gtm.content.pipeline import ask_again
+
+            business = await session.get(Business, ctx.business_id)
+            if business is not None:
+                reason = "Its words changed after the card was made, so it is asked again."
+                await ask_again(session, business, item, changed, reason=reason, held=True)
     return ExecutionResult(
         data={"post_ids": scheduled}, undo_payload={"post_ids": scheduled}, summary=f"{len(scheduled)} posts scheduled"
     )
@@ -335,6 +362,18 @@ async def publish(ctx: JobContext) -> dict[str, Any] | None:
             account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
             if variant is None or account is None:
                 raise PermanentFailure("account or content missing")
+            if post.approved_words and approval.words(variant) != post.approved_words:
+                from projectx.modules.gtm.content.pipeline import ask_again
+
+                reason = "Its words changed after they were approved, so it is asked again."
+                parent = await session.get(ContentItem, variant.content_id)
+                if (
+                    owner is None
+                    or parent is None
+                    or not await ask_again(session, owner, parent, [variant.id], reason=reason)
+                ):
+                    post.status, post.last_error = "cancelled", reason
+                return {"skipped": "changed after approval"}
             if account.status not in ("connected", "practice"):
                 raise PermanentFailure(f"account is {account.status}")
             if (account.settings or {}).get("paused"):

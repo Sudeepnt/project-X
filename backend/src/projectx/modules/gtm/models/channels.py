@@ -62,6 +62,8 @@ class Post(IdMixin, TimestampMixin, TenantMixin, Base):
     progress: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     idempotency_key: Mapped[str] = mapped_column(String(200))
     decision_id: Mapped[uuid.UUID | None]
+    # The words and pictures the person approved (`content/approval.py`); a post whose words changed is held.
+    approved_words: Mapped[str | None] = mapped_column(String(64))
     metrics: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     metrics_at: Mapped[datetime | None]
     score: Mapped[float | None]

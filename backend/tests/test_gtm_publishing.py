@@ -251,3 +251,102 @@ async def test_telegram_and_discord_adapters() -> None:
             PublishRequest(platform="discord", format="discussion_question", text="Debate of the day?"),
         )
         assert dc.external_id == "99" and dc.url == "https://discord.com/channels/5/7/99"
+
+
+async def _card_with(services: Services, bid: uuid.UUID, variant_id: str) -> Decision | None:
+    async with services.db.tenant(bid) as s:
+        return await s.scalar(
+            select(Decision).where(
+                Decision.action_type == "gtm.publish_post",
+                Decision.status == "pending",
+                Decision.payload.contains({"variant_ids": [variant_id]}),
+            )
+        )
+
+
+async def _set_text(services: Services, bid: uuid.UUID, variant_id: str, text_: str) -> None:
+    """Change the words without the edit screen, as any other path could."""
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(ContentVariant).where(ContentVariant.id == uuid.UUID(variant_id)).values(text=text_))
+
+
+async def test_a_post_goes_out_only_with_the_words_that_were_approved(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    bid = uuid.UUID(business["id"])
+    for platform in ("x", "telegram"):
+        res = await founder.post(gtm(business, "/channels/practice"), json={"platform": platform, "followers": 500})
+        assert res.status_code == 201, res.text
+    await founder.post(
+        gtm(business, "/campaigns"),
+        json={"playbook_key": "always_on_organic", "start": True, "channels": ["x", "telegram"]},
+    )
+    await _run(services)  # plan → generate → checks → cards
+    async with services.db.tenant(bid) as s:
+        cards = (
+            (
+                await s.execute(
+                    select(Decision).where(Decision.action_type == "gtm.publish_post", Decision.status == "pending")
+                )
+            )
+            .scalars()
+            .all()
+        )
+        later = utcnow() + timedelta(days=1)  # so approving schedules them without posting them yet
+        await s.execute(update(ContentVariant).where(ContentVariant.business_id == bid).values(scheduled_at=later))
+    assert len(cards) >= 4 and all(len(c.payload["variant_ids"]) == 1 for c in cards[:4])
+    (a,), (b,), (c,), (d,) = (card.payload["variant_ids"] for card in cards[:4])
+    approve = f"/api/v1/b/{bid}/decisions/{{}}/approve"
+
+    # 1. Edited while its card waits: the card shows old words, so it is replaced by one with the new words.
+    res = await founder.patch(gtm(business, f"/variants/{a}"), json={"text": "New words while it waited."})
+    assert res.status_code == 200, res.text
+    first = await _card_with(services, bid, a)
+    assert first is not None and first.id != cards[0].id
+    assert first.preview["variants"][0]["text"] == "New words while it waited."
+    async with services.db.tenant(bid) as s:
+        assert (await s.get(Decision, cards[0].id)).status == "cancelled"  # type: ignore[union-attr]
+
+    # 2. Changed behind the card's back, then approved: the approval doesn't cover it; it is asked again.
+    await _set_text(services, bid, c, "Changed after the card was made.")
+    for card in cards[2:4]:
+        assert (await founder.post(approve.format(card.id), json={})).status_code == 200
+    await Worker(services).run_until_idle()
+    async with services.db.tenant(bid) as s:
+        scheduled = {str(p.variant_id) for p in (await s.execute(select(Post))).scalars()}
+    assert scheduled == {d}
+    again = await _card_with(services, bid, c)
+    assert again is not None and again.payload["variant_ids"] == [c]
+
+    # 3. Edited after approval: its queued post stops and a person is asked about the new words.
+    for card_id in (first.id, cards[1].id):
+        assert (await founder.post(approve.format(card_id), json={})).status_code == 200
+    await Worker(services).run_until_idle()
+    async with services.db.tenant(bid) as s:
+        post_b = await s.scalar(select(Post).where(Post.variant_id == uuid.UUID(b)))
+    assert post_b is not None and post_b.status == "queued" and post_b.approved_words
+    res = await founder.patch(gtm(business, f"/variants/{b}"), json={"text": "New words after approval."})
+    assert res.status_code == 200, res.text
+    async with services.db.tenant(bid) as s:
+        stopped = await s.get(Post, post_b.id)
+        post_a = await s.scalar(select(Post).where(Post.variant_id == uuid.UUID(a)))
+    assert stopped is not None and stopped.status == "cancelled"
+    assert post_a is not None and post_a.status == "queued"  # the version that didn't change stays scheduled
+    card_b = await _card_with(services, bid, b)
+    assert card_b is not None and card_b.payload["variant_ids"] == [b]
+    assert (await founder.post(approve.format(card_b.id), json={})).status_code == 200
+    await Worker(services).run_until_idle()
+
+    # 4. Changed after approval by another path: caught just before posting.
+    await _set_text(services, bid, a, "Slipped in after approval.")
+    await _run(services)
+    async with services.db.tenant(bid) as s:
+        posts = {str(p.variant_id): p for p in (await s.execute(select(Post))).scalars()}
+        sent_b = await s.get(ContentVariant, uuid.UUID(b))
+    assert posts[b].id == post_b.id and posts[b].status == "published" and posts[b].decision_id == card_b.id
+    assert sent_b is not None and sent_b.text == "New words after approval."
+    assert posts[d].status == "published"
+    assert posts[a].status == "cancelled" and posts[a].published_at is None
+    last = await _card_with(services, bid, a)
+    assert last is not None and last.payload["variant_ids"] == [a]
+    assert last.preview["variants"][0]["text"] == "Slipped in after approval."

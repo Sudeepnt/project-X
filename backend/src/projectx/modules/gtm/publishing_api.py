@@ -30,6 +30,7 @@ from projectx.modules.gtm.channels.accounts import (
 )
 from projectx.modules.gtm.channels.publisher import post_view
 from projectx.modules.gtm.config import gtm_settings, update_gtm_settings
+from projectx.modules.gtm.content import approval
 from projectx.modules.gtm.content.calendar import upcoming
 from projectx.modules.gtm.content.hooks import HOOKS
 from projectx.modules.gtm.content.importer import import_items
@@ -292,11 +293,8 @@ async def _validated_media(ctx: Any, media: list[MediaIn]) -> list[dict[str, Any
 async def edit_variant(variant_id: uuid.UUID, body: VariantPatch, ctx: EditorDep) -> dict[str, Any]:
     from projectx.modules.gtm.content.checks import spec_check
 
-    variant = await ctx.session.get(ContentVariant, variant_id)
-    if variant is None:
-        raise NotFound("Variant not found")
-    if variant.status in ("published", "publishing"):
-        raise ValidationFailed("This version is already published")
+    variant = await _editable(ctx, variant_id)
+    before = approval.words(variant)
     changes = body.model_dump(exclude_unset=True, exclude={"media"})
     for key, value in changes.items():
         setattr(variant, key, value)
@@ -307,13 +305,35 @@ async def edit_variant(variant_id: uuid.UUID, body: VariantPatch, ctx: EditorDep
         item.edited_by_human = True
     specs = spec_check(variant)
     variant.spec = {**(variant.spec or {}), "specs": specs.as_dict()}
-    await _after_edit(ctx, item, variant, passed=specs.passed)
+    await _after_edit(ctx, item, variant, passed=specs.passed, before=before)
     return variant_view(variant, ctx.services.blobs)
 
 
-async def _after_edit(ctx: Any, item: ContentItem | None, variant: ContentVariant, *, passed: bool) -> None:
-    from projectx.modules.gtm.content.pipeline import media_added
+async def _editable(ctx: Any, variant_id: uuid.UUID) -> ContentVariant:
+    variant: ContentVariant | None = await ctx.session.get(ContentVariant, variant_id)
+    if variant is None:
+        raise NotFound("Variant not found")
+    if variant.status in ("published", "publishing"):
+        raise ValidationFailed("This version is already published")
+    sending = await ctx.session.scalar(
+        select(Post.id).where(Post.variant_id == variant.id, Post.status == "publishing").limit(1)
+    )
+    if sending is not None:
+        raise ValidationFailed("This version is being posted right now")
+    return variant
 
+
+async def _after_edit(
+    ctx: Any, item: ContentItem | None, variant: ContentVariant, *, passed: bool, before: str
+) -> None:
+    from projectx.modules.gtm.content.pipeline import ask_again, media_added
+
+    if item is not None and approval.words(variant) != before:
+        # Approved (or waiting on a card) with other words: those stop, and a person sees the new ones.
+        business = await ctx.session.get(Business, ctx.business_id)
+        reason = "Its words changed after they were approved, so it is asked again."
+        if business is not None and await ask_again(ctx.session, business, item, [variant.id], reason=reason):
+            return
     if variant.status == "needs_media":
         if passed and variant.media and item is not None:
             business = await ctx.session.get(Business, ctx.business_id)
@@ -340,11 +360,8 @@ async def draw_picture(variant_id: uuid.UUID, body: PictureIn, ctx: EditorDep) -
     from projectx.modules.gtm.content import visuals
     from projectx.modules.gtm.content.checks import spec_check
 
-    variant = await ctx.session.get(ContentVariant, variant_id)
-    if variant is None:
-        raise NotFound("Variant not found")
-    if variant.status in ("published", "publishing"):
-        raise ValidationFailed("This version is already published")
+    variant = await _editable(ctx, variant_id)
+    before = approval.words(variant)
     if variant.format not in visuals.SIZES:
         raise ValidationFailed("This format has no picture")
     item = await ctx.session.get(ContentItem, variant.content_id)
@@ -366,7 +383,7 @@ async def draw_picture(variant_id: uuid.UUID, body: PictureIn, ctx: EditorDep) -
         item.edited_by_human = True
     specs = spec_check(variant)
     variant.spec = {**(variant.spec or {}), "specs": specs.as_dict()}
-    await _after_edit(ctx, item, variant, passed=specs.passed)
+    await _after_edit(ctx, item, variant, passed=specs.passed, before=before)
     return variant_view(variant, ctx.services.blobs)
 
 
