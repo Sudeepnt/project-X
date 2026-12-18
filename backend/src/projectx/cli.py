@@ -87,6 +87,31 @@ async def _verify_ledger(business_id: str) -> int:
     return 0 if report.ok else 1
 
 
+async def _purge_files(business_id: str, *, yes: bool) -> int:
+    from projectx.services import Services
+    from projectx.settings import get_settings
+    from projectx.spine import files
+    from projectx.spine.tenancy.models import Business
+
+    bid = uuid.UUID(business_id)
+    services = Services.create(get_settings())
+    try:
+        async with services.db.tenant(bid) as session:
+            business = await session.get(Business, bid)
+            if business is not None and business.status == "active":
+                print("This business is still active. Its files are removed only once it is no longer active.")
+                return 1
+        if not yes:
+            print("This removes every file stored under:\n  " + "\n  ".join(files.prefixes(bid)))
+            print("It can't be undone. Run again with --yes to remove them.")
+            return 1
+        removed = await files.purge(services, bid)
+    finally:
+        await services.close()
+    print(f"Removed {removed} files.")
+    return 0
+
+
 async def _discord_commands() -> int:
     from projectx.modules.gtm.community.discord import register_commands
     from projectx.services import Services
@@ -134,6 +159,9 @@ def main() -> None:
     sub.add_parser("seed-demo", help="create a practice company with sample data")
     verify = sub.add_parser("verify-ledger", help="check a business's ledger hash chain")
     verify.add_argument("business_id")
+    purge = sub.add_parser("purge-files", help="remove every stored file of a business that is no longer active")
+    purge.add_argument("business_id")
+    purge.add_argument("--yes", action="store_true", help="really remove them")
     sub.add_parser("discord-commands", help="install or update the Discord bot's slash commands")
     sub.add_parser("generate-keys", help="print fresh PX_SECRET_KEY and PX_VAULT_MASTER_KEY values")
     openapi = sub.add_parser("openapi", help="print the OpenAPI document")
@@ -152,6 +180,8 @@ def main() -> None:
         asyncio.run(run_seed())
     elif args.cmd == "verify-ledger":
         sys.exit(asyncio.run(_verify_ledger(args.business_id)))
+    elif args.cmd == "purge-files":
+        sys.exit(asyncio.run(_purge_files(args.business_id, yes=args.yes)))
     elif args.cmd == "generate-keys":
         _generate_keys()
     elif args.cmd == "discord-commands":

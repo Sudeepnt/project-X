@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import shutil
 import time
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,6 +22,8 @@ class BlobStore(Protocol):
 
     async def delete(self, key: str) -> None: ...
 
+    async def delete_prefix(self, prefix: str) -> int: ...
+
     def signed_url(self, key: str, *, ttl_s: int = 3600) -> str: ...
 
     def verify(self, key: str, expires: int, signature: str) -> bool: ...
@@ -30,6 +33,13 @@ def _safe_key(key: str) -> str:
     if ".." in key or key.startswith("/") or "\\" in key:
         raise ValidationFailed("Invalid file key")
     return key
+
+
+def _safe_prefix(prefix: str) -> str:
+    """A folder of files, never the whole store: at least one named level, ending in a slash."""
+    if not prefix.endswith("/") or not prefix.strip("/"):
+        raise ValidationFailed("Invalid file prefix")
+    return _safe_key(prefix)
 
 
 class LocalBlobStore:
@@ -75,6 +85,19 @@ class LocalBlobStore:
             path.with_suffix(path.suffix + ".type").unlink(missing_ok=True)
 
         await asyncio.to_thread(remove)
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Remove every file under the prefix; returns how many there were."""
+        folder = self._path(_safe_prefix(prefix).rstrip("/"))
+
+        def remove() -> int:
+            if not folder.is_dir():
+                return 0
+            count = sum(1 for f in folder.rglob("*") if f.is_file() and f.suffix != ".type")
+            shutil.rmtree(folder)
+            return count
+
+        return await asyncio.to_thread(remove)
 
     def _signature(self, key: str, expires: int) -> str:
         return hmac.new(self._secret, f"{key}:{expires}".encode(), hashlib.sha256).hexdigest()[:40]
@@ -144,6 +167,23 @@ class S3BlobStore:
 
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._client.delete_object, Bucket=self._bucket, Key=_safe_key(key))
+
+    async def delete_prefix(self, prefix: str) -> int:
+        """Remove every object under the prefix, a thousand per request; returns how many there were."""
+        prefix = _safe_prefix(prefix)
+
+        def remove() -> int:
+            count = 0
+            for page in self._client.get_paginator("list_objects_v2").paginate(Bucket=self._bucket, Prefix=prefix):
+                keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+                for i in range(0, len(keys), 1000):
+                    self._client.delete_objects(
+                        Bucket=self._bucket, Delete={"Objects": keys[i : i + 1000], "Quiet": True}
+                    )
+                count += len(keys)
+            return count
+
+        return await asyncio.to_thread(remove)
 
     def signed_url(self, key: str, *, ttl_s: int = 3600) -> str:
         url: str = self._client.generate_presigned_url(

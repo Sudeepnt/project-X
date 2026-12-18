@@ -1,0 +1,85 @@
+"""Every file stored for a business is under a known prefix with its id, so all of them can be removed together."""
+
+from __future__ import annotations
+
+import ast
+import re
+import uuid
+from pathlib import Path
+from typing import Any
+
+from projectx.services import Services
+from projectx.spine import files
+
+SRC = Path(__file__).resolve().parents[1] / "src" / "projectx"
+BUSINESS = re.compile(r"\{(?:[\w.]*\.)?business(?:_id|\.id)\}")
+# Writes a file back under the key it was read from (a picture fitted to a platform's size).
+REWRITES = {("modules/gtm/channels/publisher.py", "item['key']")}
+
+
+def _template(node: ast.JoinedStr) -> str:
+    out = ""
+    for part in node.values:
+        if isinstance(part, ast.Constant):
+            out += str(part.value)
+        elif isinstance(part, ast.FormattedValue):
+            out += "{" + ast.unparse(part.value) + "}"
+    return BUSINESS.sub("{b}", out)
+
+
+def _key_templates() -> list[tuple[str, str]]:
+    """Every key passed to `blobs.put`, as a template with the business written as {b}."""
+    found: list[tuple[str, str]] = []
+    for path in SRC.rglob("*.py"):
+        rel = str(path.relative_to(SRC))
+        tree = ast.parse(path.read_text())
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            assigned = {
+                t.id: n.value
+                for n in ast.walk(fn)
+                if isinstance(n, ast.Assign) and isinstance(n.value, ast.JoinedStr)
+                for t in n.targets
+                if isinstance(t, ast.Name)
+            }
+            for call in ast.walk(fn):
+                if not (
+                    isinstance(call, ast.Call)
+                    and isinstance(call.func, ast.Attribute)
+                    and call.func.attr == "put"
+                    and ast.unparse(call.func.value).endswith("blobs")
+                ):
+                    continue
+                arg = call.args[0]
+                if (rel, ast.unparse(arg)) in REWRITES:
+                    continue
+                value = assigned.get(arg.id) if isinstance(arg, ast.Name) else arg
+                assert isinstance(value, ast.JoinedStr), f"{rel}: can't tell where {ast.unparse(arg)} is stored"
+                found.append((rel, _template(value)))
+    return found
+
+
+def test_every_stored_file_is_under_a_known_prefix() -> None:
+    templates = _key_templates()
+    assert len(templates) >= 9
+    known = (*files.PREFIXES, *files.PLATFORM)
+    for rel, key in templates:
+        assert key.startswith(known), f"{rel} stores {key!r}: add its prefix to spine/files.py (with the business id)"
+        if not key.startswith(files.PLATFORM):
+            assert "{b}" in key, f"{rel} stores {key!r} without the business id"
+
+
+async def test_purge_removes_one_business_s_files_and_no_one_else_s(
+    services: Services, business: dict[str, Any]
+) -> None:
+    mine, other = uuid.UUID(business["id"]), uuid.uuid4()
+    for b in (mine, other):
+        for prefix in files.prefixes(b):
+            await services.blobs.put(f"{prefix}x/file.bin", b"x", "application/octet-stream")
+    await services.blobs.put(f"own-models/task/{mine}/train.jsonl", b"x", "application/jsonl")
+    assert await files.purge(services, mine) == len(files.PREFIXES)
+    assert await files.purge(services, mine) == 0
+    for prefix in files.prefixes(other):
+        assert await services.blobs.get(f"{prefix}x/file.bin") == (b"x", "application/octet-stream")
+    assert await services.blobs.get(f"own-models/task/{mine}/train.jsonl")

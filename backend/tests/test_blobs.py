@@ -28,6 +28,19 @@ async def test_local_store_round_trip_and_signed_urls(tmp_path: Path) -> None:
         await store.get("b1/assets/a.png")
 
 
+async def test_local_store_removes_a_folder_and_nothing_else(tmp_path: Path) -> None:
+    store = LocalBlobStore(str(tmp_path), base_url="http://x", secret="s")
+    for key in ("b1/assets/a.png", "b1/made/deep/c.png", "b10/assets/b.png", "audit/b1/x.zip"):
+        await store.put(key, b"x", "image/png")
+    assert await store.delete_prefix("b1/") == 2
+    assert await store.delete_prefix("b1/") == 0
+    assert await store.get("b10/assets/b.png") == (b"x", "image/png")  # a longer id that starts the same stays
+    assert await store.get("audit/b1/x.zip") == (b"x", "image/png")
+    for bad in ("", "/", "b1", "../b1/", "/b1/"):
+        with pytest.raises(ValidationFailed):
+            await store.delete_prefix(bad)
+
+
 async def test_s3_store_round_trip_encrypted_and_presigned() -> None:
     with mock_aws():
         client = boto3.client("s3", region_name="us-east-1", config=Config(signature_version="s3v4"))
@@ -51,3 +64,11 @@ async def test_s3_store_round_trip_encrypted_and_presigned() -> None:
             await store.get("b1/assets/v.mp4")
         with pytest.raises(ValidationFailed):
             await store.put("/abs/key", b"x", "text/plain")
+        for i in range(1203):  # more than one page and one delete request
+            client.put_object(Bucket="px-test", Key=f"b1/made/{i}.png", Body=b"x")
+        client.put_object(Bucket="px-test", Key="b10/assets/keep.png", Body=b"x")
+        assert await store.delete_prefix("b1/") == 1203
+        left = client.list_objects_v2(Bucket="px-test")["Contents"]
+        assert [o["Key"] for o in left] == ["b10/assets/keep.png"]
+        with pytest.raises(ValidationFailed):
+            await store.delete_prefix("")

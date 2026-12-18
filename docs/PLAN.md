@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — A business's files can be removed all at once. Every stored file lives under a prefix with the
+  business's id (`spine/files.py`; a test reads every place the code stores a file and fails if one is elsewhere);
+  both file stores can remove a folder (S3 a thousand objects per request). `projectx purge-files <id> --yes` removes
+  them, only for a business that is no longer active. Deleting a business's records is not built: it needs the
+  owner's decision on how long books and the ledger are kept.
+
 - 2026-12-18 — A post goes out only with the words a person approved. The approval card and each scheduled post keep
   a fingerprint of the exact words and pictures (`gtm/content/approval.py`, migration 0063). Edited while its card
   waits: the card is replaced by one showing the new words. Edited after approval: its queued post stops and a person

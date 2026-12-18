@@ -131,7 +131,7 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 HTTP+SSE MCP transport · payroll tax tables · 49 connected apps without AI actions · the YouTube note in
 `platforms.py` is outdated · invoice PDF with legal/GST details · Wise payouts · `docs/DEPLOY.md`: redirect URLs
 (`{BASE}/oauth/mail/{provider}/callback`, `/oauth/apps/callback`) and webhook notes · books sync: one tax per rate
-(India IGST vs CGST/SGST) · no per-business purge of stored files · bounces of platform-address mail · retire the old
+(India IGST vs CGST/SGST) · bounces of platform-address mail · retire the old
 `modules/strategy/simulation.py`?
 
 ### 3. Live smoke run
@@ -147,6 +147,10 @@ book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract 
 - Without an agreed activation contract every business works as before; agreeing one switches unnamed packs off
   (the protection packs `gtm.safety`, `gtm.learning` and `spine.*` tools stay on). The first contract is the cash loop
   only (`start_small`).
+- A post now goes out only with the exact words (and pictures) a person approved; an edit after approval asks again.
+- There is no way to delete a business yet. Its files can now be removed (`projectx purge-files <id>`, only once the
+  business is no longer active), but its records need a decision first: books must be kept for years, and the ledger
+  is append-only by design.
 - Nothing has been tried against real Zoho, QuickBooks, Xero, Gmail, Stripe, Razorpay, PayPal or social accounts:
   no keys yet. Gmail scopes need Google's verification. TikTok's docs time out from the build network.
 - Xero apps made since 2 Mar 2026 accept only granular scopes (used). QuickBooks formats were written from memory
@@ -155,7 +159,7 @@ book, read `/cockpit`, `/help`, run a cash loop (deal → proposal → contract 
 ## Waiting on the owner
 Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`) and plan products · the real
 price per human touch · real operators · lawyers per country · an independent security review · simulation numbers
-(below).
+(below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
 **Ontology (step D):** a client and a person are the same `contacts` row: "client" is the contact as a buyer (what the
