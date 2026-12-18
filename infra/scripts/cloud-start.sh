@@ -1,14 +1,16 @@
 #!/bin/bash
 # Runs when a Claude Code session starts (.claude/settings.json) and does something only in a cloud session
 # (CLAUDE_CODE_REMOTE=true), or with --force: installs uv and the backend's packages, then starts a PostgreSQL 18 with
-# pgvector on port 5433 holding the non-superuser role `projectx` and the databases projectx and projectx_test.
-# It never stops the session from starting: it always ends with exit 0 and says what did not work.
+# pgvector on port 5433 (PX_PG_PORT to use another) holding the non-superuser role `projectx` and the databases
+# projectx and projectx_test. It never stops the session from starting: it always ends with exit 0 and says what did
+# not work.
 [ "$CLAUDE_CODE_REMOTE" = "true" ] || [ "$1" = "--force" ] || exit 0
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" || exit 0
 ROOT="$PWD"
 say() { echo "[project-x] $*"; }
 LOGS=/tmp/projectx-start
 mkdir -p "$LOGS"
+PORT="${PX_PG_PORT:-5433}"
 keep() { [ -n "$CLAUDE_ENV_FILE" ] && echo "$1" >> "$CLAUDE_ENV_FILE"; eval "$1"; }
 export DEBIAN_FRONTEND=noninteractive
 
@@ -71,14 +73,17 @@ else
     DIR="$ROOT/.pgdata"
     as_pg() { "$@"; }
   fi
+  # pg_ctl runs as that user and must be able to write its log in the root-owned log folder.
+  touch "$LOGS/postgres.log"
+  [ "$(id -u)" = 0 ] && chown postgres "$LOGS/postgres.log"
   if [ ! -f "$DIR/PG_VERSION" ]; then
     mkdir -p "$DIR"
     [ "$(id -u)" = 0 ] && chown postgres "$DIR"
     as_pg "$PGBIN/initdb" -D "$DIR" -U postgres --auth=trust -E UTF8 > "$LOGS/initdb.log" 2>&1
   fi
   as_pg "$PGBIN/pg_ctl" -D "$DIR" status > /dev/null 2>&1 \
-    || as_pg "$PGBIN/pg_ctl" -D "$DIR" -o "-p 5433 -k /tmp" -l "$LOGS/postgres.log" -w start > /dev/null 2>&1
-  PSQL="$PGBIN/psql -X -q -h /tmp -p 5433 -U postgres -v ON_ERROR_STOP=1"
+    || as_pg "$PGBIN/pg_ctl" -D "$DIR" -o "-p $PORT -k /tmp" -l "$LOGS/postgres.log" -w start > /dev/null 2>&1
+  PSQL="$PGBIN/psql -X -q -h /tmp -p $PORT -U postgres -v ON_ERROR_STOP=1"
   if $PSQL -d postgres -c "SELECT 1" > /dev/null 2>&1; then
     # The app connects as a NON-superuser role: superusers bypass row-level security.
     $PSQL -d postgres > "$LOGS/setup.log" 2>&1 <<'SQL'
@@ -104,12 +109,12 @@ $$;
 SQL
       fi
     done
-    keep "export PX_TEST_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:5433/projectx_test"
+    keep "export PX_TEST_DATABASE_URL=postgresql+asyncpg://projectx:projectx@localhost:$PORT/projectx_test"
     if [ -n "$STANDIN" ]; then
-      say "PostgreSQL $STANDIN on port 5433 with a stand-in uuidv7() (18 could not be installed, see $LOGS/apt.log)."
+      say "PostgreSQL $STANDIN on port $PORT with a stand-in uuidv7() (18 could not be installed, see $LOGS/apt.log)."
       say "Tests run here, but CI on GitHub (PostgreSQL 18) is the real check."
     else
-      say "PostgreSQL 18 on port 5433, databases projectx and projectx_test, PX_TEST_DATABASE_URL is set."
+      say "PostgreSQL 18 on port $PORT, databases projectx and projectx_test, PX_TEST_DATABASE_URL is set."
     fi
   else
     say "PostgreSQL did not start, see $LOGS/postgres.log and $LOGS/initdb.log"
