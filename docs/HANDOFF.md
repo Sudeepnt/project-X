@@ -168,8 +168,10 @@ books. All 38 steps pass. Add a step for each new flow.
 - Nothing has been tried against real Zoho, QuickBooks, Xero, Gmail, Stripe, Razorpay, PayPal or social accounts:
   no keys yet. Gmail scopes need Google's verification. TikTok's docs time out from the build network.
 - Invoices in India now carry the place of supply and CGST + SGST or IGST, and the books app gets the matching tax
-  (a GST group within the state, an IGST tax between states). Zoho Books' India fields (`place_of_supply` as a
-  two-letter state code, `gst_treatment`, `gst_no`) were written from memory: its docs couldn't be reached.
+  (a GST group within the state, an IGST tax between states). Zoho Books' India fields (`place_of_supply`,
+  `gst_treatment`, `gst_no`) and the `gst_treatment` values sent (`business_gst`, `consumer`, `overseas`) match
+  Zoho's OpenAPI documents as carried by a package generated from them (`effect-zoho` 0.2.0 on npm, not Zoho's own);
+  the form of an Indian place of supply (a two-letter state code) isn't stated there and is still from memory.
 - Mail that a business sends from the platform's address can now learn that an address is dead, once the install
   has a bounce mailbox (`PX_BOUNCE_*` in `docs/DEPLOY.md`) or, for Resend, Postmark, SendGrid and Mailgun, their
   bounce webhook and its secret. None of them has been tried with a real account.

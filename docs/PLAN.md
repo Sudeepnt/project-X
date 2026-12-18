@@ -71,7 +71,9 @@ Future modules (finance, legal, people…) plug in the same way.
   Central): the field names of invoices, credit notes, payments, customers, items, accounts and tax codes, the values
   used (`TaxExcluded`, `SalesItemLineDetail`, `Invoice`, `CreditMemo`, `Service`, `NonInventory`, `Bank`, `Other
   Current Asset`), the address, minor version 75 and `requestid` all match. The SDK voids with `include=void` where
-  the sync sends `operation=void`; left for a real account to settle.
+  the sync sends `operation=void`; left for a real account to settle. Zoho Books' India fields and `gst_treatment`
+  values match Zoho's OpenAPI documents as a generated npm package carries them; the place-of-supply code form is not
+  stated there.
 
 - 2026-12-18 — Bounce webhooks (`spine/mailbox/bounce_webhooks.py`, migration 0066): Resend, Postmark, SendGrid
   and Mailgun keep delivery reports and post them to a webhook instead of returning them by mail, so the bounce

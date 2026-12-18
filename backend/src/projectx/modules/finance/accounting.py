@@ -5,7 +5,9 @@ invoice, credit note or payment, void an invoice, and say where an invoice stand
 so a call repeated after a crash finds what it made instead of making it twice.
 
 Formats: Zoho Books (zoho.com/books/api/v3) and Xero (github.com/XeroAPI/Xero-OpenAPI) were read on 2026-12-17.
-QuickBooks' reference can't be read without signing in, so that part follows its long-standing v3 API from memory.
+QuickBooks' reference can't be read without signing in; its formats were checked on 2026-12-18 against Intuit's own SDK
+(`ipp-v3-java-data` and `-devkit` 6.7.0): fields, values, address, minor version 75 and `requestid` match. The SDK
+voids with `include=void`; this sends `operation=void`, the form the API reference gives for an invoice.
 """
 
 from __future__ import annotations
