@@ -67,6 +67,11 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-18 — Ready for cloud sessions: `docs/HANDOFF.md` rewritten as the one resume file (the owner's rules, the
+  source summarised, state, next steps), `infra/scripts/cloud-start.sh` (SessionStart hook: uv, packages, PostgreSQL 18
+  + pgvector on 5433) and `infra/scripts/check-backend.sh`. The risk register and demand checks now register their
+  events at start (they did only when first used).
+
 - 2026-12-17 — How the work is done, written down (`spine/sops.py`, migration 0061, `/sops`, `/bench/sops`), from the
   founder's mandate. Three layers, the closest one wins: the pack's playbook in code, the version a module specialist
   writes for every business, and the business's own steps. The gateway puts the steps in force and the lessons the founder

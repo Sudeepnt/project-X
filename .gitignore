@@ -43,3 +43,6 @@ var/
 
 # --- Confidential planning documents (keep out of the repo) ---
 *.pdf
+
+# --- Cloud session database (infra/scripts/cloud-start.sh) ---
+.pgdata/
