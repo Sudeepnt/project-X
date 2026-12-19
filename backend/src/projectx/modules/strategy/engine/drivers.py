@@ -34,7 +34,7 @@ from typing import Any, Literal
 
 import numpy as np
 
-from projectx.modules.strategy.engine.history import RETAINER_KINDS, History
+from projectx.modules.strategy.engine.history import FUNNEL_STAGES, RETAINER_KINDS, History
 
 Kind = Literal["beta", "gamma_poisson", "lognormal", "empirical", "normal", "fixed"]
 Status = Literal["measured", "thin", "missing"]
@@ -42,6 +42,11 @@ Status = Literal["measured", "thin", "missing"]
 HALF_LIFE_WEEKS = 8.0
 WINDOW_WEEKS = 52
 MATURE_DAYS = 28  # a lead younger than this hasn't had a fair chance to turn into a deal yet
+REACH_MATURE_DAYS = 7  # a new contact younger than this hasn't had a fair chance to subscribe or become a lead yet
+REACH = {  # the share of new contacts that reach a funnel stage: what turns new contacts into a marketing goal's count
+    "subscriber": ("reach_subscriber", "New contacts who become subscribers"),
+    "lead": ("reach_lead", "New contacts who become leads"),
+}
 EMPIRICAL_FROM = 12  # with this many data points, resample the data instead of fitting a curve
 PRIOR = (0.5, 0.5)  # Beta(1/2, 1/2): no opinion about a rate before seeing data
 SUMMARY_DRAWS = 20_000
@@ -382,6 +387,23 @@ def extract(
             breakdown=_top(sources),
         )
     )
+    reach_by = as_of - timedelta(days=REACH_MATURE_DAYS)
+    for stage in FUNNEL_STAGES:
+        key, label = REACH[stage]
+        add(
+            f.rate(
+                key,
+                label,
+                (
+                    (x.arrived, (on := x.reached_on(stage)) is not None and f.known(on))
+                    for x in leads
+                    if f.recent(x.arrived) and x.arrived < reach_by
+                ),
+                enough=30,
+                what=f"new contacts at least {REACH_MATURE_DAYS} days old became {stage}s",
+                in_tree=False,
+            )
+        )
     deals_by_lead: dict[int, list[date]] = {}
     for dl in h.deals:
         if dl.lead_key is not None and f.known(dl.created):

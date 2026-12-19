@@ -10,6 +10,11 @@ The tree (each month, in each of the futures):
     revenue      = one-time + recurring
     cash in      = revenue, paid on time (or one month later) after the measured days to get paid
     profit       = revenue - costs;  cash = cash today + cash in - costs
+    subscribers  = leads that reach the subscriber stage, and the same for the lead stage (the measured shares):
+                   what a marketing goal counts (GTM's new_subscribers and new_leads)
+
+A question about new subscribers or new leads only needs the first of these: it runs before there are any sales on
+record, and says that revenue can't be worked out yet.
 
 Rules (from the brief):
 - Numbers come from the drivers and from code, never from a model. A driver with no data is not guessed: the run says
@@ -55,7 +60,24 @@ LEVERS: dict[str, tuple[str, bool]] = {
     "days_to_get_paid": ("Days to get paid", False),
     "monthly_costs": ("Costs a month", False),
 }
-GoalKind = Literal["revenue_total", "monthly_revenue", "mrr", "cash_floor", "profit_total", "deals_won"]
+GoalKind = Literal[
+    "revenue_total", "monthly_revenue", "mrr", "cash_floor", "profit_total", "deals_won", "new_subscribers", "new_leads"
+]
+FUNNEL: dict[str, tuple[str, str]] = {  # goal kind -> (the driver: share of new contacts reaching it, the stage)
+    "new_subscribers": ("reach_subscriber", "subscriber"),
+    "new_leads": ("reach_lead", "lead"),
+}
+COUNT_KINDS = ("deals_won", "new_subscribers", "new_leads")
+SERIES_OF: dict[str, str] = {  # goal kind -> the series it is read from
+    "revenue_total": "revenue",
+    "monthly_revenue": "revenue",
+    "mrr": "recurring",
+    "deals_won": "won",
+    "profit_total": "profit",
+    "cash_floor": "cash",
+    "new_subscribers": "new_subscribers",
+    "new_leads": "new_leads",
+}
 CASH_NEEDS = ("monthly_costs", "paid_on_time_rate", "days_to_get_paid", "cash_on_hand")
 
 
@@ -64,7 +86,10 @@ CASH_NEEDS = ("monthly_costs", "paid_on_time_rate", "days_to_get_paid", "cash_on
 
 class Goal(BaseModel):
     kind: GoalKind
-    target: float = Field(description="Money kinds in minor units; deals_won is a count; cash_floor is the least cash")
+    target: float = Field(
+        description="Money kinds in minor units; deals_won, new_subscribers and new_leads are counts; cash_floor is "
+        "the least cash"
+    )
     by_month: int = Field(ge=1, le=MAX_MONTHS, description="months from now, 1 = the coming month")
     label: str = Field(default="", max_length=120)
 
@@ -180,42 +205,33 @@ class Outcome:
 
     def goal_hits(self, g: Goal) -> np.ndarray | None:
         """For each future: did it hit the goal? None when the data needed is missing."""
-        by = min(g.by_month, self.spec.months)
-        s = self.series
-        if g.kind == "revenue_total":
-            return s["revenue"][:, :by].sum(axis=1) >= g.target
-        if g.kind == "monthly_revenue":
-            return s["revenue"][:, by - 1] >= g.target
-        if g.kind == "mrr":
-            return s["recurring"][:, by - 1] >= g.target
-        if g.kind == "deals_won":
-            return s["won"][:, :by].sum(axis=1) >= g.target
-        if g.kind == "profit_total":
-            return s["profit"][:, :by].sum(axis=1) >= g.target if "profit" in s else None
-        return s["cash"][:, :by].min(axis=1) >= g.target if "cash" in s else None  # cash_floor
+        metric = self.goal_metric(g)
+        return None if metric is None else metric >= g.target
 
     def goal_metric(self, g: Goal) -> np.ndarray | None:
-        """The number each future ended with, for the thing the goal measures."""
+        """The number each future ended with, for the thing the goal measures (None when it can't be worked out)."""
         by = min(g.by_month, self.spec.months)
         s = self.series
-        if g.kind == "revenue_total":
-            return s["revenue"][:, :by].sum(axis=1)
-        if g.kind == "monthly_revenue":
-            return s["revenue"][:, by - 1]
-        if g.kind == "mrr":
-            return s["recurring"][:, by - 1]
-        if g.kind == "deals_won":
-            return s["won"][:, :by].sum(axis=1)
-        if g.kind == "profit_total":
-            return s["profit"][:, :by].sum(axis=1) if "profit" in s else None
-        return s["cash"][:, :by].min(axis=1) if "cash" in s else None  # cash_floor
+        name = SERIES_OF[g.kind]
+        if name not in s:
+            return None
+        if g.kind in ("monthly_revenue", "mrr"):
+            return s[name][:, by - 1]
+        if g.kind == "cash_floor":
+            return s[name][:, :by].min(axis=1)
+        return s[name][:, :by].sum(axis=1)
+
+    def _need(self, g: Goal) -> str:
+        """The series a goal is about, as `unavailable` names it."""
+        if g.kind in FUNNEL:
+            return g.kind
+        return {"profit_total": "profit", "cash_floor": "cash"}.get(g.kind, "revenue")
 
     def goal_result(self, g: Goal) -> dict[str, Any]:
         out: dict[str, Any] = {**g.model_dump(), "by_month": min(g.by_month, self.spec.months)}
         hits = self.goal_hits(g)
         if hits is None:
-            need = "profit" if g.kind == "profit_total" else "cash"
-            out.update(probability=None, reason=self.unavailable.get(need, "the data it needs is missing"))
+            out.update(probability=None, reason=self.unavailable.get(self._need(g), "the data it needs is missing"))
             return out
         p = float(hits.mean())
         se = math.sqrt(max(p * (1 - p), 1e-12) / len(hits))
@@ -234,11 +250,12 @@ class Outcome:
         }
         if self.status != "ok":
             return out
-        out["monthly"] = {k: self.band(k) for k in ("revenue", "recurring", "cash", "profit") if self.has(k)}
+        out["monthly"] = {
+            k: self.band(k) for k in ("revenue", "recurring", "cash", "profit", "leads", *FUNNEL) if self.has(k)
+        }
+        totals = {"revenue": "revenue", "deals_won": "won", "profit": "profit", "leads": "leads"}
         out["totals"] = {
-            "revenue": self.total_range("revenue"),
-            "deals_won": self.total_range("won"),
-            **({"profit": self.total_range("profit")} if self.has("profit") else {}),
+            name: self.total_range(key) for name, key in {**totals, **{k: k for k in FUNNEL}}.items() if self.has(key)
         }
         if self.has("cash"):
             out["lowest_cash"] = _range(self.series["cash"].min(axis=1))
@@ -313,8 +330,26 @@ def simulate(ds: DriverSet, start: Start, spec: Spec) -> Outcome:
     seed = spec.effective_seed()
     missing, unavailable, notes, cash_ok, profit_ok = check(ds, start)
     notes = [*spec.assumptions, *notes]
+    money = True
+    asks_funnel_only = bool(spec.goals) and all(g.kind in FUNNEL for g in spec.goals)
+    if missing and asks_funnel_only and _present(ds, "leads_per_week"):
+        # Only new subscribers or leads are asked about: they don't need the sales records.
+        names = ", ".join(LEVERS.get(k, (k.replace("_", " "),))[0].lower() for k in missing)
+        unavailable["revenue"] = f"Revenue can't be worked out yet: nothing on record for {names}."
+        missing = [FUNNEL[g.kind][0] for g in spec.goals if not _present(ds, FUNNEL[g.kind][0])]
+        missing = list(dict.fromkeys(missing))
+        money = cash_ok = profit_ok = False
     if missing:
         return Outcome("needs_data", spec, seed, missing, notes, {}, unavailable)
+    for g in spec.goals:
+        if g.kind in FUNNEL and not _present(ds, FUNNEL[g.kind][0]):
+            stage = FUNNEL[g.kind][1]
+            unavailable[g.kind] = f"There aren't enough new contacts on record yet to tell how many become {stage}s."
+    if any(g.kind in FUNNEL for g in spec.goals):
+        notes.append(
+            "New subscribers and leads are counted among new contacts; existing contacts who move up later aren't "
+            "counted, so those figures lean low."
+        )
     for g in spec.goals:
         if g.by_month > spec.months:
             notes.append(f"'{g.label or g.kind}' is checked at month {spec.months}, the end of the run.")
@@ -323,7 +358,7 @@ def simulate(ds: DriverSet, start: Start, spec: Spec) -> Outcome:
     left = spec.runs
     while left > 0:
         n = min(BLOCK, left)
-        parts.append(_block(ds, start, spec, streams, n, cash_ok, profit_ok))
+        parts.append(_block(ds, start, spec, streams, n, cash_ok, profit_ok, money))
         left -= n
     series = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     return Outcome("ok", spec, seed, [], notes, series, unavailable)
@@ -337,9 +372,10 @@ def _block(
     n: int,
     cash_ok: bool,
     profit_ok: bool,
+    money: bool = True,
 ) -> dict[str, np.ndarray]:
     M, lv = spec.months, spec.levers
-    g_rate, g_leads, g_deals, g_won, g_split, g_size, g_fee, g_churn, g_cost, g_lag, g_misc, _ = gen
+    g_rate, g_leads, g_deals, g_won, g_split, g_size, g_fee, g_churn, g_cost, g_lag, g_misc, g_reach = gen
     d = {k: dr.distribution for k, dr in ds.drivers.items() if dr.distribution is not None}
 
     def beta_run(key: str, g: np.random.Generator) -> np.ndarray:
@@ -366,6 +402,15 @@ def _block(
         k = disp * WEEKS_PER_MONTH
         month_mean = g_leads.gamma(k, np.maximum(month_mean, 1e-12) / k)
     leads = g_leads.poisson(month_mean)
+
+    # ---- how many of them reach the funnel stages a marketing goal counts (a stream of its own: nothing else moves)
+    funnel: dict[str, np.ndarray] = {"leads": leads.astype(float)}
+    for kind, (key, _stage) in FUNNEL.items():
+        if key in d:
+            share = np.clip(d[key].sample(g_reach, n), 0.0, 1.0)[:, None]
+            funnel[kind] = g_reach.binomial(leads, np.broadcast_to(share, leads.shape)).astype(float)
+    if not money:
+        return funnel
 
     # ---- deals, won, split
     q, w = rate("qualify_rate", g_rate), rate("win_rate", g_rate)
@@ -416,7 +461,7 @@ def _block(
         mrr = mrr + new_fee[:, m]  # a retainer won this month bills from the next
         count = count + new_ret[:, m]
     revenue = ot_rev + recurring
-    out: dict[str, np.ndarray] = {"revenue": revenue, "recurring": recurring, "won": won.astype(float)}
+    out: dict[str, np.ndarray] = {"revenue": revenue, "recurring": recurring, "won": won.astype(float), **funnel}
 
     # ---- costs, profit, cash
     if profit_ok:

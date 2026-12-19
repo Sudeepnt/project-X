@@ -87,6 +87,9 @@ migrations `0001` to `0066`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-19 Simulation: marketing goals (new subscribers, new leads) are scored from the business's own contacts,
+  also before anything is sold; a live run on the demo company fixed three things a person would trip on. How to
+  run one: `docs/SIMULATION.md`.
 - 2026-12-18 After step D: GST on invoices (0064); invoice PDFs, kept as sent and attached to the email; bounces of
   mail sent from the platform's address (0065); MCP servers on the older HTTP+SSE transport; the live smoke run
   (`infra/scripts/smoke.sh`), which found and fixed an invoice PDF bug; Google checked against Google's own API
@@ -183,6 +186,9 @@ books. All 38 steps pass. Add a step for each new flow.
 - With no mailbox connected and no reply-to address set, a customer's answer to mail from the platform's address goes
   to that no-reply address. Onboarding should ask for one (or connect the mailbox).
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
+- The simulation now gives the odds of a marketing goal (new subscribers or new leads), from the business's own
+  contacts and before it has sold anything, and what would move it most (more new leads). How to run a simulation,
+  call by call: `docs/SIMULATION.md`.
 - Google Chat, Google Meet (what was said, where a transcript was made) and the Workspace directory now connect with
   one Google sign-in and are read only. YouTube uploads share one Google project for the whole platform: by default
   100 a day (Google's figure), so more must be asked of Google before launch.
@@ -230,6 +236,13 @@ issued with · amounts are not also written in words.
 **Platform bounces:** read from a mailbox (IMAP), so any provider that returns reports by mail works · only a
 permanent failure (5.x.x, not 5.2.2 "mailbox full") marks an address dead · the address is marked dead only in the
 business that sent the mail, never across businesses · notes kept 30 days.
+**Simulation, marketing goals:** a goal on new subscribers or new leads counts new contacts who reach that stage,
+using the share measured among the business's new contacts at least 7 days old · existing contacts who move up later
+aren't counted, so the figure leans low, and the card says so · a question only about subscribers or leads runs
+without sales records and says revenue can't be worked out yet; one that also asks about money still needs them ·
+such a question's first line is about new contacts, then revenue if it can be worked out · an effect on a goal that is
+certain or out of reach is shown against the typical result (it was shown against the target, which read wrong) ·
+awareness and reputation goals (followers, reach, ratings) are not simulated.
 **Bounce webhooks:** formats and checks from each provider's own library (versions in `bounce_webhooks.py`), not from
 memory, except two words: Mailgun's `severity` "permanent" (the library types it only as a string) and SendGrid's
 `dropped` reason "Bounced Address" (seen in its library's test data) · what counts as dead: Resend `bounce.type`

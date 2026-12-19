@@ -177,16 +177,52 @@ def safe_wording(original: str, candidate: str) -> str:
 # ---------------------------------------------------------------- offline: no model needed for the plain cases
 
 
+_FUNNEL_GOAL = re.compile(  # "10 more leads a week" is a change, not a target: a rate is left to the change reader
+    r"(\d[\d,]*)\s+(?:new\s+|more\s+)?(subscribers?|sign-?ups?|leads?)\b(?!\s*(?:a|per|each|every)\s+(?:day|week|month))"
+)
+
+
+def _funnel_goals(text: str, months: int) -> list[dict[str, Any]]:
+    """ "600 new subscribers by March", "200 leads in 3 months": a count of people, not an amount of money."""
+    out = []
+    for number, word in _FUNNEL_GOAL.findall(text.lower()):
+        kind = "new_leads" if word.startswith("lead") else "new_subscribers"
+        label = "New leads" if kind == "new_leads" else "New subscribers"
+        out.append({"kind": kind, "target": float(number.replace(",", "")), "by_month": months, "label": label})
+    return out
+
+
+_MORE_LEADS = re.compile(
+    r"(\d+(?:\.\d+)?)\s*%\s*(more|fewer|less)\s+(?:new\s+)?(?:leads?|subscribers?|sign-?ups?|contacts?|traffic)"
+)
+
+
+def _more_leads_pct(text: str) -> float:
+    """ "30% more leads", "10% fewer sign-ups": a change to how many new contacts come in."""
+    m = _MORE_LEADS.search(text.lower())
+    if m is None:
+        return 0.0
+    return float(m.group(1)) * (1 if m.group(2) == "more" else -1)
+
+
 @offline_generator("strategy.engine.ask")
 def _offline_ask(req: ModelRequest) -> dict[str, Any]:
     old = cast(dict[str, Any], legacy._offline(req))
     q, s = old["question"], old["question"]["scenario"]
+    funnel = _funnel_goals(str(req.context.get("text", "")), q["months"])
+    more = _more_leads_pct(str(req.context.get("text", "")))
+    counted = {g["target"] for g in funnel}
+    money_goals = [  # the plain reader takes "reach 600" for money; a number followed by people is a count instead
+        {"kind": g["kind"], "target": g["target_minor"], "by_month": g["by_month"], "label": g["label"]}
+        for g in q["goals"]
+        if g["target_minor"] / 100 not in counted
+    ]
     return {
         "understood": old["understood"],
         "clarify": old["clarify"],
         "months": q["months"],
         "price_change_pct": s["price_change_pct"],
-        "more_leads_pct": s["deal_flow_change_pct"],
+        "more_leads_pct": more or s["deal_flow_change_pct"],
         "churn_change_pct": s["churn_change_pct"],
         "hires": [
             {
@@ -200,10 +236,7 @@ def _offline_ask(req: ModelRequest) -> dict[str, Any]:
         "marketing_monthly_minor": s["marketing_monthly_minor"],
         "cost_cut_monthly_minor": s["cost_cut_monthly_minor"],
         "cash_injection_minor": s["cash_injection_minor"],
-        "goals": [
-            {"kind": g["kind"], "target": g["target_minor"], "by_month": g["by_month"], "label": g["label"]}
-            for g in q["goals"]
-        ],
+        "goals": [*money_goals, *funnel],
     }
 
 
@@ -216,7 +249,8 @@ _SYSTEM = """You turn a founder's what-if question into settings for a business 
 business's currency is {currency}; amounts are in minor units (1 {currency} = 100). "Lakh" is 100,000 and "crore" is
 10,000,000 in major units. "by March" means the number of months from now until the end of that month.
 Only set what the question changes; leave everything else at zero. Do not invent numbers the person did not give.
-Goals: revenue_total, monthly_revenue, mrr, profit_total, deals_won (a count), cash_floor (never below an amount)."""
+Goals: revenue_total, monthly_revenue, mrr, profit_total, deals_won (a count), cash_floor (never below an amount),
+new_subscribers and new_leads (counts of people, not money)."""
 
 _EXPLAIN = """Reword these lines about a business forecast so they read warmly and plainly for a busy founder.
 Keep every figure exactly as written. Do not add any figure, estimate or advice."""

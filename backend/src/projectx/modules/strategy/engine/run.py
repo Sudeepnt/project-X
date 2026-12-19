@@ -26,6 +26,7 @@ from projectx.modules.strategy.engine import card as cards
 from projectx.modules.strategy.engine.drivers import DriverSet, extract
 from projectx.modules.strategy.engine.history import History
 from projectx.modules.strategy.engine.montecarlo import (
+    FUNNEL,
     LEVERS,
     Goal,
     Spec,
@@ -116,9 +117,12 @@ def analyze(
 
 
 def goal_from(g: Any, today: date, currency_minor: bool = True) -> Goal | None:
-    """Turn the active growth goal into something the engine can score, or None if it isn't about money or deals."""
+    """Turn the active growth goal into something the engine can score, or None if it isn't about money, deals, new
+    subscribers or new leads."""
     months = max(1, min(36, round((g.deadline - today).days / 30.4)))
     left = max(float(g.target_value) - float(g.current_value or 0.0), 0.0)
+    if g.metric in FUNNEL:  # new subscribers or new leads: the marketing goals, counted as GTM counts them
+        return Goal(kind=g.metric, target=left, by_month=months, label=g.title)
     metric = f"{g.metric} {g.title}".lower()
     if g.unit == "currency_minor":
         kind = "mrr" if ("mrr" in metric or "recurring" in metric) else "revenue_total"
@@ -147,7 +151,9 @@ def compute_defaults(loaded: Loaded, goal: Goal | None, has_goal: bool, today: d
     if goal is None:
         out["goal_odds"] = {
             "status": "no_goal",
-            "note": "There's no active goal in money or deals to score." if has_goal else "There's no active goal yet.",
+            "note": "There's no active goal in money, deals, new subscribers or new leads to score."
+            if has_goal
+            else "There's no active goal yet.",
         }
     else:
         out["goal_odds"] = {
@@ -187,6 +193,8 @@ def cheapest_change(ds: DriverSet, start: Start, goal: Goal | None) -> dict[str,
             continue
         if metric == "revenue" and key in ("paid_on_time_rate", "days_to_get_paid", "monthly_costs"):
             continue
+        if goal is not None and goal.kind in FUNNEL and key != "leads_per_week":
+            continue  # only new leads move new subscribers or leads
         for step in GRID:
             signed = step if up_good else -step
             moved = simulate(ds, start, spec.model_copy(update={"levers": apply(spec.levers, key, signed)}))

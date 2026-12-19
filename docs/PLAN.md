@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-19 — The simulation scores marketing goals (`strategy/engine/`, `docs/SIMULATION.md`). A growth goal on new
+  subscribers or new leads used to get "no goal to score", though the engine simulates new contacts every week. Now
+  each business's records show when every contact first reached the subscriber and lead stages (as the growth goals
+  count them), two measured shares turn simulated new contacts into those counts, and a question only about them runs
+  before anything is sold (revenue is said to be not yet workable). The default questions score such a goal, the
+  cheapest change for it is more new leads, and plain-words questions ("600 new subscribers by March", "30% more
+  leads") are read without a model too. A live run on the demo company (`seed-demo`, the API, every engine call over
+  HTTP, all under 1.6 s) found three things a person would trip on, now fixed: a question about subscribers led with
+  revenue; "30% more leads" was ignored when no model is set up; and "raise new leads by 20%: moves the typical result
+  by about 8%" meant 8% of the target, not of the typical result (it is about 20%). The card now says "Raise new leads
+  a week by 20%" rather than "Raise by 20% new leads a week". 10 new tests.
+
 - 2026-12-18 — QuickBooks checked against Intuit's own SDK (`ipp-v3-java-data` and `-devkit` 6.7.0, Maven
   Central): the field names of invoices, credit notes, payments, customers, items, accounts and tax codes, the values
   used (`TaxExcluded`, `SalesItemLineDetail`, `Invoice`, `CreditMemo`, `Service`, `NonInventory`, `Bank`, `Other

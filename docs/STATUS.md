@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 620 backend tests, 66 migrations, 83 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 630 backend tests, 66 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -50,7 +50,10 @@ code, missing data is said not guessed, and a reworded answer is thrown away if 
 including known-answer, same-seed, edge cases and calibration. Decisions I took on your behalf (change any): a
 retainer's value is its monthly fee; the memory half-life is 8 weeks, 4 when conditions changed; price elasticity -0.5
 and "a salesperson adds one deal a month after three months" are named on the card as guesses, never hidden; the older
-`simulation.py` and its `/simulate*` endpoints are kept until you say retire them.
+`simulation.py` and its `/simulate*` endpoints are kept until you say retire them. Added 2026-12-19: marketing goals
+(new subscribers and new leads, counted as the growth goals count them) are scored from the business's own contacts,
+also before anything is sold, and plain-words questions about them and about "30% more leads" are understood without
+a model. How to run a simulation, call by call: `docs/SIMULATION.md`.
 
 **4. Business Twin & Ontology.** Completed 2026-12-07; the full ontology of the founder's mandate (step D) added
 2026-12-18. The record becomes customers, deals, invoices, people, contracts and deadlines across every department,

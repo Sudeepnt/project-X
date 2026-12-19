@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.time import zone
 from projectx.modules.strategy.engine.history import (
+    FUNNEL_STAGES,
     RETAINER_KINDS,
     AdDay,
     DealRec,
@@ -31,7 +32,7 @@ async def read_history(session: AsyncSession, business: Business) -> History:
     from projectx.modules.gtm.models.ads import AdMetricDaily
     from projectx.modules.ops.models import Project, Ticket
     from projectx.spine.calendar.models import CalendarEvent
-    from projectx.spine.twin.models import Contact, ContactStageChange, Deal
+    from projectx.spine.twin.models import STAGES, Contact, ContactStageChange, Deal
 
     tz = zone(business.timezone)
 
@@ -40,12 +41,41 @@ async def read_history(session: AsyncSession, business: Business) -> History:
 
     h = History(currency=business.currency, started_on=day(business.created_at))
 
+    # When each contact first reached a funnel stage, counted as GTM's goal metrics count it: the first move into the
+    # stage (or beyond) from an earlier one; with no such move on record, its arrival if it is there now.
+    rank = {s: i for i, s in enumerate(STAGES)}
+    crossed: dict[object, dict[str, date]] = {}
+    for cid, changed, to_stage, from_stage in (
+        await session.execute(
+            select(
+                ContactStageChange.contact_id,
+                ContactStageChange.changed_at,
+                ContactStageChange.to_stage,
+                ContactStageChange.from_stage,
+            ).where(ContactStageChange.to_stage.is_not(None))
+        )
+    ).all():
+        for stage in FUNNEL_STAGES:
+            earlier = from_stage is None or rank.get(from_stage, 99) < rank[stage]
+            if rank.get(to_stage, -1) >= rank[stage] and earlier:
+                seen = crossed.setdefault(cid, {})
+                seen[stage] = min(seen.get(stage, day(changed)), day(changed))
+
     keys: dict[object, int] = {}
     arrived: dict[object, date] = {}
-    for cid, created, source in (await session.execute(select(Contact.id, Contact.created_at, Contact.source))).all():
+    for cid, created, source, stage_now in (
+        await session.execute(select(Contact.id, Contact.created_at, Contact.source, Contact.stage))
+    ).all():
         keys[cid] = len(keys)
         arrived[cid] = day(created)
-        h.leads.append(Lead(keys[cid], arrived[cid], source))
+        reached = []
+        for stage in FUNNEL_STAGES:
+            on = crossed.get(cid, {}).get(stage)
+            if on is None and rank.get(stage_now, -1) >= rank[stage]:
+                on = arrived[cid]
+            if on is not None:
+                reached.append((stage, max(on, arrived[cid])))
+        h.leads.append(Lead(keys[cid], arrived[cid], source, tuple(reached)))
 
     subscribed = set(
         (

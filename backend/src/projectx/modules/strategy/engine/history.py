@@ -14,11 +14,20 @@ from datetime import date, datetime
 RETAINER_KINDS = ("retainer", "subscription")  # money that repeats every month; every other deal type is one-time
 
 
+FUNNEL_STAGES = ("subscriber", "lead")  # the stages a marketing goal counts (GTM's new_subscribers and new_leads)
+
+
 @dataclass(frozen=True)
 class Lead:
+    """A new contact (any stage): what the engine calls a lead."""
+
     key: int  # opaque, only links a lead to its deals
     arrived: date
     source: str | None = None
+    reached: tuple[tuple[str, date], ...] = ()  # (stage, the day the contact first got there or beyond)
+
+    def reached_on(self, stage: str) -> date | None:
+        return next((d for s, d in self.reached if s == stage), None)
 
 
 @dataclass(frozen=True)

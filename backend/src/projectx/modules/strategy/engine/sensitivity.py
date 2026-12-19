@@ -72,10 +72,12 @@ def _target(res: Outcome, goal: Goal | None) -> tuple[str, float, float, float]:
             if metric is not None:
                 med = float(np.median(metric))
                 se = 1.2533 * float(metric.std()) / math.sqrt(len(metric))
-                return "the goal's number", med, se, max(abs(med), abs(goal.target), 1.0)
-    rev = res.total("revenue")
+                # shown against the typical result itself, which is what the card says it moves
+                return "the goal's number", med, se, max(abs(med), 1.0)
+    what, name = ("typical revenue", "revenue") if res.has("revenue") else ("typical new contacts", "leads")
+    rev = res.total(name)
     med = float(np.median(rev))
-    return "typical revenue", med, 1.2533 * float(rev.std()) / math.sqrt(len(rev)), max(abs(med), 1.0)
+    return what, med, 1.2533 * float(rev.std()) / math.sqrt(len(rev)), max(abs(med), 1.0)
 
 
 def watched_goal(spec: Spec) -> Goal | None:
@@ -97,6 +99,8 @@ def sensitivity(ds: DriverSet, start: Start, spec: Spec, *, swing: float = SWING
         if driver is None or driver.distribution is None:
             unknown.append(key)
             continue
+        if not base.has("revenue") and key != "leads_per_week":
+            continue  # a question about new contacts only: nothing past new leads touches it
         if key in ("retainer_share", "retainer_monthly_fee", "retainer_churn_monthly") and not (
             base.series["recurring"].any()
         ):

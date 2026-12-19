@@ -17,8 +17,8 @@ from typing import Any, Literal
 
 import numpy as np
 
-from projectx.modules.strategy.engine.drivers import DriverSet
-from projectx.modules.strategy.engine.montecarlo import LEVERS, Outcome, Spec
+from projectx.modules.strategy.engine.drivers import REACH, DriverSet
+from projectx.modules.strategy.engine.montecarlo import COUNT_KINDS, FUNNEL, LEVERS, Outcome, Spec
 
 Level = Literal["high", "medium", "low", "none"]
 FLOOR_LOW_WEEKS = 8
@@ -32,6 +32,8 @@ KIND_WORDS = {
     "profit_total": "total profit",
     "cash_floor": "the lowest cash balance",
     "deals_won": "deals won",
+    "new_subscribers": "new subscribers",
+    "new_leads": "new leads",
 }
 
 
@@ -45,8 +47,13 @@ def pct(p: float) -> str:
     return f"{p * 100:.0f}%"
 
 
+_REACH_LABELS = dict(REACH.values())  # driver key -> its plain label
+
+
 def _label(key: str) -> str:
-    return LEVERS[key][0] if key in LEVERS else key.replace("_", " ").capitalize()
+    if key in LEVERS:
+        return LEVERS[key][0]
+    return _REACH_LABELS.get(key) or key.replace("_", " ").capitalize()
 
 
 def confidence(ds: DriverSet, outcome: Outcome, sens: dict[str, Any]) -> dict[str, Any]:
@@ -67,7 +74,7 @@ def confidence(ds: DriverSet, outcome: Outcome, sens: dict[str, Any]) -> dict[st
     total_w = sum(w for _, w in rows) or 1.0
     data = sum(d.quality.score * w for d, w in rows) / total_w
     history = min(ds.sales_weeks / 52, 1.0)
-    rev = outcome.total_range("revenue")
+    rev = outcome.total_range("revenue" if outcome.has("revenue") else "leads")
     width = (rev["p90"] - rev["p10"]) / max(abs(rev["p50"]), 1.0)
     steady = 1 / (1 + width)
     score = 0.45 * data + 0.25 * history + 0.30 * steady
@@ -91,10 +98,15 @@ def confidence(ds: DriverSet, outcome: Outcome, sens: dict[str, Any]) -> dict[st
                 f"point{'s' * (d.quality.observations != 1)} ({d.quality.status})."
             )
             firm.append(f"More history on {d.label.lower()}.")
-    if width > 0.8:
+    if width > 0.8 and outcome.has("revenue"):
         reasons.append(
             f"The futures disagree widely: the middle 80% of total revenue runs from {money(rev['p10'], ds.currency)} "
             f"to {money(rev['p90'], ds.currency)}."
+        )
+    elif width > 0.8:
+        reasons.append(
+            f"The futures disagree widely: the middle 80% of new contacts runs from {rev['p10']:,.0f} "
+            f"to {rev['p90']:,.0f}."
         )
     for k in sens.get("unknown", []):
         reasons.append(f"{_label(k)} isn't measured yet, so it isn't weighed.")
@@ -121,11 +133,24 @@ def card(ds: DriverSet, spec: Spec, outcome: Outcome, sens: dict[str, Any], conf
             "goals": [],
         }
     m = spec.months
-    rev = outcome.total_range("revenue")
-    lines = [
-        f"Over the next {m} month{'s' * (m != 1)}, revenue most likely comes to about {money(rev['p50'], cur)}, "
-        f"and four times in five lands between {money(rev['p10'], cur)} and {money(rev['p90'], cur)}."
-    ]
+    over = f"Over the next {m} month{'s' * (m != 1)}"
+    lines: list[str] = []
+    about_people = bool(spec.goals) and all(g.kind in FUNNEL for g in spec.goals)
+    if about_people or not outcome.has("revenue"):  # a question about new contacts answers that first
+        new = outcome.total_range("leads")
+        lines.append(
+            f"{over}, new contacts most likely come to about {new['p50']:,.0f}, "
+            f"and four times in five land between {new['p10']:,.0f} and {new['p90']:,.0f}."
+        )
+    if outcome.has("revenue"):
+        rev = outcome.total_range("revenue")
+        lines.append(
+            f"{over if not lines else 'Over the same months'}, revenue most likely comes to about "
+            f"{money(rev['p50'], cur)}, and four times in five lands between {money(rev['p10'], cur)} and "
+            f"{money(rev['p90'], cur)}."
+        )
+    elif "revenue" in outcome.unavailable:
+        lines.append(outcome.unavailable["revenue"])
     if outcome.has("profit"):
         pr = outcome.total_range("profit")
         lines.append(
@@ -140,7 +165,7 @@ def card(ds: DriverSet, spec: Spec, outcome: Outcome, sens: dict[str, Any], conf
     for g in spec.goals:
         r = outcome.goal_result(g)
         name = g.label or KIND_WORDS[g.kind]
-        target = str(int(g.target)) if g.kind == "deals_won" else money(g.target, cur)
+        target = f"{g.target:,.0f}" if g.kind in COUNT_KINDS else money(g.target, cur)
         if r["probability"] is None:
             text = f"{name}: can't say yet. {r['reason']}"
         else:
@@ -156,9 +181,12 @@ def card(ds: DriverSet, spec: Spec, outcome: Outcome, sens: dict[str, Any], conf
             effect = f"raises the odds by about {abs(e['effect']) * 100:.0f} points"
         elif e["target"] == "the goal's number":
             effect = f"moves the typical result by about {abs(e['effect']):.0%}"
+        elif e["target"] == "typical new contacts":
+            effect = f"raises typical new contacts by about {abs(e['effect']):.0%}"
         else:
             effect = f"raises typical revenue by about {abs(e['effect']):.0%}"
-        changes.append({**e, "text": f"{e['move'].capitalize()} {e['label'].lower()}: {effect}."})
+        verb = "Raise" if e["swing"] > 0 else "Lower"
+        changes.append({**e, "text": f"{verb} {e['label'].lower()} by {abs(e['swing']):.0%}: {effect}."})
     if changes:
         lines.append("What would help most: " + " ".join(c["text"] for c in changes))
     lines.append(f"How far to trust this: {conf['level']}." + (f" {conf['reasons'][0]}" if conf["reasons"] else ""))
