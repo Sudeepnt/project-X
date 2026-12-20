@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-20 — Campaign what-ifs (`strategy/engine/campaigns.py`, `GET /engine/campaigns`,
+  `POST /engine/campaigns/what-if`). Each campaign's and each channel's share of new contacts is measured from the
+  contacts it brought (the campaign and platform of their first touch, recent weeks counting more), and a campaign
+  with ads gets its own spend a month and cost per lead. Stopping, scaling or putting money into one becomes the
+  engine's ordinary levers, with its guesses named on the card; one that has brought nobody, or hasn't run, gets no
+  number. Every what-if (campaigns, prices, hires) now runs next to carrying on as now on the same futures, and the
+  card says the difference ("new contacts about 17 instead of 224"). Plain words work with a model or without one
+  ("stop posting on TikTok", "double the newsletter campaign", "put 20,000 more a month into Instagram", "cut TikTok
+  by half"). A campaign question with no target is checked against the active growth goal. A live run on the demo
+  company fixed two things: unchanged odds read "0% likely instead of 0%" (now "either way"), and "start a YouTube
+  campaign" got an unrelated forecast (now: nothing measured to go on). 20 new tests.
+
 - 2026-12-19 — The simulation scores marketing goals (`strategy/engine/`, `docs/SIMULATION.md`). A growth goal on new
   subscribers or new leads used to get "no goal to score", though the engine simulates new contacts every week. Now
   each business's records show when every contact first reached the subscriber and lead stages (as the growth goals

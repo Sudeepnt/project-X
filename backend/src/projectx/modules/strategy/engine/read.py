@@ -12,6 +12,8 @@ from projectx.modules.strategy.engine.history import (
     FUNNEL_STAGES,
     RETAINER_KINDS,
     AdDay,
+    CampaignAdDay,
+    CampaignRec,
     DealRec,
     EmailRec,
     History,
@@ -29,7 +31,8 @@ async def read_history(session: AsyncSession, business: Business) -> History:
     from projectx.modules.finance.models import Account, Invoice, JournalEntry, JournalLine
     from projectx.modules.finance.payments import CustomerSubscription, Plan
     from projectx.modules.gtm.models import Message
-    from projectx.modules.gtm.models.ads import AdMetricDaily
+    from projectx.modules.gtm.models.ads import AdCampaign, AdMetricDaily
+    from projectx.modules.gtm.models.strategy import Campaign
     from projectx.modules.ops.models import Project, Ticket
     from projectx.spine.calendar.models import CalendarEvent
     from projectx.spine.twin.models import STAGES, Contact, ContactStageChange, Deal
@@ -63,8 +66,17 @@ async def read_history(session: AsyncSession, business: Business) -> History:
 
     keys: dict[object, int] = {}
     arrived: dict[object, date] = {}
-    for cid, created, source, stage_now in (
-        await session.execute(select(Contact.id, Contact.created_at, Contact.source, Contact.stage))
+    for cid, created, source, stage_now, first_campaign, first_touch in (
+        await session.execute(
+            select(
+                Contact.id,
+                Contact.created_at,
+                Contact.source,
+                Contact.stage,
+                Contact.first_campaign_id,
+                Contact.first_touch,
+            )
+        )
     ).all():
         keys[cid] = len(keys)
         arrived[cid] = day(created)
@@ -75,7 +87,21 @@ async def read_history(session: AsyncSession, business: Business) -> History:
                 on = arrived[cid]
             if on is not None:
                 reached.append((stage, max(on, arrived[cid])))
-        h.leads.append(Lead(keys[cid], arrived[cid], source, tuple(reached)))
+        platform = (first_touch or {}).get("platform") if isinstance(first_touch, dict) else None
+        h.leads.append(
+            Lead(
+                keys[cid],
+                arrived[cid],
+                source,
+                tuple(reached),
+                str(first_campaign) if first_campaign else None,
+                str(platform)[:30] if platform else None,
+            )
+        )
+    for camp_id, name, status, playbook in (
+        await session.execute(select(Campaign.id, Campaign.name, Campaign.status, Campaign.playbook_key))
+    ).all():
+        h.campaigns[str(camp_id)] = CampaignRec(str(camp_id), name, status, playbook)
 
     subscribed = set(
         (
@@ -172,6 +198,21 @@ async def read_history(session: AsyncSession, business: Business) -> History:
             )
         ).all()
     ]
+
+    for camp_id, d, s, n in (
+        await session.execute(
+            select(
+                AdCampaign.campaign_id,
+                AdMetricDaily.day,
+                func.sum(AdMetricDaily.spend_minor),
+                func.sum(AdMetricDaily.leads),
+            )
+            .join(AdCampaign, AdCampaign.id == AdMetricDaily.ad_campaign_id)
+            .where(AdCampaign.campaign_id.is_not(None))
+            .group_by(AdCampaign.campaign_id, AdMetricDaily.day)
+        )
+    ).all():
+        h.campaign_ads.append(CampaignAdDay(str(camp_id), d, int(s or 0), int(n or 0)))
 
     signed = func.sum(JournalLine.debit_minor - JournalLine.credit_minor)
     for entry_date, code, kind, amount in (

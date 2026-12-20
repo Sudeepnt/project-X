@@ -25,6 +25,8 @@ class Lead:
     arrived: date
     source: str | None = None
     reached: tuple[tuple[str, date], ...] = ()  # (stage, the day the contact first got there or beyond)
+    campaign: str | None = None  # the campaign of its first touch (an opaque key), when it came through one
+    channel: str | None = None  # the platform of its first touch (instagram, linkedin, newsletter...)
 
     def reached_on(self, stage: str) -> date | None:
         return next((d for s, d in self.reached if s == stage), None)
@@ -82,6 +84,24 @@ class AdDay:
     leads: int
 
 
+@dataclass(frozen=True)
+class CampaignRec:
+    key: str
+    name: str
+    status: str
+    playbook: str
+
+
+@dataclass(frozen=True)
+class CampaignAdDay:
+    """One day of ad spend and ad-reported leads for one campaign (all its ad campaigns together)."""
+
+    campaign: str
+    day: date
+    spend_minor: int
+    leads: int
+
+
 @dataclass
 class History:
     currency: str
@@ -95,6 +115,8 @@ class History:
     meetings: list[date] = field(default_factory=list)  # meetings on the calendar that weren't cancelled
     emails: list[EmailRec] = field(default_factory=list)
     ads: list[AdDay] = field(default_factory=list)
+    campaigns: dict[str, CampaignRec] = field(default_factory=dict)
+    campaign_ads: list[CampaignAdDay] = field(default_factory=list)
     cash: list[tuple[date, int]] = field(default_factory=list)  # signed daily movements in the cash account
     income: list[tuple[date, int]] = field(default_factory=list)  # daily revenue booked
     expenses: list[tuple[date, int]] = field(default_factory=list)  # daily costs booked

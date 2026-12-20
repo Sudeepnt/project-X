@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 630 backend tests, 66 migrations, 83 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 650 backend tests, 66 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -53,7 +53,9 @@ and "a salesperson adds one deal a month after three months" are named on the ca
 `simulation.py` and its `/simulate*` endpoints are kept until you say retire them. Added 2026-12-19: marketing goals
 (new subscribers and new leads, counted as the growth goals count them) are scored from the business's own contacts,
 also before anything is sold, and plain-words questions about them and about "30% more leads" are understood without
-a model. How to run a simulation, call by call: `docs/SIMULATION.md`.
+a model. Added 2026-12-20: campaign what-ifs (stop, scale or fund a campaign or channel, measured from the
+contacts each brought), with every what-if shown next to carrying on as now. How to run a simulation, call by call:
+`docs/SIMULATION.md`.
 
 **4. Business Twin & Ontology.** Completed 2026-12-07; the full ontology of the founder's mandate (step D) added
 2026-12-18. The record becomes customers, deals, invoices, people, contracts and deadlines across every department,

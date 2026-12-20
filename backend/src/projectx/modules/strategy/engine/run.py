@@ -29,6 +29,7 @@ from projectx.modules.strategy.engine.montecarlo import (
     FUNNEL,
     LEVERS,
     Goal,
+    Levers,
     Spec,
     Start,
     simulate,
@@ -113,6 +114,48 @@ def analyze(
     return out
 
 
+COMPARED = (("leads", "new contacts"), ("new_subscribers", "new subscribers"), ("new_leads", "new leads"))
+
+
+def compare(ds: DriverSet, start: Start, spec: Spec, history: History | None = None) -> dict[str, Any] | None:
+    """A question that changes something, next to carrying on as now: the same futures (the same seed and draws), so
+    the difference is the change and not chance. None for a question that changes nothing, or when either can't run."""
+    if spec.levers == Levers():
+        return None
+    plain = spec.model_copy(update={"levers": Levers(), "assumptions": []})
+    if history is not None:
+        spec, _ = shaped(spec, history, ds.as_of)
+        plain, _ = shaped(plain, history, ds.as_of)
+    seed = spec.effective_seed()
+    after = simulate(ds, start, spec)
+    before = simulate(ds, start, plain.model_copy(update={"seed": seed}))
+    if after.status != "ok" or before.status != "ok":
+        return None
+    cur, m = ds.currency, spec.months
+    typical: dict[str, dict[str, float]] = {}
+    parts: list[str] = []
+    for name, words in (*COMPARED, ("revenue", "revenue"), ("profit", "profit")):
+        if after.has(name) and before.has(name):
+            a, b = float(np.median(after.total(name))), float(np.median(before.total(name)))
+            typical[name] = {"before": b, "after": a}
+            if name in ("revenue", "profit"):
+                parts.append(f"{words} about {cards.money(a, cur)} instead of {cards.money(b, cur)}")
+            elif name == "leads" or any(g.kind == name for g in spec.goals):
+                parts.append(f"{words} about {a:,.0f} instead of {b:,.0f}")
+    goals = []
+    for g in spec.goals:
+        ra, rb = after.goal_result(g), before.goal_result(g)
+        if ra["probability"] is not None and rb["probability"] is not None:
+            goals.append({"kind": g.kind, "label": g.label, "before": rb["probability"], "after": ra["probability"]})
+            name = g.label or cards.KIND_WORDS[g.kind]
+            now, then = cards.pct(ra["probability"]), cards.pct(rb["probability"])
+            parts.append(f"{name} {now} likely either way" if now == then else f"{name} {now} likely instead of {then}")
+    if not parts:
+        return None
+    text = f"Compared with carrying on as now, over the next {m} month{'s' * (m != 1)}: " + "; ".join(parts) + "."
+    return {"typical": typical, "goals": goals, "text": text}
+
+
 # ---------------------------------------------------------------- the default questions
 
 
@@ -133,15 +176,21 @@ def goal_from(g: Any, today: date, currency_minor: bool = True) -> Goal | None:
     return None
 
 
-async def defaults(session: AsyncSession, business: Business) -> dict[str, Any]:
-    """Load what the three default questions need (database work), then work them out in a thread."""
+async def active_goal(session: AsyncSession, business: Business) -> tuple[Goal | None, bool]:
+    """The active growth goal as the engine scores it (None when it isn't one it can), and whether there is one."""
     from projectx.modules.gtm.models.strategy import Goal as GtmGoal
 
-    loaded = await load(session, business)
-    today = today_in(business.timezone)
     active = (await session.execute(select(GtmGoal).where(GtmGoal.status == "active"))).scalars().first()
-    goal = goal_from(active, today) if active else None
-    return await asyncio.to_thread(compute_defaults, loaded, goal, active is not None, today)
+    if active is None:
+        return None, False
+    return goal_from(active, today_in(business.timezone)), True
+
+
+async def defaults(session: AsyncSession, business: Business) -> dict[str, Any]:
+    """Load what the three default questions need (database work), then work them out in a thread."""
+    loaded = await load(session, business)
+    goal, has_goal = await active_goal(session, business)
+    return await asyncio.to_thread(compute_defaults, loaded, goal, has_goal, today_in(business.timezone))
 
 
 def compute_defaults(loaded: Loaded, goal: Goal | None, has_goal: bool, today: date) -> dict[str, Any]:

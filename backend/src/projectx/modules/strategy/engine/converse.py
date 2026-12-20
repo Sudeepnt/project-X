@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationError
 from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import today_in
 from projectx.modules.strategy import ask as legacy
+from projectx.modules.strategy.engine import campaigns as camp
 from projectx.modules.strategy.engine import run as engine_run
 from projectx.modules.strategy.engine.drivers import DriverSet
 from projectx.modules.strategy.engine.montecarlo import WEEKS_PER_MONTH, Goal, Levers, Spec
@@ -48,6 +49,12 @@ class Hire(BaseModel):
     start_month: int = Field(default=1, ge=1, le=36)
 
 
+class CampaignDraft(BaseModel):
+    name: str = Field(min_length=1, max_length=200, description="a campaign or channel, as the business names it")
+    scale: float = Field(default=1.0, ge=0.0, le=10.0, description="0 stops it, 0.5 halves it, 2 doubles it")
+    extra_spend_monthly_minor: int = Field(default=0, ge=0, le=10**12, description="more ad money a month on it")
+
+
 class Draft(BaseModel):
     understood: str = Field(description="One sentence: what the person wants to know")
     clarify: str = Field(default="", description="A short question if the numbers can't be worked out; else empty")
@@ -60,6 +67,7 @@ class Draft(BaseModel):
     cost_cut_monthly_minor: int = Field(default=0, ge=0, le=10**12)
     cash_injection_minor: int = Field(default=0, ge=0, le=10**13)
     goals: list[Goal] = Field(default_factory=list, max_length=10)
+    campaigns: list[CampaignDraft] = Field(default_factory=list, max_length=10)
 
 
 class Reworded(BaseModel):
@@ -69,8 +77,34 @@ class Reworded(BaseModel):
 # ---------------------------------------------------------------- code turns a draft into a checked question
 
 
-def to_spec(draft: Draft, ds: DriverSet) -> tuple[Spec | None, str]:
-    """The question as settings, or (None, what to ask the person) when it can't be done honestly."""
+def which(name: str, sources: dict[str, camp.Source]) -> camp.Source | None:
+    """The campaign or channel a name means: the same name, else the only one whose name contains it, or the
+    reverse."""
+    wanted = name.strip().lower().removesuffix(" campaign").strip()
+    same = [s for s in sources.values() if s.name.lower() == wanted or s.key.split(":", 1)[1] == wanted]
+    if len(same) == 1:
+        return same[0]
+    near = [s for s in sources.values() if wanted in s.name.lower() or s.name.lower() in wanted]
+    return near[0] if len(near) == 1 else None
+
+
+def to_spec(
+    draft: Draft, ds: DriverSet, sources: dict[str, camp.Source] | None = None, goal: Goal | None = None
+) -> tuple[Spec | None, str]:
+    """The question as settings, or (None, what to ask the person) when it can't be done honestly. `goal` is the
+    active growth goal: a question about campaigns that names no target is checked against it."""
+    changes: list[camp.CampaignChange] = []
+    for c in draft.campaigns:
+        src = which(c.name, sources or {})
+        if src is None:
+            names = ", ".join(s.name for s in (sources or {}).values()) or "none yet"
+            return None, (
+                f"There's nothing on record for '{c.name}': a campaign or channel that hasn't run yet has nothing "
+                f"measured to go on. On record: {names}."
+            )
+        changes.append(
+            camp.CampaignChange(source=src.key, scale=c.scale, extra_spend_monthly_minor=c.extra_spend_monthly_minor)
+        )
 
     def measured(key: str) -> bool:
         d = ds.drivers.get(key)
@@ -128,10 +162,12 @@ def to_spec(draft: Draft, ds: DriverSet) -> tuple[Spec | None, str]:
         names = ", ".join(k.replace("_", " ") for k in cleared)
         return None, f"There's no data yet on {names}, so I can't change it."
     goals = list(draft.goals)
-    asks_survival = not goals and not factors and not extra_cost and not draft.cash_injection_minor
+    if changes and not goals and goal is not None:
+        goals = [goal]
+    asks_survival = not goals and not factors and not extra_cost and not draft.cash_injection_minor and not changes
     if asks_survival and measured("cash_on_hand"):
         goals = [Goal(kind="cash_floor", target=0, by_month=draft.months, label="Never run out of cash")]
-    if not (goals or factors or extra_cost or extra_leads or extra_won or draft.cash_injection_minor):
+    if not (goals or factors or extra_cost or extra_leads or extra_won or draft.cash_injection_minor or changes):
         return None, draft.clarify or "What would you change, or which target should I check?"
     try:
         spec = Spec(
@@ -150,6 +186,8 @@ def to_spec(draft: Draft, ds: DriverSet) -> tuple[Spec | None, str]:
         )
     except ValidationError as exc:
         return None, f"Those settings are out of range: {exc.errors()[0]['msg']}"
+    if changes:
+        return camp.apply_changes(spec, changes, sources or {}, ds)
     return spec, ""
 
 
@@ -205,12 +243,78 @@ def _more_leads_pct(text: str) -> float:
     return float(m.group(1)) * (1 if m.group(2) == "more" else -1)
 
 
+_SCALE_WORDS = (
+    (r"\b(?:stop|stopped|stopping|pause|paused|end|ended|drop|kill|cancel|switch off|turn off)\b", 0.0),
+    (r"\b(?:double|doubled|doubling|twice)\b", 2.0),
+    (r"\b(?:triple|tripled|tripling)\b", 3.0),
+    (r"\b(?:halve|halved|halving|half)\b", 0.5),
+)
+_CLAUSE = re.compile(r".*(?:[?!;]|\.(?!\d)|,\s| and | but | or )")  # "20,000" and "1.5" are numbers, not breaks
+_SPEND_INTO = re.compile(
+    r"(?:put|spend|add|invest)\w*\s+" + legacy._AMOUNT + r"\s*(?:more\s+)?(?:a month\s+|per month\s+|monthly\s+)?"
+    r"(?:more\s+)?(?:on|into|in|to)\s+(?:the\s+|our\s+)?$"
+)
+
+
+_NEW_CAMPAIGN = re.compile(
+    r"\b(?:start|launch|begin|try|run|add)\w*\s+(?:a\s+|an\s+|the\s+)?(?:new\s+)?([\w-]+(?:\s[\w-]+)?)\s+campaign"
+)
+
+
+def _campaign_changes(text: str, names: list[str]) -> list[dict[str, Any]]:
+    """Changes to the campaigns or channels the business has, read from the words just before each one's name. A new
+    campaign is passed on by its name too, so that the answer can say there is nothing measured for it."""
+    low = text.lower()
+    out: list[dict[str, Any]] = []
+    taken: list[tuple[int, int]] = []
+    known = [n.lower() for n in names]
+    for new in _NEW_CAMPAIGN.finditer(low):
+        wanted = new.group(1).strip()
+        if not any(wanted in k or k in wanted for k in known):
+            out.append({"name": wanted, "scale": 1.0, "extra_spend_monthly_minor": 0})
+    for name in sorted(names, key=len, reverse=True):  # "Instagram ads" before "Instagram"
+        aliases = ["twitter", "on x"] if name.lower().startswith("x (") else [name.lower()]
+        for alias in aliases:
+            m = re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", low)
+            if m is None or any(a < m.end() and m.start() < b for a, b in taken):
+                continue
+            taken.append(m.span())
+            before = _CLAUSE.sub("", low[max(0, m.start() - 80) : m.start()])
+            scale, spend = 1.0, 0
+            for pattern, value in _SCALE_WORDS:
+                if re.search(pattern, before):
+                    scale = value
+            if pct := re.search(r"(\d+(?:\.\d+)?)\s*%\s*(more|less|fewer)", before):
+                scale = 1 + float(pct.group(1)) / 100 * (1 if pct.group(2) == "more" else -1)
+            after = re.split(r"[?!;]|\.(?!\d)|,\s| and | but | or ", low[m.end() : m.end() + 40])[0]
+            if re.search(r"\b(?:cut|reduce|lower|shrink|scale back)\b", before):  # "cut TikTok by half / by 30%"
+                if re.search(r"\b(?:by|in) half\b", after):
+                    scale = 0.5
+                elif by := re.search(r"\bby (\d+(?:\.\d+)?)\s*%", after):
+                    scale = 1 - float(by.group(1)) / 100
+            elif re.search(r"\b(?:grow|raise|increase|scale up|boost)\b", before) and (
+                by := re.search(r"\bby (\d+(?:\.\d+)?)\s*%", after)
+            ):
+                scale = 1 + float(by.group(1)) / 100
+            if re.search(r"\btwice as\b", after):  # "run Instagram twice as hard"
+                scale = 2.0
+            elif re.search(r"\bhalf as\b", after):
+                scale = 0.5
+            if money := _SPEND_INTO.search(before):
+                spend, scale = legacy._minor(money.group(1), money.group(2)), 1.0
+            if scale != 1.0 or spend:
+                out.append({"name": name, "scale": max(scale, 0.0), "extra_spend_monthly_minor": spend})
+            break
+    return out
+
+
 @offline_generator("strategy.engine.ask")
 def _offline_ask(req: ModelRequest) -> dict[str, Any]:
     old = cast(dict[str, Any], legacy._offline(req))
     q, s = old["question"], old["question"]["scenario"]
     funnel = _funnel_goals(str(req.context.get("text", "")), q["months"])
     more = _more_leads_pct(str(req.context.get("text", "")))
+    changes = _campaign_changes(str(req.context.get("text", "")), list(req.context.get("campaigns") or []))
     counted = {g["target"] for g in funnel}
     money_goals = [  # the plain reader takes "reach 600" for money; a number followed by people is a count instead
         {"kind": g["kind"], "target": g["target_minor"], "by_month": g["by_month"], "label": g["label"]}
@@ -233,10 +337,14 @@ def _offline_ask(req: ModelRequest) -> dict[str, Any]:
             }
             for h in s["hires"]
         ],
-        "marketing_monthly_minor": s["marketing_monthly_minor"],
+        # money put into a named campaign is that campaign's, not more marketing in general
+        "marketing_monthly_minor": 0
+        if any(c["extra_spend_monthly_minor"] for c in changes)
+        else s["marketing_monthly_minor"],
         "cost_cut_monthly_minor": s["cost_cut_monthly_minor"],
         "cash_injection_minor": s["cash_injection_minor"],
         "goals": [*money_goals, *funnel],
+        "campaigns": changes,
     }
 
 
@@ -250,7 +358,9 @@ business's currency is {currency}; amounts are in minor units (1 {currency} = 10
 10,000,000 in major units. "by March" means the number of months from now until the end of that month.
 Only set what the question changes; leave everything else at zero. Do not invent numbers the person did not give.
 Goals: revenue_total, monthly_revenue, mrr, profit_total, deals_won (a count), cash_floor (never below an amount),
-new_subscribers and new_leads (counts of people, not money)."""
+new_subscribers and new_leads (counts of people, not money).
+Campaigns and channels this business has: {sources}. To ask about one, add it to campaigns by that name: scale 0
+stops it, 0.5 halves it, 2 doubles it; extra_spend_monthly_minor is more ad money a month on it."""
 
 _EXPLAIN = """Reword these lines about a business forecast so they read warmly and plainly for a busy founder.
 Keep every figure exactly as written. Do not add any figure, estimate or advice."""
@@ -264,26 +374,32 @@ async def ask(services: Services, business_id: uuid.UUID, user_id: uuid.UUID | N
         business = await session.get(Business, business_id)
         assert business is not None
         today, currency = today_in(business.timezone), business.currency
-        ds = (await engine_run.load(session, business)).ds
+        loaded = await engine_run.load(session, business)
+        goal, _ = await engine_run.active_goal(session, business)
+    ds = loaded.ds
+    sources = camp.measure(loaded.history, ds.as_of)
+    names = [s.name for s in sources.values()]
     try:
         draft = (
             await services.gateway.run(
                 business_id,
                 ModelRequest(
                     task="strategy.engine.ask",
-                    system=_SYSTEM.format(today=today.isoformat(), currency=currency),
+                    system=_SYSTEM.format(
+                        today=today.isoformat(), currency=currency, sources=", ".join(names) or "none yet"
+                    ),
                     messages=[ChatMessage("user", text[:2000])],
                     output_schema=Draft,
                     max_tokens=1200,
                     rung="small",
                     max_rung="mid",
-                    context={"text": text, "today": today.isoformat()},
+                    context={"text": text, "today": today.isoformat(), "campaigns": names},
                 ),
             )
         ).parsed_as(Draft)
     except (GatewayError, ValidationError) as exc:
         raise ValidationFailed(f"Couldn't read that question: {exc}") from exc
-    spec, reply = to_spec(draft, ds)
+    spec, reply = to_spec(draft, ds, sources, goal)
     if spec is None:
         return {"status": "asked", "understood": draft.understood, "reply": reply}
     return await run(services, business_id, user_id, spec, asked=text, understood=draft.understood, reword=True)
@@ -306,6 +422,10 @@ async def run(
     out = await asyncio.to_thread(
         engine_run.analyze, loaded.ds, loaded.start, spec, flagged=loaded.flagged, history=loaded.history
     )
+    compared = await asyncio.to_thread(engine_run.compare, loaded.ds, loaded.start, spec, loaded.history)
+    if compared is not None and out["result"]["status"] == "ok":
+        out["compared"] = compared
+        out["card"]["lines"].insert(1, compared["text"])
     lines: list[str] = out["card"]["lines"]
     summary = " ".join(lines)
     if reword and out["result"]["status"] == "ok":

@@ -33,6 +33,8 @@ below.
 | `GET /engine/defaults` | The three questions every business gets without asking: the odds of its active goal, the next three months as ranges, and the smallest single change that gets the goal to 80% likely |
 | `POST /engine/ask` `{"text": "..."}` | A question in plain words, e.g. "What if we get 30% more leads? Can we reach 600 new subscribers by March?". Answers `{"status": "asked", "reply": ...}` when it needs to know more, otherwise the run |
 | `POST /engine/run` (settings below) | Exact settings, no model involved |
+| `GET /engine/campaigns` | What each campaign and each channel brings: its share of new contacts, new contacts a week, and for a campaign with ads its spend a month and cost per lead |
+| `POST /engine/campaigns/what-if` | Stop, scale or put money into campaigns or channels (below) |
 | `GET /engine/backtest?months=3` | Did past forecasts come true: how often the ranges held, and any lean high or low |
 | `GET /engine/shape?months=12` | The business's own seasons and trend, used only once there are two full years (seasons) or six months (trend) |
 | `GET /drivers` | Every driver measured from the records (new leads a week, the share of new contacts who become subscribers or leads, win rate, deal size, costs and so on), each with a quality score and what is missing |
@@ -69,6 +71,27 @@ through the AI gateway, which keeps each answer for reuse: asking the identical 
 The active growth goal is scored by `/engine/defaults` when it is about revenue, MRR, customers or deals, new
 subscribers or new leads. Awareness and reputation goals (followers, reach, ratings) are not simulated.
 
+### Campaign what-ifs (`POST /engine/campaigns/what-if`)
+
+```json
+{"changes": [{"source": "campaign:9b2f…", "scale": 0}, {"source": "campaign:41aa…", "extra_spend_monthly_minor": 2000000}]}
+```
+
+- `source`: a key from `GET /engine/campaigns` (`campaign:<id>` or `channel:<platform>`). Campaigns or channels in
+  one question, not both: a campaign's contacts also count under their channel.
+- `scale`: 0 stops it, 0.5 halves it, 2 doubles it. New contacts a week move by its share times the change, and its
+  ad spend (so its costs) moves with it.
+- `extra_spend_monthly_minor`: more ad money a month. It buys leads at that campaign's own cost per lead, and costs
+  rise by the same amount. Only for a campaign whose ads have reported leads.
+- `months` and `goals` are optional: by default the active growth goal and its deadline.
+
+The guesses this rests on are named on the card: a campaign's new contacts rise and fall with the effort put into it;
+more money keeps buying leads at its own cost per lead, with no diminishing returns; its contacts become subscribers,
+leads and deals at the business's usual rates. A campaign that hasn't brought anyone, or one that hasn't run, has
+nothing measured to go on, and the answer says so (`{"status": "asked", "reply": ...}`). In plain words this works
+too: "What if we stop posting on TikTok?", "Double the newsletter campaign", "Put 20,000 more a month into the
+Instagram campaign".
+
 ### What comes back
 
 - `card`: the answer in plain words. `headline`, `lines`, one line per goal, `changes` (the top three changes that
@@ -80,6 +103,10 @@ subscribers or new leads. Awareness and reputation goals (followers, reach, rati
 - `sensitivity`: every driver's effect on the answer, `confidence` (high, medium, low or none, with reasons: under 8
   weeks of history it is at most low, under 26 at most medium), and `data` (the data quality score and what is
   missing).
+- `compared`, for any question that changes something (a campaign, a price, a hire): the same futures run as things
+  are now, with the typical new contacts, subscribers, leads, revenue and profit and each goal's odds before and
+  after. The card's second line says it in words ("Compared with carrying on as now… new contacts about 17 instead of
+  224").
 
 ## Older endpoints
 

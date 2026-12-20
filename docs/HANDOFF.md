@@ -87,6 +87,9 @@ migrations `0001` to `0066`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-20 Campaign what-ifs: each campaign's and channel's share of new contacts (and a paid campaign's cost per
+  lead) measured from the contacts it brought; stop, scale or put money into one, in settings or plain words; every
+  what-if shown next to carrying on as now.
 - 2026-12-19 Simulation: marketing goals (new subscribers, new leads) are scored from the business's own contacts,
   also before anything is sold; a live run on the demo company fixed three things a person would trip on. How to
   run one: `docs/SIMULATION.md`.
@@ -186,6 +189,9 @@ books. All 38 steps pass. Add a step for each new flow.
 - With no mailbox connected and no reply-to address set, a customer's answer to mail from the platform's address goes
   to that no-reply address. Onboarding should ask for one (or connect the mailbox).
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
+- Campaign what-ifs: "what if we stop the Instagram campaign / double the newsletter campaign / put 20,000 more a
+  month into it?" now gets an answer from the business's own records, next to carrying on as now ("new contacts about
+  17 instead of 224"). A campaign that hasn't run gets no made-up number.
 - The simulation now gives the odds of a marketing goal (new subscribers or new leads), from the business's own
   contacts and before it has sold anything, and what would move it most (more new leads). How to run a simulation,
   call by call: `docs/SIMULATION.md`.
@@ -243,6 +249,13 @@ without sales records and says revenue can't be worked out yet; one that also as
 such a question's first line is about new contacts, then revenue if it can be worked out · an effect on a goal that is
 certain or out of reach is shown against the typical result (it was shown against the target, which read wrong) ·
 awareness and reputation goals (followers, reach, ratings) are not simulated.
+**Campaign what-ifs:** a contact belongs to the campaign and platform of its first touch · shares are weighted like
+every driver (8-week half-life, 52-week window) · "spend a month" is the last four weeks scaled to a month · a scaled
+campaign's ad spend scales with it · campaigns and channels can't be mixed in one question (they overlap) · a
+campaign question that names no target is checked against the active growth goal (the what-if endpoint also takes
+the goal's deadline as its months) · named guesses: contacts follow effort, money keeps buying at the campaign's own
+cost per lead with no diminishing returns, and its contacts convert at the business's usual rates · a new campaign or
+one that has brought nobody gets no number.
 **Bounce webhooks:** formats and checks from each provider's own library (versions in `bounce_webhooks.py`), not from
 memory, except two words: Mailgun's `severity` "permanent" (the library types it only as a string) and SendGrid's
 `dropped` reason "Bounced Address" (seen in its library's test data) · what counts as dead: Resend `bounce.type`
