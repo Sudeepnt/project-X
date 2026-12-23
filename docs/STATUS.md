@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 650 backend tests, 66 migrations, 83 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 653 backend tests, 66 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -121,7 +121,9 @@ account; provider apps need registering.
 **14. Agentic Village.** Member cards, mandates, market hours, three or more options in random order, structured
 offers, agent-to-agent meetings, signed AP2 mandates, referrals and reputation, the partner marketplace. The blueprint's
 open question 3 (do deals between agents create real value outside a simulation?) is now measured by
-`/open-questions`. Open: needs real members.
+`/open-questions`. Since 2026-12-23 it is a place: a 3D village with a house for every checked business, one face for
+clients (`/village`) and one for our own people (`/desk`: the same houses as client businesses, with the work waiting
+at each). Open: needs real members.
 
 **15. Human Help.** Agents and people together from day one (`spine/bench/`). Every card that waits for a person,
 every approved action that fails ("take over"), every agent request to finalise something, and anything the founder

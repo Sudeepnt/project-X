@@ -89,9 +89,13 @@ def _clear_cookies(response: Response, settings: Settings) -> None:
 
 
 async def _me_payload(session: SessionDep, user: User, csrf: str) -> dict[str, Any]:
+    from projectx.spine.bench.models import Operator
+
     businesses = await list_businesses(session, user.id)
+    operator = await session.scalar(select(Operator.id).where(Operator.user_id == user.id, Operator.status == "active"))
     return {
-        "user": user_view(user),
+        # `desk`: a Project X person, who has the operations side of the village as well as (or instead of) a business
+        "user": {**user_view(user), "desk": user.is_staff or operator is not None},
         "businesses": [business_view(b, role) for b, role in businesses],
         "csrf_token": csrf,
     }

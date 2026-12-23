@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronsUpDown,
   FileText,
+  HeartHandshake,
   Inbox,
   LayoutGrid,
   LogOut,
@@ -22,8 +23,10 @@ import {
   Plus,
   Search,
   Settings,
+  Store,
   Sun,
   Target,
+  Telescope,
   Users,
   Wand2,
   X,
@@ -71,9 +74,17 @@ const NAV: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    section: "Together",
+    items: [
+      { to: "village", label: "Village", icon: <Store className="size-[18px]" /> },
+      { to: "help", label: "People who help", icon: <HeartHandshake className="size-[18px]" /> },
+    ],
+  },
+  {
     section: "Learn",
     items: [
       { to: "analytics", label: "Analytics", icon: <BarChart3 className="size-[18px]" /> },
+      { to: "what-if", label: "What if", icon: <Telescope className="size-[18px]" /> },
       { to: "brand", label: "Brand", icon: <BookOpen className="size-[18px]" /> },
     ],
   },
@@ -377,6 +388,14 @@ export function AppShell() {
                 </DropdownMenu.Item>
               ))}
               <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
+              {me?.user?.desk ? (
+                <DropdownMenu.Item
+                  onSelect={() => navigate({ to: "/desk" as string })}
+                  className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2"
+                >
+                  <Store className="size-4" /> Project X desk
+                </DropdownMenu.Item>
+              ) : null}
               <DropdownMenu.Item
                 onSelect={logout}
                 className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] text-critical outline-none data-[highlighted]:bg-fill-2"
@@ -430,9 +449,16 @@ export function AppShell() {
             <Notifications bid={bid} />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-8 sm:py-8 animate-in" key={path}>
-          <Outlet />
-        </main>
+        {path.startsWith(`/b/${bid}/village`) ? (
+          // The village fills the window: a map in a box is no place to walk around in.
+          <main className="h-[calc(100dvh-56px)]">
+            <Outlet />
+          </main>
+        ) : (
+          <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-8 sm:py-8 animate-in" key={path}>
+            <Outlet />
+          </main>
+        )}
       </div>
       <CommandMenu bid={bid} open={commandOpen} setOpen={setCommandOpen} />
     </div>

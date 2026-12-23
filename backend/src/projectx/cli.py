@@ -157,6 +157,9 @@ def main() -> None:
     worker.add_argument("--concurrency", type=int, default=None)
     sub.add_parser("migrate", help="apply database migrations")
     sub.add_parser("seed-demo", help="create a practice company with sample data")
+    sub.add_parser(
+        "seed-village", help="fill the village with practice businesses, deals and work (never in production)"
+    )
     verify = sub.add_parser("verify-ledger", help="check a business's ledger hash chain")
     verify.add_argument("business_id")
     purge = sub.add_parser("purge-files", help="remove every stored file of a business that is no longer active")
@@ -178,6 +181,10 @@ def main() -> None:
         from projectx.seed import run_seed
 
         asyncio.run(run_seed())
+    elif args.cmd == "seed-village":
+        from projectx.seed_village import run_seed_village
+
+        asyncio.run(run_seed_village())
     elif args.cmd == "verify-ledger":
         sys.exit(asyncio.run(_verify_ledger(args.business_id)))
     elif args.cmd == "purge-files":

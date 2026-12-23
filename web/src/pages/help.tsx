@@ -1,0 +1,414 @@
+/** People who help: what needs a person, who it goes to, and what that costs. */
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { HeartHandshake } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Segmented,
+  Select,
+  Sheet,
+  Textarea,
+} from "@/components/ui";
+import { api } from "@/lib/api";
+import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
+import { bpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
+import { KIND } from "@/village/kinds";
+import { Line } from "@/village/panel";
+import { LoadError, Loading } from "./system";
+
+interface Item {
+  id: string;
+  kind: string;
+  title: string;
+  details: string;
+  pack: string | null;
+  decision_id: string | null;
+  handler: "founder" | "team" | "projectx";
+  assignee_id: string | null;
+  status: "open" | "claimed" | "done" | "cancelled";
+  returned_reason: string | null;
+  finished_at: string | null;
+  finished_as: string | null;
+  note: string | null;
+  charge_minor: number;
+  currency: string | null;
+  created_at: string;
+}
+interface Wallet {
+  currency: string;
+  balance_minor: number;
+  held_minor: number;
+  available_minor: number;
+  touch_price_minor: number;
+  touches_left: number | null;
+  topup_options_minor: number[];
+  can_top_up: boolean;
+  low: boolean;
+}
+interface Minutes {
+  human_minutes: number;
+  founder_and_team_minutes_in_product: number;
+  projectx_minutes: number;
+  previous_months: { month: string; human_minutes: number }[];
+}
+interface Rule {
+  scope: string;
+  to: string;
+  assignee_id: string | null;
+}
+interface Person {
+  user_id: string;
+  name: string;
+  role: string;
+}
+
+const where = (i: Item, people: Person[]) =>
+  i.handler === "projectx"
+    ? i.status === "claimed"
+      ? "A Project X person is on it"
+      : "Waiting for a Project X person"
+    : i.handler === "team"
+      ? `With ${people.find((p) => p.user_id === i.assignee_id)?.name ?? "your team"}`
+      : "With you";
+
+function Ask({ bid, open, onClose }: { bid: string; open: boolean; onClose: () => void }) {
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState("");
+  const send = useAction(() => api.post(bpath(bid, "/help"), { title, details, to: "projectx" }), {
+    invalidate: [bpath(bid, "/help"), bpath(bid, "/wallet")],
+    success: "Sent. You'll hear when it's done.",
+    onSuccess: () => {
+      setTitle("");
+      setDetails("");
+      onClose();
+    },
+  });
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Ask a person"
+      subtitle="Someone at Project X does it, and you only pay when it's finished."
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          send.mutate();
+        }}
+      >
+        <Field label="What do you need?">
+          {(id) => (
+            <Input
+              id={id}
+              required
+              minLength={3}
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Anything they should know">
+          {(id) => <Textarea id={id} value={details} onChange={(e) => setDetails(e.target.value)} />}
+        </Field>
+        <Button type="submit" variant="primary" loading={send.isPending}>
+          Send it
+        </Button>
+      </form>
+    </Sheet>
+  );
+}
+
+function ItemSheet({
+  bid,
+  id,
+  people,
+  onClose,
+}: {
+  bid: string;
+  id: string | null;
+  people: Person[];
+  onClose: () => void;
+}) {
+  const { data: item } = useApi<Item>(id ? bpath(bid, `/help/${id}`) : null);
+  const navigate = useNavigate();
+  const [to, setTo] = useState("projectx");
+  const [always, setAlways] = useState(false);
+  const [note, setNote] = useState("");
+  const again = {
+    invalidate: [bpath(bid, "/help"), bpath(bid, "/wallet"), bpath(bid, "/decisions")],
+    onSuccess: onClose,
+  };
+  const send = useAction(
+    () =>
+      api.post(bpath(bid, `/help/${id}/send`), {
+        to: to === "me" || to === "projectx" ? to : "team",
+        assignee_id: to === "me" || to === "projectx" ? null : to,
+        always,
+      }),
+    { ...again, success: "Sent" },
+  );
+  const done = useAction(() => api.post(bpath(bid, `/help/${id}/done`), { note }), {
+    ...again,
+    success: "Marked as done",
+  });
+  const cancel = useAction(() => api.post(bpath(bid, `/help/${id}/cancel`)), { ...again, success: "Dropped" });
+  const open = item?.status === "open";
+  return (
+    <Sheet
+      open={!!id}
+      onOpenChange={(o) => !o && onClose()}
+      title={item?.title ?? "Loading"}
+      subtitle={item ? `${KIND[item.kind] ?? sentence(item.kind)}, ${timeAgo(item.created_at)}` : undefined}
+      footer={
+        item && open && item.handler !== "projectx" ? (
+          <>
+            <Button variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate()}>
+              No longer needed
+            </Button>
+            {item.decision_id ? (
+              <Button
+                variant="primary"
+                onClick={() => navigate({ to: `/b/${bid}/decisions/${item.decision_id}` as string })}
+              >
+                Open the decision
+              </Button>
+            ) : (
+              <Button variant="primary" loading={done.isPending} onClick={() => done.mutate()}>
+                I've done it
+              </Button>
+            )}
+          </>
+        ) : null
+      }
+    >
+      {item ? (
+        <div className="space-y-5">
+          <Badge tone={item.status === "done" ? "good" : item.handler === "projectx" ? "accent" : "warning"}>
+            {item.status === "done" ? "Done" : item.status === "cancelled" ? "Dropped" : where(item, people)}
+          </Badge>
+          {item.returned_reason ? (
+            <div className="rounded-[12px] bg-[var(--warning-soft)] p-3.5 text-[14px]">
+              <p className="font-medium">Handed back to you</p>
+              <p className="mt-0.5">{item.returned_reason}</p>
+            </div>
+          ) : null}
+          {item.details ? <p className="text-[15px] whitespace-pre-wrap">{item.details}</p> : null}
+          {item.note ? (
+            <div>
+              <p className="text-[13px] font-medium text-text-2">What was done</p>
+              <p className="mt-1 text-[14px] whitespace-pre-wrap">{item.note}</p>
+            </div>
+          ) : null}
+          {open ? (
+            <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
+              <Field label="Who should do this?">
+                {(fid) => (
+                  <Select id={fid} value={to} onChange={(e) => setTo(e.target.value)}>
+                    <option value="projectx">A Project X person</option>
+                    <option value="me">Me</option>
+                    {people.map((p) => (
+                      <option key={p.user_id} value={p.user_id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+              <label className="flex items-center gap-2 text-[14px]">
+                <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
+                Always send this kind of work there
+              </label>
+              <Button loading={send.isPending} onClick={() => send.mutate()}>
+                Send it
+              </Button>
+            </div>
+          ) : null}
+          {open && item.handler !== "projectx" && !item.decision_id ? (
+            <Field label="A note, if you've done it yourself">
+              {(fid) => <Textarea id={fid} value={note} onChange={(e) => setNote(e.target.value)} />}
+            </Field>
+          ) : null}
+        </div>
+      ) : null}
+    </Sheet>
+  );
+}
+
+export function Help() {
+  const bid = useBid();
+  const { id } = useParams({ strict: false }) as { id?: string };
+  const navigate = useNavigate();
+  const { data: me } = useMe();
+  const [show, setShow] = useState<"open" | "done">("open");
+  const [asking, setAsking] = useState(false);
+  const { data, error, refetch } = useApi<{ items: Item[]; wallet: Wallet }>(bpath(bid, `/help?status=${show}`), {
+    refetchInterval: 20_000,
+  });
+  const { data: minutes } = useApi<Minutes>(bpath(bid, "/help/minutes"));
+  const { data: rules } = useApi<{ rules: Rule[] }>(bpath(bid, "/help/rules"));
+  const { data: members } = useApi<Person[]>(bpath(bid, "/members"));
+  const people = (members ?? []).filter((p) => p.user_id !== me?.user?.id && p.role !== "viewer");
+  const stop = useAction((scope: string) => api.delete(bpath(bid, `/help/rules/${encodeURIComponent(scope)}`)), {
+    invalidate: [bpath(bid, "/help/rules")],
+    success: "It will come to you again",
+  });
+  const topUp = useAction(
+    (amount: number) => api.post<{ url: string }>(bpath(bid, "/wallet/topup"), { amount_minor: amount }),
+    {
+      onSuccess: (r) => {
+        const { url } = r;
+        if (url) window.location.assign(url);
+      },
+    },
+  );
+  const open = (item: string | null) => navigate({ to: `/b/${bid}/help${item ? `/${item}` : ""}` as string });
+  const w = data?.wallet;
+  return (
+    <div>
+      <PageHeader
+        title="People who help"
+        subtitle="Some work needs a person. Do it yourself, give it to your team, or send it to someone at Project X."
+        actions={
+          <Button variant="primary" onClick={() => setAsking(true)}>
+            Ask a person
+          </Button>
+        }
+      />
+      {error ? (
+        <LoadError error={error} retry={refetch} />
+      ) : !data || !w ? (
+        <Loading />
+      ) : (
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_300px]">
+          <Card className="overflow-hidden">
+            <CardHeader
+              title={show === "open" ? "Needs a person" : "Finished"}
+              action={
+                <Segmented
+                  size="sm"
+                  value={show}
+                  onChange={setShow}
+                  options={[
+                    { value: "open", label: "Open" },
+                    { value: "done", label: "Finished" },
+                  ]}
+                />
+              }
+            />
+            {data.items.length ? (
+              <ul className="px-2 pb-2">
+                {data.items.map((i) => (
+                  <li key={i.id}>
+                    <button
+                      type="button"
+                      onClick={() => open(i.id)}
+                      className="flex w-full items-center gap-4 rounded-[12px] px-3 py-3 text-left hover:bg-fill-2"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-medium">{i.title}</span>
+                        <span className="block truncate text-[13px] text-muted">
+                          {show === "done"
+                            ? formatDateTime(i.finished_at)
+                            : `${where(i, people)}, ${timeAgo(i.created_at)}`}
+                        </span>
+                      </span>
+                      {i.returned_reason && i.status === "open" ? <Badge tone="warning">Back with you</Badge> : null}
+                      {i.charge_minor ? (
+                        <span className="tabular text-[13px] text-muted">
+                          {formatMoney(i.charge_minor, i.currency ?? "USD")}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={<HeartHandshake className="size-6" />}
+                title={show === "open" ? "Nothing needs a person" : "Nothing finished yet"}
+                body={show === "open" ? "When an agent gets stuck, or you ask for help, it shows up here." : undefined}
+              />
+            )}
+          </Card>
+          <div className="space-y-5">
+            <Card className="p-5">
+              <p className="text-[13px] font-medium text-text-2">Your balance for help</p>
+              <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
+                {formatMoney(w.available_minor, w.currency)}
+              </p>
+              <p className="mt-0.5 text-[13px] text-muted">
+                {w.touches_left == null
+                  ? ""
+                  : w.touches_left
+                    ? `Enough for ${w.touches_left} pieces of work at ${formatMoney(w.touch_price_minor, w.currency)} each`
+                    : "Work stays with you until you add some"}
+              </p>
+              {w.held_minor ? (
+                <Line label="Set aside for open work">{formatMoney(w.held_minor, w.currency)}</Line>
+              ) : null}
+              {w.can_top_up ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {w.topup_options_minor.map((a) => (
+                    <Button key={a} size="sm" loading={topUp.isPending} onClick={() => topUp.mutate(a)}>
+                      Add {formatMoney(a, w.currency)}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 text-[13px] text-muted">Adding money isn't switched on yet.</p>
+              )}
+            </Card>
+            {minutes ? (
+              <Card className="p-5">
+                <p className="text-[13px] font-medium text-text-2">People's time on your business this month</p>
+                <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
+                  {Math.round(minutes.human_minutes)} min
+                </p>
+                <div className="mt-1">
+                  <Line label="You and your team">{Math.round(minutes.founder_and_team_minutes_in_product)} min</Line>
+                  <Line label="Project X people">{Math.round(minutes.projectx_minutes)} min</Line>
+                </div>
+              </Card>
+            ) : null}
+            {rules?.rules.length ? (
+              <Card className="p-5">
+                <p className="mb-1 text-[13px] font-medium text-text-2">Sent on without asking you</p>
+                {rules.rules.map((r) => (
+                  <div key={r.scope} className="flex items-center justify-between gap-2 py-1.5 text-[14px]">
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        {r.scope === "*" ? "Everything" : sentence(r.scope.replace(/\./g, ": "))}
+                      </span>
+                      <span className="block text-[12.5px] text-muted">
+                        to{" "}
+                        {r.to === "projectx"
+                          ? "Project X"
+                          : r.to === "team"
+                            ? (people.find((p) => p.user_id === r.assignee_id)?.name ?? "your team")
+                            : "you"}
+                      </span>
+                    </span>
+                    <Button size="sm" variant="ghost" disabled={stop.isPending} onClick={() => stop.mutate(r.scope)}>
+                      Stop
+                    </Button>
+                  </div>
+                ))}
+              </Card>
+            ) : null}
+          </div>
+        </div>
+      )}
+      <Ask bid={bid} open={asking} onClose={() => setAsking(false)} />
+      <ItemSheet key={id} bid={bid} id={id ?? null} people={people} onClose={() => open(null)} />
+    </div>
+  );
+}

@@ -26,7 +26,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
@@ -236,6 +236,69 @@ async def _verified_card(session: AsyncSession, business_id: uuid.UUID) -> Villa
     if m is None or m.verification != "verified":
         raise Forbidden("Only verified businesses can use the village", code="not_verified")
     return m
+
+
+# ---------------------------------------------------------------- the village as a place people can walk through
+
+MAP_LIMIT = 1000
+
+
+async def village_map(services: Services, business: Business) -> dict[str, Any]:
+    """The village for a person to look around in: every listed member's public card and which plot its house stands
+    on, and your own open deals as roads between houses. Looking is for people; talking still starts from a
+    shortlist (`start_deal` refuses anyone who isn't on one), so the rule that agents never browse the market holds.
+    A plot belongs to a member from the day it joins, so houses never move when others come, pause or leave."""
+    now = utcnow()
+    async with services.db.session() as session:
+        plot = (func.row_number().over(order_by=(VillageMember.created_at, VillageMember.id)) - 1).label("plot")
+        ranked = select(VillageMember.id.label("member_id"), plot).subquery()
+        rows = (
+            await session.execute(
+                select(VillageMember, ranked.c.plot)
+                .join(ranked, ranked.c.member_id == VillageMember.id)
+                .where(
+                    or_(
+                        VillageMember.business_id == business.id,
+                        (VillageMember.status == "listed") & (VillageMember.verification == "verified"),
+                    )
+                )
+                .order_by(ranked.c.plot)
+                .limit(MAP_LIMIT)
+            )
+        ).all()
+        members, mine, by_business = [], None, {}
+        for m, at in rows:
+            by_business[m.business_id] = str(m.id)
+            you = m.business_id == business.id
+            if you:
+                mine = card_view(m, own=True)
+            members.append({**card_view(m), "plot": int(at), "open_now": next_open(m, now) <= now, "you": you})
+    async with services.db.tenant(business.id) as session:
+        deals = (
+            await session.execute(select(VillageDeal).order_by(VillageDeal.updated_at.desc()).limit(100))
+        ).scalars()
+        roads = [
+            {
+                "id": str(d.id),
+                "member_id": by_business.get(d.peer_business_id),
+                "peer": d.peer_name,
+                "title": d.title,
+                "status": d.status,
+                "role": d.role,
+                "updated_at": d.updated_at.isoformat(),
+            }
+            for d in deals
+        ]
+    joined = sum(1 for m in members if m["status"] == "listed" and m["verified"])
+    opens_at = services.settings.village_open_min_members
+    return {
+        "you": mine,
+        "members": members,
+        "deals": roads,
+        "joined": joined,
+        "opens_at": opens_at,
+        "open": joined >= opens_at,
+    }
 
 
 # ---------------------------------------------------------------- step 2: the matching engine shortlists

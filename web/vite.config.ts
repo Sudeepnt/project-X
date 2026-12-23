@@ -1,17 +1,31 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const backend = process.env.PX_API_URL ?? "http://localhost:8010";
-const proxied = ["/api", "/l", "/p", "/u", "/c", "/r", "/files", "/public", "/legal", "/oauth", "/webhooks", "/privacy"];
+const proxied = [
+  "/api",
+  "/l",
+  "/p",
+  "/u",
+  "/c",
+  "/r",
+  "/files",
+  "/public",
+  "/legal",
+  "/oauth",
+  "/webhooks",
+  "/privacy",
+];
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,
-    proxy: Object.fromEntries(proxied.map((p) => [p, { target: backend, changeOrigin: false }])),
+    // Whole path parts only: "/l" is a short link, "/login" is ours.
+    proxy: Object.fromEntries(proxied.map((p) => [`^${p}(/|\\?|$)`, { target: backend, changeOrigin: false }])),
   },
   build: {
     target: "es2022",
@@ -27,6 +41,8 @@ export default defineConfig({
           if (id.includes("@tanstack")) return "tanstack";
           if (id.includes("@radix-ui") || id.includes("cmdk")) return "radix";
           if (id.includes("lucide-react")) return "icons";
+          // Only the village needs it, so only the village loads it.
+          if (/node_modules[\\/]three[\\/]/.test(id)) return "three";
           return "vendor";
         },
       },

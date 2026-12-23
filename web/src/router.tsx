@@ -76,11 +76,20 @@ const index = createRoute({
   path: "/",
   beforeLoad: ({ context }) => {
     const first = context.me.businesses[0];
-    if (!first) throw redirect({ to: "/onboarding" });
+    if (!first) throw redirect({ to: context.me.user?.desk ? "/desk" : "/onboarding" });
     const last = localStorage.getItem("px-business");
     const bid = context.me.businesses.some((b) => b.id === last) ? (last as string) : first.id;
     throw redirect({ to: "/b/$bid/today", params: { bid } });
   },
+});
+
+const desk = createRoute({
+  getParentRoute: () => authed,
+  path: "/desk",
+  beforeLoad: ({ context }) => {
+    if (!context.me.user?.desk) throw redirect({ to: "/" });
+  },
+  component: page(() => import("@/pages/desk"), "Desk"),
 });
 
 const onboarding = createRoute({
@@ -123,9 +132,28 @@ const P = {
   email: () => import("@/pages/email"),
   pages: () => import("@/pages/growth"),
   analytics: () => import("@/pages/analytics"),
+  village: () => import("@/pages/village"),
+  help: () => import("@/pages/help"),
+  whatIf: () => import("@/pages/what-if"),
   brand: () => import("@/pages/brand"),
   settings: () => import("@/pages/settings"),
 };
+
+/** Notifications link to the backend's own names for the village; send them to the right panel. */
+const moved = <T extends string>(path: T, search: (p: { id?: string }) => Record<string, string>) =>
+  createRoute({
+    getParentRoute: () => business,
+    path,
+    beforeLoad: ({ params }) => {
+      const p = params as { bid: string; id?: string };
+      throw redirect({ to: `/b/${p.bid}/village` as string, search: search(p) as never });
+    },
+  });
+const villageLinks = [
+  moved("/network/village", () => ({ tab: "house" })),
+  moved("/network/village/deals/$id", (p) => ({ tab: "deals", deal: p.id ?? "" })),
+  moved("/network/referrals", () => ({ tab: "deals" })),
+];
 
 const businessRoutes = [
   businessIndex,
@@ -145,7 +173,12 @@ const businessRoutes = [
   child("/pages", P.pages, "Growth"),
   child("/analytics", P.analytics, "Analytics"),
   child("/analytics/reports/$id", P.analytics, "Report"),
+  child("/village", P.village, "Village"),
+  child("/help", P.help, "Help"),
+  child("/help/$id", P.help, "Help"),
+  child("/what-if", P.whatIf, "WhatIf"),
   child("/brand", P.brand, "Brand"),
+  ...villageLinks,
   child("/settings", P.settings, "Settings"),
 ];
 
@@ -170,6 +203,10 @@ const relative = createRoute({
       "email",
       "pages",
       "analytics",
+      "village",
+      "network",
+      "help",
+      "what-if",
       "brand",
       "settings",
     ];
@@ -183,7 +220,7 @@ const relative = createRoute({
 
 const tree = root.addChildren([
   guest.addChildren([login, signup, forgot, reset, verify, invite]),
-  authed.addChildren([index, onboarding, business.addChildren(businessRoutes), relative]),
+  authed.addChildren([index, desk, onboarding, business.addChildren(businessRoutes), relative]),
 ]);
 
 export const router = createRouter({

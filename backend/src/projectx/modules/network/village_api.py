@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from projectx.api.deps import AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import Forbidden, NotFound
-from projectx.modules.network import village
+from projectx.modules.network import village, village_desk
 from projectx.modules.network.village_models import VillageDeal, VillageMessage, VillageSearch
 from projectx.spine.ledger.service import Actor
 
@@ -30,6 +30,12 @@ class CardIn(BaseModel):
     hours_end: str = "18:00"
     timezone: str | None = None
     registration_ref: str = Field(default="", max_length=100)  # company registration number; staff check it
+
+
+@router.get("/map")
+async def the_map(ctx: BusinessDep) -> dict[str, Any]:
+    """The village to look around in: members' public cards, their plots, and your deals."""
+    return await village.village_map(ctx.services, ctx.business)
 
 
 @router.get("/card")
@@ -226,6 +232,14 @@ def _staff(auth: AuthDep) -> None:
 
 class VerifyIn(BaseModel):
     approve: bool
+
+
+@staff_router.get("/desk")
+async def the_desk(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """The same village from the operations side, for Project X people: client businesses as houses and the work
+    waiting at each. Operators see their own round; staff also see the whole village, new members to check,
+    disputes and the team."""
+    return await village_desk.desk(services, auth.user.id, auth.user.is_staff)
 
 
 @staff_router.post("/members/{member_id}/verify")

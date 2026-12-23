@@ -81,8 +81,8 @@ writes what changed in your business, why, and what it means.
 
 ## Not promised yet (and not built)
 
-- Agents finding customers and suppliers among other businesses on the platform (the village): built only when
-  about 50 active businesses can use it.
+- Agents finding customers and suppliers among other businesses on the platform (the village): built, but opened only
+  when about 50 active businesses can use it.
 - Filing taxes or paying bills without a person: never.
 - A browser agent for websites that have no API.
 - Our own small models: we use open models today and train our own once there are thousands of approved examples.

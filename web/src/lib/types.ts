@@ -6,6 +6,8 @@ export interface User {
   name: string;
   email_verified: boolean;
   is_staff: boolean;
+  /** A Project X person: has the operations side of the village. */
+  desk?: boolean;
 }
 
 export interface Business {

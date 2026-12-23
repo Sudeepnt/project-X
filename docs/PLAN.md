@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-23 — The village in 3D, with a client side and an employee side (the owner asked for both). Backend:
+  `GET /b/{id}/network/village/map` (public cards, fixed plots, open now, your deals as roads) and `GET /village/desk`
+  (an operator's round and queue; for staff also checks, disputes and the team), `desk` in `/auth/me`, and
+  `projectx seed-village`. Web: `web/src/village/` (street plan, three.js scene, panels), pages `village`, `desk`,
+  `help`, `what-if`. Day and night follow the theme; it works on a phone; without 3D the lists do the same job. Walked
+  through in a real browser on the practice village: search, compare, open a deal room, message, offer, accept, sign,
+  rate, introduce, set limits, ask a person, try a campaign change; and take work, finish it, hand it back, check a
+  new business, settle a dispute. Fixed on the way: in development `/login` was forwarded to the API as a short link.
+  3 new backend tests, 9 web tests.
+
 - 2026-12-20 — Campaign what-ifs (`strategy/engine/campaigns.py`, `GET /engine/campaigns`,
   `POST /engine/campaigns/what-if`). Each campaign's and each channel's share of new contacts is measured from the
   contacts it brought (the campaign and platform of their first touch, recent weeks counting more), and a campaign

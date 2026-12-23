@@ -7,8 +7,9 @@ owner must be told) and add the day's entry to the status log in `docs/PLAN.md`.
 
 ## The owner's rules (they have been explicit about each)
 
-1. **Backend only.** Never build, suggest or list UI or screens. The owner builds the UI elsewhere. `web/` exists from
-   an earlier milestone; leave it alone unless the owner asks.
+1. **Screens only where the owner asks for them.** The rule was "backend only". On 2026-12-23 the owner asked for the
+   3D village and for other parts of Project X that had no screen, with two faces: one for clients, one for our own
+   employees (the BPO side). Those live in `web/`. Don't add other screens unasked.
 2. **Work without stopping to ask** mid-task. Pick the sensible default, write it under "Decided by default" below, and
    go on. Only a decision that truly belongs to the owner waits, listed under "Waiting on the owner".
 3. **Never commit red.** Tests with every change, small focused commits, push to `main`. In a cloud session, if a push
@@ -87,6 +88,12 @@ migrations `0001` to `0066`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-23 The village in 3D, with two faces (`web/src/village/`). Clients: `/b/<id>/village`, a house for every
+  checked business, search and shortlist, deal rooms, introductions, their own card and their agent's limits.
+  Employees: `/desk`, the same village as a round of client businesses with lanterns where work waits; they take work,
+  approve, finish or hand back; staff also check new members, settle disputes, name who looks after whom and see the
+  team. Two more parts got their screens on the client side: "People who help" (human help and its wallet) and
+  "What if" (the simulation). `projectx seed-village` fills a practice village (development only).
 - 2026-12-20 Campaign what-ifs: each campaign's and channel's share of new contacts (and a paid campaign's cost per
   lead) measured from the contacts it brought; stop, scale or put money into one, in settings or plain words; every
   what-if shown next to carrying on as now.
@@ -189,6 +196,10 @@ books. All 38 steps pass. Add a step for each new flow.
 - With no mailbox connected and no reply-to address set, a customer's answer to mail from the platform's address goes
   to that no-reply address. Onboarding should ask for one (or connect the mailbox).
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
+- The village opens to anyone for now (`PX_VILLAGE_OPEN_MIN_MEMBERS=0`). The plan was to keep it shut until about 50
+  businesses have joined; set it before launch, or early members walk into an empty place.
+- Employees need two things done by staff once: `PUT /bench/operators` to make someone an operator (no screen for that
+  yet), then "People" on a house in `/desk` to say who looks after it.
 - Campaign what-ifs: "what if we stop the Instagram campaign / double the newsletter campaign / put 20,000 more a
   month into it?" now gets an answer from the business's own records, next to carrying on as now ("new contacts about
   17 instead of 224"). A campaign that hasn't run gets no made-up number.
@@ -242,6 +253,13 @@ issued with · amounts are not also written in words.
 **Platform bounces:** read from a mailbox (IMAP), so any provider that returns reports by mail works · only a
 permanent failure (5.x.x, not 5.2.2 "mailbox full") marks an address dead · the address is marked dead only in the
 business that sent the mail, never across businesses · notes kept 30 days.
+**Village in 3D:** people may look at every listed member's public card, but writing to one still takes a shortlist, so
+agents still never browse the market · a business not checked yet can look round, not search · a plot is a member's
+from the day it joins, so houses never move · storeys show paid deals (1, 2 from 2, 3 from 7), lit windows mean open
+now, roof colour is the main trade (on the desk: who looks after them) · the desk shows an operator only their round
+and the queue numbers, never what the work is before they take it · red on the desk: urgent, or waiting 2 hours ·
+no WebGL, or reduced motion: the lists beside the map do everything the map does · an employee without a business
+lands on `/desk` when signing in (`desk` in `/auth/me`) · one new library, `three`, loaded only by the village.
 **Simulation, marketing goals:** a goal on new subscribers or new leads counts new contacts who reach that stage,
 using the share measured among the business's new contacts at least 7 days old · existing contacts who move up later
 aren't counted, so the figure leans low, and the card says so · a question only about subscribers or leads runs

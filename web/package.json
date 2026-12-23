@@ -31,7 +31,8 @@
     "react": "^19",
     "react-dom": "^19",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2",
@@ -41,6 +42,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
