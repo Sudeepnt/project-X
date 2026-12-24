@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-24 — Screens: Tools for clients (`web/src/pages/tools.tsx` on `spine/apps`), and for employees a frame
+  around the desk with How work is done and Team (`web/src/pages/desk-pages.tsx` on `bench/sops`, `bench/operators`).
+  Backend: `PUT /bench/operators` takes an email in place of a user id; `GET /bench/operators` also gives each
+  person's email and the departments that have work written down. After signing in at another app, people land on
+  Tools (the callback's `/settings/apps` forwards there). Walked through in a browser: connect with a key, change
+  what the AI may do, disconnect, the own-app form when one click isn't set up, add an employee, make them a
+  specialist, publish new steps.
+
 - 2026-12-23 — The village in 3D, with a client side and an employee side (the owner asked for both). Backend:
   `GET /b/{id}/network/village/map` (public cards, fixed plots, open now, your deals as roads) and `GET /village/desk`
   (an operator's round and queue; for staff also checks, disputes and the team), `desk` in `/auth/me`, and

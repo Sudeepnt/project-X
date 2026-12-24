@@ -1,14 +1,13 @@
 /** What only staff do: check new members, settle disputes, and see how the team is doing. */
 import { useState } from "react";
-import { Badge, Button, Field, Skeleton, Textarea } from "@/components/ui";
+import { Button, Field, Skeleton, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { useAction, useApi } from "@/lib/queries";
 import { Chips, Heading, Line, Panel } from "./panel";
-import type { Deal, DisputeRow, OwnCard, TeamRow } from "./types";
+import type { Deal, DisputeRow, OwnCard } from "./types";
 import { DESK } from "./WorkPanel";
-import { waited } from "./words";
 
 export function Checks({ checks }: { checks: OwnCard[] }) {
   const decide = useAction(
@@ -158,45 +157,5 @@ export function DisputePanel({ id, onClose }: { id: string; onClose: () => void 
         ))}
       </ul>
     </Panel>
-  );
-}
-
-export function Team({ rows, days }: { rows: TeamRow[]; days: number }) {
-  if (!rows.length) return <p className="py-6 text-center text-[14px] text-muted">Nobody is on the desk yet.</p>;
-  return (
-    <>
-      <p className="mb-3 text-[13px] text-muted">The last {days} days.</p>
-      <ul className="space-y-3">
-        {rows.map((r) => (
-          <li key={r.operator_id} className="rounded-[14px] p-3.5 ring-1 ring-hairline">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[15px] font-medium">{r.display_name}</span>
-              {r.status === "active" ? (
-                <span className="tabular text-[13px] text-muted">
-                  {r.businesses} of {r.capacity} businesses
-                </span>
-              ) : (
-                <Badge>Away</Badge>
-              )}
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fill-2">
-              <div
-                className="h-full rounded-full bg-accent-fill"
-                style={{ width: `${Math.min(100, (100 * r.businesses) / Math.max(1, r.capacity))}%` }}
-              />
-            </div>
-            <div className="mt-2">
-              <Line label="Finished">{r.done}</Line>
-              <Line label="In hand now">{r.in_hand}</Line>
-              <Line label="Handed back">{r.returned}</Line>
-              <Line label="Usual wait before starting">
-                {r.median_minutes_waiting == null ? "No work yet" : waited(Math.round(r.median_minutes_waiting))}
-              </Line>
-              <Line label="Right first time">{r.accuracy == null ? "No work yet" : formatPercent(r.accuracy, 0)}</Line>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }

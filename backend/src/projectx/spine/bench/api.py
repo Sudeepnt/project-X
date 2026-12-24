@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
-from projectx.kernel.errors import Forbidden, NotFound
+from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine import sops
 from projectx.spine.bench import service as bench
@@ -317,7 +317,10 @@ def _staff(auth: AuthDep) -> None:
 
 
 class OperatorIn(BaseModel):
-    user_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    email: str | None = Field(
+        default=None, max_length=320, description="Instead of user_id: the person's sign-in email"
+    )
     display_name: str = Field(min_length=1, max_length=200)  # what businesses see, e.g. "Asha"
     status: Literal["active", "paused"] = "active"
     capacity: int = Field(default=10, ge=1, le=100)
@@ -328,11 +331,15 @@ class OperatorIn(BaseModel):
 async def put_operator(body: OperatorIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     _staff(auth)
     async with services.db.session() as session:
-        if await session.get(User, body.user_id) is None:
-            raise NotFound("No such user")
-        op = await bench.save_operator(
-            session, body.user_id, body.display_name, body.status, body.capacity, body.modules
-        )
+        if body.user_id is not None:
+            user = await session.get(User, body.user_id)
+        elif body.email:
+            user = await session.scalar(select(User).where(User.email == body.email.strip()))
+        else:
+            raise ValidationFailed("Say who: their user id or their email")
+        if user is None:
+            raise NotFound("Nobody has signed up with that email yet. Ask them to create an account first.")
+        op = await bench.save_operator(session, user.id, body.display_name, body.status, body.capacity, body.modules)
         return {
             "id": str(op.id),
             "display_name": op.display_name,
@@ -346,8 +353,26 @@ async def put_operator(body: OperatorIn, auth: AuthDep, services: ServicesDep) -
 async def operators(auth: AuthDep, services: ServicesDep, days: int = 30) -> dict[str, Any]:
     """The scorecard: done, handed back, speed, and accuracy (what they approved that was reversed later)."""
     _staff(auth)
+    from projectx.spine.modules import modules
+    from projectx.spine.packs.registry import PACKS
+
+    with_packs = {p.module for p in PACKS.values()}
     async with services.db.session() as session:
-        return {"days": days, "operators": await bench.scorecard(session, utcnow() - timedelta(days=days))}
+        rows = await bench.scorecard(session, utcnow() - timedelta(days=days))
+        who = {
+            str(op_id): (str(user_id), email)
+            for op_id, user_id, email in (
+                await session.execute(select(Operator.id, User.id, User.email).join(User, User.id == Operator.user_id))
+            ).all()
+        }
+        for row in rows:  # staff name people by their sign-in email
+            row["user_id"], row["email"] = who.get(row["operator_id"], (None, None))
+        return {
+            "days": days,
+            "operators": rows,
+            # the departments someone can own as the specialist: the ones with work written down as packs
+            "departments": [{"key": m.key, "title": m.title} for m in modules() if m.key in with_packs],
+        }
 
 
 class AssignIn(BaseModel):

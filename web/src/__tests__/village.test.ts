@@ -57,7 +57,14 @@ describe("village words", () => {
   });
 
   it("says waiting times the way people do", () => {
-    expect([0, 45, 120, 184, 3000].map(waited)).toEqual(["just now", "45 min", "2 h", "3 h 4 min", "2 days"]);
+    expect([0, 45, 120, 184, 1500, 3000].map(waited)).toEqual([
+      "just now",
+      "45 min",
+      "2 h",
+      "3 h 4 min",
+      "1 day",
+      "2 days",
+    ]);
   });
 
   it("builds taller houses for businesses that have done more", () => {

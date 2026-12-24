@@ -98,6 +98,23 @@ async def test_the_desk_shows_an_operator_their_round_and_staff_the_whole_villag
     now = {h["business_id"]: h for h in (await asha.get("/api/v1/village/desk")).json()["houses"]}[client["id"]]
     assert now["waiting"] == 0 and now["in_hand"] == 1
 
+    # Staff add someone to the desk by the email they signed up with, and choose what they specialise in.
+    carla = await other_user(app, "Carla")
+    nobody = await staff.put("/api/v1/bench/operators", json={"email": "nobody@nowhere.example", "display_name": "X"})
+    assert nobody.status_code == 404 and "signed up" in nobody.json()["detail"]
+    assert (await staff.put("/api/v1/bench/operators", json={"display_name": "X"})).status_code == 422
+    added = await staff.put(
+        "/api/v1/bench/operators",
+        json={"email": carla.user["email"].upper(), "display_name": "Carla", "capacity": 4, "modules": ["gtm"]},
+    )
+    assert added.status_code == 200 and added.json()["specialist_for"] == ["gtm"], added.text
+    listed = (await staff.get("/api/v1/bench/operators")).json()
+    row = next(o for o in listed["operators"] if o["display_name"] == "Carla")
+    assert row["email"] == carla.user["email"] and row["user_id"] == carla.user["id"] and row["capacity"] == 4
+    assert {"gtm", "finance"} <= {d["key"] for d in listed["departments"]}
+    assert (await carla.get("/api/v1/bench/operators")).status_code == 403  # the team list is for staff
+    assert (await carla.get("/api/v1/bench/sops")).json()["departments"] == ["gtm"]
+
     _, waiting = await _member(app, services, staff, f"New {TAG}", sells=["tea"], verify=False)
     whole = await staff.get("/api/v1/village/desk")
     every = whole.json()

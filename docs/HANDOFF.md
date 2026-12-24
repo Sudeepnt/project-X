@@ -88,6 +88,11 @@ migrations `0001` to `0066`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-24 More screens on both sides. Clients: **Tools** (`/b/<id>/tools`): the 294 connectable apps, connect by
+  one click, a key, an MCP address or an API description, how far the AI may go in each, disconnect. Employees: the
+  desk now has three parts: **Round** (the 3D map), **How work is done** (`/desk/how`: a specialist's steps per kind
+  of work, what went wrong, notes from hand work, publish a new version) and **Team** (`/desk/team`, staff: add
+  someone by their sign-in email, capacity, away, the departments they write steps for, the scorecard).
 - 2026-12-23 The village in 3D, with two faces (`web/src/village/`). Clients: `/b/<id>/village`, a house for every
   checked business, search and shortlist, deal rooms, introductions, their own card and their agent's limits.
   Employees: `/desk`, the same village as a round of client businesses with lanterns where work waits; they take work,
@@ -198,8 +203,14 @@ books. All 38 steps pass. Add a step for each new flow.
 - Every invoice now goes out with its PDF attached (a tax invoice in India), and the same copy can be downloaded later.
 - The village opens to anyone for now (`PX_VILLAGE_OPEN_MIN_MEMBERS=0`). The plan was to keep it shut until about 50
   businesses have joined; set it before launch, or early members walk into an empty place.
-- Employees need two things done by staff once: `PUT /bench/operators` to make someone an operator (no screen for that
-  yet), then "People" on a house in `/desk` to say who looks after it.
+- Making someone an employee is now a screen: Team on the desk, "Add someone", by the email they signed up with.
+  Then "People" on a house in the map says who looks after which business. Someone must be made staff by hand first
+  (`users.is_staff`): there is deliberately no screen that grants that.
+- One-click connecting of a tool (Slack, Notion, HubSpot and the rest) needs the platform's own sign-in app with each
+  provider (`PX_OAUTH_CLIENT_IDS`). Until then the Tools screen offers "use your own app" with the return address.
+- Screens still missing on the client side: the sales helpers (what is slipping, win rate, price guide, proposals;
+  the deals board itself is under Audience), projects and tickets, hiring and people, contracts, the website builder,
+  calendar and reminders, the assistant chat.
 - Campaign what-ifs: "what if we stop the Instagram campaign / double the newsletter campaign / put 20,000 more a
   month into it?" now gets an answer from the business's own records, next to carrying on as now ("new contacts about
   17 instead of 224"). A campaign that hasn't run gets no made-up number.

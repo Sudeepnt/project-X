@@ -83,14 +83,27 @@ const index = createRoute({
   },
 });
 
+const deskPages = () => import("@/pages/desk-pages");
 const desk = createRoute({
   getParentRoute: () => authed,
   path: "/desk",
   beforeLoad: ({ context }) => {
     if (!context.me.user?.desk) throw redirect({ to: "/" });
   },
-  component: page(() => import("@/pages/desk"), "Desk"),
+  component: page(deskPages, "DeskShell"),
 });
+const deskRoutes = [
+  createRoute({ getParentRoute: () => desk, path: "/", component: page(() => import("@/pages/desk"), "Desk") }),
+  createRoute({ getParentRoute: () => desk, path: "/how", component: page(deskPages, "HowWorkIsDone") }),
+  createRoute({
+    getParentRoute: () => desk,
+    path: "/team",
+    beforeLoad: ({ context }) => {
+      if (!context.me.user?.is_staff) throw redirect({ to: "/desk" });
+    },
+    component: page(deskPages, "TeamPage"),
+  }),
+];
 
 const onboarding = createRoute({
   getParentRoute: () => authed,
@@ -133,6 +146,7 @@ const P = {
   pages: () => import("@/pages/growth"),
   analytics: () => import("@/pages/analytics"),
   village: () => import("@/pages/village"),
+  tools: () => import("@/pages/tools"),
   help: () => import("@/pages/help"),
   whatIf: () => import("@/pages/what-if"),
   brand: () => import("@/pages/brand"),
@@ -154,6 +168,14 @@ const villageLinks = [
   moved("/network/village/deals/$id", (p) => ({ tab: "deals", deal: p.id ?? "" })),
   moved("/network/referrals", () => ({ tab: "deals" })),
 ];
+/** Where another app sends people back after they sign in there. */
+const backFromApp = createRoute({
+  getParentRoute: () => business,
+  path: "/settings/apps",
+  beforeLoad: ({ params, location }) => {
+    throw redirect({ to: `/b/${params.bid}/tools` as string, search: location.search as never });
+  },
+});
 
 const businessRoutes = [
   businessIndex,
@@ -174,11 +196,13 @@ const businessRoutes = [
   child("/analytics", P.analytics, "Analytics"),
   child("/analytics/reports/$id", P.analytics, "Report"),
   child("/village", P.village, "Village"),
+  child("/tools", P.tools, "Tools"),
   child("/help", P.help, "Help"),
   child("/help/$id", P.help, "Help"),
   child("/what-if", P.whatIf, "WhatIf"),
   child("/brand", P.brand, "Brand"),
   ...villageLinks,
+  backFromApp,
   child("/settings", P.settings, "Settings"),
 ];
 
@@ -204,6 +228,7 @@ const relative = createRoute({
       "pages",
       "analytics",
       "village",
+      "tools",
       "network",
       "help",
       "what-if",
@@ -220,7 +245,7 @@ const relative = createRoute({
 
 const tree = root.addChildren([
   guest.addChildren([login, signup, forgot, reset, verify, invite]),
-  authed.addChildren([index, desk, onboarding, business.addChildren(businessRoutes), relative]),
+  authed.addChildren([index, desk.addChildren(deskRoutes), onboarding, business.addChildren(businessRoutes), relative]),
 ]);
 
 export const router = createRouter({

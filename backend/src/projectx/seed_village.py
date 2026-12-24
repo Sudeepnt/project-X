@@ -104,7 +104,7 @@ async def seed(services: Services) -> dict[str, str] | None:
             session.add(user)
             await session.flush()
             users[email] = user.id
-        op = await bench.save_operator(session, users[OPERATOR], "Asha", "active", 12)
+        op = await bench.save_operator(session, users[OPERATOR], "Asha", "active", 12, ["gtm"])
         second = await bench.save_operator(session, users[STAFF], "Dev", "active", 12)
         op_id, second_id = op.id, second.id
 
