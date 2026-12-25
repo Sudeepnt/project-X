@@ -1150,6 +1150,9 @@ def bill_view(b: Bill) -> dict[str, Any]:
         "due_date": b.due_date.isoformat(),
         "status": b.status,
         "decision_id": str(b.decision_id) if b.decision_id else None,
+        "notes": b.notes,
+        "paid_at": b.paid_at.isoformat() if b.paid_at else None,
+        "created_at": b.created_at.isoformat() if b.created_at else None,
     }
 
 
@@ -1164,6 +1167,8 @@ def filing_view(f: TaxFiling) -> dict[str, Any]:
         "currency": f.currency,
         "status": f.status,
         "reference": f.reference,
+        "decision_id": str(f.decision_id) if f.decision_id else None,
+        "filed_at": f.filed_at.isoformat() if f.filed_at else None,
     }
 
 

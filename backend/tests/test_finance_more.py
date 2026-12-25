@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import select, update
 
 from projectx.kernel.time import today_in
-from projectx.modules.finance import books, planning, selling
+from projectx.modules.finance import bank, books, planning, selling
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.worker import Worker
@@ -195,6 +195,8 @@ async def test_forecast_report_investor_update_and_data_room(
     assert bad.status_code == 422
 
     await founder.put(fin(business, "/investors"), json={"emails": ["angel@fund.example"]})
+    async with services.db.tenant(bid) as s:  # the report is kept, filed and written up once the month is closed
+        s.add(bank.MonthClose(business_id=bid, period=period, status="closed"))
     report = (await founder.get(fin(business, f"/reports/management/{period}"))).json()
     assert report["balance_sheet"]["balanced"] is True
     assert set(report["receivables_by_age"]) == {"current", "1_30", "31_60", "61_90", "over_90"}

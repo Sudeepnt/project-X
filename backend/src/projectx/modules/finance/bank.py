@@ -17,9 +17,11 @@ balance, the month can be closed. Closing is a decision (undo reopens it); a clo
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
+import itertools
 import re
 import uuid
 from collections.abc import Awaitable, Callable
@@ -236,13 +238,31 @@ def parse_ofx(text: str) -> list[Line]:
     return lines
 
 
+def _oldest_first(lines: list[Line]) -> list[Line]:
+    """Banks print statements either way up; the dates, or else the running balance, say which."""
+    pairs = list(itertools.pairwise(lines))
+    for a, b in pairs:
+        if a.posted_on != b.posted_on:
+            return lines if a.posted_on < b.posted_on else lines[::-1]
+    for a, b in pairs:
+        if a.balance_minor is not None and b.balance_minor is not None:
+            if b.balance_minor == a.balance_minor + b.amount_minor:
+                return lines
+            if a.balance_minor == b.balance_minor + a.amount_minor:
+                return lines[::-1]
+    return lines
+
+
 async def add_lines(session: AsyncSession, business_id: uuid.UUID, account: BankAccount, lines: list[Line]) -> int:
     added = 0
-    for line in lines:
+    # Lines of one day keep the order the bank gave them, so "the last balance of the month" is the true last one.
+    first = utcnow()
+    for i, line in enumerate(_oldest_first(lines)):
         res = await session.execute(
             insert(BankTransaction)
             .values(
                 id=uuid.uuid4(),
+                created_at=first + timedelta(microseconds=i),
                 business_id=business_id,
                 bank_account_id=account.id,
                 external_id=line.external_id[:200],
@@ -426,6 +446,13 @@ async def _settle_bill(
             lines=[(credit_side, bill.amount_minor, 0), (books.CASH, 0, bill.amount_minor)],
         )
         bill.status, bill.paid_at = "paid", utcnow()
+        if bill.decision_id is not None:  # nobody should be asked to pay what the bank shows as paid
+            from projectx.spine.decisions import service as decisions
+
+            with contextlib.suppress(NotFound):
+                await decisions.cancel(
+                    session, business.id, bill.decision_id, reason="Already paid: seen on the bank statement."
+                )
     await _mark(session, business, tx, "bill", str(bill.id), confidence)
 
 
@@ -475,6 +502,13 @@ async def match_all(services: Services, business_id: uuid.UUID) -> dict[str, int
     return {"matched": matched, "unmatched": left}
 
 
+def _ref_id(ref: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(ref)
+    except ValueError:
+        raise ValidationFailed("Pick the invoice, bill or payment from the list") from None
+
+
 async def confirm(
     session: AsyncSession, business: Business, tx_id: uuid.UUID, *, kind: str, ref: str | None, account: str | None
 ) -> BankTransaction:
@@ -490,17 +524,23 @@ async def confirm(
         tx.status = "ignored"
         return tx
     if kind == "invoice" and ref:
-        inv = await session.get(Invoice, uuid.UUID(ref))
+        inv = await session.get(Invoice, _ref_id(ref))
         if inv is None or inv.currency != tx.currency or tx.amount_minor <= 0:
             raise ValidationFailed("That invoice doesn't fit this line")
         await _settle_invoice(session, business, tx, inv, 1.0)
     elif kind == "bill" and ref:
-        bill = await session.get(Bill, uuid.UUID(ref))
+        bill = await session.get(Bill, _ref_id(ref))
         if bill is None or bill.amount_minor != -tx.amount_minor or bill.currency != tx.currency:
             raise ValidationFailed("That bill doesn't fit this line")
+        if await session.scalar(
+            select(BankTransaction.id).where(
+                BankTransaction.matched_type == "bill", BankTransaction.matched_id == str(bill.id)
+            )
+        ):
+            raise ValidationFailed("That bill is already matched to another bank line")
         await _settle_bill(session, business, tx, bill, 1.0)
     elif kind == "payment" and ref:
-        p = await session.get(Payment, uuid.UUID(ref))
+        p = await session.get(Payment, _ref_id(ref))
         if p is None or p.amount_minor != tx.amount_minor:
             raise ValidationFailed("That payment doesn't fit this line")
         await _mark(session, business, tx, "payment", ref, 1.0)
@@ -547,6 +587,19 @@ def bounds(period: str) -> tuple[date, date]:
     return start, end
 
 
+# What each check is called when a person has to be told it failed.
+CHECK_WORDS = {
+    "a_bank_account_is_connected": "add a bank account",
+    "every_bank_line_matched_or_set_aside": "some bank lines in that month are not sorted yet",
+    "books_agree_with_the_bank": "the bank and the books do not show the same cash",
+    "no_draft_invoices_left_in_the_month": "an invoice written in that month was never sent",
+}
+
+
+def _not_ready(check: dict[str, Any]) -> str:
+    return "; ".join(CHECK_WORDS.get(k, k.replace("_", " ")) for k, ok in check["checks"].items() if not ok)
+
+
 async def checklist(session: AsyncSession, business: Business, period: str) -> dict[str, Any]:
     start, end = bounds(period)
     unmatched = int(
@@ -575,16 +628,27 @@ async def checklist(session: AsyncSession, business: Business, period: str) -> d
             .order_by(BankTransaction.posted_on.desc(), BankTransaction.created_at.desc())
             .limit(1)
         )
-        if last is None:
-            known = False
-        else:
+        if last is not None:
             bank_balance += int(last)
-    book_cash = (await books.balances(session, end=end)).get(books.CASH, 0)
+        elif await session.scalar(
+            select(func.count())
+            .select_from(BankTransaction)
+            .where(BankTransaction.bank_account_id == acc.id, BankTransaction.posted_on <= end)
+        ):
+            known = False  # it has lines by then, but the bank never said what was left
+        # an account with no lines yet by the end of the month held nothing the books could know of
+    after = end + timedelta(days=1)  # the books are read up to, not including, a day
+    book_cash = (await books.balances(session, end=after)).get(books.CASH, 0)
+    # A draft has no issue date yet, so it belongs to the month it was written in.
     draft_invoices = int(
         await session.scalar(
             select(func.count())
             .select_from(Invoice)
-            .where(Invoice.status == "draft", Invoice.issue_date >= start, Invoice.issue_date <= end)
+            .where(
+                Invoice.status == "draft",
+                Invoice.created_at >= datetime.combine(start, time.min, tzinfo=UTC),
+                Invoice.created_at < datetime.combine(after, time.min, tzinfo=UTC),
+            )
         )
         or 0
     )
@@ -620,14 +684,20 @@ async def propose_close(services: Services, business_id: uuid.UUID, period: str)
             raise Conflict("That month is already closed")
         check = await checklist(session, business, period)
         if not check["ready"]:
-            raise Conflict("Not ready to close: " + ", ".join(k for k, ok in check["checks"].items() if not ok))
-        row = await session.scalar(select(MonthClose).where(MonthClose.period == period))
+            raise Conflict("Not ready to close: " + _not_ready(check))
+        row = await session.scalar(select(MonthClose).where(MonthClose.period == period).with_for_update())
+        if row is not None and row.status == "proposed" and row.decision_id is not None:
+            from projectx.spine.decisions.models import Decision
+
+            waiting = await session.get(Decision, row.decision_id)
+            if waiting is not None and waiting.status == "pending":  # one card is enough
+                raise Conflict("Closing that month is already waiting for a yes")
         if row is None:
             row = MonthClose(business_id=business_id, period=period)
             session.add(row)
         row.checks = check
         row.report = {
-            "profit_and_loss": await books.profit_and_loss(session, start, end),
+            "profit_and_loss": await books.profit_and_loss(session, start, end + timedelta(days=1)),
             "balance_sheet": await books.balance_sheet(session),
         }
         row.status = "proposed"
@@ -666,7 +736,7 @@ async def _close(ctx: ExecutionContext) -> ExecutionResult:
         if not check["ready"]:  # something arrived since the card was made
             from projectx.spine.jobs.registry import PermanentFailure
 
-            raise PermanentFailure("Not ready any more: " + ", ".join(k for k, ok in check["checks"].items() if not ok))
+            raise PermanentFailure("Not ready any more: " + _not_ready(check))
         previous = settings.locked_through
         settings.locked_through = max(end, previous) if previous else end
         today = today_in(business.timezone)

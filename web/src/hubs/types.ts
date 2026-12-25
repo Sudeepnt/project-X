@@ -3,6 +3,16 @@ import type { LucideIcon } from "lucide-react";
 /** Where a hub sits in "Everything": the handful of plain groups a founder thinks in. */
 export type HubGroup = "grow" | "customers" | "money" | "work" | "team" | "company" | "ai";
 
+/** One tab of an area. `id` goes in the address (?tab=<id>). */
+export interface AreaTab {
+  id: string;
+  label: string;
+  /** Only when the page keeps its tab under another name in the address (an older page). Left out: "tab". */
+  param?: string;
+  /** Other words people might type when looking for this tab. */
+  keywords?: string[];
+}
+
 /**
  * One area of the business, as one page with tabs. A hub is a folder here: `meta.ts` exports `hub`,
  * `index.tsx` exports `Page`. The router, the launcher and search all read this; nothing else is registered.
@@ -18,7 +28,7 @@ export interface HubMeta {
   /** Lower comes first inside the group. */
   order?: number;
   /** The tabs, so search can jump straight to one. */
-  tabs: { id: string; label: string }[];
+  tabs: AreaTab[];
   /** Other words people might type when looking for this. */
   keywords?: string[];
   /**

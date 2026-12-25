@@ -162,6 +162,7 @@ for _k, _d in (
     ("finance.quote.accepted", "A customer accepted a quote; its invoice was drafted"),
     ("finance.quote.declined", "A customer declined a quote"),
     ("finance.quote.expired", "A quote passed its date unanswered"),
+    ("finance.quote.withdrawn", "A quote was taken back before the customer answered"),
 ):
     register_event(_k, _d, QuoteEvent)
 register_event("finance.credit_note.issued", "A credit note was issued against an invoice", CreditEvent)
@@ -234,6 +235,12 @@ async def create_quote(
     )
     session.add(q)
     await session.flush()
+    await propose_quote(session, business, q, why="A quote was asked for.")
+    return q
+
+
+async def propose_quote(session: AsyncSession, business: Business, q: Quote, *, why: str) -> uuid.UUID | None:
+    """Ask for a yes to send this quote (the card). Also how a quote whose card was turned down is asked again."""
     out = await decisions.propose(
         session,
         business.id,
@@ -244,22 +251,23 @@ async def create_quote(
             value_minor=q.total_minor,
             currency=q.currency,
             preview={"quote": quote_view(q)},
-            why_now="A quote was asked for.",
+            why_now=why,
             if_no="The quote stays a draft.",
             subject=("quote", q.id),
             requested_by="pack:finance.quotes",
             priority=30,
         ),
     )
-    q.decision_id = out.decision_id
-    return q
+    q.decision_id = out.decision_id or q.decision_id
+    return out.decision_id
 
 
 def quote_url(services: Services, business_id: uuid.UUID, quote_id: uuid.UUID) -> str:
     from projectx.modules.finance.payments import _sign
 
     token = _sign(services.settings.secret_key.get_secret_value(), "quote", business_id, quote_id)
-    return f"{services.settings.base_url}/quote/{token}"
+    # A page of the web app, like the pages a customer lands on after paying: not an address of the API.
+    return f"{services.settings.web_url}/quote/{token}"
 
 
 def quote_ids(services: Services, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -356,22 +364,26 @@ async def expire_quotes(session: AsyncSession, business: Business, today: date) 
 # ---------------------------------------------------------------- credit notes and refunds
 
 
+async def credit_room(session: AsyncSession, inv: Invoice) -> int:
+    """How much of an invoice can still be credited: its total, less the credits given and those waiting for a yes.
+    A credit that was turned down takes up no room."""
+    from projectx.modules.finance import lookups
+
+    notes = list((await session.execute(select(CreditNote).where(CreditNote.invoice_id == inv.id))).scalars())
+    waiting = await lookups.waiting_cards(session, "credit_note", [n.id for n in notes])
+    taken = sum(n.amount_minor for n in notes if n.status == "issued" or n.id in waiting)
+    return max(0, inv.total_minor - taken)
+
+
 async def propose_credit(
     session: AsyncSession, business: Business, invoice_id: uuid.UUID, *, amount_minor: int, reason: str
 ) -> CreditNote:
     inv = await session.get(Invoice, invoice_id)
     if inv is None or inv.status in ("draft", "void"):
         raise NotFound("Only a sent invoice can be credited")
-    already = int(
-        await session.scalar(
-            select(func.coalesce(func.sum(CreditNote.amount_minor), 0)).where(CreditNote.invoice_id == inv.id)
-        )
-        or 0
-    )
-    if amount_minor <= 0 or amount_minor + already > inv.total_minor:
-        raise ValidationFailed(
-            f"Credit between 1 and {format_money(inv.total_minor - already, inv.currency)} (what's not credited yet)"
-        )
+    room = await credit_room(session, inv)
+    if amount_minor <= 0 or amount_minor > room:
+        raise ValidationFailed(f"Credit between 1 and {format_money(room, inv.currency)} (what's not credited yet)")
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"credit-no:{business.id}"))))
     note = CreditNote(
         business_id=business.id,

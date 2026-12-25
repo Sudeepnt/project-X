@@ -8,15 +8,16 @@ from typing import Any
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select, tuple_
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in
-from projectx.modules.finance import books, gst
+from projectx.modules.finance import books, gst, lookups, paging
 from projectx.modules.finance import service as fin
 from projectx.modules.finance.models import Bill, BillingDetails, Invoice, TaxFiling
 from projectx.modules.finance.payments import CustomerSubscription, Plan, cancel_subscription, pay_url, subscribe_url
+from projectx.spine.decisions import service as decisions
 from projectx.spine.ledger.service import Actor
 from projectx.spine.twin.models import Contact
 
@@ -111,6 +112,19 @@ class BillingIn(BaseModel):
     state: str | None = Field(default=None, pattern=r"^[0-9]{2}$")
 
 
+def _billing_form(ctx: BusinessDep) -> dict[str, Any]:
+    """What the form for a customer's details asks, so no screen has to know a country's rules: what the tax number
+    is called here, and the states to choose from where the tax depends on the state."""
+    india = (ctx.business.country or "").upper() == "IN"
+    return {
+        "tax_number_label": "GSTIN" if india else "Tax number",
+        "tax_number_hint": (
+            "15 characters. The state is read from it." if india else "As it should be printed on the invoice."
+        ),
+        "states": [{"code": code, "name": name} for code, (name, _) in gst.STATES.items()] if india else [],
+    }
+
+
 def _billing_view(contact_id: uuid.UUID, b: BillingDetails | None) -> dict[str, Any]:
     return {
         "contact_id": str(contact_id),
@@ -127,7 +141,7 @@ def _billing_view(contact_id: uuid.UUID, b: BillingDetails | None) -> dict[str, 
 async def get_billing(contact_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     if await ctx.session.get(Contact, contact_id) is None:
         raise NotFound("Contact not found")
-    return _billing_view(contact_id, await ctx.session.get(BillingDetails, contact_id))
+    return _billing_view(contact_id, await ctx.session.get(BillingDetails, contact_id)) | {"form": _billing_form(ctx)}
 
 
 @router.put("/customers/{contact_id}/billing")
@@ -144,19 +158,41 @@ async def put_billing(contact_id: uuid.UUID, body: BillingIn, ctx: EditorDep) ->
         ctx.session.add(row)
     row.legal_name, row.address, row.country = body.legal_name, body.address, country
     row.tax_number, row.state = number, state
-    return _billing_view(contact_id, row)
+    return _billing_view(contact_id, row) | {"form": _billing_form(ctx)}
 
 
 @router.get("/invoices")
-async def list_invoices(ctx: BusinessDep, status: str | None = None) -> dict[str, Any]:
-    stmt = select(Invoice).order_by(Invoice.created_at.desc()).limit(200)
+async def list_invoices(
+    ctx: BusinessDep,
+    status: str | None = None,
+    contact_id: uuid.UUID | None = None,
+    q: str | None = None,
+    cursor: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Newest first. `q` looks in the number and the customer's name. More than one page: follow `next_cursor`."""
+    from projectx.modules.finance.money_api import invoice_rows
+
+    stmt = select(Invoice)
     if status:
         stmt = stmt.where(Invoice.status.in_(status.split(",")))
-    return {"items": [fin.invoice_view(i) for i in (await ctx.session.execute(stmt)).scalars()]}
+    if contact_id:
+        stmt = stmt.where(Invoice.contact_id == contact_id)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        who = select(Contact.id).where(
+            Contact.erased_at.is_(None), or_(Contact.name.ilike(like), Contact.company.ilike(like))
+        )
+        stmt = stmt.where(or_(Invoice.number.ilike(like), Invoice.contact_id.in_(who)))
+    rows, more = await lookups.page(ctx.session, stmt, Invoice, cursor, limit, default=200)
+    return {"items": await invoice_rows(ctx, rows), "next_cursor": more}
 
 
 @router.post("/invoices", status_code=201)
 async def create_invoice(body: InvoiceIn, ctx: EditorDep) -> dict[str, Any]:
+    from projectx.modules.finance.money_api import invoice_rows
+
+    await lookups.known_customer(ctx.session, body.contact_id)
     inv, _ = await fin.create_invoice(
         ctx.session,
         ctx.business,
@@ -167,7 +203,8 @@ async def create_invoice(body: InvoiceIn, ctx: EditorDep) -> dict[str, Any]:
         notes=body.notes,
         actor=Actor.user(ctx.user.id),
     )
-    return fin.invoice_view(inv)
+    await ctx.session.refresh(inv)
+    return (await invoice_rows(ctx, [inv]))[0]
 
 
 async def _invoice(ctx: BusinessDep, invoice_id: uuid.UUID) -> Invoice:
@@ -182,23 +219,63 @@ async def send_invoice(invoice_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     inv = await _invoice(ctx, invoice_id)
     if inv.status != "draft":
         raise ValidationFailed("Only drafts can be sent")
-    decision_id = await fin.propose_send(ctx.session, ctx.business, inv, why="You asked to send it.")
+    # Asked twice (a second click, a second person): the card that already waits is the answer, not a second card.
+    waiting = await lookups.waiting_cards(ctx.session, "invoice", [inv.id], fin.SEND_INVOICE.key)
+    decision_id = waiting.get(inv.id) or await fin.propose_send(
+        ctx.session, ctx.business, inv, why="You asked to send it."
+    )
     return fin.invoice_view(inv) | {"decision_id": str(decision_id) if decision_id else None}
 
 
 @router.post("/invoices/{invoice_id}/void")
 async def void_invoice(invoice_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
     inv = await _invoice(ctx, invoice_id)
+    if inv.status == "void":
+        return fin.invoice_view(inv)
     await fin.void(ctx.session, ctx.business, inv, actor=Actor.user(ctx.user.id))
+    # A card still asking to send it has nothing left to send.
+    waiting = await lookups.waiting_cards(ctx.session, "invoice", [inv.id], fin.SEND_INVOICE.key)
+    if inv.id in waiting:
+        await decisions.cancel(ctx.session, ctx.business_id, waiting[inv.id], reason="The invoice was cancelled.")
     return fin.invoice_view(inv)
 
 
+# The kinds a person can choose when typing a bill in; other parts of the product book their own kinds.
+BILL_KINDS = (
+    ("cost", "Cost of sales"),
+    ("software", "Software and subscriptions"),
+    ("rent", "Rent"),
+    ("other", "Other"),
+)
+
+
 @router.get("/bills")
-async def list_bills(ctx: BusinessDep, status: str | None = None) -> dict[str, Any]:
-    stmt = select(Bill).order_by(Bill.due_date).limit(200)
+async def list_bills(
+    ctx: BusinessDep, status: str | None = None, sort: str = "due", cursor: str | None = None, limit: int = 200
+) -> dict[str, Any]:
+    """Soonest due first; `sort=-due` for latest first. More than `limit`: follow `next_cursor`."""
+    newest, n = sort == "-due", max(1, min(limit, 200))
+    stmt = select(Bill)
     if status:
         stmt = stmt.where(Bill.status.in_(status.split(",")))
-    return {"items": [fin.bill_view(b) for b in (await ctx.session.execute(stmt)).scalars()]}
+    if cursor:
+        at = paging.at(cursor)
+        stmt = stmt.where(tuple_(Bill.due_date, Bill.id) < at if newest else tuple_(Bill.due_date, Bill.id) > at)
+    stmt = stmt.order_by(Bill.due_date.desc(), Bill.id.desc()) if newest else stmt.order_by(Bill.due_date, Bill.id)
+    rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
+    return {
+        "items": [fin.bill_view(b) for b in rows[:n]],
+        "next_cursor": paging.encode(rows[n - 1].due_date, rows[n - 1].id) if len(rows) > n else None,
+        "kinds": [{"key": key, "label": label} for key, label in BILL_KINDS],
+    }
+
+
+@router.get("/bills/{bill_id}")
+async def one_bill(bill_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    bill = await ctx.session.get(Bill, bill_id)
+    if bill is None:
+        raise NotFound("Bill not found")
+    return fin.bill_view(bill)
 
 
 @router.post("/bills", status_code=201)
@@ -292,17 +369,27 @@ async def retire_plan(plan_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
 
 
 @router.get("/subscriptions")
-async def subscriptions(ctx: BusinessDep) -> dict[str, Any]:
-    rows = (
-        await ctx.session.execute(
-            select(CustomerSubscription)
-            .where(CustomerSubscription.status != "pending")  # opened a payment page, hasn't paid
-            .order_by(CustomerSubscription.created_at.desc())
-            .limit(500)
-        )
-    ).scalars()
-    return {
-        "items": [
+async def subscriptions(ctx: BusinessDep, cursor: str | None = None, limit: int | None = None) -> dict[str, Any]:
+    """Newest first, with the plan and the customer by name. More than one page: follow `next_cursor`."""
+    rows, more = await lookups.page(
+        ctx.session,
+        select(CustomerSubscription).where(CustomerSubscription.status != "pending"),  # opened a page, hasn't paid
+        CustomerSubscription,
+        cursor,
+        limit,
+        default=200,
+    )
+    names = await lookups.customer_names(ctx.session, [s.contact_id for s in rows])
+    plan_ids = {s.plan_id for s in rows if s.plan_id}
+    by_plan = (
+        {p.id: p for p in (await ctx.session.execute(select(Plan).where(Plan.id.in_(plan_ids)))).scalars()}
+        if plan_ids
+        else {}
+    )
+    items = []
+    for s in rows:
+        plan = by_plan.get(s.plan_id) if s.plan_id else None
+        items.append(
             {
                 "id": str(s.id),
                 "plan_id": str(s.plan_id) if s.plan_id else None,
@@ -310,10 +397,15 @@ async def subscriptions(ctx: BusinessDep) -> dict[str, Any]:
                 "status": s.status,
                 "provider": s.provider,
                 "current_period_end": s.current_period_end.isoformat() if s.current_period_end else None,
+                "customer_name": names.get(s.contact_id) if s.contact_id else None,
+                "plan_name": plan.name if plan else None,
+                "amount_minor": plan.amount_minor if plan else None,
+                "currency": plan.currency if plan else None,
+                "interval": plan.interval if plan else None,
+                "started_at": s.created_at.isoformat(),
             }
-            for s in rows
-        ]
-    }
+        )
+    return {"items": items, "next_cursor": more}
 
 
 @router.post("/subscriptions/{subscription_id}/cancel")
@@ -360,4 +452,9 @@ async def invoice_pay_link(invoice_id: uuid.UUID, ctx: BusinessDep) -> dict[str,
     inv = await ctx.session.get(Invoice, invoice_id)
     if inv is None:
         raise NotFound("Invoice not found")
+    # A link that would only land the customer on "this can't be paid" is not handed out.
+    if inv.status == "draft":
+        raise Conflict("This invoice hasn't been sent yet. Send it first; then its payment link works.")
+    if inv.status == "void":
+        raise Conflict("This invoice was cancelled, so it can't be paid.")
     return {"url": pay_url(ctx.services, ctx.business_id, inv.id)}

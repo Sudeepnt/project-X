@@ -10,6 +10,7 @@ from projectx.modules.finance import bank, books, books_sync, planning, selling,
 from projectx.modules.finance.api import router
 from projectx.modules.finance.bank_api import router as bank_router
 from projectx.modules.finance.books_sync_api import router as books_sync_router
+from projectx.modules.finance.money_api import router as money_router
 from projectx.modules.finance.more_api import public_router as more_public
 from projectx.modules.finance.more_api import router as more_router
 from projectx.modules.finance.payments import public_router
@@ -39,7 +40,7 @@ MODULE = register_module(
         key="finance",
         title="Finance",
         description="Billing and collections, double-entry accounting, and tax.",
-        routers=[router, bank_router, more_router, books_sync_router],
+        routers=[router, bank_router, more_router, books_sync_router, money_router],
         public_routers=[public_router, more_public],
         weekly_cycle=planning.weekly,
         on_business_created=_created,

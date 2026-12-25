@@ -598,12 +598,21 @@ async def payments(ctx: BusinessDep, limit: int | None = None) -> dict[str, Any]
 async def add_payment(body: PaymentIn, ctx: EditorDep) -> dict[str, Any]:
     if body.email is None and body.contact_id is None:
         raise ValidationFailed("Say who paid: an email or a contact")
+    if body.amount_minor <= 0:
+        raise ValidationFailed("The amount must be more than zero. For money given back, choose refund.")
+    if body.contact_id is not None:
+        known = await ctx.session.get(Contact, body.contact_id)
+        if known is None or known.erased_at is not None:
+            raise ValidationFailed("That customer isn't in your contacts any more. Pick one from the list.")
+    # Money given back is kept as a minus, as refunds from a payment provider are, so it is never set against an
+    # open invoice as if it had come in.
+    amount = -body.amount_minor if body.kind == "refund" else body.amount_minor
     payment, _ = await record_payment(
         ctx.session,
         ctx.business,
         provider="manual",
         external_id=body.reference or f"manual-{uuid.uuid4().hex[:12]}",
-        amount_minor=body.amount_minor,
+        amount_minor=amount,
         currency=(body.currency or ctx.business.currency),
         email=str(body.email) if body.email else None,
         contact_id=body.contact_id,

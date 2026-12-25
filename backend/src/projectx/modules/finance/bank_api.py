@@ -7,11 +7,12 @@ from typing import Any
 
 from fastapi import APIRouter, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
-from projectx.modules.finance import bank
+from projectx.modules.finance import bank, books, paging
+from projectx.modules.finance.models import Bill, Invoice
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/finance/bank", tags=["finance: bank and close"])
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -66,11 +67,65 @@ async def upload_statement(account_id: uuid.UUID, file: UploadFile, ctx: EditorD
 
 
 @router.get("/transactions")
-async def transactions(ctx: BusinessDep, status: str | None = None, limit: int = 200) -> dict[str, Any]:
-    q = select(bank.BankTransaction).order_by(bank.BankTransaction.posted_on.desc()).limit(max(1, min(limit, 1000)))
+async def transactions(
+    ctx: BusinessDep, status: str | None = None, limit: int = 200, cursor: str | None = None
+) -> dict[str, Any]:
+    """Newest first. More than `limit`: follow `next_cursor`. `counts` and `accounts` come with the first page."""
+    tx, n = bank.BankTransaction, max(1, min(limit, 1000))
+    q = select(tx).order_by(tx.posted_on.desc(), tx.id.desc()).limit(n + 1)
     if status:
-        q = q.where(bank.BankTransaction.status == status)
-    return {"items": [bank.tx_view(t) for t in (await ctx.session.execute(q)).scalars()]}
+        q = q.where(tx.status == status)
+    if cursor:
+        q = q.where(tuple_(tx.posted_on, tx.id) < paging.at(cursor))
+    rows = list((await ctx.session.execute(q)).scalars())
+    items = [bank.tx_view(t) for t in rows[:n]]
+    await _name_matches(ctx, items)
+    out: dict[str, Any] = {
+        "items": items,
+        "next_cursor": paging.encode(rows[n - 1].posted_on, rows[n - 1].id) if len(rows) > n else None,
+    }
+    if not cursor:
+        counted = await ctx.session.execute(select(tx.status, func.count()).group_by(tx.status))
+        out["counts"] = {s: int(c) for s, c in counted.all()}
+        names = {code: name for code, name, _ in books.CHART}
+        # What a line can be called when it is neither a bill nor an invoice, for money out and for money in.
+        out["accounts"] = {
+            "out": [{"key": k, "name": names[code]} for k, code in bank.EXPENSE_ACCOUNTS.items()],
+            "in": [{"key": k, "name": names[code]} for k, code in bank.INCOME_ACCOUNTS.items()],
+        }
+    return out
+
+
+@router.get("/transactions/{tx_id}")
+async def transaction(tx_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    t = await ctx.session.get(bank.BankTransaction, tx_id)
+    if t is None:
+        raise NotFound("Bank line not found")
+    items = [bank.tx_view(t)]
+    await _name_matches(ctx, items)
+    return items[0]
+
+
+async def _name_matches(ctx: BusinessDep, items: list[dict[str, Any]]) -> None:
+    """What each sorted line was matched to, in words: the invoice's number, the bill's supplier."""
+    wanted: dict[str, set[uuid.UUID]] = {"invoice": set(), "bill": set()}
+    for item in items:
+        m = item["matched"]
+        if m and m["type"] in wanted:
+            try:
+                wanted[m["type"]].add(uuid.UUID(str(m["id"])))
+            except ValueError:
+                continue
+    labels: dict[str, str] = {}
+    if wanted["invoice"]:
+        found = await ctx.session.execute(select(Invoice.id, Invoice.number).where(Invoice.id.in_(wanted["invoice"])))
+        labels.update({str(i): number for i, number in found.all()})
+    if wanted["bill"]:
+        found = await ctx.session.execute(select(Bill.id, Bill.supplier).where(Bill.id.in_(wanted["bill"])))
+        labels.update({str(i): supplier for i, supplier in found.all()})
+    for item in items:
+        if item["matched"]:
+            item["matched"]["label"] = labels.get(str(item["matched"]["id"]))
 
 
 class MatchIn(BaseModel):

@@ -66,6 +66,7 @@ export function HubPage({
 }) {
   const [tab, setTab] = useTab(tabs.map((t) => t.id));
   const open = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const intoView = (el: HTMLButtonElement | null) => el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   return (
     <div>
       <PageHeader title={title} subtitle={subtitle} actions={actions} />
@@ -83,6 +84,7 @@ export function HubPage({
               role="tab"
               id={`tab-${t.id}`}
               aria-selected={t.id === tab}
+              ref={t.id === tab ? intoView : undefined}
               onClick={() => setTab(t.id)}
               className={cn(
                 "rounded-full px-3.5 py-1.5 text-[14px] font-medium whitespace-nowrap transition-colors",
@@ -178,7 +180,7 @@ export function Section({
 }) {
   return (
     <Card className={cn("mb-5 overflow-hidden", className)}>
-      <CardHeader title={title} subtitle={subtitle} action={action} />
+      <CardHeader title={title} subtitle={subtitle} action={action} className="flex-wrap" />
       <div className={flush ? undefined : "px-5 pb-5"}>{children}</div>
     </Card>
   );
@@ -240,7 +242,7 @@ export function DataTable<T>({
                 <th
                   key={c.header}
                   scope="col"
-                  className={cn("px-5 py-2 font-medium", c.align === "right" && "text-end")}
+                  className={cn("px-5 py-2 font-medium", c.align === "right" ? "text-end" : "text-start")}
                 >
                   {c.header}
                 </th>
@@ -287,7 +289,7 @@ export function DataTable<T>({
                   .filter((c) => !c.wide)
                   .map((c) => (
                     <span key={c.header}>
-                      <span className="text-muted">{c.header}: </span>
+                      {c.header ? <span className="text-muted">{c.header}: </span> : null}
                       {c.cell(row)}
                     </span>
                   ))}

@@ -304,7 +304,7 @@ async def snapshot(session: AsyncSession, business: Business, today: date) -> Ca
             level="warning",
             title=f"Cash may run out the week of {f['lowest_week']}",
             body=f"Lowest point: {format_money(f['lowest_minor'], f['currency'])}.",
-            link="/finance/forecast",
+            link="/books",
         )
     return row
 
@@ -339,6 +339,9 @@ async def check_forecasts(session: AsyncSession, business: Business, today: date
 # ---------------------------------------------------------------- budget and reports
 
 
+PLANNED = ("income", "expense")  # the kinds of account a plan is set for
+
+
 async def set_budget(session: AsyncSession, business_id: uuid.UUID, period: str, lines: dict[str, int]) -> int:
     from sqlalchemy.dialects.postgresql import insert
 
@@ -365,6 +368,7 @@ async def variance(session: AsyncSession, period: str) -> list[dict[str, Any]]:
     start, end = _month(period)
     actual = await books.balances(session, start=start, end=end)
     names = {code: name for code, name, _ in books.CHART}
+    kinds = {code: kind for code, _, kind in books.CHART}
     rows = []
     for line in (await session.execute(select(BudgetLine).where(BudgetLine.period == period))).scalars():
         got = actual.get(line.account_code, 0)
@@ -372,6 +376,7 @@ async def variance(session: AsyncSession, period: str) -> list[dict[str, Any]]:
             {
                 "account": names.get(line.account_code, line.account_code),
                 "code": line.account_code,
+                "kind": kinds.get(line.account_code, "expense"),  # income: more is good; expense: less is good
                 "budget_minor": line.amount_minor,
                 "actual_minor": got,
                 "variance_minor": got - line.amount_minor,
@@ -401,12 +406,12 @@ async def receivables_by_age(session: AsyncSession, today: date) -> dict[str, in
     return buckets
 
 
-async def management_report(session: AsyncSession, business: Business, period: str) -> ManagementReport:
-    found = await session.scalar(select(ManagementReport).where(ManagementReport.period == period))
+async def report_body(session: AsyncSession, business: Business, period: str) -> dict[str, Any]:
+    """The month's numbers, worked out from the books. Reading this saves nothing."""
     start, end = _month(period)
     today = today_in(business.timezone)
     prev_start = (start - timedelta(days=1)).replace(day=1)
-    body = {
+    return {
         "period": period,
         "currency": business.currency,
         "profit_and_loss": await books.profit_and_loss(session, start, end),
@@ -416,16 +421,29 @@ async def management_report(session: AsyncSession, business: Business, period: s
         "receivables_by_age": await receivables_by_age(session, today),
         "budget_variance": await variance(session, period),
     }
+
+
+def _report_title(period: str) -> str:
+    return f"Management report {period}"
+
+
+async def management_report(session: AsyncSession, business: Business, period: str) -> ManagementReport:
+    """The saved report of a month: made once (with its data room copy), then kept in step with the books."""
+    found = await session.scalar(select(ManagementReport).where(ManagementReport.period == period))
+    body = await report_body(session, business, period)
     if found is not None:
         found.body = body
+        copies = await session.execute(
+            select(RoomDocument).where(RoomDocument.source == "report", RoomDocument.title == _report_title(period))
+        )
+        for copy in copies.scalars():  # what investors open must not fall behind the books
+            copy.body = body
         return found
     row = ManagementReport(business_id=business.id, period=period, body=body)
     session.add(row)
     await session.flush()
     session.add(
-        RoomDocument(
-            business_id=business.id, folder="finance", title=f"Management report {period}", body=body, source="report"
-        )
+        RoomDocument(business_id=business.id, folder="finance", title=_report_title(period), body=body, source="report")
     )
     await append(
         session,
@@ -446,6 +464,8 @@ async def on_closed(ctx: BusContext) -> dict[str, Any] | None:
         if business is None:
             return None
         row = await management_report(session, business, ctx.data["period"])
+        # A report that was already there (made before the close) still gets its investor update.
+        await draft_investor_update(session, business, row)
         return {"report_id": str(row.id)}
 
 
@@ -454,6 +474,9 @@ async def on_closed(ctx: BusContext) -> dict[str, Any] | None:
 
 def _investors(business: Business) -> list[str]:
     return [str(x) for x in ((business.settings or {}).get("investors") or {}).get("emails", [])][:200]
+
+
+investor_emails = _investors
 
 
 def _pct(now: int, before: int) -> str:
@@ -551,6 +574,14 @@ def room_token(services: Services, business_id: uuid.UUID, link_id: uuid.UUID) -
     return _sign(services.settings.secret_key.get_secret_value(), "room", business_id, link_id)
 
 
+FOLDERS = ("finance", "legal", "people", "product", "company")
+
+
+def room_url(services: Services, business_id: uuid.UUID, link_id: uuid.UUID) -> str:
+    """The page an investor opens (the web app draws it from the public data room routes)."""
+    return f"{services.settings.base_url}/data-room/{room_token(services, business_id, link_id)}"
+
+
 async def share_room(
     services: Services, session: AsyncSession, business_id: uuid.UUID, *, label: str, folders: list[str], days: int
 ) -> tuple[RoomLink, str]:
@@ -565,7 +596,7 @@ async def share_room(
         subject=("room_link", link.id),
         data={"link_id": str(link.id)},
     )
-    return link, f"{services.settings.base_url}/api/v1/public/data-room/{room_token(services, business_id, link.id)}"
+    return link, room_url(services, business_id, link.id)
 
 
 async def open_room(services: Services, token: str, document_id: uuid.UUID | None) -> dict[str, Any]:
@@ -583,10 +614,14 @@ async def open_room(services: Services, token: str, document_id: uuid.UUID | Non
             (await session.execute(select(RoomDocument).where(RoomDocument.folder.in_(link.folders)))).scalars()
         )
         if document_id is None:
+            business = await session.get(Business, business_id)
             return {
+                "from": business.name if business else "",
                 "label": link.label,
                 "expires_at": link.expires_at.isoformat(),
-                "documents": [{"id": str(d.id), "folder": d.folder, "title": d.title} for d in docs],
+                "documents": [
+                    {"id": str(d.id), "folder": d.folder, "title": d.title, "source": d.source} for d in docs
+                ],
             }
         doc = next((d for d in docs if d.id == document_id), None)
         if doc is None:

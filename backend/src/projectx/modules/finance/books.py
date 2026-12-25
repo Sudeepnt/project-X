@@ -174,6 +174,13 @@ async def balance_sheet(session: AsyncSession) -> dict[str, Any]:
         "equity_minor": sums["equity"] + retained,
         "balanced": sums["asset"] == sums["liability"] + sums["equity"] + retained,
         "accounts": {accounts[c].name: v for c, v in b.items() if v},
+        # The same amounts with what each one is (asset, liability, equity, income, expense), in the books' order.
+        "lines": [
+            {"code": c, "name": accounts[c].name, "kind": accounts[c].type, "amount_minor": b[c]}
+            for c in sorted(b)
+            if b[c]
+        ],
+        "profit_so_far_minor": retained,
     }
 
 

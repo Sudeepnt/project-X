@@ -881,8 +881,7 @@ function Payments({ bid }: { bid: string }) {
               </div>
               <StatusBadge status={p.status} />
               <span className={cn("w-28 text-right tabular font-medium", p.kind === "refund" && "text-critical")}>
-                {p.kind === "refund" ? "−" : ""}
-                {formatMoney(p.amount_minor, p.currency)}
+                {formatMoney(p.kind === "refund" ? -Math.abs(p.amount_minor) : p.amount_minor, p.currency)}
               </span>
             </div>
           ))}
