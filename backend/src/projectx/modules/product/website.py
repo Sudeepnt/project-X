@@ -64,7 +64,9 @@ register_action(
 
 class SiteChanged(EventData):
     site_id: str
-    change: str  # created | edited | advanced_built | agency_requested | published | unpublished
+    # created | edited | advanced_built | agency_requested | published | unpublished | live_words_published |
+    # live_words_unpublished | live_changed | visitors_forgotten
+    change: str
     way: str
     version: int
 
@@ -407,11 +409,14 @@ async def ask_agency(
 # ---------------------------------------------------------------- going live, through a decision
 
 
-async def propose_publish(session: AsyncSession, business: Business, site: Site) -> Any:
+async def propose_publish(session: AsyncSession, business: Business, site: Site, base_url: str = "") -> Any:
+    from projectx.modules.product.site_files import accessibility
     from projectx.spine.decisions import service as decisions
 
     if not site.pages:
         raise ValidationFailed("The site has no pages yet")
+    theme = THEMES.get(site.theme, THEMES["clean"])
+    warnings = accessibility(site.pages, theme["accent"] or site.settings.get("primary", "#0071e3"), theme["bg"])
     return await decisions.propose(
         session,
         business.id,
@@ -419,9 +424,75 @@ async def propose_publish(session: AsyncSession, business: Business, site: Site)
             action_type=PUBLISH,
             title=f"Publish the website ({len(site.pages)} pages)",
             summary=f"Theme {THEMES[site.theme]['label']}, made the {site.way} way. "
-            f"{'Replaces the live version.' if site.published else 'First time live.'}",
-            payload={"site_id": str(site.id), "pages": site.pages, "css": site.custom_css, "theme": site.theme},
-            preview={"pages": [p["title"] for p in site.pages], "url": site_url(business, site)},
+            f"{'Replaces the live version.' if site.published else 'First time live.'}"
+            + (f" {len(warnings)} thing{'s' if len(warnings) != 1 else ''} to check first." if warnings else ""),
+            payload={
+                "site_id": str(site.id),
+                "pages": site.pages,
+                "css": site.custom_css,
+                "theme": site.theme,
+                "name": site.name,
+                "settings": site.settings,
+            },
+            preview={
+                "pages": [p["title"] for p in site.pages],
+                "url": site_url(business, site, base_url),
+                "warnings": [w["say"] for w in warnings],
+            },
+            subject=("site", site.id),
+            requested_by="pack:product.website",
+        ),
+    )
+
+
+async def propose_live_words(session: AsyncSession, business: Business, site: Site, base_url: str = "") -> Any:
+    """The words a living site may say to a visitor go live the same way pages do: one card that shows every line,
+    word for word. Approving it changes only those words; the pages stay as they are."""
+    from projectx.modules.product import live
+    from projectx.modules.product.live_nudges import NOTICE_VERSION, NUDGES, SYSTEM_LINES
+    from projectx.spine.decisions import service as decisions
+
+    if not site.published:
+        raise ValidationFailed("Put the website live first. The living site works on the published pages.")
+    cfg = live.config(site.live)
+    lines = live.check_lines(live.draft_lines(cfg))
+    before = live.approved_lines(site.published) or {}
+    shown = [
+        {
+            "key": n.key,
+            "title": n.title,
+            "who_sees_it": n.what,
+            "wordings": [{"text": v["text"], "button": v["button"]} for v in lines[n.key]],
+            "status": "same" if before.get(n.key) == lines[n.key] else ("changed" if n.key in before else "new"),
+        }
+        for n in NUDGES
+        if n.key in lines
+    ]
+    changed = sum(1 for row in shown if row["status"] != "same")
+    return await decisions.propose(
+        session,
+        business.id,
+        decisions.Proposal(
+            action_type=PUBLISH,
+            title="Let the website remember visitors and say these lines"
+            if not before
+            else f"Change what the website says to returning visitors ({changed} line{'s' if changed != 1 else ''})",
+            summary="The site remembers which pages and services a visitor looked at (never anything they type), "
+            "and may show them the lines below. No countdowns, no made-up scarcity, the same price for everyone. "
+            "A visitor can read what is remembered and make the site forget them at any time.",
+            payload={
+                "site_id": str(site.id),
+                "only": "live",
+                "live": {"v": 1, "notice": NOTICE_VERSION, "lines": lines},
+            },
+            preview={
+                "url": site_url(business, site, base_url),
+                "lines": shown,
+                "always_says": [
+                    SYSTEM_LINES[k] for k in ("notice", "ask", "memory", "forget", "ask_card", "form_note")
+                ],
+            },
+            undo="Put the previous lines back (or stop the living site if these were the first).",
             subject=("site", site.id),
             requested_by="pack:product.website",
         ),
@@ -429,23 +500,56 @@ async def propose_publish(session: AsyncSession, business: Business, site: Site)
 
 
 def snapshot(payload: dict[str, Any], site: Site) -> dict[str, Any]:
-    return {
+    """The live copy: exactly what the card showed. The approved words of a living site are not part of a pages
+    card, so they are carried over from what is live now."""
+    out = {
+        "v": 1,
         "pages": payload["pages"],
         "css": payload.get("css", ""),
         "theme": payload.get("theme", site.theme),
-        "name": site.name,
-        "settings": site.settings,
+        "name": payload.get("name", site.name),
+        "settings": payload.get("settings", site.settings),
+        "lang": payload.get("lang") or (site.published or {}).get("lang") or "en",
     }
+    live_words = (site.published or {}).get("live")
+    if live_words:
+        out["live"] = live_words
+    return out
 
 
 @executor(PUBLISH)
 async def _publish(ctx: ExecutionContext) -> ExecutionResult:
+    from projectx.modules.product import live, offers
+
     async with ctx.services.db.tenant(ctx.business_id) as session:
         site = await get(session, uuid.UUID(ctx.payload["site_id"]), lock=True)
+        business = await session.get(Business, ctx.business_id)
+        assert business is not None
         previous = site.published
+        if ctx.payload.get("only") == "live":
+            # A words card: only the lines change, on whatever pages are live when it is approved.
+            if not site.published:
+                raise ValidationFailed("The website is not live any more, so there is nothing to show the lines on.")
+            site.published = {**site.published, "live": ctx.payload["live"]}
+            cfg = live.config(site.live)
+            brand = await _brand(session, business)  # a site published before the list of offers existed
+            await offers.sync(session, business.id, site.published["pages"], brand["offer"].get("products") or [])
+            site.live = {**cfg, "facts": await live.measure_facts(session, ctx.business_id, utcnow())}
+            await _event(session, site, "live_words_published", AGENT)
+            live.forget_ctx(business.slug)
+            return ExecutionResult(
+                data={"version": site.version},
+                undo_payload={"site_id": str(site.id), "only": "live", "previous_live": (previous or {}).get("live")},
+                summary="The website now says the approved lines."
+                if cfg.get("on")
+                else "The lines are approved. They show once the living site is switched on.",
+            )
         site.published = snapshot(ctx.payload, site)  # exactly what was approved, not later edits
         site.status, site.published_at, site.version = "published", utcnow(), site.version + 1
+        brand = await _brand(session, business)
+        await offers.sync(session, business.id, site.published["pages"], brand["offer"].get("products") or [])
         await _event(session, site, "published", AGENT)
+        live.forget_ctx(business.slug)
     return ExecutionResult(
         data={"version": site.version},
         undo_payload={"site_id": str(site.id), "previous": previous},
@@ -455,11 +559,29 @@ async def _publish(ctx: ExecutionContext) -> ExecutionResult:
 
 @undoer(PUBLISH)
 async def _unpublish(ctx: ExecutionContext) -> dict[str, Any]:
+    from projectx.modules.product import live, offers
+
     undo = ctx.undo_payload or {}
     async with ctx.services.db.tenant(ctx.business_id) as session:
         site = await get(session, uuid.UUID(undo["site_id"]), lock=True)
-        site.published = undo.get("previous")
+        business = await session.get(Business, ctx.business_id)
+        assert business is not None
+        live.forget_ctx(business.slug)
+        if undo.get("only") == "live":
+            if site.published:
+                kept = {k: v for k, v in site.published.items() if k != "live"}
+                site.published = {**kept, "live": undo["previous_live"]} if undo.get("previous_live") else kept
+            await _event(session, site, "live_words_unpublished", AGENT)
+            return {"restored": bool(undo.get("previous_live"))}
+        restored = undo.get("previous")
+        words = (site.published or {}).get("live")
+        if restored and words:
+            restored = {**restored, "live": words}  # words approved since stay approved
+        site.published = restored
         site.status = "published" if site.published else "draft"
+        if site.published:
+            brand = await _brand(session, business)
+            await offers.sync(session, business.id, site.published["pages"], brand["offer"].get("products") or [])
         await _event(session, site, "unpublished", AGENT)
     return {"restored": bool(site.published)}
 
@@ -591,6 +713,11 @@ def site_view(
     domains: list[SiteDomain],
     target: str,
 ) -> dict[str, Any]:
+    from projectx.modules.product import live
+    from projectx.modules.product.site_files import accessibility
+
+    theme = THEMES.get(site.theme, THEMES["clean"])
+    cfg = live.config(site.live)
     return {
         "id": str(site.id),
         "name": site.name,
@@ -607,6 +734,13 @@ def site_view(
         "live_url": f"{base_url}/s/{business.slug}" if site.published else None,
         "desk_request_id": str(site.desk_request_id) if site.desk_request_id else None,
         "domains": [domain_view(d, target) for d in domains],
+        # What to check before putting the draft live (plain sentences; none of them blocks a publish).
+        "warnings": [
+            w["say"]
+            for w in accessibility(site.pages, theme["accent"] or site.settings.get("primary", ""), theme["bg"])
+        ],
+        # The living site in two words; everything else is under /live.
+        "live": {"on": bool(cfg.get("on")), "ready": live.approved_lines(site.published) is not None},
     }
 
 
@@ -619,19 +753,38 @@ def render_context(
     page: dict[str, Any],
     css: str,
     base: str,
+    *,
+    public_base: str = "",
+    lang: str = "en",
 ) -> dict[str, Any]:
+    """Everything the page template needs. `base` is the path in front of every link ("" on the client's own
+    domain); `public_base` is the site's full address, for machines."""
+    from projectx.modules.product.site_files import json_ld, on_colour, page_url
+
     first_text = next((s.get("text") for s in page["sections"] if s.get("text")), "") or ""
+    theme = THEMES.get(theme_key, THEMES["clean"])
+    primary = str(settings.get("primary") or "")
+    if not re.fullmatch(r"#[0-9a-fA-F]{3,8}", primary):  # it is printed inside the page's styles
+        primary = "#0071e3"
+    accent = theme["accent"] or primary
+    about = business.description or first_text
     return {
         "site_name": site_name,
         "pages": pages,
         "page": page,
-        "theme": THEMES.get(theme_key, THEMES["clean"]),
+        "theme": theme,
         "theme_key": theme_key,
-        "primary": settings.get("primary", "#0071e3"),
+        "primary": primary,
+        "on_accent": on_colour(accent),
         "logo": settings.get("logo"),
         "custom_css": css,
         "base": base,
+        "home": base or "/",
+        "lang": lang,
+        "has_headline": any(s.get("type") == "hero" for s in page["sections"]),
         "description": first_text[:160],
         "address": settings.get("address"),
         "year": datetime.now().year,
+        "canonical": page_url(public_base, page["slug"]) if public_base else "",
+        "json_ld": json_ld(public_base, site_name, about, pages, settings.get("address")) if public_base else "",
     }

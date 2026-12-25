@@ -173,6 +173,9 @@ class Settings(BaseSettings):
     stripe_application_fee_bp: int = 0  # the platform's cut of each payment through "ours", in basis points
     # Customer websites: the hostname their CNAME records point at (the web server in front of the app).
     sites_cname_target: str = "sites.projectx.local"
+    # The address customer websites are served on (their /s/<name> pages), kept apart from the cockpit's so a
+    # customer's site can never read the cockpit's cookies. Unset: the same as base_url, so /s/<name> works locally.
+    sites_base_url: str | None = None
     # The platform's own OAuth apps for connected tools, by provider key (see spine/apps/catalog.py), e.g.
     # PX_OAUTH_CLIENT_IDS='{"slack": "123.456"}' and PX_OAUTH_CLIENT_SECRETS='{"slack": "…"}'. Google and
     # Microsoft fall back to google_client_* and microsoft_client_*.
@@ -222,6 +225,10 @@ class Settings(BaseSettings):
     @property
     def new_business_plan(self) -> str:
         return self.default_plan or ("scale" if self.is_dev else "free")
+
+    @property
+    def sites_url(self) -> str:
+        return (self.sites_base_url or self.base_url).rstrip("/")
 
     @property
     def secure_cookies(self) -> bool:

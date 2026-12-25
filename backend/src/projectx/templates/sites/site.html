@@ -7,22 +7,31 @@
 <meta name="description" content="{{ description }}">
 <meta property="og:title" content="{{ page.title }} · {{ site_name }}">
 <meta property="og:description" content="{{ description }}">
+{% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+{% if json_ld %}<script type="application/ld+json">{{ json_ld | safe }}</script>{% endif %}
 <style>
   :root {
-    --accent: {{ theme.accent or primary }}; --bg: {{ theme.bg }}; --surface: {{ theme.surface }};
-    --text: {{ theme.text }}; --muted: {{ theme.muted }}; --radius: {{ theme.radius }};
-    --font: {{ theme.font }}; --heading: {{ theme.heading }};
+    --accent: {{ theme.accent or primary }}; --on-accent: {{ on_accent or '#ffffff' }}; --bg: {{ theme.bg }};
+    --surface: {{ theme.surface }}; --text: {{ theme.text }}; --muted: {{ theme.muted }};
+    --radius: {{ theme.radius }}; --font: {{ theme.font | safe }}; --heading: {{ theme.heading | safe }};
   }
   *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--font);
     -webkit-font-smoothing: antialiased; }
   a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .skip { position: absolute; inset-inline-start: -9999px; top: 12px; background: var(--bg); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; z-index: 30; }
+  .skip:focus { inset-inline-start: 12px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; flex-wrap: wrap;
+    gap: 10px; }
   header.top .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; color: var(--text);
     text-decoration: none; font-family: var(--heading); }
-  header.top .brand svg { height: 34px; width: auto; }
-  nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  header.top .brand svg { height: 34px; width: auto; display: block; }
+  nav a { color: var(--muted); text-decoration: none; margin-inline-start: 22px; font-size: 15px; }
   nav a[aria-current="page"] { color: var(--text); font-weight: 600; }
   section { padding: 72px 0; }
   section + section { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
@@ -30,64 +39,138 @@
   h1 { font-size: clamp(38px, 6vw, 64px); }
   h2 { font-size: clamp(28px, 4vw, 40px); }
   .lede { font-size: clamp(19px, 2.4vw, 23px); color: var(--muted); max-width: 40ch; margin: 0 0 30px; }
-  .button { display: inline-block; background: var(--accent); color: #fff; padding: 14px 24px;
+  .button { display: inline-block; background: var(--accent); color: var(--on-accent); padding: 14px 24px;
     border-radius: var(--radius); text-decoration: none; font-weight: 600; border: 0; font: inherit; cursor: pointer; }
+  .button.small { padding: 8px 16px; font-size: 15px; font-weight: 600; }
+  .button.quiet { background: transparent; color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); }
   .grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
   .card { background: var(--surface); border-radius: var(--radius); padding: 26px; }
   .card h3 { font-size: 20px; }
   .card p, .muted { color: var(--muted); margin: 0; }
   .price { font-weight: 650; color: var(--text); margin-top: 10px; }
+  .card .ask { display: inline-block; margin-top: 14px; font-size: 15px; font-weight: 600; }
   blockquote { margin: 0; font-size: 19px; }
   blockquote footer { color: var(--muted); font-size: 15px; margin-top: 10px; }
   details { border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); padding: 16px 0; }
   summary { cursor: pointer; font-weight: 600; }
-  form.contact { display: grid; gap: 14px; max-width: 520px; }
+  form.contact { display: grid; gap: 8px; max-width: 520px; }
+  form.contact label { font-size: 15px; font-weight: 600; margin-top: 8px; }
   form.contact input, form.contact textarea { width: 100%; padding: 13px 14px; border-radius: 12px;
-    border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); background: var(--bg); color: var(--text);
+    border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); background: var(--bg); color: var(--text);
     font: inherit; }
+  form.contact .button { justify-self: start; margin-top: 12px; }
+  .small-note { font-size: 14px; color: var(--muted); margin: 6px 0 0; }
   .hp { position: absolute; left: -9999px; }
+  .px-line { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; background: var(--surface);
+    border-radius: var(--radius); padding: 12px 20px; margin: 0 0 6px; font-size: 16px; }
+  .px-line .px-x, .px-bar .px-x { margin-inline-start: auto; background: none; border: 0; color: var(--muted);
+    text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; padding: 6px; }
+  .px-bar { position: fixed; inset-inline: 0; bottom: 14px; margin: 0 auto; width: min(680px, calc(100% - 24px));
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; background: var(--surface);
+    color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    border-radius: var(--radius); padding: 12px 18px; font-size: 16px; z-index: 20;
+    box-shadow: 0 10px 30px color-mix(in srgb, #000 16%, transparent); }
   footer.bottom { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
-  @media (max-width: 640px) { nav a { margin-left: 14px; } section { padding: 52px 0; } }
+  footer.bottom details { border: 0; padding: 10px 0 0; }
+  footer.bottom summary { font-weight: 400; text-decoration: underline; }
+  footer.bottom dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0; }
+  footer.bottom dt { font-weight: 600; } footer.bottom dd { margin: 0; }
+  @media (max-width: 640px) { nav a { margin-inline-start: 0; margin-inline-end: 14px; } section { padding: 52px 0; } }
   {{ custom_css | safe }}
 </style>
+{% if live %}<script src="{{ base }}/_live.js?v={{ live.js }}" defer></script>{% endif %}
 </head>
-<body class="theme-{{ theme_key }}">
+<body class="theme-{{ theme_key }}"{% if live %} data-live="{{ base }}/_live" data-page="{{ page.slug }}" data-t="{{ live.ts }}" data-k="{{ live.token }}"{% endif %}>
+<a class="skip" href="#main">Skip to content</a>
 <div class="wrap">
 <header class="top">
-  <a class="brand" href="{{ base }}/">{% if logo %}{{ logo | safe }}{% endif %}<span>{{ site_name }}</span></a>
-  <nav>{% for p in pages %}<a href="{{ base }}/{{ '' if p.slug == 'home' else p.slug }}"{% if p.slug == page.slug %} aria-current="page"{% endif %}>{{ p.title }}</a>{% endfor %}</nav>
+  <a class="brand" href="{{ home }}">{% if logo %}<span aria-hidden="true">{{ logo | safe }}</span>{% endif %}<span>{{ site_name }}</span></a>
+  <nav aria-label="Pages">{% for p in pages %}<a href="{{ home if p.slug == 'home' else base ~ '/' ~ p.slug }}"{% if p.slug == page.slug %} aria-current="page"{% endif %}>{{ p.title }}</a>{% endfor %}</nav>
 </header>
+{% if live %}
+<div id="px-ask" class="px-line" role="region" aria-labelledby="px-ask-text" hidden>
+  <span id="px-ask-text">{{ live.words.ask }}</span>
+  <button type="button" class="button small quiet" id="px-yes">{{ live.words.yes }}</button>
+  <button type="button" class="button small quiet" id="px-no">{{ live.words.no }}</button>
+</div>
+<div id="px-strip" class="px-line" role="status" hidden>
+  <span class="px-text"></span><a class="button small px-go" href="{{ base }}/contact" hidden></a>
+  <button type="button" class="px-x">{{ live.words.hide }}</button>
+</div>
+{% endif %}
+<main id="main">
+{% if not has_headline %}<h1 class="sr">{{ page.title }}</h1>{% endif %}
+{% set seen = namespace(keys=[], cta=false) %}
 {% for s in page.sections %}
-<section class="s-{{ s.type }}">
+{% set si = loop.index0 %}
+<section class="s-{{ s.type }}" id="px-s-{{ si }}">
   {% if s.type == 'hero' %}
     <h1>{{ s.title }}</h1>{% if s.text %}<p class="lede">{{ s.text }}</p>{% endif %}
-    {% if s.button %}<a class="button" href="{{ base }}/contact">{{ s.button }}</a>{% endif %}
-  {% elif s.type in ('features', 'services') %}
+    {% if s.button or (live and not seen.cta) %}<a class="button"{% if not seen.cta %} id="px-cta"{% set seen.cta = true %}{% endif %} href="{{ base }}/contact"{% if not s.button %} hidden{% endif %}>{{ s.button }}</a>{% endif %}
+  {% elif s.type == 'features' %}
     {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
     <div class="grid">{% for item in s['items'] %}<div class="card"><h3>{{ item.title }}</h3>{% if item.text %}<p>{{ item.text }}</p>{% endif %}{% if item.price %}<p class="price">{{ item.price }}</p>{% endif %}</div>{% endfor %}</div>
+  {% elif s.type == 'services' %}
+    {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
+    <div class="grid">{% for item in s['items'] %}{% set key = item.title | okey %}{% set first = key not in seen.keys %}{% if first %}{% set seen.keys = seen.keys + [key] %}{% endif %}<div class="card"{% if first %} id="px-o-{{ key }}" data-offer="{{ key }}"{% endif %}><h3>{{ item.title }}</h3>{% if item.text %}<p>{{ item.text }}</p>{% endif %}{% if item.price %}<p class="price">{{ item.price }}</p>{% endif %}{% if live and first %}<a class="ask" href="{{ base }}/contact?about={{ key }}">{{ live.words.ask_card }}<span class="sr">: {{ item.title }}</span></a>{% endif %}</div>{% endfor %}</div>
   {% elif s.type == 'text' %}
     {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}{% for para in (s.text or '').split('\n\n') %}<p>{{ para }}</p>{% endfor %}
   {% elif s.type == 'proof' %}
     {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
-    <div class="grid">{% for item in s['items'] %}<blockquote class="card">{{ item.title }}{% if item.text %}<footer>{{ item.text }}</footer>{% endif %}</blockquote>{% endfor %}</div>
+    <div class="grid">{% for item in s['items'] %}<blockquote class="card" id="px-p-{{ si }}-{{ loop.index0 }}">{{ item.title }}{% if item.text %}<footer>{{ item.text }}</footer>{% endif %}</blockquote>{% endfor %}</div>
   {% elif s.type == 'faq' %}
     {% if s.title %}<h2>{{ s.title }}</h2>{% endif %}
     {% for item in s['items'] %}<details><summary>{{ item.title }}</summary><p class="muted">{{ item.text }}</p></details>{% endfor %}
   {% elif s.type == 'contact' %}
     <h2>{{ s.title or 'Get in touch' }}</h2>{% if s.text %}<p class="lede">{{ s.text }}</p>{% endif %}
-    {% if sent %}<p class="card">Thank you. We'll reply soon.</p>{% else %}
+    {% if live %}<p class="px-fact small-note" hidden></p>{% endif %}
+    {% if sent %}<p class="card" role="status">Thank you. We'll reply soon.</p>{% else %}
+    {% if form_error %}<p class="card" role="alert">{{ form_error }}</p>{% endif %}
     <form class="contact" method="post" action="{{ base }}/contact">
-      <input name="name" placeholder="Your name" required maxlength="120" autocomplete="name">
-      <input name="email" type="email" placeholder="Your email" required maxlength="200" autocomplete="email">
-      <textarea name="message" rows="5" placeholder="How can we help?" required maxlength="4000"></textarea>
-      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      {% if live %}<p class="px-about muted" hidden></p><input type="hidden" name="about" value="">{% endif %}
+      <label for="f-name-{{ si }}">Your name</label>
+      <input id="f-name-{{ si }}" name="name" required maxlength="120" autocomplete="name">
+      <label for="f-email-{{ si }}">Your email</label>
+      <input id="f-email-{{ si }}" name="email" type="email" required maxlength="200" autocomplete="email">
+      <label for="f-message-{{ si }}">How can we help?</label>
+      <textarea id="f-message-{{ si }}" name="message" rows="5" required maxlength="4000"></textarea>
+      <div class="hp" aria-hidden="true"><label for="f-website-{{ si }}">Leave this empty</label><input id="f-website-{{ si }}" name="website" tabindex="-1" autocomplete="off"></div>
       <input type="hidden" name="ts" value="{{ form_ts }}"><input type="hidden" name="tk" value="{{ form_token }}">
       <button class="button" type="submit">Send</button>
+      {% if live %}<p class="small-note">{{ live.words.form_note }}</p>{% endif %}
     </form>{% endif %}
   {% endif %}
 </section>
 {% endfor %}
-<footer class="bottom">© {{ year }} {{ site_name }}{% if address %} · {{ address }}{% endif %}</footer>
+</main>
+<footer class="bottom">© {{ year }} {{ site_name }}{% if address %} · {{ address }}{% endif %}
+{% if live %}
+<p id="px-notice" class="small-note" hidden>{{ live.words.notice }}</p>
+<details id="px-memory" hidden>
+  <summary>{{ live.words.memory }}</summary>
+  <dl data-m="list" hidden>
+    <dt>{{ live.words.memory_pages }}</dt><dd data-m="pages"></dd>
+    <dt>{{ live.words.memory_offers }}</dt><dd data-m="offers"></dd>
+    <dt>{{ live.words.memory_visits }}</dt><dd data-m="visits"></dd>
+    <dt>{{ live.words.memory_first }}</dt><dd data-m="first"></dd>
+    <dt>{{ live.words.memory_last }}</dt><dd data-m="last"></dd>
+    <dt data-m="wrote-label" hidden>{{ live.words.memory_wrote }}</dt><dd data-m="wrote" hidden></dd>
+  </dl>
+  <p data-m="none" hidden>{{ live.words.memory_none }}</p>
+  <p data-m="signal" hidden>{{ live.words.memory_signal }}</p>
+  <p data-m="done" role="status" hidden>{{ live.words.forgotten }}</p>
+  <button type="button" class="button small quiet" id="px-forget" hidden>{{ live.words.forget }}</button>
+  <button type="button" class="button small quiet" id="px-remember" hidden>{{ live.words.remember }}</button>
+</details>
+{% endif %}
+</footer>
 </div>
+{% if live %}
+<div id="px-bar" class="px-bar" role="status" hidden>
+  <span class="px-text"></span><a class="button small px-go" href="{{ base }}/contact" hidden></a>
+  <button type="button" class="px-x">{{ live.words.hide }}</button>
+</div>
+{% endif %}
 </body>
 </html>

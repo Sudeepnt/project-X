@@ -4,18 +4,24 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import NotFound, RateLimited
+from projectx.kernel.time import utcnow
+from projectx.modules.product import live
 from projectx.modules.product import website as web
 from projectx.modules.product.models import Site, SiteDomain
+from projectx.modules.product.offers import offer_key
 from projectx.services import Services
 from projectx.spine import ways
 from projectx.spine.tenancy.models import Business
@@ -23,12 +29,30 @@ from projectx.spine.tenancy.models import Business
 router = APIRouter(prefix="/api/v1/b/{business_id}/product/sites", tags=["product: website"])
 public_router = APIRouter(tags=["public: websites"])
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+templates.env.filters["okey"] = offer_key
+MAX_FORM_BYTES = 64_000
 
 
 async def _view(ctx: BusinessDep, site: Site) -> dict[str, Any]:
+    from projectx.spine.decisions.models import Decision
+
     domains = list((await ctx.session.execute(select(SiteDomain).where(SiteDomain.site_id == site.id))).scalars())
     s = ctx.services.settings
-    return web.site_view(site, ctx.business, s.base_url, domains, s.sites_cname_target)
+    view = web.site_view(site, ctx.business, s.sites_url, domains, s.sites_cname_target)
+    # A publish that waits for a yes, so a screen can say so (and not ask twice).
+    waiting = await ctx.session.scalar(
+        select(Decision.id)
+        .where(
+            Decision.subject_id == site.id,
+            Decision.action_type == web.PUBLISH,
+            Decision.status == "pending",
+            Decision.payload["only"].astext.is_(None),
+        )
+        .order_by(Decision.created_at.desc())
+        .limit(1)
+    )
+    view["pending_decision_id"] = str(waiting) if waiting else None
+    return view
 
 
 class CreateIn(BaseModel):
@@ -118,7 +142,7 @@ async def ask_agency(site_id: uuid.UUID, body: AgencyIn, ctx: OwnerDep) -> dict[
 async def publish(site_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     """Going live is public, so it becomes a decision card (approve it, and it can be undone)."""
     site = await web.get(ctx.session, site_id)
-    outcome = await web.propose_publish(ctx.session, ctx.business, site)
+    outcome = await web.propose_publish(ctx.session, ctx.business, site, ctx.services.settings.sites_url)
     return {"status": outcome.status, "decision_id": str(outcome.decision_id) if outcome.decision_id else None}
 
 
@@ -191,64 +215,139 @@ async def _live(services: Services, business_slug: str, preview: bool) -> tuple[
     return business, site, site.published
 
 
-async def _render(request: Request, business_slug: str, page_slug: str, *, sent: bool = False) -> Response:
+def _elsewhere(request: Request) -> Response | None:
+    """When sites have their own address (`PX_SITES_BASE_URL`), a site asked for on the cockpit's address is sent
+    there, so a client's pages are never served on the address that holds the cockpit's sign-in cookie."""
+    settings = _services(request).settings
+    if not settings.sites_base_url or request.scope.get("site_host") is not None:
+        return None
+    sites, cockpit = urlsplit(settings.sites_url), urlsplit(settings.base_url)
+    host = request.headers.get("host", "").lower()
+    if sites.netloc.lower() == cockpit.netloc.lower() or host != cockpit.netloc.lower():
+        return None
+    query = f"?{request.url.query}" if request.url.query else ""
+    return RedirectResponse(f"{settings.sites_url}{request.url.path}{query}", status_code=308)
+
+
+async def _render(
+    request: Request, business_slug: str, page_slug: str, *, sent: bool = False, error: str = "", status: int = 200
+) -> Response:
     from projectx.modules.gtm.growth.public import _form_token
+    from projectx.modules.product.live_api import JS_VERSION, public_base
+    from projectx.modules.product.live_nudges import SYSTEM_LINES
 
     services = _services(request)
     preview = request.query_params.get("preview") == "1"
-    business, site, live = await _live(services, business_slug, preview)
-    page = next((p for p in live["pages"] if p["slug"] == (page_slug or "home")), None)
+    business, site, shown = await _live(services, business_slug, preview)
+    page = next((p for p in shown["pages"] if p["slug"] == (page_slug or "home")), None)
     if page is None:
         raise NotFound("Page not found")
     on_domain = request.scope.get("site_host") is not None
     base = "" if on_domain else f"/s/{business.slug}"
     ts = int(time.time())
+    secret = services.settings.secret_key.get_secret_value()
     context = web.render_context(
-        business, live["name"], live["settings"], live["theme"], live["pages"], page, live["css"], base
+        business,
+        shown["name"],
+        shown["settings"],
+        shown["theme"],
+        shown["pages"],
+        page,
+        shown["css"],
+        base,
+        public_base="" if preview else public_base(request, services, business.slug),
+        lang=str(shown.get("lang") or "en"),
     )
-    context |= {
-        "sent": sent,
-        "form_ts": ts,
-        "form_token": _form_token(services.settings.secret_key.get_secret_value(), site.id, ts),
-    }
-    response = templates.TemplateResponse(request, "sites/site.html", context)
+    context |= {"sent": sent, "form_error": error, "form_ts": ts, "form_token": _form_token(secret, site.id, ts)}
+    # The living site: the page carries the same small script and the same hidden places for everyone. What a
+    # visitor then sees in them comes from one small call, never from this page.
+    if not preview and live.is_live(live.config(site.live), shown):
+        context["live"] = {
+            "ts": ts,
+            "token": live.page_token(secret, site.id, ts),
+            "js": JS_VERSION,
+            "words": SYSTEM_LINES,
+        }
+    response = templates.TemplateResponse(request, "sites/site.html", context, status_code=status)
     if preview:
         response.headers["X-Robots-Tag"] = "noindex"
-    response.headers["Cache-Control"] = "no-store" if preview else "public, max-age=60"
+    cacheable = not preview and request.method in ("GET", "HEAD")
+    response.headers["Cache-Control"] = "public, max-age=60" if cacheable else "no-store"
     return response
 
 
 @public_router.get("/s/{business_slug}", include_in_schema=False)
 async def site_home(business_slug: str, request: Request) -> Response:
-    return await _render(request, business_slug, "home")
+    return _elsewhere(request) or await _render(request, business_slug, "home")
+
+
+@public_router.get("/s/{business_slug}/", include_in_schema=False)
+async def site_home_slash(business_slug: str, request: Request) -> Response:
+    """An address typed with a slash at the end is the home page too."""
+    query = f"?{request.url.query}" if request.url.query else ""
+    return RedirectResponse(f"/s/{business_slug}{query}", status_code=308)
 
 
 @public_router.get("/s/{business_slug}/{page_slug}", include_in_schema=False)
 async def site_page(business_slug: str, page_slug: str, request: Request) -> Response:
-    return await _render(request, business_slug, page_slug)
+    return _elsewhere(request) or await _render(request, business_slug, page_slug)
 
 
 @public_router.post("/s/{business_slug}/contact", include_in_schema=False)
 async def site_contact(business_slug: str, request: Request) -> Response:
-    """The contact form: the visitor becomes a lead, and the message lands in the inbox to answer."""
+    """The contact form: the visitor becomes a lead, and the message lands in the inbox to answer. When the site
+    remembers the sender's browser, that memory joins the contact, so the team sees what they looked at."""
     from projectx.modules.gtm.crm.lifecycle import Cause, upsert_contact
     from projectx.modules.gtm.growth.public import _form_token
+    from projectx.spine.identity.security import throttle
     from projectx.spine.ledger.service import Actor
+    from projectx.spine.notifications.service import notify
 
     services = _services(request)
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_FORM_BYTES:
+        return await _render(request, business_slug, "contact", error="That message is too long.", status=413)
     form = await request.form()
     business, site, _ = await _live(services, business_slug, False)
+    secret = services.settings.secret_key.get_secret_value()
     ts = str(form.get("ts") or "0")
-    expected = _form_token(services.settings.secret_key.get_secret_value(), site.id, int(ts) if ts.isdigit() else 0)
+    expected = _form_token(secret, site.id, int(ts) if ts.isdigit() else 0)
     fresh = ts.isdigit() and 2 <= time.time() - int(ts) <= 86_400  # bots post instantly; stale forms expire
     if form.get("website") or form.get("tk") != expected or not fresh:
         return await _render(request, business_slug, "contact", sent=True)  # say thanks; keep nothing
     email = str(form.get("email") or "").strip()[:200]
     if "@" not in email:
-        raise ValidationFailed("Please give an email address")
+        return await _render(
+            request, business_slug, "contact", error="Please give an email address so we can reply.", status=422
+        )
+    address = request.client.host if request.client else None
+    signal = request.headers.get("sec-gpc") == "1" or request.headers.get("dnt") == "1"
+    message = str(form.get("message") or "")[:4000]
     async with services.db.tenant(business.id) as session:
+        try:
+            await throttle(
+                session,
+                f"site-form:{site.id}:{live._address_key(address, secret)}",
+                limit=10,
+                window=timedelta(hours=1),
+            )
+        except RateLimited:
+            return await _render(
+                request,
+                business_slug,
+                "contact",
+                error="Too many messages from here. Please wait a little and try again.",
+                status=429,
+            )
         loaded = await session.get(Business, business.id)
         assert loaded is not None
+        ctx = await live.site_ctx(services, business_slug)
+        alive = ctx is not None and ctx.site_id == site.id and ctx.live
+        visitor = (
+            await live.form_visitor(session, site.id, request.cookies.get(live.COOKIE))
+            if alive and not signal
+            else None
+        )
         contact, _ = await upsert_contact(
             session,
             loaded,
@@ -256,17 +355,23 @@ async def site_contact(business_slug: str, request: Request) -> Response:
             cause=Cause("website_form", site.id, Actor.public()),
             email=email,
             name=str(form.get("name") or "")[:120] or None,
-            attributes={"website_message": str(form.get("message") or "")[:4000]},
+            attribution=await live.attribution_for(session, business.id, visitor),
+            attributes={"website_message": message},
         )
-        from projectx.spine.notifications.service import notify
-
+        seen: dict[str, Any] = {}
+        if ctx is not None and ctx.site_id == site.id:
+            seen = await live.join_contact(
+                session, ctx, loaded, visitor, contact, about=str(form.get("about") or "")[:80], now=utcnow()
+            )
+        if seen.get("about"):
+            contact.attributes = {**(contact.attributes or {}), "website_about": seen["about"]}
         who = str(form.get("name") or "") or "Someone"
         await notify(
             session,
             business.id,
             kind="website.message",
             title=f"{who[:80]} wrote through your website",
-            body=str(form.get("message") or "")[:300],
+            body=(f"About {seen['about']}. " if seen.get("about") else "") + message[:300],
             link=f"/gtm/contacts/{contact.id}",
         )
     return await _render(request, business_slug, "contact", sent=True)
@@ -321,7 +426,8 @@ class CustomDomainMiddleware:
             host = next((v.decode().split(":")[0].lower() for k, v in scope.get("headers", []) if k == b"host"), "")
             app = scope.get("app")
             services = getattr(getattr(app, "state", None), "services", None)
-            if host and host != self.platform_host and services is not None:
+            ours = {self.platform_host, urlsplit(services.settings.sites_url).hostname} if services else set()
+            if host and host not in ours and services is not None:
                 slug = await self._slug_for(services, host)
                 if slug:
                     path = scope["path"]
