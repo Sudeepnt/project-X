@@ -223,6 +223,9 @@ async def check(
     await session.flush()
     if not passed and task.status == "done":
         task.status, task.done_at = "todo", None  # back it goes
+        project = await session.get(Project, task.project_id, with_for_update=True)
+        if project is not None and project.status == "done":
+            project.status, project.done_at = "active", None  # a job with a step to redo is not finished
     await _emit(
         session,
         business.id,
@@ -249,6 +252,13 @@ async def log_time(session: AsyncSession, business_id: uuid.UUID, **fields: Any)
         raise ValidationFailed("Between one minute and a day")
     if await session.get(Project, fields["project_id"]) is None:
         raise NotFound("Project not found")
+    from projectx.modules.people.hr import Contractor
+    from projectx.modules.people.models import Employee
+
+    if fields.get("employee_id") and await session.get(Employee, fields["employee_id"]) is None:
+        raise NotFound("Person not found")
+    if fields.get("contractor_id") and await session.get(Contractor, fields["contractor_id"]) is None:
+        raise NotFound("Person not found")
     t = TimeEntry(business_id=business_id, **fields)
     session.add(t)
     await session.flush()
@@ -266,6 +276,17 @@ async def capacity(session: AsyncSession, business: Business, week: date) -> lis
     staff = (
         await session.execute(select(Employee).where(Employee.status.in_(("active", "onboarding", "leaving"))))
     ).scalars()
+    plans: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    planned_rows = await session.execute(
+        select(Allocation.employee_id, Allocation.project_id, Allocation.hours, Project.name)
+        .join(Project, Project.id == Allocation.project_id, isouter=True)
+        .where(Allocation.week == week, Allocation.hours > 0)
+        .order_by(Project.name)
+    )
+    for employee_id, project_id, hours, name in planned_rows.all():
+        plans.setdefault(employee_id, []).append(
+            {"project_id": str(project_id), "project_name": name, "hours": int(hours)}
+        )
     for e in staff:
         off = 0
         leaves = (
@@ -300,6 +321,7 @@ async def capacity(session: AsyncSession, business: Business, week: date) -> lis
                 "planned_hours": planned,
                 "free_hours": available - planned,
                 "overbooked": planned > available,
+                "plans": plans.get(e.id, []),
             }
         )
     return out
@@ -313,6 +335,10 @@ async def plan_hours(
     if not 0 <= hours <= 80:
         raise ValidationFailed("Between 0 and 80 hours")
     week = monday(week)
+    if await session.get(Project, project_id) is None:
+        raise NotFound("Project not found")
+    if not any(r["employee_id"] == str(employee_id) for r in await capacity(session, business, week)):
+        raise NotFound("Person not found")
     await session.execute(
         insert(Allocation)
         .values(
@@ -350,7 +376,8 @@ async def _cost_rate(session: AsyncSession, entry: TimeEntry, default_rate: int)
     return default_rate
 
 
-async def cost_job(session: AsyncSession, business: Business, project: Project) -> JobMargin:
+async def cost_job(session: AsyncSession, business: Business, project: Project, *, record: bool = True) -> JobMargin:
+    """Work the job's margin out from the records. `record=False` when a person is only looking at it."""
     from projectx.modules.finance.models import Bill, Invoice
 
     billed = Invoice.project_id == project.id
@@ -407,7 +434,8 @@ async def cost_job(session: AsyncSession, business: Business, project: Project) 
     row.on_time = (project.done_at.date() <= project.due_on) if project.done_at and project.due_on else None
     row.rework = rework
     await session.flush()
-    await _emit(session, business.id, "ops.job.costed", "project", project.id, "costed", project.id)
+    if record:
+        await _emit(session, business.id, "ops.job.costed", "project", project.id, "costed", project.id)
     return row
 
 
@@ -441,6 +469,8 @@ async def order(
         raise NotFound("Vendor not found")
     if amount_minor <= 0:
         raise ValidationFailed("The amount must be more than zero")
+    if project_id is not None and await session.get(Project, project_id) is None:
+        raise NotFound("Project not found")
     await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"po-no:{business.id}"))))
     n = int(await session.scalar(select(func.count()).select_from(PurchaseOrder)) or 0) + 1
     po = PurchaseOrder(
@@ -508,6 +538,28 @@ async def _send_po(ctx: ExecutionContext) -> ExecutionResult:
         return ExecutionResult(
             data={"po_id": str(po.id)}, amount_minor=po.amount_minor, currency=po.currency, summary=f"Sent {po.number}."
         )
+
+
+async def _drop_order(ctx: BusContext) -> dict[str, Any] | None:
+    """The order's card was answered no, or nobody answered: the order is off, not waiting for ever."""
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        po = await session.scalar(
+            select(PurchaseOrder)
+            .where(PurchaseOrder.decision_id == uuid.UUID(ctx.data["decision_id"]))
+            .with_for_update()
+        )
+        if po is None or po.status != "draft":
+            return {"skipped": "not waiting"}
+        po.status = "cancelled"
+        return {"po_id": str(po.id), "status": po.status}
+
+
+def _is_order(data: dict[str, Any]) -> bool:
+    return data.get("action_type") == SEND_PO.key
+
+
+on("spine.decision.rejected", "ops.cancel_rejected_order", when=_is_order)(_drop_order)
+on("spine.decision.expired", "ops.cancel_expired_order", when=_is_order)(_drop_order)
 
 
 async def delivered(session: AsyncSession, business: Business, po_id: uuid.UUID, *, invoice_ref: str) -> PurchaseOrder:
@@ -580,7 +632,7 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
                 business_id,
                 kind="ops.po_late",
                 title=f"{len(late)} vendor order(s) are late; vendors chased",
-                link="/ops/vendors",
+                link="/work?tab=suppliers",
             )
 
 

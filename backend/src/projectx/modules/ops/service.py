@@ -277,7 +277,7 @@ async def on_escalated(ctx: BusContext) -> dict[str, Any] | None:
                 kind="ops.on_hold",
                 level="warning",
                 title=f"{len(held)} project{'s' if len(held) != 1 else ''} on hold for an unpaid invoice",
-                link="/operations",
+                link="/work?tab=jobs",
             )
         return {"on_hold": held} if held else {"skipped": "no active projects"}
 
@@ -542,7 +542,8 @@ async def _reply(ctx: ExecutionContext) -> ExecutionResult:
                 ref=("ticket", ticket.id),
             )
         ticket.first_response_at = ticket.first_response_at or utcnow()
-        ticket.status = "waiting"
+        if ticket.status != "solved":  # a late yes never reopens a question that was closed meanwhile
+            ticket.status = "waiting"
         return ExecutionResult(data={"ticket_id": str(ticket.id)}, summary="Answered the customer.")
 
 
@@ -550,6 +551,9 @@ async def solve(session: AsyncSession, business_id: uuid.UUID, ticket: Ticket, *
     if ticket.status == "solved":
         return
     ticket.status, ticket.solved_at = "solved", utcnow()
+    if ticket.decision_id and not ticket.first_response_at:
+        # The drafted answer was never sent; its card has nothing left to ask.
+        await decisions.cancel(session, business_id, ticket.decision_id, reason="The question was solved by hand.")
     await append(
         session,
         business_id=business_id,
@@ -586,7 +590,7 @@ async def watch_sla(services: Services, now: Any) -> None:
                     level="critical" if late else "warning",
                     title=f"{'Late' if late else 'Due within the hour'}: reply to “{t.subject[:120]}”",
                     body=t.summary,
-                    link=f"/operations/tickets/{t.id}",
+                    link=f"/work/{t.id}",
                 )
 
 
@@ -646,7 +650,9 @@ def ticket_view(t: Ticket) -> dict[str, Any]:
         "reply_draft": t.reply_draft,
         "decision_id": str(t.decision_id) if t.decision_id else None,
         "product_item_id": str(t.product_item_id) if t.product_item_id else None,
+        "article_id": str(t.article_id) if t.article_id else None,
         "csat": t.csat,
+        "created_at": t.created_at.isoformat() if t.created_at else None,
     }
 
 
@@ -662,6 +668,9 @@ def project_view(p: Project, tasks: list[Task]) -> dict[str, Any]:
         "started_on": p.started_on.isoformat(),
         "due_on": p.due_on.isoformat() if p.due_on else None,
         "kickoff_event_id": str(p.kickoff_event_id) if p.kickoff_event_id else None,
+        "contract_id": str(p.contract_id) if p.contract_id else None,
+        "currency": p.currency,
+        "done_at": p.done_at.isoformat() if p.done_at else None,
         "tasks": [
             {
                 "id": str(t.id),

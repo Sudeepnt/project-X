@@ -10,6 +10,7 @@ from projectx.modules.ops import delivery, service, success
 from projectx.modules.ops.api import router
 from projectx.modules.ops.delivery_api import router as delivery_router
 from projectx.modules.ops.success_api import router as success_router
+from projectx.modules.ops.work_api import router as work_router
 from projectx.services import Services
 from projectx.spine.modules import Module, register_module
 
@@ -32,7 +33,7 @@ MODULE = register_module(
         key="ops",
         title="Operations",
         description="Customer support and success, delivery projects and operations.",
-        routers=[router, success_router, delivery_router],
+        routers=[router, success_router, delivery_router, work_router],
         daily_cycle=_daily,
         weekly_cycle=success.weekly,
         on_manual_task_done=success.manual_done,

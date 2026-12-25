@@ -63,3 +63,25 @@ export const sentence = (s: string): string => {
   const t = s.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+
+/** A calendar day sent without a time ("2026-12-31"): shown as that day everywhere, never shifted by a time zone. */
+export function formatDay(day: string | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+  if (!day) return "—";
+  const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...options,
+    timeZone: "UTC",
+  }).format(d);
+}
+
+/** Time spent, from minutes: "45 min", "2 h", "3 h 20 min". */
+export function formatDuration(minutes: number | null | undefined): string {
+  if (minutes == null) return "—";
+  const m = Math.round(minutes);
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}

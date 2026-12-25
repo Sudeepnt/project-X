@@ -624,13 +624,16 @@ async def find_gaps(session: AsyncSession, business: Business) -> int:
         if t:
             groups.setdefault(t, []).append(str(tid))
     made = 0
-    for topic, ids in Counter({k: len(v) for k, v in groups.items()}).most_common(5):
-        if ids < GAP_MIN_TICKETS:
+    open_ones = 0  # the five most-asked that still have no article; a covered one no longer takes a place
+    for topic, ids in Counter({k: len(v) for k, v in groups.items()}).most_common():
+        if ids < GAP_MIN_TICKETS or open_ones >= 5:
             break
         gap = await session.scalar(select(ArticleGap).where(ArticleGap.topic == topic).with_for_update())
         if gap is not None:
             gap.tickets, gap.examples = ids, groups[topic][:10]
+            open_ones += gap.status == "open"
             continue
+        open_ones += 1
         gap = ArticleGap(business_id=business.id, topic=topic, tickets=ids, examples=groups[topic][:10])
         session.add(gap)
         await session.flush()

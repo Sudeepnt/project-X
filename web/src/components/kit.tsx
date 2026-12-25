@@ -120,9 +120,25 @@ export function Loaded<T>({
   rows?: number;
   children: (data: T) => ReactNode;
 }) {
+  // What is already on screen stays there when a quiet re-read fails (a server restart, a dropped connection).
+  if (query.data !== undefined) return <>{children(query.data)}</>;
   if (query.error) return <LoadError error={query.error} retry={() => query.refetch()} />;
-  if (query.data === undefined) return <Loading rows={rows} />;
-  return <>{children(query.data)}</>;
+  return <Loading rows={rows} />;
+}
+
+/** The same for a list read with `useList`: loading rows, then a way to try again, then the rows. */
+export function LoadedList<T>({
+  list,
+  rows,
+  children,
+}: {
+  list: { rows: T[] | undefined; error: unknown; refetch: () => unknown };
+  rows?: number;
+  children: (rows: T[]) => ReactNode;
+}) {
+  if (list.rows !== undefined) return <>{children(list.rows)}</>;
+  if (list.error) return <LoadError error={list.error} retry={() => list.refetch()} />;
+  return <Loading rows={rows} />;
 }
 
 /* ------------------------------------------------------------------ numbers at a glance */

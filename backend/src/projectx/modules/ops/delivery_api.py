@@ -89,7 +89,7 @@ async def margin(project_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     project = await ctx.session.get(Project, project_id)
     if project is None:
         raise NotFound("Project not found")
-    m = await delivery.cost_job(ctx.session, ctx.business, project)
+    m = await delivery.cost_job(ctx.session, ctx.business, project, record=False)  # looking is not an event
     return {
         "project_id": str(project_id),
         "currency": m.currency,
@@ -133,11 +133,52 @@ class OrderIn(BaseModel):
     category: str = Field(default="cost", pattern="^(cost|software|other)$")
 
 
+async def _pos(ctx: BusinessDep, orders: list[delivery.PurchaseOrder]) -> list[dict[str, Any]]:
+    """Orders with the names a screen shows beside the ids, and the card that pays a delivered order's bill."""
+    from projectx.modules.finance.models import Bill
+
+    s = ctx.session
+    vendors: dict[uuid.UUID, str] = {}
+    jobs: dict[uuid.UUID, str] = {}
+    pay: dict[uuid.UUID, uuid.UUID | None] = {}
+    if orders:
+        named = await s.execute(
+            select(delivery.Vendor.id, delivery.Vendor.name).where(
+                delivery.Vendor.id.in_({po.vendor_id for po in orders})
+            )
+        )
+        vendors = {row[0]: row[1] for row in named.all()}
+    job_ids = {po.project_id for po in orders if po.project_id}
+    if job_ids:
+        named = await s.execute(select(Project.id, Project.name).where(Project.id.in_(job_ids)))
+        jobs = {row[0]: row[1] for row in named.all()}
+    bill_ids = {po.bill_id for po in orders if po.bill_id}
+    if bill_ids:
+        cards = await s.execute(select(Bill.id, Bill.decision_id).where(Bill.id.in_(bill_ids)))
+        pay = {row[0]: row[1] for row in cards.all()}
+    out = []
+    for po in orders:
+        pay_id = pay.get(po.bill_id) if po.bill_id else None
+        out.append(
+            {
+                **_po(po),
+                "vendor_name": vendors.get(po.vendor_id),
+                "project_name": jobs.get(po.project_id) if po.project_id else None,
+                "pay_decision_id": str(pay_id) if pay_id else None,
+            }
+        )
+    return out
+
+
 def _po(po: delivery.PurchaseOrder) -> dict[str, Any]:
     return {
         "id": str(po.id),
         "number": po.number,
         "vendor_id": str(po.vendor_id),
+        "project_id": str(po.project_id) if po.project_id else None,
+        "description": po.description,
+        "category": po.category,
+        "created_at": po.created_at.isoformat() if po.created_at else None,
         "amount_minor": po.amount_minor,
         "currency": po.currency,
         "due_on": po.due_on.isoformat(),
@@ -149,13 +190,13 @@ def _po(po: delivery.PurchaseOrder) -> dict[str, Any]:
 
 @router.post("/purchase-orders", status_code=201)
 async def order(body: OrderIn, ctx: EditorDep) -> dict[str, Any]:
-    return _po(await delivery.order(ctx.session, ctx.business, **body.model_dump()))
+    return (await _pos(ctx, [await delivery.order(ctx.session, ctx.business, **body.model_dump())]))[0]
 
 
 @router.get("/purchase-orders")
 async def orders(ctx: BusinessDep) -> dict[str, Any]:
     rows = await ctx.session.execute(select(delivery.PurchaseOrder).order_by(delivery.PurchaseOrder.created_at.desc()))
-    return {"items": [_po(p) for p in rows.scalars()]}
+    return {"items": await _pos(ctx, list(rows.scalars()))}
 
 
 class DeliveredIn(BaseModel):
@@ -164,4 +205,5 @@ class DeliveredIn(BaseModel):
 
 @router.post("/purchase-orders/{po_id}/delivered")
 async def mark_delivered(po_id: uuid.UUID, body: DeliveredIn, ctx: EditorDep) -> dict[str, Any]:
-    return _po(await delivery.delivered(ctx.session, ctx.business, po_id, invoice_ref=body.invoice_ref))
+    po = await delivery.delivered(ctx.session, ctx.business, po_id, invoice_ref=body.invoice_ref)
+    return (await _pos(ctx, [po]))[0]
