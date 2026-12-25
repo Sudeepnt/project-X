@@ -8,7 +8,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/AppShell";
-import { DESK_PAGES, deskLoader, HUBS, hubLoader } from "@/hubs/registry";
+import { DESK_PAGES, deskLoader, HUBS, hubLoader, PUBLIC_PAGES, publicLoader } from "@/hubs/registry";
 import { ApiError, api } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { NotFound, RouteError } from "@/pages/system";
@@ -258,7 +258,13 @@ const relative = createRoute({
   component: NotFound,
 });
 
+/** Pages a customer opens from an email, with no sign-in: folders under src/publicpages. */
+const publicRoutes = PUBLIC_PAGES.map((p) =>
+  createRoute({ getParentRoute: () => root, path: p.path, component: page(publicLoader(p.id), "Page") }),
+);
+
 const tree = root.addChildren([
+  ...publicRoutes,
   guest.addChildren([login, signup, forgot, reset, verify, invite]),
   authed.addChildren([index, desk.addChildren(deskRoutes), onboarding, business.addChildren(businessRoutes), relative]),
 ]);

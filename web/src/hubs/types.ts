@@ -35,6 +35,16 @@ export interface HubMeta {
   opens?: string[];
 }
 
+/**
+ * A page for someone who is not signed in: a customer reading a quote, a signer, an investor. A folder under
+ * `publicpages/` with `meta.ts` exporting `pub` and `index.tsx` exporting `Page`.
+ */
+export interface PublicMeta {
+  id: string;
+  /** The address, as the server writes it into emails: "/quote/$token". */
+  path: string;
+}
+
 /** One page of the employee desk: `/desk/<id>`. A folder under `deskhubs/` with the same two files. */
 export interface DeskMeta {
   id: string;

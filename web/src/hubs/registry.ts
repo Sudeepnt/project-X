@@ -1,4 +1,4 @@
-import type { DeskMeta, HubMeta } from "./types";
+import type { DeskMeta, HubMeta, PublicMeta } from "./types";
 
 type Loader = () => Promise<Record<string, unknown>>;
 
@@ -15,6 +15,12 @@ export const HUBS: HubMeta[] = Object.values(metas)
   .map((m) => m.hub)
   .sort(byOrder);
 export const hubLoader = (id: string): Loader => pages[`./${id}/index.tsx`] as Loader;
+
+const publicMetas = import.meta.glob<{ pub: PublicMeta }>("../publicpages/*/meta.ts", { eager: true });
+const publicPages = import.meta.glob<Record<string, unknown>>("../publicpages/*/index.tsx");
+/** Pages for people who are not signed in (a quote to accept, a contract to sign), found by folder. */
+export const PUBLIC_PAGES: PublicMeta[] = Object.values(publicMetas).map((m) => m.pub);
+export const publicLoader = (id: string): Loader => publicPages[`../publicpages/${id}/index.tsx`] as Loader;
 
 /** Every extra page of the employee desk, found by folder. */
 export const DESK_PAGES: DeskMeta[] = Object.values(deskMetas)
