@@ -4,6 +4,7 @@ import { LogOut, Moon, NotebookPen, Sun, Users } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTheme } from "@/components/layout/AppShell";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Textarea } from "@/components/ui";
+import { DESK_PAGES } from "@/hubs/registry";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatPercent, timeAgo } from "@/lib/format";
@@ -22,6 +23,10 @@ export function DeskShell() {
     { to: "/desk", label: "Round" },
     { to: "/desk/how", label: "How work is done" },
     ...(me?.user?.is_staff ? [{ to: "/desk/team", label: "Team" }] : []),
+    ...DESK_PAGES.filter((d) => !d.staffOnly || me?.user?.is_staff).map((d) => ({
+      to: `/desk/${d.id}`,
+      label: d.title,
+    })),
   ];
   const map = path === "/desk" || path === "/desk/";
   return (

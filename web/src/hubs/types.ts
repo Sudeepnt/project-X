@@ -1,0 +1,48 @@
+import type { LucideIcon } from "lucide-react";
+
+/** Where a hub sits in "Everything": the handful of plain groups a founder thinks in. */
+export type HubGroup = "grow" | "customers" | "money" | "work" | "team" | "company" | "ai";
+
+/**
+ * One area of the business, as one page with tabs. A hub is a folder here: `meta.ts` exports `hub`,
+ * `index.tsx` exports `Page`. The router, the launcher and search all read this; nothing else is registered.
+ */
+export interface HubMeta {
+  /** The URL part: /b/<business>/<id>. Lower case, no spaces. */
+  id: string;
+  title: string;
+  /** One plain line under the title in the launcher. */
+  blurb: string;
+  icon: LucideIcon;
+  group: HubGroup;
+  /** Lower comes first inside the group. */
+  order?: number;
+  /** The tabs, so search can jump straight to one. */
+  tabs: { id: string; label: string }[];
+  /** Other words people might type when looking for this. */
+  keywords?: string[];
+  /**
+   * The department this belongs to, as the server names it (gtm, finance, ops, people, legal, product, strategy,
+   * network, admin). A team member limited to some departments sees only those hubs.
+   */
+  area?: string;
+  /** The least a person must be to see it at all. Left out: every member. */
+  minRole?: "owner" | "editor";
+  /**
+   * The kinds of record this hub can open, as the server names them ("invoice", "ticket", "contract").
+   * A notification or a link that names a record finds its screen through this, wherever screens move later.
+   */
+  opens?: string[];
+}
+
+/** One page of the employee desk: `/desk/<id>`. A folder under `deskhubs/` with the same two files. */
+export interface DeskMeta {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+  order?: number;
+  /** Only our staff see it (not every operator). */
+  staffOnly?: boolean;
+  /** The kinds of record this page can open, as for a hub. */
+  opens?: string[];
+}

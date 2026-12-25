@@ -8,6 +8,7 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/AppShell";
+import { DESK_PAGES, deskLoader, HUBS, hubLoader } from "@/hubs/registry";
 import { ApiError, api } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { NotFound, RouteError } from "@/pages/system";
@@ -103,6 +104,17 @@ const deskRoutes = [
     },
     component: page(deskPages, "TeamPage"),
   }),
+  // More pages of the desk are folders under src/deskhubs.
+  ...DESK_PAGES.map((d) =>
+    createRoute({
+      getParentRoute: () => desk,
+      path: `/${d.id}`,
+      beforeLoad: ({ context }) => {
+        if (d.staffOnly && !context.me.user?.is_staff) throw redirect({ to: "/desk" });
+      },
+      component: page(deskLoader(d.id), "Page"),
+    }),
+  ),
 ];
 
 const onboarding = createRoute({
@@ -204,6 +216,8 @@ const businessRoutes = [
   ...villageLinks,
   backFromApp,
   child("/settings", P.settings, "Settings"),
+  // Every hub is a folder under src/hubs; it gets its page and a page for one record inside it.
+  ...HUBS.flatMap((h) => [child(`/${h.id}`, hubLoader(h.id), "Page"), child(`/${h.id}/$id`, hubLoader(h.id), "Page")]),
 ];
 
 /**
@@ -234,6 +248,7 @@ const relative = createRoute({
       "what-if",
       "brand",
       "settings",
+      ...HUBS.map((h) => h.id),
     ];
     const first = location.pathname.split("/")[1] ?? "";
     const last = localStorage.getItem("px-business");

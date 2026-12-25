@@ -1,4 +1,4 @@
-import { type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage } from "./api";
@@ -12,6 +12,38 @@ export function useApi<T>(path: string | null, options?: { refetchInterval?: num
     enabled: !!path && options?.enabled !== false,
     refetchInterval: options?.refetchInterval,
   });
+}
+
+/**
+ * A list that may be longer than one answer. Follows `next_cursor` when the server sends one and works
+ * unchanged when it doesn't, so a screen never silently stops at the first two hundred rows.
+ * `path` may already carry filters ("/x?status=open"); `key` names the array in the answer ("items").
+ */
+export function useList<T>(path: string | null, key = "items") {
+  const q = useInfiniteQuery({
+    queryKey: [path, "list"],
+    enabled: !!path,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const p = path as string;
+      const more = pageParam ? `${p.includes("?") ? "&" : "?"}cursor=${encodeURIComponent(pageParam)}` : "";
+      return api.get<Record<string, unknown>>(p + more);
+    },
+    getNextPageParam: (last) => (last.next_cursor as string | null | undefined) ?? null,
+  });
+  const pages = q.data?.pages;
+  return {
+    rows: pages
+      ? pages.flatMap((p) => (Array.isArray(p) ? (p as T[]) : ((p[key] as T[] | undefined) ?? [])))
+      : undefined,
+    /** The first answer whole, for totals and other fields beside the list. */
+    first: pages?.[0],
+    error: q.error,
+    refetch: () => q.refetch(),
+    hasMore: !!q.hasNextPage,
+    more: () => q.fetchNextPage(),
+    loadingMore: q.isFetchingNextPage,
+  };
 }
 
 /**
