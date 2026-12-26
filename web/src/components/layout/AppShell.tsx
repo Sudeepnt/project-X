@@ -1,96 +1,46 @@
+/**
+ * The frame around every client page. The menu is deliberately short: the cockpit, what waits for a yes,
+ * the ask box and "Everything", plus the few areas a person pinned. Every other area is one step away
+ * through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a phone the same four
+ * sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
+ */
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import {
-  BadgeDollarSign,
-  BarChart3,
   Bell,
-  Blocks,
-  BookOpen,
-  Calendar,
   CheckCircle2,
   ChevronsUpDown,
-  FileText,
-  HeartHandshake,
-  Inbox,
   LayoutGrid,
   LogOut,
-  Mail,
-  Megaphone,
-  Menu,
+  type LucideIcon,
   Moon,
-  Plug,
   Plus,
   Search,
   Settings,
+  Shapes,
+  Sparkles,
   Store,
   Sun,
-  Target,
-  Telescope,
-  Users,
   Wand2,
-  X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { AskSheet } from "@/cockpit/AskBox";
+import { target } from "@/cockpit/go";
+import { usePins } from "@/cockpit/pins";
+import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { Badge, Kbd } from "@/components/ui";
+import { AREAS, areaById, recordPath } from "@/hubs/registry";
+import type { HubMeta } from "@/hubs/types";
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { timeAgo } from "@/lib/format";
+import { formatNumber, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useMe } from "@/lib/queries";
 import type { Notification } from "@/lib/types";
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: ReactNode;
-  badgeKey?: string;
-}
-
-const NAV: { section: string; items: NavItem[] }[] = [
-  {
-    section: "",
-    items: [
-      { to: "today", label: "Today", icon: <LayoutGrid className="size-[18px]" /> },
-      { to: "decisions", label: "Decisions", icon: <CheckCircle2 className="size-[18px]" />, badgeKey: "decisions" },
-    ],
-  },
-  {
-    section: "Grow",
-    items: [
-      { to: "goals", label: "Goals", icon: <Target className="size-[18px]" /> },
-      { to: "campaigns", label: "Campaigns", icon: <Megaphone className="size-[18px]" /> },
-      { to: "content", label: "Content", icon: <Calendar className="size-[18px]" /> },
-      { to: "channels", label: "Channels", icon: <Plug className="size-[18px]" /> },
-      { to: "tools", label: "Tools", icon: <Blocks className="size-[18px]" /> },
-      { to: "ads", label: "Ads", icon: <BadgeDollarSign className="size-[18px]" /> },
-    ],
-  },
-  {
-    section: "Customers",
-    items: [
-      { to: "audience", label: "Audience", icon: <Users className="size-[18px]" /> },
-      { to: "inbox", label: "Inbox", icon: <Inbox className="size-[18px]" /> },
-      { to: "email", label: "Email", icon: <Mail className="size-[18px]" /> },
-      { to: "pages", label: "Pages & links", icon: <FileText className="size-[18px]" /> },
-    ],
-  },
-  {
-    section: "Together",
-    items: [
-      { to: "village", label: "Village", icon: <Store className="size-[18px]" /> },
-      { to: "help", label: "People who help", icon: <HeartHandshake className="size-[18px]" /> },
-    ],
-  },
-  {
-    section: "Learn",
-    items: [
-      { to: "analytics", label: "Analytics", icon: <BarChart3 className="size-[18px]" /> },
-      { to: "what-if", label: "What if", icon: <Telescope className="size-[18px]" /> },
-      { to: "brand", label: "Brand", icon: <BookOpen className="size-[18px]" /> },
-    ],
-  },
-];
+const pendingPath = (bid: string) => bpath(bid, "/decisions?status=pending&limit=200");
 
 export function useTheme(): [string, (t: string) => void] {
   const [theme, setTheme] = useState(() => localStorage.getItem("px-theme") ?? "system");
@@ -108,47 +58,71 @@ export function useTheme(): [string, (t: string) => void] {
   return [theme, setTheme];
 }
 
-function BusinessSwitcher({ bid }: { bid: string }) {
+const menuItem =
+  "flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2";
+const menuPanel = "z-50 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in";
+
+/** How many things wait in another business of the same person; asked only while the list is open. */
+function WaitingElsewhere({ id }: { id: string }) {
+  const { data } = useApi<{ items: unknown[] }>(pendingPath(id));
+  const n = data?.items.length;
+  if (!n) return null;
+  return <Badge tone="warning">{n >= 200 ? "200 or more waiting" : `${formatNumber(n)} waiting`}</Badge>;
+}
+
+function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: number; compact?: boolean }) {
   const { data } = useMe();
   const navigate = useNavigate();
   const current = data?.businesses.find((b) => b.id === bid);
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-fill-2">
+      <DropdownMenu.Trigger
+        aria-label={current ? `${current.name}: switch business` : "Switch business"}
+        className={cn(
+          "flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-start hover:bg-fill-2",
+          compact ? "max-w-full" : "w-full",
+        )}
+      >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-accent-fill text-[14px] font-semibold text-white">
           {current?.name.slice(0, 1) ?? "·"}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold">{current?.name ?? "Business"}</span>
-          <span className="block truncate text-[12px] text-muted first-letter:uppercase">
-            {current?.plan} plan{current?.practice_mode ? " · practice" : ""}
-          </span>
+          {compact ? null : (
+            <span className="block truncate text-[12px] text-muted first-letter:uppercase">
+              {current?.plan} plan{current?.practice_mode ? " · practice" : ""}
+            </span>
+          )}
         </span>
-        <ChevronsUpDown className="size-4 text-faint" />
+        <ChevronsUpDown className="size-4 shrink-0 text-faint" aria-hidden />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align="start"
           sideOffset={6}
-          className="z-50 min-w-60 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
+          className={cn(menuPanel, "max-w-[calc(100vw-24px)] min-w-60")}
         >
+          <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-[12px] text-muted">Your businesses</DropdownMenu.Label>
           {data?.businesses.map((b) => (
             <DropdownMenu.Item
               key={b.id}
               onSelect={() => navigate({ to: "/b/$bid/today", params: { bid: b.id } })}
-              className={cn(
-                "flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2",
-                b.id === bid && "font-semibold",
-              )}
+              className={cn(menuItem, "justify-between gap-4", b.id === bid && "font-semibold")}
             >
-              {b.name}
+              <span className="min-w-0 truncate">{b.name}</span>
+              {b.id === bid ? (
+                waiting ? (
+                  <Badge tone="warning">
+                    {waiting >= 200 ? "200 or more waiting" : `${formatNumber(waiting)} waiting`}
+                  </Badge>
+                ) : null
+              ) : (
+                <WaitingElsewhere id={b.id} />
+              )}
             </DropdownMenu.Item>
           ))}
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          <DropdownMenu.Item
-            onSelect={() => navigate({ to: "/onboarding" })}
-            className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] text-accent outline-none data-[highlighted]:bg-fill-2"
-          >
+          <DropdownMenu.Item onSelect={() => navigate({ to: "/onboarding" })} className={cn(menuItem, "text-accent")}>
             <Plus className="size-4" /> New business
           </DropdownMenu.Item>
         </DropdownMenu.Content>
@@ -157,68 +131,111 @@ function BusinessSwitcher({ bid }: { bid: string }) {
   );
 }
 
+/** Where a notification leads: the record it names when it names one, else the address it carries. */
+function notificationTarget(bid: string, n: Notification): string | null {
+  const named = n as Notification & { subject_kind?: string | null; subject_id?: string | null };
+  const record = named.subject_kind && named.subject_id ? recordPath(bid, named.subject_kind, named.subject_id) : null;
+  return record ?? (n.link ? `/b/${bid}${n.link}` : null);
+}
+
 function Notifications({ bid }: { bid: string }) {
   const { data } = useApi<{ items: Notification[]; unread: number }>(bpath(bid, "/notifications"), {
     refetchInterval: 30_000,
   });
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const markRead = useAction(() => api.post(bpath(bid, "/notifications/read"), {}), {
     invalidate: [bpath(bid, "/notifications")],
   });
   return (
     <Popover.Root
-      onOpenChange={(open) => {
-        if (!open && data?.unread) markRead.mutate();
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o && data?.unread) markRead.mutate();
       }}
     >
-      <Popover.Trigger className="relative rounded-full p-2 text-text-2 hover:bg-fill-2" aria-label="Notifications">
+      <Popover.Trigger
+        className="relative rounded-full p-2 text-text-2 hover:bg-fill-2"
+        aria-label={data?.unread ? "Notifications, some unread" : "Notifications"}
+      >
         <Bell className="size-[18px]" />
         {data?.unread ? (
-          <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-critical ring-2 ring-[var(--bg)]" />
+          <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-critical ring-2 ring-[var(--bg)]" />
         ) : null}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 max-h-[70vh] w-[360px] overflow-y-auto rounded-[16px] bg-elevated p-2 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
+          className="z-50 max-h-[70vh] w-[min(360px,calc(100vw-24px))] overflow-y-auto rounded-[16px] bg-elevated p-2 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
         >
           <div className="px-2.5 pt-1.5 pb-2 text-[13px] font-semibold">Notifications</div>
           {!data?.items.length ? (
             <p className="px-2.5 py-6 text-center text-[13px] text-muted">You're all caught up.</p>
           ) : null}
-          {data?.items.map((n) => (
-            <button
-              key={n.id}
-              type="button"
-              onClick={() => n.link && navigate({ to: `/b/${bid}${n.link}` as string })}
-              className="block w-full rounded-[10px] px-2.5 py-2 text-left hover:bg-fill-2"
-            >
-              <div className="flex items-start gap-2">
-                {!n.read ? (
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent-fill" />
-                ) : (
-                  <span className="w-1.5" />
-                )}
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium leading-snug">{n.title}</div>
-                  {n.body ? <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{n.body}</div> : null}
-                  <div className="mt-0.5 text-[11px] text-faint">{timeAgo(n.created_at)}</div>
+          {data?.items.map((n) => {
+            const to = notificationTarget(bid, n);
+            return (
+              <button
+                key={n.id}
+                type="button"
+                disabled={!to}
+                onClick={() => {
+                  if (!to) return;
+                  setOpen(false);
+                  if (data?.unread) markRead.mutate();
+                  navigate(target(to) as never);
+                }}
+                className="block w-full rounded-[10px] px-2.5 py-2 text-start enabled:hover:bg-fill-2"
+              >
+                <div className="flex items-start gap-2">
+                  {!n.read ? (
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent-fill">
+                      <span className="sr-only">Unread</span>
+                    </span>
+                  ) : (
+                    <span className="w-1.5 shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium leading-snug">{n.title}</div>
+                    {n.body ? <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{n.body}</div> : null}
+                    <div className="mt-0.5 text-[12px] text-faint">{timeAgo(n.created_at)}</div>
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-function CommandMenu({ bid, open, setOpen }: { bid: string; open: boolean; setOpen: (o: boolean) => void }) {
+const groupHeading = "text-[12px] text-faint [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5";
+const commandItem =
+  "flex cursor-default items-center gap-3 rounded-[10px] px-2.5 py-2 text-[14px] text-text data-[selected=true]:bg-fill-2";
+
+/** Search: every area and every tab by its plain name and other words, a few things to do, and the ask box. */
+function CommandMenu({
+  bid,
+  areas,
+  open,
+  setOpen,
+  onAsk,
+}: {
+  bid: string;
+  areas: HubMeta[];
+  open: boolean;
+  setOpen: (o: boolean) => void;
+  onAsk: (text: string) => void;
+}) {
   const navigate = useNavigate();
-  const go = (to: string) => {
+  const [typed, setTyped] = useState("");
+  const places = useMemo(() => placesOf(areas), [areas]);
+  const go = (href: string) => {
     setOpen(false);
-    navigate({ to: `/b/${bid}/${to}` });
+    navigate(target(href) as never);
   };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -230,47 +247,67 @@ function CommandMenu({ bid, open, setOpen }: { bid: string; open: boolean; setOp
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
   }, [open, setOpen]);
+  useEffect(() => {
+    if (!open) setTyped("");
+  }, [open]);
+  const asking = typed.trim();
   return (
     <Command.Dialog
       open={open}
       onOpenChange={setOpen}
-      label="Command menu"
+      label="Search"
+      filter={matchScore}
       overlayClassName="fixed inset-0 z-50 bg-black/25 animate-in"
-      contentClassName="fixed top-[15vh] left-1/2 z-50 w-[min(640px,calc(100vw-32px))] -translate-x-1/2 overflow-hidden rounded-[16px] bg-elevated shadow-[var(--shadow-lg)] ring-1 ring-hairline"
+      contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[16px] bg-elevated shadow-[var(--shadow-lg)] ring-1 ring-hairline"
     >
       <div className="flex items-center gap-2 px-4 hairline-b">
-        <Search className="size-4 text-faint" />
+        <Search className="size-4 text-faint" aria-hidden />
         <Command.Input
           autoFocus
-          placeholder="Go to, or do…"
-          className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+          value={typed}
+          onValueChange={setTyped}
+          placeholder="Find an area, a tab, or ask for anything"
+          className="h-12 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
         />
         <Kbd>esc</Kbd>
       </div>
-      <Command.List className="max-h-[50vh] overflow-y-auto p-2">
-        <Command.Empty className="py-8 text-center text-[13px] text-muted">No results</Command.Empty>
-        <Command.Group
-          heading="Go to"
-          className="text-[11px] text-faint [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
-        >
+      <Command.List className="max-h-[56vh] overflow-y-auto p-2">
+        <Command.Group heading="Go to" className={groupHeading}>
           {[
-            ...NAV.flatMap((s) => s.items),
-            { to: "settings", label: "Settings", icon: <Settings className="size-[18px]" /> },
-          ].map((item) => (
+            { key: "today", label: "Home", words: ["cockpit", "today", "dashboard", "start"], icon: LayoutGrid },
+            { key: "everything", label: "Everything", words: ["all areas", "menu", "launcher"], icon: Shapes },
+          ].map((c) => (
             <Command.Item
-              key={item.to}
-              onSelect={() => go(item.to)}
-              className="flex cursor-default items-center gap-3 rounded-[10px] px-2.5 py-2 text-[14px] text-text data-[selected=true]:bg-fill-2"
+              key={c.key}
+              value={c.label}
+              keywords={c.words}
+              onSelect={() => go(`/b/${bid}/${c.key}`)}
+              className={commandItem}
             >
-              <span className="text-muted">{item.icon}</span>
-              {item.label}
+              <c.icon className="size-[18px] text-muted" aria-hidden />
+              {c.label}
             </Command.Item>
           ))}
+          {places
+            // Tabs only once something is typed: the first list stays short.
+            .filter((p) => !p.tab || asking)
+            .map((p) => {
+              const Icon = p.area.icon;
+              return (
+                <Command.Item
+                  key={p.key}
+                  value={p.label}
+                  keywords={[...(p.tab?.keywords ?? []), ...(p.area.keywords ?? [])]}
+                  onSelect={() => go(p.path(bid))}
+                  className={commandItem}
+                >
+                  <Icon className="size-[18px] shrink-0 text-muted" aria-hidden />
+                  <span className="min-w-0 truncate">{p.label}</span>
+                </Command.Item>
+              );
+            })}
         </Command.Group>
-        <Command.Group
-          heading="Do"
-          className="text-[11px] text-faint [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
-        >
+        <Command.Group heading="Do" className={groupHeading}>
           {[
             ["goals/new", "Set a new goal"],
             ["campaigns?tab=library", "Start a campaign"],
@@ -278,191 +315,328 @@ function CommandMenu({ bid, open, setOpen }: { bid: string; open: boolean; setOp
             ["audience?new=1", "Add a contact"],
             ["channels", "Connect a channel"],
           ].map(([to, label]) => (
-            <Command.Item
-              key={to}
-              onSelect={() => go(to as string)}
-              className="flex cursor-default items-center gap-3 rounded-[10px] px-2.5 py-2 text-[14px] text-text data-[selected=true]:bg-fill-2"
-            >
-              <Wand2 className="size-[18px] text-muted" />
+            <Command.Item key={to} onSelect={() => go(`/b/${bid}/${to}`)} className={commandItem}>
+              <Wand2 className="size-[18px] text-muted" aria-hidden />
               {label}
             </Command.Item>
           ))}
         </Command.Group>
+        {asking.length >= 3 ? (
+          <Command.Group heading="Ask" className={groupHeading} forceMount>
+            <Command.Item
+              forceMount
+              value={`ask ${asking}`}
+              onSelect={() => {
+                setOpen(false);
+                onAsk(asking);
+              }}
+              className={commandItem}
+            >
+              <Sparkles className="size-[18px] shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 truncate">Ask: “{asking}”</span>
+            </Command.Item>
+          </Command.Group>
+        ) : null}
       </Command.List>
     </Command.Dialog>
+  );
+}
+
+function PersonMenu({ bid, side, compact }: { bid: string; side: "top" | "bottom"; compact?: boolean }) {
+  const { data: me } = useMe();
+  const navigate = useNavigate();
+  const [theme, setTheme] = useTheme();
+  const logout = async () => {
+    await api.post("/api/v1/auth/logout");
+    window.location.href = "/login";
+  };
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        aria-label="Your account"
+        className={cn(
+          "flex items-center gap-2.5 text-start hover:bg-fill-2",
+          compact ? "rounded-full p-1" : "w-full rounded-[10px] px-3 py-2",
+        )}
+      >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
+          {me?.user?.name.slice(0, 1)}
+        </span>
+        {compact ? null : <span className="min-w-0 flex-1 truncate text-[13px]">{me?.user?.name}</span>}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          side={side}
+          align={compact ? "end" : "start"}
+          sideOffset={6}
+          className={cn(menuPanel, "min-w-56")}
+        >
+          <div className="px-2.5 py-2 text-[12px] text-muted">{me?.user?.email}</div>
+          {(
+            [
+              ["light", "Light"],
+              ["dark", "Dark"],
+              ["system", "Same as this device"],
+            ] as const
+          ).map(([t, label]) => (
+            <DropdownMenu.CheckboxItem
+              key={t}
+              checked={theme === t}
+              onCheckedChange={() => setTheme(t)}
+              className={menuItem}
+            >
+              {t === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
+              <span className="flex-1">{label}</span>
+              <DropdownMenu.ItemIndicator>
+                <CheckCircle2 className="size-4 text-accent" aria-hidden />
+              </DropdownMenu.ItemIndicator>
+            </DropdownMenu.CheckboxItem>
+          ))}
+          <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
+          <DropdownMenu.Item onSelect={() => navigate({ to: `/b/${bid}/settings` as string })} className={menuItem}>
+            <Settings className="size-4" /> Settings
+          </DropdownMenu.Item>
+          {me?.user?.desk ? (
+            <DropdownMenu.Item onSelect={() => navigate({ to: "/desk" as string })} className={menuItem}>
+              <Store className="size-4" /> {BRAND.desk}
+            </DropdownMenu.Item>
+          ) : null}
+          <DropdownMenu.Item onSelect={logout} className={cn(menuItem, "text-critical")}>
+            <LogOut className="size-4" /> Sign out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+const sideLink = (active: boolean) =>
+  cn(
+    "flex w-full items-center gap-3 rounded-[10px] px-3 py-[7px] text-start text-[14px] font-medium transition-colors",
+    active ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2 hover:text-text",
+  );
+
+function SideLink({
+  bid,
+  item,
+  active,
+}: {
+  bid: string;
+  item: { id: string; label: string; icon: LucideIcon; count?: string | null };
+  active: boolean;
+}): ReactNode {
+  const Icon = item.icon;
+  return (
+    <Link to={`/b/${bid}/${item.id}` as string} aria-current={active ? "page" : undefined} className={sideLink(active)}>
+      <Icon className="size-[18px] shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.count ? <Badge tone={active ? "accent" : "warning"}>{item.count}</Badge> : null}
+    </Link>
+  );
+}
+
+const barItem = (active: boolean) =>
+  cn(
+    "relative flex h-[60px] flex-col items-center justify-center gap-1 text-[12px] font-medium",
+    active ? "text-accent" : "text-text-2",
+  );
+
+function BarLink({
+  bid,
+  id,
+  label,
+  icon: Icon,
+  active,
+  count,
+}: {
+  bid: string;
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  count?: number;
+}) {
+  return (
+    <Link to={`/b/${bid}/${id}` as string} aria-current={active ? "page" : undefined} className={barItem(active)}>
+      <span className="relative">
+        <Icon className="size-[22px]" aria-hidden />
+        {count ? (
+          <span className="absolute -top-1.5 start-3.5 min-w-[18px] rounded-full bg-critical px-1 text-center text-[12px] leading-[18px] font-semibold text-white tabular">
+            {count > 99 ? "99+" : count}
+            <span className="sr-only"> waiting</span>
+          </span>
+        ) : null}
+      </span>
+      {label}
+    </Link>
   );
 }
 
 export function AppShell() {
   const { bid } = useParams({ strict: false }) as { bid: string };
   const { data: me } = useMe();
-  const { data: pending } = useApi<{ items: unknown[] }>(bpath(bid, "/decisions?status=pending&limit=200"), {
-    refetchInterval: 30_000,
-  });
+  const { data: pending } = useApi<{ items: unknown[] }>(pendingPath(bid), { refetchInterval: 30_000 });
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const [theme, setTheme] = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [ask, setAsk] = useState<{ open: boolean; draft?: { text: string; n: number; send?: boolean } }>({
+    open: false,
+  });
+  const { pins } = usePins();
   const business = me?.businesses.find((b) => b.id === bid);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deliberately resets local state when the selection changes
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [path]);
-
-  const logout = async () => {
-    await api.post("/api/v1/auth/logout");
-    window.location.href = "/login";
-  };
+  const areas = useMemo(() => visibleAreas(business, AREAS), [business]);
+  const pinned = pins.map((id) => areas.find((a) => a.id === id)).filter((a): a is HubMeta => !!a);
+  const waiting = pending?.items.length ?? 0;
+  // The list that is counted stops at two hundred; past that, say so instead of a wrong number.
+  const waitingText = waiting >= 200 ? "200+" : waiting ? formatNumber(waiting) : null;
+  const at = (id: string) => path === `/b/${bid}/${id}` || path.startsWith(`/b/${bid}/${id}/`);
+  const askPage = areaById("ask");
+  const openAsk = (text?: string) =>
+    setAsk({ open: true, draft: text ? { text, n: Date.now(), send: true } : undefined });
 
   const sidebar = (
-    <nav className="flex h-full flex-col gap-1 px-3 py-3" aria-label="Main">
-      <BusinessSwitcher bid={bid} />
+    <nav className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="Main">
+      <BusinessSwitcher bid={bid} waiting={waiting} />
       <button
         type="button"
         onClick={() => setCommandOpen(true)}
         className="mx-0.5 mt-2 mb-2 flex items-center gap-2 rounded-[10px] bg-fill-2 px-3 py-2 text-[13px] text-muted hover:text-text"
       >
-        <Search className="size-4" /> Search{" "}
-        <span className="ml-auto">
+        <Search className="size-4" aria-hidden /> Search
+        <span className="ms-auto">
           <Kbd>⌘K</Kbd>
         </span>
       </button>
-      {NAV.map((section) => (
-        <div key={section.section} className="mt-1">
-          {section.section ? (
-            <div className="px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wide text-faint uppercase">
-              {section.section}
-            </div>
-          ) : null}
-          {section.items.map((item) => {
-            const active = path.startsWith(`/b/${bid}/${item.to}`);
-            const count = item.badgeKey === "decisions" ? (pending?.items.length ?? 0) : 0;
-            return (
-              <Link
-                key={item.to}
-                to={`/b/${bid}/${item.to}` as string}
-                className={cn(
-                  "flex items-center gap-3 rounded-[10px] px-3 py-[7px] text-[14px] font-medium transition-colors",
-                  active ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2 hover:text-text",
-                )}
-              >
-                {item.icon}
-                <span className="flex-1">{item.label}</span>
-                {count ? <Badge tone={active ? "accent" : "warning"}>{count}</Badge> : null}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+      <SideLink bid={bid} item={{ id: "today", label: "Home", icon: LayoutGrid }} active={at("today")} />
+      <SideLink
+        bid={bid}
+        item={{ id: "decisions", label: "Waiting for you", icon: CheckCircle2, count: waitingText }}
+        active={at("decisions")}
+      />
+      <button type="button" onClick={() => openAsk()} className={sideLink(false)}>
+        <Sparkles className="size-[18px]" aria-hidden />
+        <span className="flex-1">Ask</span>
+      </button>
+      <SideLink bid={bid} item={{ id: "everything", label: "Everything", icon: Shapes }} active={at("everything")} />
+      <div className="mt-1">
+        <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-faint">Pinned</div>
+        {pinned.length ? (
+          pinned.map((a) => (
+            <SideLink key={a.id} bid={bid} item={{ id: a.id, label: a.title, icon: a.icon }} active={at(a.id)} />
+          ))
+        ) : (
+          <p className="px-3 py-1 text-[13px] leading-snug text-muted">
+            Star the areas you use in{" "}
+            <Link to={`/b/${bid}/everything` as string} className="font-medium text-accent">
+              Everything
+            </Link>{" "}
+            and they stay here.
+          </p>
+        )}
+      </div>
       <div className="mt-auto space-y-1 pt-4">
-        <Link
-          to={`/b/${bid}/settings` as string}
-          className={cn(
-            "flex items-center gap-3 rounded-[10px] px-3 py-[7px] text-[14px] font-medium",
-            path.startsWith(`/b/${bid}/settings`) ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2",
-          )}
-        >
-          <Settings className="size-[18px]" /> Settings
+        <Link to={`/b/${bid}/settings` as string} className={sideLink(at("settings"))}>
+          <Settings className="size-[18px]" aria-hidden /> Settings
         </Link>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left hover:bg-fill-2">
-            <span className="flex size-7 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
-              {me?.user?.name.slice(0, 1)}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-[13px]">{me?.user?.name}</span>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              side="top"
-              align="start"
-              className="z-50 min-w-56 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
-            >
-              <div className="px-2.5 py-2 text-[12px] text-muted">{me?.user?.email}</div>
-              {(["light", "dark", "system"] as const).map((t) => (
-                <DropdownMenu.Item
-                  key={t}
-                  onSelect={() => setTheme(t)}
-                  className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] capitalize outline-none data-[highlighted]:bg-fill-2"
-                >
-                  {t === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />} {t}
-                  {theme === t ? " ✓" : ""}
-                </DropdownMenu.Item>
-              ))}
-              <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-              {me?.user?.desk ? (
-                <DropdownMenu.Item
-                  onSelect={() => navigate({ to: "/desk" as string })}
-                  className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2"
-                >
-                  <Store className="size-4" /> Project X desk
-                </DropdownMenu.Item>
-              ) : null}
-              <DropdownMenu.Item
-                onSelect={logout}
-                className="flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] text-critical outline-none data-[highlighted]:bg-fill-2"
-              >
-                <LogOut className="size-4" /> Sign out
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+        <PersonMenu bid={bid} side="top" />
       </div>
     </nav>
   );
 
   return (
     <div className="min-h-dvh">
-      <aside className="glass fixed inset-y-0 left-0 z-30 hidden w-[248px] shadow-[inset_-1px_0_0_var(--hairline)] lg:block">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-[10px] focus:bg-elevated focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-lg)]"
+      >
+        Skip to the page
+      </a>
+      <aside className="glass fixed inset-y-0 start-0 z-30 hidden w-[248px] shadow-[inset_-1px_0_0_var(--hairline)] lg:block">
         {sidebar}
       </aside>
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label="Close menu"
-            className="absolute inset-0 bg-black/30"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="absolute inset-y-0 left-0 w-[280px] bg-surface shadow-[var(--shadow-lg)] animate-in">
-            {sidebar}
-          </aside>
-        </div>
-      ) : null}
-      <div className="lg:pl-[248px]">
-        <header className="glass sticky top-0 z-20 flex h-14 items-center gap-2 px-4 hairline-b sm:px-8">
-          <button
-            type="button"
-            className="rounded-[8px] p-2 lg:hidden"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open menu"
-          >
-            {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-          </button>
-          {business?.practice_mode ? <Badge tone="accent">Practice mode: platforms are simulated</Badge> : null}
-          <div className="ml-auto flex items-center gap-1">
+      <div className="lg:ps-[248px]">
+        <header className="glass sticky top-0 z-20 flex h-14 items-center gap-2 px-2 hairline-b sm:px-6 lg:px-8">
+          <div className="min-w-0 shrink lg:hidden">
+            <BusinessSwitcher bid={bid} waiting={waiting} compact />
+          </div>
+          {business?.practice_mode ? (
+            <>
+              <Badge tone="accent" className="hidden sm:inline-flex">
+                Practice mode: platforms are simulated
+              </Badge>
+              <Badge tone="accent" className="sm:hidden">
+                Practice
+              </Badge>
+            </>
+          ) : null}
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={() => navigate({ to: `/b/${bid}/decisions` })}
-              className="hidden rounded-full px-3 py-1.5 text-[13px] font-medium text-text-2 hover:bg-fill-2 sm:block"
+              onClick={() => navigate({ to: `/b/${bid}/decisions` as string })}
+              className="hidden rounded-full px-3 py-1.5 text-[13px] font-medium text-text-2 hover:bg-fill-2 lg:block"
             >
-              {pending?.items.length ? `${pending.items.length} waiting for you` : "Queue clear"}
+              {waitingText ? `${waitingText} waiting for you` : "Nothing waiting"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search"
+              className="rounded-full p-2 text-text-2 hover:bg-fill-2 lg:hidden"
+            >
+              <Search className="size-[18px]" />
             </button>
             <Notifications bid={bid} />
+            <div className="lg:hidden">
+              <PersonMenu bid={bid} side="bottom" compact />
+            </div>
           </div>
         </header>
-        {path.startsWith(`/b/${bid}/village`) ? (
+        {at("village") ? (
           // The village fills the window: a map in a box is no place to walk around in.
-          <main className="h-[calc(100dvh-56px)]">
+          <main id="main" className="h-[calc(100dvh-56px-60px-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-56px)]">
             <Outlet />
           </main>
         ) : (
-          <main className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-8 sm:py-8 animate-in" key={path}>
+          <main
+            id="main"
+            className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-28 sm:px-8 sm:pt-8 lg:pb-8 animate-in"
+            key={path}
+          >
             <Outlet />
           </main>
         )}
       </div>
-      <CommandMenu bid={bid} open={commandOpen} setOpen={setCommandOpen} />
+
+      {/* A phone: the same four, under the thumb. */}
+      <nav
+        aria-label="Main, at the bottom"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--hairline)] lg:hidden"
+      >
+        <BarLink bid={bid} id="today" label="Home" icon={LayoutGrid} active={at("today")} />
+        <BarLink
+          bid={bid}
+          id="decisions"
+          label="Waiting"
+          icon={CheckCircle2}
+          active={at("decisions")}
+          count={waiting}
+        />
+        <button type="button" onClick={() => openAsk()} className={barItem(false)}>
+          <Sparkles className="size-[22px]" aria-hidden />
+          Ask
+        </button>
+        <BarLink bid={bid} id="everything" label="Everything" icon={Shapes} active={at("everything")} />
+      </nav>
+
+      <CommandMenu bid={bid} areas={areas} open={commandOpen} setOpen={setCommandOpen} onAsk={openAsk} />
+      <AskSheet
+        bid={bid}
+        open={ask.open}
+        // Closing forgets the sentence that opened it, so opening again starts clean.
+        onOpenChange={(o) => setAsk(o ? { ...ask, open: true } : { open: false })}
+        draft={ask.draft}
+        more={askPage ? { label: `Open ${askPage.title}`, to: `/b/${bid}/${askPage.id}` } : undefined}
+      />
     </div>
   );
 }

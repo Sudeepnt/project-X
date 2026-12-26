@@ -1,0 +1,109 @@
+/** No website yet: the three ways to get one, and the one button that makes the free one. */
+import { Globe } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { Section } from "@/components/kit";
+import { Badge, Button, Card } from "@/components/ui";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { useAction } from "@/lib/queries";
+import { sitesPath } from "./data";
+import type { Site, WayOption, Ways } from "./types";
+
+export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; themes?: Record<string, string> }) {
+  const looks = Object.entries(themes ?? {});
+  const [theme, setTheme] = useState(looks[0]?.[0] ?? "");
+  const create = useAction(() => api.post<Site>(sitesPath(bid), theme ? { theme } : {}), {
+    invalidate: [sitesPath(bid)],
+    success: "Your website is ready as a draft",
+  });
+  const options = ways?.options ?? [];
+  const free = options.find((o) => o.free);
+  return (
+    <>
+      <Card className="mb-5 p-6">
+        <div className="flex items-start gap-4">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent">
+            <Globe className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[19px] font-semibold tracking-[-0.02em]">You don't have a website yet</h2>
+            <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+              We write a first version from what we know about your business: a home page, what you offer, about you and
+              a contact form. It starts as a draft only you can see, and you can change every word before it goes live.
+            </p>
+          </div>
+        </div>
+        {looks.length ? (
+          <fieldset className="mt-5">
+            <legend className="mb-2 text-[13px] font-medium text-text-2">Pick a look (you can change it later)</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {looks.map(([key, label]) => (
+                <label
+                  key={key}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-[12px] px-3 py-2.5 text-[14px] ring-1",
+                    theme === key ? "bg-accent-soft text-accent ring-accent" : "ring-hairline hover:bg-fill-2",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="look"
+                    value={key}
+                    checked={theme === key}
+                    onChange={() => setTheme(key)}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span className="font-medium">{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button variant="primary" size="lg" loading={create.isPending} onClick={() => create.mutate()}>
+            Make my website
+          </Button>
+          {free ? <span className="text-[13px] text-muted">{free.cost}</span> : null}
+        </div>
+      </Card>
+      {options.length ? (
+        <Section title="Three ways to get it made" subtitle={ways?.notes}>
+          <div className="grid gap-3 md:grid-cols-3">
+            {options.map((o) => (
+              <WayCard key={o.way} option={o}>
+                {o.free ? null : (
+                  <p className="mt-3 text-[13px] text-muted">
+                    Make the free website first. You can then ask for this from the same page.
+                  </p>
+                )}
+              </WayCard>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+export function WayCard({ option, children }: { option: WayOption; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col rounded-[14px] p-4 ring-1 ring-hairline">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[15px] font-semibold">{option.title}</h3>
+        {option.suggested ? <Badge tone="accent">Suggested</Badge> : null}
+      </div>
+      <p className="mt-1 text-[14px] text-text-2">{option.what_you_get}</p>
+      <dl className="mt-3 space-y-1 text-[13px]">
+        <div className="flex gap-2">
+          <dt className="w-12 shrink-0 text-muted">Cost</dt>
+          <dd>{option.cost}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt className="w-12 shrink-0 text-muted">Time</dt>
+          <dd>{option.time}</dd>
+        </div>
+      </dl>
+      {children}
+    </div>
+  );
+}

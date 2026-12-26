@@ -7,8 +7,10 @@ import {
   Outlet,
   redirect,
 } from "@tanstack/react-router";
+import { knownFirstParts, resolveLink, tabInAddress } from "@/cockpit/places";
 import { AppShell } from "@/components/layout/AppShell";
-import { DESK_PAGES, deskLoader, HUBS, hubLoader, PUBLIC_PAGES, publicLoader } from "@/hubs/registry";
+import { LEGACY } from "@/hubs/legacy";
+import { areaPath, DESK_PAGES, deskLoader, HUBS, hubLoader, PUBLIC_PAGES, publicLoader } from "@/hubs/registry";
 import { ApiError, api } from "@/lib/api";
 import type { Me } from "@/lib/types";
 import { NotFound, RouteError } from "@/pages/system";
@@ -163,6 +165,7 @@ const P = {
   whatIf: () => import("@/pages/what-if"),
   brand: () => import("@/pages/brand"),
   settings: () => import("@/pages/settings"),
+  everything: () => import("@/pages/everything"),
 };
 
 /** Notifications link to the backend's own names for the village; send them to the right panel. */
@@ -192,6 +195,7 @@ const backFromApp = createRoute({
 const businessRoutes = [
   businessIndex,
   child("/today", P.today, "Today"),
+  child("/everything", P.everything, "Everything"),
   child("/decisions", P.decisions, "Decisions"),
   child("/decisions/$id", P.decisions, "Decisions"),
   child("/goals", P.goals, "Goals"),
@@ -217,7 +221,33 @@ const businessRoutes = [
   backFromApp,
   child("/settings", P.settings, "Settings"),
   // Every hub is a folder under src/hubs; it gets its page and a page for one record inside it.
-  ...HUBS.flatMap((h) => [child(`/${h.id}`, hubLoader(h.id), "Page"), child(`/${h.id}/$id`, hubLoader(h.id), "Page")]),
+  // (A hub that takes the address of a page listed in hubs/legacy.ts is skipped: the page that exists stays.)
+  ...HUBS.filter((h) => !LEGACY.some((l) => l.id === h.id)).flatMap((h) => [
+    child(`/${h.id}`, hubLoader(h.id), "Page"),
+    createRoute({
+      getParentRoute: () => business,
+      path: `/${h.id}/$id`,
+      // The server writes some links as "/people/hiring": a tab's name where a record's id would be.
+      beforeLoad: ({ params }) => {
+        const p = params as { bid: string; id: string };
+        const tab = tabInAddress(h, p.id);
+        if (tab) throw redirect({ href: areaPath(p.bid, h.id, tab) });
+      },
+      component: page(hubLoader(h.id), "Page"),
+    }),
+  ]),
+  // Anything else inside a business: an address the server uses for something that lives on another
+  // screen ("/finance/forecast", "/incidents/<id>") goes to that screen; the rest gets a plain "not found".
+  createRoute({
+    getParentRoute: () => business,
+    path: "$",
+    beforeLoad: ({ params, location }) => {
+      const p = params as { bid: string; _splat?: string };
+      const to = resolveLink(p._splat ?? "", location.search as Record<string, unknown>);
+      if (to) throw redirect({ href: `/b/${p.bid}${to}` });
+    },
+    component: page(() => import("@/cockpit/Lost"), "Lost"),
+  }),
 ];
 
 /**
@@ -228,28 +258,8 @@ const relative = createRoute({
   getParentRoute: () => authed,
   path: "$",
   beforeLoad: ({ context, location }) => {
-    const known = [
-      "today",
-      "decisions",
-      "goals",
-      "campaigns",
-      "content",
-      "channels",
-      "ads",
-      "audience",
-      "inbox",
-      "email",
-      "pages",
-      "analytics",
-      "village",
-      "tools",
-      "network",
-      "help",
-      "what-if",
-      "brand",
-      "settings",
-      ...HUBS.map((h) => h.id),
-    ];
+    // Every area (hubs and older pages), the shell's own screens, and the server's names for them.
+    const known = [...knownFirstParts(), "decisions", "network"];
     const first = location.pathname.split("/")[1] ?? "";
     const last = localStorage.getItem("px-business");
     const bid = context.me.businesses.find((b) => b.id === last)?.id ?? context.me.businesses[0]?.id;

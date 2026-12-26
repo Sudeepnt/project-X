@@ -1,4 +1,5 @@
-import type { DeskMeta, HubMeta, PublicMeta } from "./types";
+import { LEGACY } from "./legacy";
+import type { AreaTab, DeskMeta, HubMeta, PublicMeta } from "./types";
 
 type Loader = () => Promise<Record<string, unknown>>;
 
@@ -33,7 +34,8 @@ export const deskLoader = (id: string): Loader => deskPages[`../deskhubs/${id}/i
  * ("/b/<business>/<hub>/<id>"), so no screen has to know where another screen keeps things.
  */
 export function hubFor(kind: string): HubMeta | undefined {
-  return HUBS.find((h) => h.opens?.includes(kind));
+  // Hubs first; then the older pages that open a record at their own address (a goal, a decision).
+  return HUBS.find((h) => h.opens?.includes(kind)) ?? LEGACY.find((h) => h.opens?.includes(kind));
 }
 export const recordPath = (bid: string, kind: string, id: string): string | null => {
   const hub = hubFor(kind);
@@ -49,3 +51,26 @@ export const GROUPS: { id: HubMeta["group"]; title: string }[] = [
   { id: "company", title: "Company" },
   { id: "ai", title: "Your AI team" },
 ];
+
+/**
+ * Every area a person can open on the client side: the hubs, then the older pages (`legacy.ts`), in the
+ * order of the groups. The launcher ("Everything"), search and pins read this one list. A hub that takes
+ * the address of an older page is left out here and in the router: the page that exists keeps working.
+ */
+const groupIndex = (g: HubMeta["group"]) => {
+  const i = GROUPS.findIndex((x) => x.id === g);
+  return i < 0 ? GROUPS.length : i;
+};
+const legacyIds = new Set(LEGACY.map((l) => l.id));
+export const AREAS: HubMeta[] = [...HUBS.filter((h) => !legacyIds.has(h.id)), ...LEGACY].sort(
+  (a, b) => groupIndex(a.group) - groupIndex(b.group) || byOrder(a, b),
+);
+export const areaById = (id: string): HubMeta | undefined => AREAS.find((a) => a.id === id);
+
+/** The address of an area, or of one tab in it. Every link into an area goes through this. */
+export function areaPath(bid: string, id: string, tab?: string | AreaTab | null): string {
+  const base = `/b/${bid}/${id}`;
+  if (!tab) return base;
+  const t = typeof tab === "string" ? (areaById(id)?.tabs.find((x) => x.id === tab) ?? { id: tab, label: tab }) : tab;
+  return `${base}?${t.param ?? "tab"}=${encodeURIComponent(t.id)}`;
+}
