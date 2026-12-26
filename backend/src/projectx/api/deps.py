@@ -118,7 +118,9 @@ async def business_context(
                 services=services,
                 areas=membership.areas or None,
             )
-            if request.headers.get("x-px-background") != "1":  # founder minutes: time active in the product
+            # (A route that commits by itself has ended the transaction, and nothing more can be written in it.)
+            background = request.headers.get("x-px-background") == "1"
+            if not background and session.in_transaction():  # founder minutes: time active in the product
                 from projectx.kernel.time import today_in
                 from projectx.spine.dashboard import touch
 
