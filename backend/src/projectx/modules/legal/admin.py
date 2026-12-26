@@ -34,6 +34,7 @@ from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow, zone
+from projectx.kernel.words import count
 from projectx.modules.legal.models import Access, Asset
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
@@ -273,7 +274,7 @@ async def review_seats(session: AsyncSession, business: Business, today: date) -
         )
         session.add(review)
         await session.flush()
-        what = f"Cancel {a.name}: nobody uses it" if used == 0 else f"Cut {spare} unused {a.name} seat(s)"
+        what = f"Cancel {a.name}: nobody uses it" if used == 0 else f"Cut {count(spare, f'unused {a.name} seat')}"
         res = await decisions.propose(
             session,
             business.id,
@@ -368,7 +369,7 @@ async def add_quote(
                 action_type=APPROVE_PURCHASE.key,
                 title=f"Buy {req.item} from {cheapest['vendor']}: "
                 f"{format_money(cheapest['amount_minor'], req.currency)}",
-                summary=f"{req.reason[:200]} ({len(req.quotes)} quote(s); the cheapest was picked)",
+                summary=f"{req.reason[:200]} ({count(len(req.quotes), 'quote')}; the cheapest was picked)",
                 payload={"request_id": str(req.id)},
                 preview={"quotes": req.quotes},
                 amount_minor=cheapest["amount_minor"],
@@ -553,6 +554,13 @@ def folder_for(title: str) -> tuple[str, int]:
     return "other", 0
 
 
+def _years_on(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year + years)
+    except ValueError:  # 29 February, and that year has none
+        return day.replace(year=day.year + years, day=28)
+
+
 async def file_document(
     services: Services,
     session: AsyncSession,
@@ -584,7 +592,7 @@ async def file_document(
         size=len(data),
         content_type=content_type[:100],
         document_date=day,
-        keep_until=day.replace(year=day.year + years) if years else None,
+        keep_until=_years_on(day, years) if years else None,
     )
     session.add(doc)
     await session.flush()

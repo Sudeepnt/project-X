@@ -15,6 +15,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -107,7 +108,13 @@ async def save_own(
 ) -> Integration:
     tool = tool_or_404(tool_key)
     secrets, settings = clean_values(tool, values)
-    problem = await tool.test(services, {**secrets, **settings}) if tool.test else None
+    try:
+        problem = await tool.test(services, {**secrets, **settings}) if tool.test else None
+    except httpx.TransportError:  # no answer at all: that says nothing about the keys, and nothing is saved
+        raise ValidationFailed(
+            f"{tool.title} couldn't be reached, so nothing was saved. Try again in a few minutes.",
+            code="integration_unreachable",
+        ) from None
     if problem:
         raise ValidationFailed(f"{tool.title} refused these keys: {problem}", code="integration_test_failed")
     note = await _prepare(session, services, business_id, tool, secrets, settings)

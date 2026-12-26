@@ -13,8 +13,9 @@ from sqlalchemy import or_, select
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
+from projectx.modules.legal import office
 from projectx.modules.legal import service as legal
-from projectx.modules.legal.models import Access, Asset, Contract, Obligation
+from projectx.modules.legal.models import Asset, Contract, Obligation
 
 router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["legal"])
 
@@ -117,8 +118,8 @@ async def obligations(ctx: BusinessDep) -> dict[str, Any]:
 
 @router.get("/admin/assets")
 async def assets(ctx: BusinessDep) -> dict[str, Any]:
-    rows = (await ctx.session.execute(select(Asset).order_by(Asset.renews_on))).scalars()
-    return {"items": [legal.asset_view(a) for a in rows]}
+    rows = list((await ctx.session.execute(select(Asset).order_by(Asset.renews_on, Asset.name))).scalars())
+    return {"items": await office.assets_view(ctx.session, rows)}
 
 
 @router.post("/admin/assets", status_code=201)
@@ -130,21 +131,11 @@ async def add_asset(body: AssetIn, ctx: EditorDep) -> dict[str, Any]:
 
 
 @router.get("/admin/access")
-async def access(ctx: BusinessDep) -> dict[str, Any]:
+async def access(ctx: BusinessDep, limit: int | None = None, cursor: str | None = None) -> dict[str, Any]:
+    """Newest first, each with whose it is. `next_cursor` is set while there are more."""
     ctx.require("admin")
-    rows = (await ctx.session.execute(select(Access).order_by(Access.created_at.desc()).limit(500))).scalars()
-    return {
-        "items": [
-            {
-                "id": str(a.id),
-                "employee_id": str(a.employee_id),
-                "system": a.system,
-                "status": a.status,
-                "decision_id": str(a.decision_id) if a.decision_id else None,
-            }
-            for a in rows
-        ]
-    }
+    rows, more = await office.access_page(ctx.session, clamp_limit(limit), cursor)
+    return {"items": await office.access_view(ctx.session, ctx.business, rows), "next_cursor": more}
 
 
 def _settings_view(s: Any) -> dict[str, Any]:

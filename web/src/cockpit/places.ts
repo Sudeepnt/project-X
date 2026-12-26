@@ -224,8 +224,8 @@ const MOVED: Moved[] = [
   { from: "gtm/deals", to: ["sales", "audience"], tab: ["deals"], kind: "deal" },
   { from: "gtm/meetings", to: ["sales", "calendar", "audience"], tab: ["meetings"], kind: "meeting_prep" },
   { from: "gtm/reviews", to: ["reputation", "inbox"], tab: ["reviews"] },
-  { from: "gtm/crisis", to: ["reputation", "channels"], tab: ["crisis", "queue"] },
-  { from: "gtm/speaking", to: ["reputation", "content"], tab: ["shows", "speaking", "press"] },
+  { from: "gtm/crisis", to: ["reputation", "channels"], tab: ["crisis", "reviews", "queue"] },
+  { from: "gtm/speaking", to: ["reputation", "content"], tab: ["press", "speaking"] },
   { from: "gtm", to: ["goals", "reputation"], department: "gtm" },
   { from: "finance/forecast", to: ["money", "books"], department: "finance", tab: ["forecast", "overview", "reports"] },
   { from: "finance", to: ["money", "books"], department: "finance" },
@@ -248,10 +248,14 @@ const MOVED: Moved[] = [
   { from: "network/a2a", to: ["experts"], tab: ["messages"], kind: "a2a_task" },
   { from: "network", to: ["village"], department: "network" },
   { from: "desk", to: ["experts", "help"], kind: "expert_request" },
-  { from: "onboarding/import", to: ["extras", "business", "settings"], tab: ["import", "history", "records"] },
+  {
+    from: "onboarding/import",
+    to: ["extras", "business", "settings"],
+    tab: ["moving", "import", "history", "records"],
+  },
   { from: "settings/mail", to: ["ask", "office", "tools"], tab: ["mail", "mailbox"] },
   { from: "settings/calendar", to: ["calendar", "tools"], tab: ["set-up", "setup", "connect", "settings"] },
-  { from: "settings/integrations", to: ["tools"] },
+  { from: "settings/integrations", to: ["extras", "tools"], tab: ["connections"] },
   { from: "settings", to: ["settings"] },
 ];
 /** Screens of the shell itself, which are not areas. */

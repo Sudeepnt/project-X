@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from projectx.api.deps import BusinessDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.money import Money, format_money
 from projectx.kernel.time import utcnow
 from projectx.spine import dashboard
 from projectx.spine.ledger.service import Actor, append
@@ -19,6 +23,7 @@ from projectx.spine.tenancy.models import Business
 router = APIRouter(prefix="/api/v1/b/{business_id}/public-dashboard", tags=["public dashboard"])
 public_router = APIRouter(prefix="/api/v1/public/dashboards", tags=["public"])
 NAMESPACE = "dashboard"
+templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
 
 
 def _settings(business: Business) -> dict[str, Any]:
@@ -27,7 +32,16 @@ def _settings(business: Business) -> dict[str, Any]:
 
 @router.get("")
 async def get(ctx: BusinessDep) -> dict[str, Any]:
-    return {**_settings(ctx.business), "preview": await dashboard.six_numbers(ctx.session, ctx.business_id, utcnow())}
+    saved = _settings(ctx.business)
+    return {
+        **saved,
+        "url": _url(ctx, saved["slug"]),
+        "preview": await dashboard.six_numbers(ctx.session, ctx.business_id, utcnow()),
+    }
+
+
+def _url(ctx: BusinessDep, slug: str | None) -> str | None:
+    return f"{ctx.services.settings.base_url}{public_router.prefix}/{slug}" if slug else None
 
 
 class DashboardIn(BaseModel):
@@ -61,11 +75,28 @@ async def put(body: DashboardIn, ctx: OwnerDep) -> dict[str, Any]:
         actor=Actor.user(ctx.user.id),
         data={"fields": ["public_dashboard"]},
     )
-    return _settings(business)
+    return {**_settings(business), "url": _url(ctx, slug)}
 
 
-@public_router.get("/{slug}")
-async def read(slug: str, services: ServicesDep) -> dict[str, Any]:
+def _tiles(n: dict[str, Any]) -> list[dict[str, str]]:
+    """The six numbers as a visitor reads them."""
+    share = n["approved_without_edits"]
+    return [
+        {"label": "Revenue this month", "value": format_money(n["revenue_minor"], n["currency"])},
+        {"label": "Profit this month", "value": format_money(n["profit_minor"], n["currency"])},
+        {"label": "Subscribers who left, 30 days", "value": f"{n['subscriber_churn_rate'] * 100:.1f}%"},
+        {"label": "Owner's minutes a day, 30 days", "value": f"{n['founder_minutes_per_day']:g}"},
+        {"label": "AI cost a day, 30 days", "value": Money(round(n["compute_usd_per_day"] * 100), "USD").format()},
+        {
+            "label": "AI's work approved unchanged, 30 days",
+            "value": "Nothing to approve yet" if share is None else f"{share * 100:.0f}%",
+        },
+    ]
+
+
+@public_router.get("/{slug}", response_model=None)
+async def read(slug: str, request: Request, services: ServicesDep) -> Response:
+    """The numbers: a page for a person's browser, the same figures as data for anything else."""
     async with services.db.session() as session:
         key = await session.scalar(
             select(RoutingKey).where(RoutingKey.namespace == NAMESPACE, RoutingKey.key == slug.lower())
@@ -75,4 +106,18 @@ async def read(slug: str, services: ServicesDep) -> dict[str, Any]:
         raise NotFound("No public dashboard here")
     async with services.db.tenant(business.id) as session:
         numbers = await dashboard.six_numbers(session, business.id, utcnow())
-    return {"name": business.name, "numbers": numbers, "source": "Computed from the business's own records."}
+    if "text/html" in request.headers.get("accept", ""):
+        now = utcnow()
+        return templates.TemplateResponse(
+            request,
+            "public/dashboard.html",
+            {
+                "business": business,
+                "tiles": _tiles(numbers),
+                "primary": "#0071e3",
+                "as_of": f"{now:%d %b %Y, %H:%M} UTC",
+            },
+        )
+    return JSONResponse(
+        {"name": business.name, "numbers": numbers, "source": "Computed from the business's own records."}
+    )

@@ -17,6 +17,7 @@ chromium`); without it, runs fail with that message and nothing else happens.
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -27,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
+from projectx.kernel.words import count
 from projectx.services import Services
 from projectx.spine.browser.models import BrowserRun, BrowserScript
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
@@ -223,8 +225,8 @@ async def queue_run(session: AsyncSession, business_id: uuid.UUID, script: Brows
         business_id,
         Proposal(
             action_type=action.key,
-            title=f"Browser: {script.name}"[:200],
-            summary=f"{len(script.steps)} steps on {', '.join(script.allowed_hosts)}.",
+            title=f"On a website: {script.name}"[:200],
+            summary=f"{count(len(script.steps), 'step')} on {', '.join(script.allowed_hosts)}.",
             payload={"script_id": str(script.id), "run_id": str(run.id)},
             preview={"steps": [_describe(s) for s in script.steps]},
             subject=("browser_run", run.id),
@@ -237,16 +239,40 @@ async def queue_run(session: AsyncSession, business_id: uuid.UUID, script: Brows
     return run, out
 
 
+# The ways the screen describes a spot on a page (web/src/hubs/extras/steps.ts), read back into words for the card.
+_SPOTS = (
+    (re.compile(r"""^xpath=//\*\[@id=//label\[contains\(normalize-space\(\.\),(["'])(.*?)\1\)\]"""), "“{}”"),
+    (
+        re.compile(r"""^xpath=\(//\*\[contains\(normalize-space\(text\(\)\),(["'])(.*?)\1\)\]"""),
+        "what is written next to “{}”",
+    ),
+    (re.compile(r"""^text=(["'])(.*)\1$"""), "“{}”"),
+)
+
+
+def _spot(selector: str) -> str:
+    if selector == 'input[type="password"]':
+        return "the password box"
+    for pattern, words in _SPOTS:
+        if m := pattern.match(selector):
+            return words.format(m[2])
+    return f"the spot {selector}"
+
+
 def _describe(step: dict[str, Any]) -> str:
-    do = step["do"]
-    if do == "goto":
-        return f"Go to {step['url']}"
-    if do == "fill":
-        return f"Fill {step['selector']} with " + ("a stored secret" if "secret" in step else repr(step["value"]))
-    if do == "expect":
-        return f"Check the page shows {step['text']!r}"
-    target = step.get("selector") or step.get("as") or ""
-    return f"{do.title()} {target}".strip()
+    """One step as a person would say it: this is what the card shows before anyone says yes."""
+    do, where = step["do"], _spot(str(step.get("selector") or ""))
+    what = "a stored sign-in detail" if "secret" in step else f"“{step.get('value', '')}”"
+    return {
+        "goto": f"Open {step.get('url')}",
+        "fill": f"Fill in {where} with {what}",
+        "select": f"Choose {what} from {where}",
+        "click": f"Press {where}",
+        "wait": f"Wait until {where} shows",
+        "read": f"Write down {where}, as “{step.get('as')}”",
+        "expect": f"Check that the page says “{step.get('text')}”",
+        "screenshot": f"Take a picture of the page, called “{step.get('as')}”",
+    }.get(do, str(do))
 
 
 async def run_script(services: Services, business_id: uuid.UUID, run_id: uuid.UUID) -> BrowserRun:
@@ -271,7 +297,16 @@ async def run_script(services: Services, business_id: uuid.UUID, run_id: uuid.UU
     shots: dict[str, str] = {}
     log: list[dict[str, Any]] = []
     error: str | None = None
-    driver = await DRIVER(hosts)
+    try:
+        driver = await DRIVER(hosts)
+    except Exception as exc:  # no browser to start with: the run ended, it must not look as if it still goes on
+        secret.clear()
+        async with services.db.tenant(business_id) as session:
+            row = await session.get(BrowserRun, run_id, with_for_update=True)
+            assert row is not None
+            row.status, row.finished_at = "failed", utcnow()
+            row.error = str(exc)[:300] or "The browser couldn't be started"
+        raise
     try:
         for i, step in enumerate(steps, start=1):
             started = time.perf_counter()
@@ -287,7 +322,10 @@ async def run_script(services: Services, business_id: uuid.UUID, run_id: uuid.UU
                 elif do == "click":
                     await driver.click(step["selector"])
                 elif do == "select":
-                    await driver.select(step["selector"], str(step.get("value", "")))
+                    choice = secret.get(step["secret"]) if "secret" in step else step.get("value", "")
+                    if choice is None:
+                        raise ValueError(f"the stored secret has no field {step['secret']!r}")
+                    await driver.select(step["selector"], str(choice))
                 elif do == "wait":
                     await driver.wait(step["selector"], 20_000)
                 elif do == "read":
@@ -370,6 +408,7 @@ def run_view(r: BrowserRun, services: Services) -> dict[str, Any]:
         "screenshots": {k: services.blobs.signed_url(v) for k, v in r.screenshots.items()},
         "log": r.log,
         "error": r.error,
+        "created_at": r.created_at.isoformat() if r.created_at else None,
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
     }

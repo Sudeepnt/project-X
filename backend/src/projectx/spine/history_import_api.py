@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from projectx.api.deps import BusinessDep, OwnerDep
-from projectx.kernel.errors import NotFound
+from projectx.kernel.errors import Conflict, NotFound
 from projectx.spine import history_import as hi
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/onboarding/import", tags=["onboarding"])
@@ -68,3 +68,14 @@ async def one(import_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     if imp is None:
         raise NotFound("Import not found")
     return hi.view(imp)
+
+
+@router.delete("/{import_id}", status_code=204)
+async def discard(import_id: uuid.UUID, ctx: OwnerDep) -> None:
+    """A preview nobody goes on with is thrown away, with the copy of the file it holds."""
+    imp = await ctx.session.get(hi.HistoryImport, import_id, with_for_update=True)
+    if imp is None:
+        raise NotFound("Import not found")
+    if imp.status != "previewed":
+        raise Conflict("Only a file that hasn't been brought in yet can be thrown away")
+    await ctx.session.delete(imp)

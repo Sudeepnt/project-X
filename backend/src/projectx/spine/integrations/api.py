@@ -51,9 +51,8 @@ async def use_ours(tool: str, ctx: OwnerDep) -> dict[str, Any]:
         integrations.tool_or_404(tool)
         if not integrations.tool_or_404(tool).platform(ctx.services.settings):
             raise ValidationFailed("The platform's Stripe isn't set up yet; add your own keys instead.")
-        account, link = await start_connect(
-            ctx.services, ctx.business, return_url=f"{ctx.services.settings.web_url}/settings/integrations?stripe=done"
-        )
+        back = f"{ctx.services.settings.web_url}/b/{ctx.business_id}/extras?tab=connections&stripe=done"
+        account, link = await start_connect(ctx.services, ctx.business, return_url=back)
         await integrations.use_platform(
             ctx.session,
             ctx.services,
