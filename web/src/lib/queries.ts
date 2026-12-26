@@ -19,10 +19,11 @@ export function useApi<T>(path: string | null, options?: { refetchInterval?: num
  * unchanged when it doesn't, so a screen never silently stops at the first two hundred rows.
  * `path` may already carry filters ("/x?status=open"); `key` names the array in the answer ("items").
  */
-export function useList<T>(path: string | null, key = "items") {
+export function useList<T>(path: string | null, key = "items", options?: { refetchInterval?: number }) {
   const q = useInfiniteQuery({
     queryKey: [path, "list"],
     enabled: !!path,
+    refetchInterval: options?.refetchInterval,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
       const p = path as string;

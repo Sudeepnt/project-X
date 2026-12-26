@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, status
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
@@ -160,6 +160,13 @@ async def legal_page(business_slug: str, page: str, request: Request) -> Respons
         business = await session.scalar(select(Business).where(Business.slug == business_slug))
     if business is None:
         return HTMLResponse("<h1>Not found</h1>", status_code=404)
+    if page in ("privacy", "terms"):  # once the business publishes its own, that is the only one anybody sees
+        from projectx.modules.legal.drafting import PolicyDoc
+
+        async with services.db.tenant(business.id) as session:
+            own = await session.scalar(select(PolicyDoc.id).where(PolicyDoc.kind == page).limit(1))
+        if own is not None:
+            return RedirectResponse(f"{services.settings.web_url}/policies/{business.slug}/{page}", status_code=302)
     contact = (business.settings or {}).get("reply_to_email") or ""
     return templates.TemplateResponse(
         request,

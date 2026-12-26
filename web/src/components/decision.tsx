@@ -1,7 +1,17 @@
 /** Decision cards: the single place a founder says yes, no, or "yes, with this change". */
 import { AlertTriangle, Check, ChevronRight, Clock, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { aiLabelText, Badge, Button, LevelBadge, PlatformMark, platformLabel, Textarea } from "@/components/ui";
+import {
+  aiLabelText,
+  Badge,
+  Button,
+  Field,
+  Input,
+  LevelBadge,
+  PlatformMark,
+  platformLabel,
+  Textarea,
+} from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
@@ -110,12 +120,14 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
   const [reply, setReply] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
+  const [answers, setAnswers] = useState<Record<string, string>>({});
   // biome-ignore lint/correctness/useExhaustiveDependencies: deliberately resets local state when the selection changes
   useEffect(() => {
     setEdits({});
     setReply(null);
     setRejecting(false);
     setNote("");
+    setAnswers({});
   }, [id]);
 
   const approve = useAction(
@@ -128,6 +140,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
         payload_patch: Object.keys(patch).length ? patch : null,
         option: option ?? null,
         note: note || null,
+        result: Object.keys(answers).length ? answers : null,
       });
     },
     {
@@ -277,6 +290,24 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
                   <li key={r.code}>· {r.message}</li>
                 ))}
               </ul>
+            </div>
+          ) : null}
+
+          {pending && d.asks?.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {d.asks.map((a) => (
+                <Field key={a.key} label={a.label} hint="If you have it">
+                  {(id) => (
+                    <Input
+                      id={id}
+                      type={a.kind}
+                      min={a.kind === "number" ? 0 : undefined}
+                      value={answers[a.key] ?? ""}
+                      onChange={(e) => setAnswers({ ...answers, [a.key]: e.target.value })}
+                    />
+                  )}
+                </Field>
+              ))}
             </div>
           ) : null}
 

@@ -30,7 +30,7 @@ from projectx.services import Services
 from projectx.spine.decisions import service as decisions
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
-from projectx.spine.policy.actions import ActionType, register_action
+from projectx.spine.policy.actions import ActionType, Ask, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
 
@@ -49,6 +49,10 @@ FILE = register_action(
         default_level=Level.DRAFT,
         max_level=Level.DRAFT,
         reversible=False,
+        asks=(
+            Ask("reference", "Reference or receipt number"),
+            Ask("new_expiry", "New expiry date", "date", when="renews"),
+        ),
     )
 )
 
@@ -244,7 +248,7 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
                         action_type=FILE.key,
                         title=f"{item.title} ({item.period}) by {item.due_date:%d %b}",
                         summary=_summary(item),
-                        payload={"item_id": str(item.id)},
+                        payload={"item_id": str(item.id), "renews": item.rule_key.startswith("licence:")},
                         why_now=f"Due {item.due_date:%d %b %Y}.",
                         if_no="Late filings and lapsed licences usually mean penalties.",
                         subject=("compliance_item", item.id),

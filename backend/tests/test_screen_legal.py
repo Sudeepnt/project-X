@@ -192,6 +192,8 @@ async def test_policies_are_listed_a_draft_is_read_before_anything_is_public_and
     listed = (await founder.get(b(business, "/legal/policies"))).json()
     privacy = listed["items"][0]
     assert privacy["version"] == 1 and privacy["published_at"] and privacy["body"] == draft.json()["body"]
+    old = await founder.get(f"/legal/{business['slug']}/privacy")  # the older address leads to the same words
+    assert old.status_code == 302 and old.headers["location"] == privacy["url"]
     assert listed["contact_email"] == "hello@fernbrook.example"  # kept for the next policy written
     terms = await founder.post(b(business, "/legal/policies/terms/draft"), json={})
     assert "hello@fernbrook.example" in terms.json()["body"]

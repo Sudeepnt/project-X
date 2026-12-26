@@ -40,7 +40,7 @@ from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
-from projectx.spine.policy.actions import ActionType, register_action
+from projectx.spine.policy.actions import ActionType, Ask, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
 
@@ -60,6 +60,7 @@ CUT_SEATS = register_action(
         max_level=Level.DRAFT,
         reversible=True,
         undo="Add the seats back.",
+        asks=(Ask("new_seats", "Seats you kept (0 if you cancelled it)", "number"),),
     )
 )
 APPROVE_PURCHASE = register_action(

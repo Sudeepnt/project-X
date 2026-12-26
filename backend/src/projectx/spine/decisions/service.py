@@ -28,7 +28,7 @@ from projectx.spine.ledger.service import Actor, append
 from projectx.spine.memory.service import remember
 from projectx.spine.notifications.service import notify
 from projectx.spine.policy import autonomy
-from projectx.spine.policy.actions import get_action
+from projectx.spine.policy.actions import check_answers, get_action
 from projectx.spine.policy.engine import (
     PACK_OFF,
     MoneyContext,
@@ -376,7 +376,7 @@ async def approve(
         d.status = "executed"
         d.executed_at = utcnow()
     elif d.kind == "manual_task":
-        d.status, d.result, d.executed_at = "done", result or {}, utcnow()
+        d.status, d.result, d.executed_at = "done", check_answers(d.action_type, d.payload, result), utcnow()
         await _help().on_decision_closed(session, business_id, d, user_id, "done")
         await append(
             session,

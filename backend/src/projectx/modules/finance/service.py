@@ -33,7 +33,7 @@ from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
-from projectx.spine.policy.actions import ActionType, register_action
+from projectx.spine.policy.actions import ActionType, Ask, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.cash_loop import tie
@@ -91,6 +91,7 @@ FILE_TAX = register_action(
         default_level=Level.DRAFT,
         max_level=Level.DRAFT,
         reversible=False,
+        asks=(Ask("reference", "Reference or receipt number"),),
     )
 )
 

@@ -63,6 +63,8 @@ export interface Decision {
   payload: Record<string, unknown>;
   preview: Record<string, unknown> | null;
   options: { key: string; label: string; description?: string }[] | null;
+  /** What to write down when a person marks this task done. */
+  asks?: { key: string; label: string; kind: "text" | "date" | "number" }[];
   reasons: { code: string; message: string; cap: Level }[];
   subject_type: string | null;
   subject_id: string | null;

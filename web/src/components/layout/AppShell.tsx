@@ -41,7 +41,7 @@ import { formatNumber, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useMe } from "@/lib/queries";
 import type { Notification } from "@/lib/types";
 
-const pendingPath = (bid: string) => bpath(bid, "/decisions?status=pending&limit=200");
+const countPath = (bid: string) => bpath(bid, "/decisions/count");
 
 export function useTheme(): [string, (t: string) => void] {
   const [theme, setTheme] = useState(() => localStorage.getItem("px-theme") ?? "system");
@@ -65,10 +65,10 @@ const menuPanel = "z-50 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg
 
 /** How many things wait in another business of the same person; asked only while the list is open. */
 function WaitingElsewhere({ id }: { id: string }) {
-  const { data } = useApi<{ items: unknown[] }>(pendingPath(id));
-  const n = data?.items.length;
+  const { data } = useApi<{ pending: number }>(countPath(id));
+  const n = data?.pending;
   if (!n) return null;
-  return <Badge tone="warning">{n >= 200 ? "200 or more waiting" : `${formatNumber(n)} waiting`}</Badge>;
+  return <Badge tone="warning">{formatNumber(n)} waiting</Badge>;
 }
 
 function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: number; compact?: boolean }) {
@@ -113,9 +113,7 @@ function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: num
               <span className="min-w-0 truncate">{b.name}</span>
               {b.id === bid ? (
                 waiting ? (
-                  <Badge tone="warning">
-                    {waiting >= 200 ? "200 or more waiting" : `${formatNumber(waiting)} waiting`}
-                  </Badge>
+                  <Badge tone="warning">{formatNumber(waiting)} waiting</Badge>
                 ) : null
               ) : (
                 <WaitingElsewhere id={b.id} />
@@ -478,7 +476,7 @@ function BarLink({
 export function AppShell() {
   const { bid } = useParams({ strict: false }) as { bid: string };
   const { data: me } = useMe();
-  const { data: pending } = useApi<{ items: unknown[] }>(pendingPath(bid), { refetchInterval: 30_000 });
+  const { data: pending } = useApi<{ pending: number }>(countPath(bid), { refetchInterval: 30_000 });
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -493,9 +491,8 @@ export function AppShell() {
   const here = areaById(path.split("/")[3] ?? "");
   const closed = !whole && !!here && !areas.includes(here);
   const pinned = pins.map((id) => areas.find((a) => a.id === id)).filter((a): a is HubMeta => !!a);
-  const waiting = pending?.items.length ?? 0;
-  // The list that is counted stops at two hundred; past that, say so instead of a wrong number.
-  const waitingText = waiting >= 200 ? "200+" : waiting ? formatNumber(waiting) : null;
+  const waiting = pending?.pending ?? 0;
+  const waitingText = waiting ? formatNumber(waiting) : null;
   const at = (id: string) => path === `/b/${bid}/${id}` || path.startsWith(`/b/${bid}/${id}/`);
   const askPage = areaById("ask");
   const openAsk = (text?: string) =>

@@ -2,9 +2,9 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { DecisionList } from "@/components/decision";
-import { Card, EmptyState, PageHeader, Segmented, StatusBadge } from "@/components/ui";
-import { bpath, useApi, useBid } from "@/lib/queries";
-import type { Decision, Page } from "@/lib/types";
+import { Button, Card, EmptyState, PageHeader, Segmented, StatusBadge } from "@/components/ui";
+import { bpath, useBid, useList } from "@/lib/queries";
+import type { Decision } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
 type Filter = "pending" | "approval" | "manual_task" | "history";
@@ -16,14 +16,20 @@ export function Decisions() {
   const [filter, setFilter] = useState<Filter>("pending");
   const query =
     filter === "history"
-      ? "?limit=100"
+      ? "?status=closed&limit=50"
       : filter === "pending"
-        ? "?status=pending&limit=200"
-        : `?status=pending&kind=${filter}&limit=200`;
-  const { data, isLoading, error, refetch } = useApi<Page<Decision>>(bpath(bid, `/decisions${query}`), {
+        ? "?status=pending&limit=50"
+        : `?status=pending&kind=${filter}&limit=50`;
+  const {
+    rows: items,
+    error,
+    refetch,
+    hasMore,
+    more,
+    loadingMore,
+  } = useList<Decision>(bpath(bid, `/decisions${query}`), "items", {
     refetchInterval: 30_000,
   });
-  const items = filter === "history" ? data?.items.filter((d) => d.status !== "pending") : data?.items;
   const open = (did: string | null) => navigate({ to: did ? `/b/${bid}/decisions/${did}` : `/b/${bid}/decisions` });
 
   return (
@@ -44,10 +50,10 @@ export function Decisions() {
           />
         }
       />
-      {isLoading ? (
-        <Loading />
-      ) : error ? (
+      {error ? (
         <LoadError error={error} retry={refetch} />
+      ) : !items ? (
+        <Loading />
       ) : (
         <Card className="overflow-hidden">
           {items?.length ? (
@@ -71,6 +77,13 @@ export function Decisions() {
               body="New decisions appear here and on Today."
             />
           )}
+          {hasMore ? (
+            <div className="p-4 text-center hairline-t">
+              <Button variant="ghost" onClick={() => more()} loading={loadingMore}>
+                Show more
+              </Button>
+            </div>
+          ) : null}
         </Card>
       )}
     </div>

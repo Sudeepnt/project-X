@@ -20,13 +20,22 @@ function csrfToken(): string | undefined {
   return match ? decodeURIComponent(match[1] ?? "") : undefined;
 }
 
+// The server counts time spent in the product. A screen left open keeps refreshing itself; that is not time spent.
+let lastTouch = Date.now();
+if (typeof window !== "undefined")
+  for (const e of ["pointerdown", "keydown", "scroll", "pointermove"])
+    window.addEventListener(e, () => (lastTouch = Date.now()), { passive: true, capture: true });
+const nobodyThere = () => document.visibilityState === "hidden" || Date.now() - lastTouch > 120_000;
+
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 export async function request<T>(method: Method, path: string, body?: unknown, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
-  if (method !== "GET") {
+  if (method === "GET") {
+    if (nobodyThere()) headers["X-PX-Background"] = "1";
+  } else {
     const token = csrfToken();
     if (token) headers["X-CSRF-Token"] = token;
   }

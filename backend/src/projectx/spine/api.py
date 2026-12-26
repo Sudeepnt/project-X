@@ -24,7 +24,7 @@ from projectx.spine.modules import modules
 from projectx.spine.notifications.models import Notification
 from projectx.spine.notifications.service import feed, mark_read, notification_view, theirs
 from projectx.spine.policy import autonomy
-from projectx.spine.policy.actions import all_actions, get_action
+from projectx.spine.policy.actions import all_actions, asks_for, get_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.service import APPROVAL_MODES, get_policy, policy_view, spent_today_minor
 from projectx.spine.tenancy import areas
@@ -68,6 +68,10 @@ def decision_view(d: Decision) -> dict[str, Any]:
         "payload": d.payload,
         "preview": d.preview,
         "options": d.options,
+        "asks": [
+            {"key": a.key, "label": a.label, "kind": a.kind}
+            for a in (asks_for(d.action_type, d.payload) if d.kind == "manual_task" else ())
+        ],
         "reasons": d.reasons,
         "subject_type": d.subject_type,
         "subject_id": str(d.subject_id) if d.subject_id else None,
@@ -102,22 +106,38 @@ async def list_decisions(
 ) -> dict[str, Any]:
     n = clamp_limit(limit)
     stmt = select(Decision).where(Decision.business_id == ctx.business_id, *_own_decisions(ctx))
-    if status:
+    if status == "closed":
+        stmt = stmt.where(Decision.status != "pending")
+    elif status:
         stmt = stmt.where(Decision.status.in_(status.split(",")))
     if kind:
         stmt = stmt.where(Decision.kind.in_(kind.split(",")))
     if cursor:
         ts, last_id = decode_cursor(cursor)
-        stmt = stmt.where((Decision.created_at < ts) | ((Decision.created_at == ts) & (Decision.id < last_id)))
+        after = (Decision.created_at < ts) | ((Decision.created_at == ts) & (Decision.id < last_id))
+        if status == "pending":  # the most urgent first, so the place in the list starts with how urgent it is
+            last = await ctx.session.scalar(select(Decision.priority).where(Decision.id == last_id))
+            if last is not None:
+                after = (Decision.priority > last) | ((Decision.priority == last) & after)
+        stmt = stmt.where(after)
     if status == "pending":
         stmt = stmt.order_by(Decision.priority, Decision.created_at.desc(), Decision.id.desc())
     else:
         stmt = stmt.order_by(Decision.created_at.desc(), Decision.id.desc())
     rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
-    next_cursor = (
-        encode_cursor(rows[n - 1].created_at, rows[n - 1].id) if len(rows) > n and status != "pending" else None
-    )
+    next_cursor = encode_cursor(rows[n - 1].created_at, rows[n - 1].id) if len(rows) > n else None
     return {"items": [decision_view(d) for d in rows[:n]], "next_cursor": next_cursor}
+
+
+@router.get("/decisions/count")
+async def count_decisions(ctx: BusinessDep) -> dict[str, int]:
+    """How many wait for a person, for the badge on every page: a number, not the whole list."""
+    n = await ctx.session.scalar(
+        select(func.count())
+        .select_from(Decision)
+        .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
+    )
+    return {"pending": n or 0}
 
 
 @router.get("/decisions/reasons")

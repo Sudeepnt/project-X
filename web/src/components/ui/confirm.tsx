@@ -10,6 +10,8 @@ interface AskOptions {
   title: string;
   body?: string;
   confirmLabel?: string;
+  /** What the way out is called; "Cancel" reads wrong when the question itself is about cancelling. */
+  cancelLabel?: string;
   destructive?: boolean;
   input?: { label: string; placeholder?: string; required?: boolean };
 }
@@ -83,7 +85,7 @@ export function ConfirmHost() {
             ) : null}
             <div className="mt-6 flex justify-end gap-2">
               <AlertDialog.Cancel asChild>
-                <Button>Cancel</Button>
+                <Button>{pending?.cancelLabel ?? "Cancel"}</Button>
               </AlertDialog.Cancel>
               <Button
                 type="submit"

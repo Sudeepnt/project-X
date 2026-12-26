@@ -51,7 +51,7 @@ export function LoadError({ error, retry }: { error: unknown; retry?: () => void
     <div className="rounded-[18px] bg-[var(--critical-soft)] px-5 py-4 text-[14px] text-critical">
       {errorMessage(error)}
       {retry ? (
-        <button type="button" onClick={retry} className="ml-3 font-medium underline">
+        <button type="button" onClick={retry} className="ms-3 font-medium underline">
           Retry
         </button>
       ) : null}
