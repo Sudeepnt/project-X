@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, datetime, time
 from typing import Any, Literal
 
 from fastapi import APIRouter
@@ -11,7 +12,8 @@ from sqlalchemy import or_, select
 
 from projectx.api.deps import BusinessDep, EditorDep
 from projectx.kernel.errors import NotFound, ValidationFailed
-from projectx.kernel.time import utcnow
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
+from projectx.kernel.time import utcnow, zone
 from projectx.spine.calendar.timing import WEEKDAYS
 from projectx.spine.context import proactive, store
 from projectx.spine.context.models import AgentWakeup, ContextEntry
@@ -28,6 +30,7 @@ class EntryIn(BaseModel):
     value: str = Field(min_length=1, max_length=500)
     for_whole_business: bool = False
     pinned: bool = False
+    due_on: date | None = None  # a promise only. Left out keeps the day it has; null takes the day away
 
 
 class PinIn(BaseModel):
@@ -39,15 +42,34 @@ def _visible(ctx: BusinessDep) -> Any:
 
 
 @router.get("/context")
-async def list_entries(ctx: BusinessDep, kind: str | None = None, q: str | None = None) -> dict[str, Any]:
-    """Everything the assistant currently believes about you and the business."""
+async def list_entries(
+    ctx: BusinessDep,
+    kind: str | None = None,
+    q: str | None = None,
+    cursor: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Everything the assistant currently believes about you and the business, the newest first."""
+    n = clamp_limit(limit or 200)
     stmt = select(ContextEntry).where(ContextEntry.status == "active", _visible(ctx))
     if kind:
         stmt = stmt.where(ContextEntry.kind.in_(kind.split(",")))
     if q:
-        stmt = stmt.where(or_(ContextEntry.value.ilike(f"%{q}%"), ContextEntry.key.ilike(f"%{q}%")))
-    rows = (await ctx.session.execute(stmt.order_by(ContextEntry.kind, ContextEntry.key).limit(500))).scalars()
-    return {"items": [store.entry_view(e) for e in rows]}
+        stmt = stmt.where(
+            or_(ContextEntry.value.icontains(q, autoescape=True), ContextEntry.key.icontains(q, autoescape=True))
+        )
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(ContextEntry.created_at < ts, (ContextEntry.created_at == ts) & (ContextEntry.id < last_id))
+        )
+    stmt = stmt.order_by(ContextEntry.created_at.desc(), ContextEntry.id.desc())
+    rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
+    more, rows = len(rows) > n, rows[:n]
+    return {
+        "items": [store.entry_view(e) for e in rows],
+        "next_cursor": encode_cursor(rows[-1].created_at, rows[-1].id) if more else None,
+    }
 
 
 @router.get("/context/{entry_id}/history")
@@ -69,19 +91,52 @@ async def add_entry(body: EntryIn, ctx: EditorDep) -> dict[str, Any]:
     """Tell it something directly, or correct what it learned (same key replaces, history kept)."""
     if body.for_whole_business:
         ctx.require("admin")
+    user_id = None if body.for_whole_business else ctx.user.id
     entry = await store.save(
         ctx.session,
         ctx.business_id,
-        user_id=None if body.for_whole_business else ctx.user.id,
+        user_id=user_id,
         kind=body.kind,
         key=body.key,
         value=body.value,
         source="person",
         confidence=1.0,
         pinned=body.pinned,
+        data=await _due(body, ctx, user_id),
         actor=Actor.user(ctx.user.id),
     )
     return store.entry_view(entry)
+
+
+async def _due(body: EntryIn, ctx: BusinessDep, user_id: uuid.UUID | None) -> dict[str, Any] | None:
+    """The day a promise is due and its reminder. None: nothing was said about the day, so it stays as it is."""
+    if "due_on" not in body.model_fields_set:
+        return None
+    if body.kind != "commitment":
+        if body.due_on is None:
+            return None
+        raise ValidationFailed("Only a promise has a day it is due", extra={"field": "due_on"})
+    current = await store.active(ctx.session, ctx.business_id, user_id, body.key, lock=True)
+    had = dict(current.data) if current else {}
+    tz = zone(ctx.business.timezone)
+    if body.due_on is None:
+        if had.get("reminder_id"):
+            await store._drop_reminder(ctx.session, uuid.UUID(had["reminder_id"]))
+        return {}
+    if had.get("due_at") and datetime.fromisoformat(had["due_at"]).astimezone(tz).date() == body.due_on:
+        if current is not None and current.value == body.value.strip():
+            return had
+    elif body.due_on < utcnow().astimezone(tz).date():
+        raise ValidationFailed("That day has already passed", extra={"field": "due_on"})
+    return await store.promise_due(
+        ctx.session,
+        ctx.business,
+        value=body.value.strip(),
+        due=datetime.combine(body.due_on, time(9), tzinfo=tz),
+        replaces=had.get("reminder_id"),
+        actor=Actor.user(ctx.user.id),
+        created_by=ctx.user.id,
+    )
 
 
 async def _own(ctx: BusinessDep, entry_id: uuid.UUID) -> ContextEntry:
@@ -129,7 +184,7 @@ async def get_settings(ctx: BusinessDep) -> dict[str, Any]:
 @router.put("/assistant/settings")
 async def put_settings(body: SettingsIn, ctx: BusinessDep) -> dict[str, Any]:
     s = await proactive.get_settings(ctx.session, ctx.business_id, ctx.user.id)
-    changes = body.model_dump(exclude_unset=True)
+    changes = body.model_dump(exclude_none=True)  # empty means "leave it as it is"
     if "brief_days" in changes and not set(changes["brief_days"]) <= set(WEEKDAYS):
         raise ValidationFailed(f"Days are {', '.join(WEEKDAYS)}")
     if "channels" in changes and not set(changes["channels"]) <= {"app", "email", "whatsapp", "push"}:

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -508,8 +508,14 @@ def mail_view(m: MailMessage, *, full: bool = False) -> dict[str, Any]:
 
 
 async def search(
-    session: AsyncSession, query: str | None, *, kind: str | None = None, limit: int = 50
+    session: AsyncSession,
+    query: str | None,
+    *,
+    kind: str | None = None,
+    limit: int = 50,
+    before: tuple[datetime, uuid.UUID] | None = None,
 ) -> list[MailMessage]:
+    """Best match first with a `query`, otherwise the newest first. `before` continues the newest-first list."""
     stmt = select(MailMessage)
     if query and query.strip():
         wanted = func.websearch_to_tsquery("simple", query.strip()[:200])
@@ -517,7 +523,12 @@ async def search(
             func.ts_rank(MailMessage.search, wanted).desc(), MailMessage.received_at.desc()
         )
     else:
-        stmt = stmt.order_by(MailMessage.received_at.desc())
+        stmt = stmt.order_by(MailMessage.received_at.desc(), MailMessage.id.desc())
+        if before:
+            ts, last_id = before
+            stmt = stmt.where(
+                or_(MailMessage.received_at < ts, (MailMessage.received_at == ts) & (MailMessage.id < last_id))
+            )
     if kind:
         stmt = stmt.where(MailMessage.kind == kind)
-    return list((await session.execute(stmt.limit(max(1, min(limit, 200))))).scalars())
+    return list((await session.execute(stmt.limit(max(1, min(limit, 201))))).scalars())

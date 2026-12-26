@@ -61,7 +61,7 @@ export function answerFromTurn(bid: string, t: Turn): AskAnswer {
   links.push(...placeLinks(bid, t.text));
   // When it could not do it, a person can: the way to hand it over is always offered.
   if (!done) links.push({ label: "Give this to a person", to: `/b/${bid}/help` });
-  const says = results.map((r) => r.say).filter((s): s is string => !!s && s !== t.reply);
+  const says = [...new Set(results.map((r) => r.say).filter((s): s is string => !!s && !t.reply.includes(s)))];
   return {
     id: t.id,
     asked: t.text,

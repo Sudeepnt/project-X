@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.time import utcnow, zone
 from projectx.services import Services
+from projectx.spine.calendar.models import Reminder
 from projectx.spine.context.models import ContextEntry
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
@@ -91,6 +92,7 @@ async def save(
     data: dict[str, Any] | None = None,
     actor: Actor,
 ) -> ContextEntry:
+    """`data` left out keeps what the entry already carries (the day a promise is due) when only its words change."""
     if kind not in KINDS:
         raise ValidationFailed(f"kind is one of {', '.join(KINDS)}")
     value = value.strip()[:MAX_VALUE]
@@ -105,6 +107,8 @@ async def save(
         current.confidence = max(current.confidence, confidence)
         if pinned is not None:
             current.pinned = pinned
+        if data is not None and actor.type == "user":  # a person changed the day, not the words
+            current.data = data
         await _log(session, business_id, current, "confirmed", actor)
         return current
     entry = ContextEntry(
@@ -117,7 +121,7 @@ async def save(
         evidence=evidence[:500],
         confidence=confidence,
         pinned=pinned if pinned is not None else bool(current and current.pinned),
-        data=data or {},
+        data=data if data is not None else dict(current.data) if current and current.kind == kind else {},
         supersedes_id=current.id if current else None,
     )
     if current is not None:
@@ -155,10 +159,60 @@ async def forget(session: AsyncSession, business_id: uuid.UUID, entry_id: uuid.U
         if older is None:
             break
         chain.append(older)
+    for reminder_id in {e.data.get("reminder_id") for e in chain} - {None}:
+        await _drop_reminder(session, uuid.UUID(reminder_id), forget=True)
     for e in chain:
         e.value, e.evidence, e.data = "[forgotten]", "", {}
         e.status, e.ended_at = "forgotten", e.ended_at or utcnow()
     await _log(session, business_id, entry, "forgotten", actor)
+
+
+async def _drop_reminder(session: AsyncSession, reminder_id: uuid.UUID, *, forget: bool = False) -> None:
+    """The reminder made for a promise stops with it. `forget` also wipes the words it repeats."""
+    r = await session.get(Reminder, reminder_id)
+    if r is None:
+        return
+    if r.status == "active":
+        r.status, r.next_notify_at = "dismissed", None
+    if forget:
+        r.title, r.notes = "Forgotten", ""
+
+
+async def promise_due(
+    session: AsyncSession,
+    business: Business,
+    *,
+    value: str,
+    due: datetime,
+    evidence: str = "",
+    dedupe_key: str | None = None,
+    replaces: str | None = None,
+    actor: Actor,
+    created_by: uuid.UUID | None,
+) -> dict[str, Any]:
+    """The day a promise is due, with a reminder for it: what the entry keeps in `data`."""
+    from projectx.spine.calendar import service as cal  # promises become reminders
+
+    if replaces:
+        await _drop_reminder(session, uuid.UUID(replaces))
+    reminder = (
+        await session.scalar(select(Reminder).where(Reminder.dedupe_key == dedupe_key[:120])) if dedupe_key else None
+    )
+    if reminder is None:
+        reminder = await cal.add_reminder(
+            session,
+            business,
+            title=value[:200],
+            due_at=due,
+            kind="follow_up",
+            notes=f"You said: “{evidence[:300]}”" if evidence else "",
+            notify_before_minutes=[1440, 60] if due - utcnow() > timedelta(days=1) else [60],
+            source="agent" if evidence else "person",
+            dedupe_key=dedupe_key[:120] if dedupe_key else None,
+            actor=actor,
+            created_by=created_by,
+        )
+    return {"reminder_id": str(reminder.id), "due_at": due.isoformat()}
 
 
 async def _log(session: AsyncSession, business_id: uuid.UUID, e: ContextEntry, change: str, actor: Actor) -> None:
@@ -274,8 +328,6 @@ async def learn_from(
     services: Services, business_id: uuid.UUID, user_id: uuid.UUID | None, text: str, *, source: str = "assistant"
 ) -> list[ContextEntry]:
     """Ask an open model what is worth remembering, then keep only what the person's words support."""
-    from projectx.spine.calendar import service as cal  # commitments become reminders
-
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         assert business is not None
@@ -314,20 +366,16 @@ async def learn_from(
                 due = _due(item.due, tz)
                 if due is None or due <= utcnow():
                     continue
-                reminder = await cal.add_reminder(
+                data = await promise_due(
                     session,
                     business,
-                    title=item.value[:200],
-                    due_at=due,
-                    kind="follow_up",
-                    notes=f"You said: “{item.evidence[:300]}”",
-                    notify_before_minutes=[1440, 60] if due - utcnow() > timedelta(days=1) else [60],
-                    source="agent",
+                    value=item.value,
+                    due=due,
+                    evidence=item.evidence,
                     dedupe_key=f"commitment:{normalize_key(item.key)}:{due.date().isoformat()}",
                     actor=Actor.agent("context"),
                     created_by=user_id,
                 )
-                data = {"reminder_id": str(reminder.id), "due_at": due.isoformat()}
             try:
                 saved.append(
                     await save(

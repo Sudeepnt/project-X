@@ -220,6 +220,6 @@ async def test_offline_model_handles_plain_requests_and_asks_otherwise(founder: 
     out = await _say(founder, business, f"Book a call with the printer {when}")
     assert out["status"] == "done" and "Booked" in out["reply"]
     unclear = await _say(founder, business, "sort out next week for me")
-    assert unclear["status"] == "asked" and "2026-12-08 15:00" in unclear["reply"]
+    assert unclear["status"] == "asked" and "say what and when" in unclear["reply"]
     turns = (await founder.get(f"/api/v1/b/{business['id']}/assistant/turns")).json()["items"]
     assert [t["status"] for t in turns] == ["asked", "done"]

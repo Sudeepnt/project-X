@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Container
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+import structlog
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +42,8 @@ from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.service import notify
 from projectx.spine.tenancy.models import Business, Membership
+
+log = structlog.get_logger("assistant")
 
 PRIORITY = {"high": 3, "medium": 2, "low": 1, "info": 0}
 TOLD_KEEP = timedelta(days=4)
@@ -127,7 +130,13 @@ def in_quiet_hours(s: AssistantSettings, local: datetime) -> bool:
 
 
 async def situation(
-    session: AsyncSession, business: Business, user_id: uuid.UUID, now: datetime, *, brief: bool
+    session: AsyncSession,
+    business: Business,
+    user_id: uuid.UUID,
+    now: datetime,
+    *,
+    brief: bool,
+    told: Container[str] = (),
 ) -> list[Signal]:
     tz = zone(business.timezone)
     local = now.astimezone(tz)
@@ -209,14 +218,21 @@ async def situation(
             select(Reminder)
             .where(Reminder.status == "active", Reminder.due_at < day_end)
             .order_by(Reminder.due_at)
-            .limit(10)
+            .limit(500)
         )
     ).scalars()
+    listed_reminders = 0
     for r in reminders:
         overdue = r.due_at <= now
+        key = f"reminder:{r.id}:{r.due_at.date().isoformat()}:{'late' if overdue else 'today'}"
+        if key in told:  # said before: it must not take the place of one that wasn't
+            continue
+        listed_reminders += 1
+        if listed_reminders > 10:
+            break
         signals.append(
             Signal(
-                f"reminder:{r.id}:{r.due_at.date().isoformat()}:{'late' if overdue else 'today'}",
+                key,
                 "medium" if overdue or r.importance == "high" else "low",
                 f"{'Overdue' if overdue else 'Due ' + at(r.due_at)}: {r.title}.",
             )
@@ -464,8 +480,8 @@ async def run_wakeup(services: Services, business_id: uuid.UUID, wakeup_id: uuid
         if not s.enabled or (not brief and in_quiet_hours(s, local)):
             outcome = "skipped"
         else:
-            signals = await situation(session, business, w.user_id, now, brief=brief)
             told = {k: v for k, v in (s.told or {}).items() if datetime.fromisoformat(v) > now - TOLD_KEEP}
+            signals = await situation(session, business, w.user_id, now, brief=brief, told=told)
             fresh = [x for x in signals if x.key not in told]
             worth = fresh if brief else [x for x in fresh if PRIORITY[x.priority] >= PRIORITY["medium"]]
             nudges_today = await session.scalar(
@@ -512,13 +528,25 @@ async def run_wakeup(services: Services, business_id: uuid.UUID, wakeup_id: uuid
             data={"wakeup_id": str(wakeup_id), "kind": w.kind, "outcome": outcome, "signals": len(signals_out)},
         )
         await plan_wakeups(session, business, user_id, now)
+    undelivered: list[str] = []
     if outcome == "delivered":
         text = await polish(services, business_id, body)
         for channel in channels:
             deliverer = _DELIVERERS.get(channel)
-            if deliverer is not None:
+            if deliverer is None:
+                continue
+            try:
                 await deliverer(services, business_id, user_id, title, text)
-    return {"outcome": outcome, "signals": [x.key for x in signals_out]}
+            except Exception as exc:  # it is already in the app: one way that fails must not lose the others
+                log.warning("assistant.undelivered", channel=channel, error=type(exc).__name__)
+                undelivered.append(channel)
+    return {
+        "outcome": outcome,
+        "signals": [x.key for x in signals_out],
+        "title": title,
+        "body": body,
+        "undelivered": undelivered,
+    }
 
 
 async def brief_now(services: Services, business_id: uuid.UUID, user_id: uuid.UUID) -> dict[str, Any]:

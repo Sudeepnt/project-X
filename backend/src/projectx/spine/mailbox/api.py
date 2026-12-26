@@ -14,7 +14,8 @@ from pydantic import BaseModel, EmailStr, Field, SecretStr
 from sqlalchemy import select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import NotConfigured, NotFound, ValidationFailed
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.services import Services
 from projectx.spine.calendar import sync as oauth
 from projectx.spine.identity.service import consume_email_token, issue_email_token
@@ -71,7 +72,11 @@ async def connect(body: ImapIn, ctx: OwnerDep) -> dict[str, Any]:
 
 @router.post("/mailboxes/sign-in/{provider}")
 async def sign_in(provider: Literal["google", "microsoft"], ctx: OwnerDep) -> dict[str, str]:
-    config = service.oauth_config(provider, ctx.services.settings)
+    try:
+        config = service.oauth_config(provider, ctx.services.settings)
+    except NotConfigured as exc:
+        name = "Google" if provider == "google" else "Microsoft"
+        raise NotConfigured(f"Signing in with {name} isn't set up here yet") from exc
     verifier, challenge = oauth.pkce_pair()
     state = await issue_email_token(
         ctx.session,
@@ -179,8 +184,20 @@ async def disconnect(mailbox_id: uuid.UUID, ctx: OwnerDep) -> None:
 
 
 @router.get("/mail")
-async def mail(ctx: EditorDep, q: str | None = None, kind: str | None = None, limit: int = 50) -> dict[str, Any]:
-    return {"items": [service.mail_view(m) for m in await service.search(ctx.session, q, kind=kind, limit=limit)]}
+async def mail(
+    ctx: EditorDep, q: str | None = None, kind: str | None = None, limit: int | None = None, cursor: str | None = None
+) -> dict[str, Any]:
+    """Newest first, cut with a cursor. A search gives the best matches first and has no next page."""
+    n = clamp_limit(limit)
+    before = decode_cursor(cursor) if cursor else None
+    rows = await service.search(ctx.session, q, kind=kind, limit=n + 1, before=before)
+    more, rows = len(rows) > n, rows[:n]
+    searching = bool(q and q.strip())
+    return {
+        "items": [service.mail_view(m) for m in rows],
+        "next_cursor": encode_cursor(rows[-1].received_at, rows[-1].id) if more and not searching else None,
+        "more_matches": more and searching,
+    }
 
 
 @router.get("/mail/{mail_id}")

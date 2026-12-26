@@ -6,9 +6,10 @@ from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from projectx.api.deps import BusinessDep, EditorDep
+from projectx.kernel.pagination import decode_cursor, encode_cursor
 from projectx.spine.assistant.models import AssistantTurn
 from projectx.spine.assistant.service import handle_message, turn_view
 
@@ -26,13 +27,18 @@ async def send_message(body: MessageIn, ctx: EditorDep) -> dict[str, Any]:
 
 
 @router.get("/assistant/turns")
-async def recent_turns(ctx: BusinessDep, limit: int = 20) -> dict[str, Any]:
-    rows = (
-        await ctx.session.execute(
-            select(AssistantTurn)
-            .where(AssistantTurn.user_id == ctx.user.id)
-            .order_by(AssistantTurn.created_at.desc())
-            .limit(max(1, min(limit, 100)))
+async def recent_turns(ctx: BusinessDep, limit: int = 20, cursor: str | None = None) -> dict[str, Any]:
+    n = max(1, min(limit, 100))
+    stmt = select(AssistantTurn).where(AssistantTurn.user_id == ctx.user.id)
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(AssistantTurn.created_at < ts, (AssistantTurn.created_at == ts) & (AssistantTurn.id < last_id))
         )
-    ).scalars()
-    return {"items": [turn_view(t) for t in rows]}
+    stmt = stmt.order_by(AssistantTurn.created_at.desc(), AssistantTurn.id.desc())
+    rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
+    more, rows = len(rows) > n, rows[:n]
+    return {
+        "items": [turn_view(t) for t in rows],
+        "next_cursor": encode_cursor(rows[-1].created_at, rows[-1].id) if more else None,
+    }

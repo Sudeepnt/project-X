@@ -9,7 +9,7 @@ import contextlib
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 import orjson
@@ -190,12 +190,12 @@ class Checked:
 _WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$")
 
 
-def _parse_local(value: str, tz_name: str) -> datetime | None:
+def _parse_local(value: str, tz_name: str, *, day_from: str = "09:00") -> datetime | None:
     value = value.strip()
     if not _WHEN.match(value):
         return None
     try:
-        moment = datetime.fromisoformat(value if "T" in value or " " in value else f"{value}T09:00")
+        moment = datetime.fromisoformat(value if "T" in value or " " in value else f"{value}T{day_from}")
     except ValueError:
         return None
     return moment.replace(tzinfo=zone(tz_name)).astimezone(UTC)
@@ -267,8 +267,8 @@ async def check_plan(session: AsyncSession, ctx: Context, plan: Plan) -> tuple[l
                     )
                 claimed.append(slot)
         if step.op in ("find_free_time", "agenda"):
-            start = _parse_local(step.search_from, tz) if step.search_from else ctx.now
-            end = _parse_local(step.search_to, tz) if step.search_to else None
+            start = _parse_local(step.search_from, tz, day_from="00:00") if step.search_from else ctx.now
+            end = _parse_local(step.search_to, tz, day_from="00:00") if step.search_to else None
             if start is None or (step.search_to and end is None):
                 problems.append(f"{label}: search dates must look like 2026-12-08.")
             else:
@@ -571,14 +571,19 @@ async def _run_step(
     due = (
         await session.execute(
             select(Reminder)
-            .where(Reminder.status == "active", Reminder.due_at < c.window[1], Reminder.due_at >= c.window[0])
+            .where(
+                Reminder.status == "active",
+                Reminder.due_at < c.window[1],
+                Reminder.due_at >= c.window[0],
+                Reminder.event_id.is_(None),  # a meeting's own reminder would list the meeting twice
+            )
             .order_by(Reminder.due_at)
             .limit(10)
         )
     ).scalars()
-    lines = [f"{ctx.local(e.starts_at)} {e.title}" for e in events] + [
-        f"{ctx.local(r.due_at)} reminder: {r.title}" for r in due
-    ]
+    found = [(e.starts_at, f"{ctx.local(e.starts_at)} {e.title}") for e in events]
+    found += [(r.due_at, f"{ctx.local(r.due_at)} reminder: {r.title}") for r in due]
+    lines = [line for _, line in sorted(found)]
     say = ("Coming up: " + "; ".join(lines) + ".") if lines else "Nothing on the calendar in that range."
     return {"op": "agenda", "ok": True, "items": lines, "say": say}
 
@@ -644,6 +649,31 @@ def turn_view(t: AssistantTurn) -> dict[str, Any]:
 # ---------------------------------------------------------------- offline (no model key)
 
 _ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?\b")
+_VERB = re.compile(r"^(?:please\s+)?(?:book|schedule|arrange|set up|remind me)\s+(?:(?:an?|the|to|about)\s+)?", re.I)
+
+
+def _written_when(text: str, today: date) -> tuple[str, str, str]:
+    """The day and time in a sentence ("2027-01-08 15:00", "on Friday at 3pm"), and the sentence without them."""
+    day, at, cut = "", "", []
+    if m := _ISO.search(text):
+        day, at, cut = m.group(1), m.group(2) or "", [m.group(0)]
+    elif found := cal.written_day(text, today):
+        day, cut = found[0].isoformat(), [found[1]]
+    if day and not at and (clock := cal.written_time(text)):
+        at = clock[0]
+        cut.append(clock[1])
+    for words in cut:
+        text = text.replace(words, " ")
+    return day, at, _VERB.sub("", cal._plain_title(text))
+
+
+def _written_range(text: str, today: date) -> tuple[str, str]:
+    """The days a question is about: one day, next week, or nothing said (the week ahead)."""
+    if "next week" in text.lower():
+        monday = today + timedelta(days=7 - today.weekday())
+        return monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+    day = _written_when(text, today)[0]
+    return day, day
 
 
 @offline_generator("spine.assistant.plan")
@@ -651,7 +681,10 @@ def _offline_plan(req: ModelRequest) -> dict[str, Any]:
     """Without a model, handle the plain cases (an explicit date and a clear verb) and ask about the rest."""
     text = str(req.context.get("text", ""))
     lower = text.lower()
-    m = _ISO.search(text)
+    now = req.context.get("now")
+    today = datetime.fromisoformat(str(now)).date() if now else utcnow().date()
+    day, at, title = _written_when(text, today)
+    title = title[:1].upper() + title[1:]
     blank = {
         "title": "",
         "when": "",
@@ -664,25 +697,25 @@ def _offline_plan(req: ModelRequest) -> dict[str, Any]:
         "repeat": "none",
         "notes": "",
     }
-    title = re.sub(r"\s+", " ", _ISO.sub("", text)).strip(" .,:;-")[:120]
+    first, last = _written_range(text, today)
     steps: list[dict[str, Any]] = []
     if "free" in lower:
-        steps.append({**blank, "op": "find_free_time", "search_from": m.group(1) if m else ""})
+        steps.append({**blank, "op": "find_free_time", "search_from": first, "search_to": last})
     elif lower.startswith(("find ", "look up ", "search ")):
         words = re.sub(r"^(find|look up|search)( for)?\s+", "", text.strip(), flags=re.IGNORECASE)
         steps.append({**blank, "op": "look_up", "title": words.strip(" .?")[:120]})
     elif "agenda" in lower or "what's on" in lower or "whats on" in lower:
-        steps.append({**blank, "op": "agenda"})
-    elif m and "remind" in lower:
-        when = f"{m.group(1)}T{m.group(2)}" if m.group(2) else m.group(1)
+        steps.append({**blank, "op": "agenda", "search_from": first, "search_to": last})
+    elif day and "remind" in lower:
+        when = f"{day}T{at}" if at else day
         steps.append({**blank, "op": "add_reminder", "title": title or "Reminder", "when": when})
-    elif m and m.group(2) and any(w in lower for w in ("meet", "schedule", "book", "call")):
-        steps.append({**blank, "op": "schedule", "title": title or "Meeting", "when": f"{m.group(1)}T{m.group(2)}"})
+    elif day and at and any(w in lower for w in ("meet", "schedule", "book", "call")):
+        steps.append({**blank, "op": "schedule", "title": title or "Meeting", "when": f"{day}T{at}"})
     clarify = (
         ""
         if steps
-        else "I can do that once a model is connected. For now, include a date like 2026-12-08 15:00, "
-        "for example: 'Meet Priya 2026-12-08 15:00'."
+        else "I can't work that out until an AI service is connected. For now, say what and when, like "
+        "“Remind me to call the bank on Friday” or “Meet Priya tomorrow at 3pm”."
     )
     return {
         "understood": text[:200],
