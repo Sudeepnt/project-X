@@ -123,7 +123,7 @@ async def test_analytics_hash_users_and_compute_actives_funnel_and_retention(
     cohort = next(c for c in a["retention"] if c["joined"])
     assert cohort["joined"] == 2 and cohort["active_week_4"] == 1 and cohort["retention"] == 0.5
 
-    rotated = (await founder.get(b(business, "/product/analytics/key?rotate=true"))).json()["key"]
+    rotated = (await founder.post(b(business, "/product/analytics/key"))).json()["key"]
     assert rotated != key
     assert (await client.post(f"/api/v1/public/analytics/{key}", json={"events": events[:1]})).status_code == 404
     await r.weekly(services, bid)

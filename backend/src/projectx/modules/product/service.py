@@ -217,8 +217,9 @@ async def write_spec(ctx: JobContext) -> dict[str, Any]:
                 business_id,
                 ModelRequest(
                     task="product.spec",
-                    system="You are a senior engineer writing a short, buildable spec: the problem, the smallest "
-                    "change that solves it, testable acceptance criteria, a test plan and the risks.",
+                    system="You write up a job so the person doing it can start: the problem, the smallest change "
+                    "that solves it, acceptance criteria anyone can check, a plan for testing it and the risks. The "
+                    "business may make software, goods or a service: use the words of what the request is about.",
                     messages=[ChatMessage("user", brief)],
                     output_schema=Spec,
                     max_tokens=4000,
@@ -318,7 +319,75 @@ def item_view(i: Item) -> dict[str, Any]:
         "spec": i.spec,
         "spec_status": i.spec_status,
         "shipped_at": i.shipped_at.isoformat() if i.shipped_at else None,
+        "created_at": i.created_at.isoformat() if i.created_at else None,
     }
+
+
+async def asked_by(session: AsyncSession, item_id: uuid.UUID, limit: int = 100) -> list[dict[str, Any]]:
+    """The customer questions behind an item, latest first."""
+    from projectx.modules.ops.models import Ticket
+    from projectx.modules.ops.views import customer_names
+
+    rows = (
+        await session.execute(
+            select(Ticket.id, Ticket.subject, Ticket.summary, Ticket.contact_id, FeedbackLink.created_at)
+            .join(FeedbackLink, FeedbackLink.ticket_id == Ticket.id)
+            .where(FeedbackLink.item_id == item_id)
+            .order_by(FeedbackLink.created_at.desc(), Ticket.id)
+            .limit(limit)
+        )
+    ).all()
+    names = await customer_names(session, [contact for _, _, _, contact, _ in rows])
+    return [
+        {
+            "ticket_id": str(ticket),
+            "subject": subject,
+            "summary": summary,
+            "contact_id": str(contact) if contact else None,
+            "customer_name": names.get(contact) if contact else None,
+            "at": at.isoformat(),
+        }
+        for ticket, subject, summary, contact, at in rows
+    ]
+
+
+async def release_views(session: AsyncSession, releases: list[Release]) -> list[dict[str, Any]]:
+    """Releases with the titles of what went out, so a screen need not hold the whole list of items."""
+    ids = {uuid.UUID(str(i)) for r in releases for i in r.item_ids}
+    found = (
+        {row[0]: row for row in (await session.execute(select(Item.id, Item.title, Item.kind).where(Item.id.in_(ids))))}
+        if ids
+        else {}
+    )
+    return [
+        {
+            "id": str(r.id),
+            "version": r.version,
+            "notes": r.notes,
+            "items": r.item_ids,
+            "contents": [
+                {"id": str(i), "title": found[uuid.UUID(str(i))].title, "kind": found[uuid.UUID(str(i))].kind}
+                for i in r.item_ids
+                if uuid.UUID(str(i)) in found
+            ],
+            "published_at": (r.published_at or r.created_at).isoformat(),
+        }
+        for r in releases
+    ]
+
+
+async def messages_to_write(session: AsyncSession, item_ids: list[uuid.UUID]) -> int:
+    """How many customers' questions a release answers: each gets a drafted message that waits for a yes."""
+    from projectx.modules.ops.models import Ticket
+
+    return int(
+        await session.scalar(
+            select(func.count())
+            .select_from(Ticket)
+            .where(Ticket.product_item_id.in_(item_ids), Ticket.status != "solved")
+        )
+        or 0
+    )
 
 
 async def numbers(session: AsyncSession, business_id: uuid.UUID) -> dict[str, Any]:
@@ -326,7 +395,9 @@ async def numbers(session: AsyncSession, business_id: uuid.UUID) -> dict[str, An
         select(func.count()).select_from(Item).where(Item.status.in_(("idea", "planned", "building")))
     )
     bugs = await session.scalar(
-        select(func.count()).select_from(Item).where(Item.kind == "bug", Item.status != "shipped")
+        select(func.count())
+        .select_from(Item)
+        .where(Item.kind == "bug", Item.status.in_(("idea", "planned", "building")))
     )
     top = await session.scalar(
         select(Item.title).where(Item.status.in_(("idea", "planned"))).order_by(Item.score.desc()).limit(1)

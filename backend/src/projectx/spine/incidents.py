@@ -131,9 +131,11 @@ async def record(
         return None
     incident = await session.get(Incident, new_id)
     assert incident is not None
+    held_back = False
     if action_type:
         with contextlib.suppress(ValueError):  # an action type that's no longer registered
             await autonomy.demote(session, business_id, action_type, reason=f"incident: {title}"[:200], incident=True)
+            held_back = True
     await append(
         session,
         business_id=business_id,
@@ -147,7 +149,9 @@ async def record(
         business_id,
         kind="incident.opened",
         title=title[:200],
-        body="Recorded in the incident register. Its action now asks first again.",
+        body="Written in your mistakes log. The AI has less freedom with this kind of work until it earns it back."
+        if held_back
+        else "Written in your mistakes log. Close it by saying why it happened and what changed.",
         level="warning" if incident.severity >= 1 else "info",
         link=f"/incidents/{new_id}",
     )

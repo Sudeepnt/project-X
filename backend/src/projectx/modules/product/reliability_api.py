@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 
 from projectx.api.deps import AdminDep, BusinessDep, EditorDep
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import today_in
 from projectx.modules.product import reliability as r
+from projectx.modules.product.models import Item
 from projectx.spine.safe_fetch import _check_url
 from projectx.spine.tenancy.models import Business
 
@@ -39,20 +40,7 @@ async def add_monitor(body: MonitorIn, ctx: EditorDep) -> dict[str, Any]:
 
 @router.get("/monitors")
 async def monitors(ctx: BusinessDep) -> dict[str, Any]:
-    rows = list((await ctx.session.execute(select(r.Monitor).order_by(r.Monitor.name))).scalars())
-    return {
-        "items": [
-            {
-                "id": str(m.id),
-                "name": m.name,
-                "url": m.url,
-                "status": m.status,
-                "down_since": m.down_since.isoformat() if m.down_since else None,
-                "uptime_30d": await r.uptime(ctx.session, m.id),
-            }
-            for m in rows
-        ]
-    }
+    return {"items": await r.monitors_view(ctx.session)}
 
 
 @router.delete("/monitors/{monitor_id}")
@@ -65,25 +53,27 @@ async def stop_monitor(monitor_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
 
 
 @router.get("/bugs")
-async def bugs(ctx: BusinessDep) -> dict[str, Any]:
-    from projectx.modules.product.models import Item
-
+async def bugs(ctx: BusinessDep, show: Literal["all", "open", "fixed"] = "all") -> dict[str, Any]:
+    """`open` is what still has to be fixed, soonest first; `fixed` is what went out, latest first."""
     await r.triage_bugs(ctx.session, ctx.business, today_in(ctx.business.timezone))
+    q = select(r.BugInfo, Item).join(Item, Item.id == r.BugInfo.item_id).where(Item.kind == "bug")
+    if show == "open":
+        q = q.where(Item.status.in_(r.OPEN), r.BugInfo.fixed_at.is_(None))
+    elif show == "fixed":
+        q = q.where(r.BugInfo.fixed_at.is_not(None))
     rows = await ctx.session.execute(
-        select(r.BugInfo, Item).join(Item, Item.id == r.BugInfo.item_id).order_by(r.BugInfo.fix_by)
+        q.order_by(r.BugInfo.fixed_at.desc() if show == "fixed" else r.BugInfo.fix_by, Item.id)
     )
+    return {"items": [{"item_id": str(i.id), "title": i.title, "status": i.status, **bug_view(b, i)} for b, i in rows]}
+
+
+def bug_view(b: r.BugInfo, i: Item) -> dict[str, Any]:
     return {
-        "items": [
-            {
-                "item_id": str(i.id),
-                "title": i.title,
-                "severity": b.severity,
-                "fix_by": b.fix_by.isoformat(),
-                "overdue": b.flagged_at is not None and b.fixed_at is None,
-                "days_to_fix": b.days_to_fix,
-            }
-            for b, i in rows.all()
-        ]
+        "severity": b.severity,
+        "fix_by": b.fix_by.isoformat(),
+        "overdue": b.flagged_at is not None and b.fixed_at is None and i.status in r.OPEN,
+        "days_to_fix": b.days_to_fix,
+        "reported_at": i.created_at.isoformat(),
     }
 
 
@@ -98,12 +88,21 @@ async def severity(item_id: uuid.UUID, body: SeverityIn, ctx: EditorDep) -> dict
 
 
 @router.get("/analytics/key")
-async def key(ctx: AdminDep, rotate: bool = False) -> dict[str, Any]:
-    return {"key": await r.ingest_key(ctx.session, ctx.business_id, rotate=rotate)}
+async def key(ctx: AdminDep) -> dict[str, Any]:
+    return {"key": await r.ingest_key(ctx.session, ctx.business_id)}
+
+
+@router.post("/analytics/key", status_code=201)
+async def new_key(ctx: AdminDep) -> dict[str, Any]:
+    """A new key; the old one stops at once. A write, never a GET: a link or a page being fetched ahead of a click
+    must not be able to cut the business's product off."""
+    return {"key": await r.ingest_key(ctx.session, ctx.business_id, rotate=True)}
 
 
 class FunnelIn(BaseModel):
-    funnel: list[str] = Field(min_length=1, max_length=10)
+    funnel: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]] = Field(
+        min_length=1, max_length=10
+    )
 
 
 @router.put("/analytics/funnel")
@@ -116,7 +115,11 @@ async def funnel(body: FunnelIn, ctx: AdminDep) -> dict[str, Any]:
 
 @router.get("/analytics")
 async def analytics(ctx: BusinessDep) -> dict[str, Any]:
-    return await r.compute(ctx.session, ctx.business, today_in(ctx.business.timezone))
+    today = today_in(ctx.business.timezone)
+    return {
+        **await r.compute(ctx.session, ctx.business, today),
+        "events": await r.seen_events(ctx.session, today),
+    }
 
 
 class EventIn(BaseModel):

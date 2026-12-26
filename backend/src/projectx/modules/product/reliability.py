@@ -13,12 +13,13 @@ to release, defects).
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import secrets
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Date, Index, Integer, String, delete, func, select
@@ -33,7 +34,8 @@ from projectx.kernel.time import today_in, utcnow
 from projectx.modules.product.models import Item
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
-from projectx.spine.jobs.registry import periodic
+from projectx.spine.jobs.queue import enqueue
+from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.routing.models import RoutingKey
@@ -41,7 +43,9 @@ from projectx.spine.tenancy.models import Business
 
 AGENT = Actor.agent("product")
 FIX_DAYS = {"critical": 1, "high": 3, "normal": 14, "low": 60}
+OPEN = ("idea", "planned", "building")  # what is still to do; anything else is finished or dropped
 DOWN_AFTER = 2
+KEEP_CHECKS = timedelta(days=35)  # the share of good checks looks back 30 days
 
 
 class Monitor(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -59,6 +63,8 @@ class Monitor(IdMixin, TenantMixin, TimestampMixin, Base):
 
 
 class MonitorCheck(IdMixin, TenantMixin, Base):
+    """One look at one address. Short-lived: dropped after `KEEP_CHECKS`."""
+
     __tablename__ = "product_monitor_checks"
     __table_args__ = (Index("ix_product_checks", "business_id", "monitor_id", "checked_at"),)
 
@@ -140,26 +146,42 @@ async def http_probe(url: str, expect: str | None) -> tuple[bool, int | None, in
     try:
         res = await fetch_public(url, timeout_s=10.0, user_agent="ProjectX-Monitor/0.1")
     except Exception as exc:
-        return False, None, int((time.monotonic() - started) * 1000), str(exc)[:300]
+        return False, None, int((time.monotonic() - started) * 1000), _why(exc)
     ms = int((time.monotonic() - started) * 1000)
     ok = 200 <= res.status < 400 and (not expect or expect in res.text)
     return ok, res.status, ms, None if ok else ("expected text missing" if res.status < 400 else f"HTTP {res.status}")
 
 
+def _why(exc: Exception) -> str:
+    """Why an address could not be read, in words the founder can act on (never the library's own message)."""
+    if isinstance(exc, ValidationFailed):
+        return str(exc)[:300]
+    if "certificate" in str(exc).lower():
+        return "its security certificate is not valid"
+    if "timeout" in type(exc).__name__.lower():
+        return "it took too long to answer"
+    return "it did not answer"
+
+
 PROBE: Probe = http_probe  # tests swap this
 
 
-async def check_monitor(session: AsyncSession, business_id: uuid.UUID, m: Monitor, now: datetime) -> None:
+async def note_check(
+    session: AsyncSession,
+    business_id: uuid.UUID,
+    m: Monitor,
+    now: datetime,
+    answer: tuple[bool, int | None, int, str | None],
+) -> None:
     from projectx.spine.incidents import record
     from projectx.spine.notifications.service import notify
 
-    ok, code, ms, error = await PROBE(m.url, m.expect_text)
+    ok, code, ms, error = answer
     session.add(
         MonitorCheck(
             business_id=business_id, monitor_id=m.id, checked_at=now, ok=ok, status_code=code, ms=ms, error=error
         )
     )
-    m.last_checked_at = now
     if ok:
         if m.status == "down" and m.down_since is not None:
             minutes = int((now - m.down_since).total_seconds() // 60)
@@ -172,7 +194,11 @@ async def check_monitor(session: AsyncSession, business_id: uuid.UUID, m: Monito
                 data={"monitor_id": str(m.id), "status": "up", "down_minutes": minutes},
             )
             await notify(
-                session, business_id, kind="product.monitor_up", title=f"{m.name} is back up after {minutes} min"
+                session,
+                business_id,
+                kind="product.monitor_up",
+                title=f"{m.name} is back up after {minutes} min",
+                link="/product/monitors",
             )
         m.status, m.failures, m.down_since = "up", 0, None
         return
@@ -208,29 +234,96 @@ async def check_monitor(session: AsyncSession, business_id: uuid.UUID, m: Monito
         )
 
 
+def is_due(last: datetime | None, every_minutes: int, now: datetime) -> bool:
+    """Half a minute of slack, so a check that starts a few seconds early is not put off by a whole round."""
+    return last is None or now - last >= timedelta(minutes=every_minutes) - timedelta(seconds=30)
+
+
 async def check_due(services: Services, business_id: uuid.UUID, now: datetime) -> int:
+    """Look at every address whose turn it is. Claimed first and written after, so no database connection (and no
+    lock) is held while a slow site makes up its mind."""
     async with services.db.tenant(business_id) as session:
-        monitors = list(
-            (
-                await session.execute(select(Monitor).where(Monitor.active.is_(True)).with_for_update(skip_locked=True))
-            ).scalars()
-        )
-        n = 0
+        monitors = (
+            await session.execute(select(Monitor).where(Monitor.active.is_(True)).with_for_update(skip_locked=True))
+        ).scalars()
+        todo = []
         for m in monitors:
-            if m.last_checked_at is None or now - m.last_checked_at >= timedelta(minutes=m.every_minutes):
-                await check_monitor(session, business_id, m, now)
-                n += 1
-        return n
+            if is_due(m.last_checked_at, m.every_minutes, now):
+                m.last_checked_at = now
+                todo.append((m.id, m.url, m.expect_text))
+    if not todo:
+        return 0
+    slots = asyncio.Semaphore(5)
+
+    async def look(url: str, expect: str | None) -> tuple[bool, int | None, int, str | None]:
+        async with slots:
+            return await PROBE(url, expect)
+
+    answers = await asyncio.gather(*(look(url, expect) for _, url, expect in todo))
+    async with services.db.tenant(business_id) as session:
+        for (monitor_id, _, _), answer in zip(todo, answers, strict=True):
+            found = await session.get(Monitor, monitor_id, with_for_update=True)
+            if found is not None and found.active:  # it may have been stopped while we looked
+                await note_check(session, business_id, found, now, answer)
+    return len(todo)
+
+
+@job("product.check_monitors", max_attempts=2, timeout_s=300, priority=60)
+async def check_job(ctx: JobContext) -> dict[str, Any]:
+    return {"checked": await check_due(ctx.services, ctx.require_business(), utcnow())}
 
 
 @periodic("product.watch_monitors", every=timedelta(minutes=1))
 async def watch(services: Services, now: Any) -> None:
+    """Addresses are kept per business, so they can only be read inside each one: ask every active business
+    whether anything is due, and queue one small job where it is."""
     async with services.db.session() as session:
-        bids = list(
-            (await session.execute(select(Monitor.business_id).where(Monitor.active.is_(True)).distinct())).scalars()
-        )
+        bids = list((await session.execute(select(Business.id).where(Business.status == "active"))).scalars())
     for bid in bids:
-        await check_due(services, bid, now)
+        async with services.db.tenant(bid) as session:
+            rows = await session.execute(
+                select(Monitor.last_checked_at, Monitor.every_minutes).where(Monitor.active.is_(True))
+            )
+            if any(is_due(last, every, now) for last, every in rows.all()):
+                await enqueue(
+                    session,
+                    "product.check_monitors",
+                    business_id=bid,
+                    idempotency_key=f"monitors:{bid}:{now:%Y%m%d%H%M}",
+                )
+
+
+async def monitors_view(session: AsyncSession) -> list[dict[str, Any]]:
+    """The addresses being watched now (stopped ones are left out), with what the last look found."""
+    rows = list(
+        (await session.execute(select(Monitor).where(Monitor.active.is_(True)).order_by(Monitor.name))).scalars()
+    )
+    last = {
+        c.monitor_id: c
+        for c in (
+            await session.execute(
+                select(MonitorCheck)
+                .where(MonitorCheck.monitor_id.in_([m.id for m in rows]))
+                .distinct(MonitorCheck.monitor_id)
+                .order_by(MonitorCheck.monitor_id, MonitorCheck.checked_at.desc())
+            )
+        ).scalars()
+    }
+    return [
+        {
+            "id": str(m.id),
+            "name": m.name,
+            "url": m.url,
+            "status": m.status,
+            "down_since": m.down_since.isoformat() if m.down_since else None,
+            "uptime_30d": await uptime(session, m.id),
+            "every_minutes": m.every_minutes,
+            "expect_text": m.expect_text,
+            "last_checked_at": last[m.id].checked_at.isoformat() if m.id in last else None,
+            "last_error": last[m.id].error if m.id in last else None,
+        }
+        for m in rows
+    ]
 
 
 async def uptime(session: AsyncSession, monitor_id: uuid.UUID, days: int = 30) -> float | None:
@@ -259,21 +352,27 @@ def severity_for(item: Item) -> str:
 
 async def triage_bugs(session: AsyncSession, business: Business, today: date) -> dict[str, int]:
     out = {"new": 0, "overdue": 0}
-    bugs = (
-        await session.execute(select(Item).where(Item.kind == "bug", Item.status.in_(("idea", "planned", "building"))))
-    ).scalars()
+    bugs = (await session.execute(select(Item).where(Item.kind == "bug", Item.status.in_(OPEN)))).scalars()
     for item in bugs:
         info = await session.scalar(select(BugInfo).where(BugInfo.item_id == item.id).with_for_update())
         if info is None:
             sev = severity_for(item)
-            info = BugInfo(
-                business_id=business.id,
-                item_id=item.id,
-                severity=sev,
-                fix_by=item.created_at.date() + timedelta(days=FIX_DAYS[sev]),
+            # Two people can open the list at the same moment: the second one takes what the first one wrote.
+            made = await session.scalar(
+                insert(BugInfo)
+                .values(
+                    id=uuid.uuid4(),
+                    business_id=business.id,
+                    item_id=item.id,
+                    severity=sev,
+                    fix_by=item.created_at.date() + timedelta(days=FIX_DAYS[sev]),
+                )
+                .on_conflict_do_nothing(index_elements=["business_id", "item_id"])
+                .returning(BugInfo.id)
             )
-            session.add(info)
-            out["new"] += 1
+            info = await session.scalar(select(BugInfo).where(BugInfo.item_id == item.id).with_for_update())
+            assert info is not None
+            out["new"] += made is not None
         if info.fix_by < today and info.flagged_at is None:
             info.flagged_at = utcnow()
             await append(
@@ -369,6 +468,8 @@ async def ingest(services: Services, key: str, events: list[dict[str, Any]]) -> 
             at = e.get("at") or now
             if isinstance(at, str):
                 at = datetime.fromisoformat(at)
+            if at.tzinfo is None:  # a time without a zone is read as UTC
+                at = at.replace(tzinfo=UTC)
             if at > now + timedelta(minutes=5):
                 at = now
             session.add(
@@ -465,6 +566,19 @@ async def compute(session: AsyncSession, business: Business, today: date) -> dic
     }
 
 
+async def seen_events(session: AsyncSession, today: date) -> list[dict[str, Any]]:
+    """The names the product has sent in the last 30 days and how many people did each, so the steps can be
+    picked from what really arrives instead of typed from memory. The 50 most used."""
+    rows = await session.execute(
+        select(ProductEvent.name, func.count(func.distinct(ProductEvent.user_hash)), func.max(ProductEvent.occurred_at))
+        .where(ProductEvent.day >= today - timedelta(days=30))
+        .group_by(ProductEvent.name)
+        .order_by(func.count(func.distinct(ProductEvent.user_hash)).desc(), ProductEvent.name)
+        .limit(50)
+    )
+    return [{"name": n, "users": users, "last_at": at.isoformat()} for n, users, at in rows.all()]
+
+
 async def weekly(services: Services, business_id: uuid.UUID) -> None:
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
@@ -495,6 +609,7 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
         business = await session.get(Business, business_id)
         if business is not None:
             await triage_bugs(session, business, today_in(business.timezone))
+        await session.execute(delete(MonitorCheck).where(MonitorCheck.checked_at < utcnow() - KEEP_CHECKS))
 
 
 async def numbers(session: AsyncSession, business_id: uuid.UUID) -> dict[str, Any]:
@@ -509,8 +624,15 @@ async def numbers(session: AsyncSession, business_id: uuid.UUID) -> dict[str, An
         ).all()
     )
     days = sorted((s - c).days for c, s in shipped)
-    open_bugs = await session.scalar(select(func.count()).select_from(BugInfo).where(BugInfo.fixed_at.is_(None)))
-    down = await session.scalar(select(func.count()).select_from(Monitor).where(Monitor.status == "down"))
+    open_bugs = await session.scalar(
+        select(func.count())
+        .select_from(BugInfo)
+        .join(Item, Item.id == BugInfo.item_id)
+        .where(BugInfo.fixed_at.is_(None), Item.kind == "bug", Item.status.in_(OPEN))
+    )
+    down = await session.scalar(
+        select(func.count()).select_from(Monitor).where(Monitor.status == "down", Monitor.active.is_(True))
+    )
     return {
         "tech": {
             "days_request_to_release": days[len(days) // 2] if days else None,

@@ -7,10 +7,11 @@ from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import utcnow
 from projectx.spine import incidents
 from projectx.spine.billing.plans import entitlements
@@ -22,11 +23,30 @@ router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["incidents and review
 
 
 @router.get("/incidents")
-async def list_incidents(ctx: BusinessDep, status: str | None = None, limit: int = 50) -> dict[str, Any]:
-    q = select(incidents.Incident).order_by(incidents.Incident.occurred_at.desc()).limit(max(1, min(limit, 200)))
+async def list_incidents(
+    ctx: BusinessDep,
+    status: str | None = None,
+    module: str | None = None,
+    cursor: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Latest first. `open_count` is how many are open in all, however many this answer holds."""
+    n = clamp_limit(limit)
+    row = incidents.Incident
+    q = select(row)
     if status:
-        q = q.where(incidents.Incident.status == status)
-    return {"items": [incidents.view(i) for i in (await ctx.session.execute(q)).scalars()]}
+        q = q.where(row.status == status)
+    if module:
+        q = q.where(row.module == module)
+    if cursor:
+        q = q.where(tuple_(row.occurred_at, row.id) < decode_cursor(cursor))
+    rows = list((await ctx.session.execute(q.order_by(row.occurred_at.desc(), row.id.desc()).limit(n + 1))).scalars())
+    more, rows = len(rows) > n, rows[:n]
+    return {
+        "items": [incidents.view(i) for i in rows],
+        "next_cursor": encode_cursor(rows[-1].occurred_at, rows[-1].id) if more else None,
+        "open_count": await ctx.session.scalar(select(func.count()).select_from(row).where(row.status == "open")),
+    }
 
 
 class ReportIn(BaseModel):
