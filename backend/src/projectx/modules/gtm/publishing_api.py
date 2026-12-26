@@ -507,7 +507,7 @@ class FeedsIn(BaseModel):
 async def set_feeds(body: FeedsIn, ctx: EditorDep) -> dict[str, Any]:
     for url in body.feeds:
         if not url.startswith(("http://", "https://")):
-            raise ValidationFailed("Feeds are http(s) URLs")
+            raise ValidationFailed("Write the whole address of the feed, starting with https://")
     update_gtm_settings(ctx.business, {"feeds": body.feeds})
     await enqueue(ctx.session, "gtm.import_feeds", business_id=ctx.business_id)
     return {"feeds": body.feeds}

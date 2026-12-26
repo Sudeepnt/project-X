@@ -38,6 +38,7 @@ from projectx.spine.tenancy.models import Business
 
 M = "people"
 AGENT = Actor.agent("people")
+MAX_PAY_MINOR = 10**13  # a month's pay above this is a typing slip, and far above it no longer fits the column
 
 APPROVE_LEAVE = register_action(
     ActionType(
@@ -151,6 +152,8 @@ async def hire(
 ) -> Employee:
     if monthly_salary_minor < 0:
         raise ValidationFailed("Salary can't be negative")
+    if monthly_salary_minor > MAX_PAY_MINOR:
+        raise ValidationFailed("That is too large to be a month's pay", extra={"field": "monthly_salary_minor"})
     e = Employee(
         business_id=business.id,
         name=name.strip()[:200],
@@ -365,6 +368,26 @@ async def _cancel_leave(ctx: ExecutionContext) -> dict[str, Any]:
             },
         )
         return {"cancelled": str(req.id)}
+
+
+async def _decline_leave(ctx: BusContext) -> dict[str, Any] | None:
+    """The card was answered no, or nobody answered: the request is turned down, not waiting for ever."""
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        req = await session.scalar(
+            select(LeaveRequest).where(LeaveRequest.decision_id == uuid.UUID(ctx.data["decision_id"])).with_for_update()
+        )
+        if req is None or req.status != "pending":
+            return {"skipped": "not waiting"}
+        req.status = "declined"
+        return {"leave_id": str(req.id), "status": req.status}
+
+
+def _is_leave(data: dict[str, Any]) -> bool:
+    return data.get("action_type") == APPROVE_LEAVE.key
+
+
+on("spine.decision.rejected", "people.decline_rejected_leave", when=_is_leave)(_decline_leave)
+on("spine.decision.expired", "people.decline_expired_leave", when=_is_leave)(_decline_leave)
 
 
 # ---------------------------------------------------------------- payroll

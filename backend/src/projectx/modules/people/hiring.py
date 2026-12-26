@@ -45,6 +45,7 @@ STAGES = ("applied", "screen", "interview", "offer", "hired", "rejected", "withd
 ORDER = {"applied": 0, "screen": 1, "interview": 2, "offer": 3, "hired": 4}
 OPEN_STAGES = ("applied", "screen", "interview", "offer")
 BAR = 0.5
+MAX_RANGE_MINOR = 2_147_483_647  # the most the pay range columns hold
 ERASE_AFTER_DAYS = 180
 STALE_DAYS = 7
 
@@ -140,7 +141,7 @@ def opening_view(o: Opening, counts: dict[str, int] | None = None) -> dict[str, 
     }
 
 
-def candidate_view(c: Candidate) -> dict[str, Any]:
+def candidate_view(c: Candidate, *, offer_waiting: bool = False) -> dict[str, Any]:
     return {
         "id": str(c.id),
         "opening_id": str(c.opening_id),
@@ -158,7 +159,37 @@ def candidate_view(c: Candidate) -> dict[str, Any]:
         "offer_start_date": c.offer_start_date.isoformat() if c.offer_start_date else None,
         "reason": c.reason,
         "erased": c.erased_at is not None,
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+        # the card that asks the founder about the offer, and whether it is still unanswered
+        "decision_id": str(c.decision_id) if c.decision_id else None,
+        "offer_waiting": offer_waiting,
     }
+
+
+async def offers_waiting(session: AsyncSession, candidates: list[Candidate]) -> set[uuid.UUID]:
+    """The candidates whose offer card is still waiting for an answer."""
+    from projectx.spine.decisions.models import Decision
+
+    cards = {c.decision_id: c.id for c in candidates if c.decision_id and c.stage == "interview"}
+    if not cards:
+        return set()
+    rows = await session.execute(select(Decision.id).where(Decision.id.in_(cards), Decision.status == "pending"))
+    return {cards[d] for d in rows.scalars()}
+
+
+async def stage_counts(session: AsyncSession, opening_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, int]]:
+    """How many candidates each opening has at each stage. Someone whose details were erased is not counted."""
+    out: dict[uuid.UUID, dict[str, int]] = {i: {} for i in opening_ids}
+    if not opening_ids:
+        return out
+    rows = await session.execute(
+        select(Candidate.opening_id, Candidate.stage, func.count())
+        .where(Candidate.opening_id.in_(opening_ids), Candidate.erased_at.is_(None))
+        .group_by(Candidate.opening_id, Candidate.stage)
+    )
+    for opening_id, stage, n in rows:
+        out[opening_id][str(stage)] = int(n)
+    return out
 
 
 def _clean_list(items: list[str] | None) -> list[str]:
@@ -184,6 +215,10 @@ async def open_role(
 ) -> Opening:
     if salary_min_minor < 0 or salary_max_minor < salary_min_minor:
         raise ValidationFailed("The pay range is from the smaller to the larger number", extra={"field": "salary"})
+    if salary_max_minor > MAX_RANGE_MINOR:
+        raise ValidationFailed(
+            "That is too large for a month's pay. Give the range for one month.", extra={"field": "salary"}
+        )
     o = Opening(
         business_id=business.id,
         title=title.strip()[:160],
@@ -351,6 +386,10 @@ async def propose_offer(
     o = await get_opening(session, c.opening_id)
     if salary_minor <= 0:
         raise ValidationFailed("Say the monthly pay", extra={"field": "salary_minor"})
+    if salary_minor > people.MAX_PAY_MINOR:
+        raise ValidationFailed("That is too large to be a month's pay", extra={"field": "salary_minor"})
+    if c.id in await offers_waiting(session, [c]):
+        raise Conflict("An offer for this candidate is already waiting for a yes")
     if start_date <= today_in(business.timezone):
         raise ValidationFailed("The start date is in the future", extra={"field": "start_date"})
     pay = format_money(salary_minor, business.currency)
@@ -465,7 +504,9 @@ async def numbers(session: AsyncSession, business_id: uuid.UUID, today: date | N
     open_roles = await session.scalar(select(func.count()).select_from(Opening).where(Opening.status == "open"))
     pipeline: dict[str, int] = {}
     for stage, n in await session.execute(
-        select(Candidate.stage, func.count()).where(Candidate.stage.in_(OPEN_STAGES)).group_by(Candidate.stage)
+        select(Candidate.stage, func.count())
+        .where(Candidate.stage.in_(OPEN_STAGES), Candidate.erased_at.is_(None))
+        .group_by(Candidate.stage)
     ):
         pipeline[str(stage)] = int(n)
     filled = (await session.execute(select(Opening).where(Opening.status == "filled"))).scalars().all()

@@ -5,36 +5,51 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import select, tuple_
 
 from projectx.api.deps import AdminDep, BusinessDep
 from projectx.kernel.errors import NotFound
-from projectx.modules.people import hiring, hr
+from projectx.kernel.pagination import clamp_limit
+from projectx.kernel.time import today_in
+from projectx.modules.people import hiring, hr, views
 from projectx.spine.ledger.service import Actor
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/people", tags=["people"])
 
 
-def _checklist(c: hr.Checklist) -> dict[str, Any]:
+Names = dict[uuid.UUID, str]
+
+
+def _iso(ts: datetime | None) -> str | None:
+    return ts.isoformat() if ts else None
+
+
+def _checklist(c: hr.Checklist, who: Names) -> dict[str, Any]:
     return {
         "id": str(c.id),
         "employee_id": str(c.employee_id),
+        "employee_name": who.get(c.employee_id),
         "kind": c.kind,
         "status": c.status,
         "steps": c.steps,
+        "completed_at": _iso(c.completed_at),
     }
 
 
 @router.get("/checklists")
-async def checklists(ctx: AdminDep, status: str | None = None) -> dict[str, Any]:
+async def checklists(ctx: AdminDep, status: str | None = None, employee_id: uuid.UUID | None = None) -> dict[str, Any]:
     q = select(hr.Checklist).order_by(hr.Checklist.created_at.desc())
     if status:
         q = q.where(hr.Checklist.status == status)
-    return {"items": [_checklist(c) for c in (await ctx.session.execute(q)).scalars()]}
+    if employee_id:
+        q = q.where(hr.Checklist.employee_id == employee_id)
+    rows = list((await ctx.session.execute(q)).scalars())
+    who = await views.names(ctx.session, (c.employee_id for c in rows))
+    return {"items": [_checklist(c, who) for c in rows]}
 
 
 @router.post("/checklists/{checklist_id}/steps/{key}")
@@ -42,13 +57,15 @@ async def tick(checklist_id: uuid.UUID, key: str, ctx: AdminDep) -> dict[str, An
     c = await ctx.session.get(hr.Checklist, checklist_id, with_for_update=True)
     if c is None:
         raise NotFound("Checklist not found")
-    return _checklist(await hr.tick(ctx.session, ctx.business_id, c, key, str(ctx.user.id)))
+    await hr.tick(ctx.session, ctx.business_id, c, key, str(ctx.user.id))
+    return _checklist(c, await views.names(ctx.session, [c.employee_id]))
 
 
-def _review(r: hr.PerformanceReview) -> dict[str, Any]:
+def _review(r: hr.PerformanceReview, who: Names) -> dict[str, Any]:
     return {
         "id": str(r.id),
         "employee_id": str(r.employee_id),
+        "employee_name": who.get(r.employee_id),
         "cycle": r.cycle,
         "due_date": r.due_date.isoformat(),
         "status": r.status,
@@ -56,13 +73,18 @@ def _review(r: hr.PerformanceReview) -> dict[str, Any]:
         "goals": r.goals,
         "self_notes": r.self_notes,
         "manager_notes": r.manager_notes,
+        "completed_at": _iso(r.completed_at),
     }
 
 
 @router.get("/reviews")
-async def reviews(ctx: AdminDep) -> dict[str, Any]:
-    rows = await ctx.session.execute(select(hr.PerformanceReview).order_by(hr.PerformanceReview.due_date))
-    return {"items": [_review(r) for r in rows.scalars()]}
+async def reviews(ctx: AdminDep, employee_id: uuid.UUID | None = None) -> dict[str, Any]:
+    q = select(hr.PerformanceReview).order_by(hr.PerformanceReview.due_date)
+    if employee_id:
+        q = q.where(hr.PerformanceReview.employee_id == employee_id)
+    rows = list((await ctx.session.execute(q)).scalars())
+    who = await views.names(ctx.session, (r.employee_id for r in rows))
+    return {"items": [_review(r, who) for r in rows]}
 
 
 class ReviewIn(BaseModel):
@@ -75,7 +97,7 @@ class ReviewIn(BaseModel):
 @router.post("/reviews/{review_id}")
 async def review(review_id: uuid.UUID, body: ReviewIn, ctx: AdminDep) -> dict[str, Any]:
     r = await hr.complete_review(ctx.session, ctx.business_id, review_id, **body.model_dump())
-    return _review(r)
+    return _review(r, await views.names(ctx.session, [r.employee_id]))
 
 
 class CourseIn(BaseModel):
@@ -92,20 +114,26 @@ async def add_course(body: CourseIn, ctx: AdminDep) -> dict[str, Any]:
 
 
 @router.get("/learning")
-async def learning(ctx: AdminDep) -> dict[str, Any]:
-    rows = await ctx.session.execute(
-        select(hr.Enrollment, hr.Course).join(hr.Course, hr.Course.id == hr.Enrollment.course_id)
-    )
+async def learning(ctx: AdminDep, employee_id: uuid.UUID | None = None) -> dict[str, Any]:
+    q = select(hr.Enrollment, hr.Course).join(hr.Course, hr.Course.id == hr.Enrollment.course_id)
+    if employee_id:
+        q = q.where(hr.Enrollment.employee_id == employee_id)
+    rows = list((await ctx.session.execute(q.order_by(hr.Enrollment.due_date, hr.Enrollment.id))).all())
+    who = await views.names(ctx.session, (en.employee_id for en, _ in rows))
     return {
         "items": [
             {
                 "id": str(en.id),
                 "employee_id": str(en.employee_id),
+                "employee_name": who.get(en.employee_id),
+                "course_id": str(c.id),
                 "course": c.title,
+                "url": c.url,
                 "due_date": en.due_date.isoformat(),
                 "done": en.completed_at is not None,
+                "completed_at": _iso(en.completed_at),
             }
-            for en, c in rows.all()
+            for en, c in rows
         ]
     }
 
@@ -165,6 +193,7 @@ async def policies(ctx: BusinessDep) -> dict[str, Any]:
                 "id": str(p.id),
                 "title": p.title,
                 "version": p.version,
+                "updated_at": _iso(p.updated_at),
                 "acknowledged_by": [str(x) for x in acks.scalars()],
             }
         )
@@ -182,18 +211,41 @@ class ClaimIn(BaseModel):
     receipt_key: str | None = Field(default=None, max_length=300)
 
 
-def _claim(c: hr.ExpenseClaim) -> dict[str, Any]:
+def _claim(c: hr.ExpenseClaim, who: Names, cards: dict[uuid.UUID, uuid.UUID] | None = None) -> dict[str, Any]:
+    card = (cards or {}).get(c.bill_id) if c.bill_id else None
     return {
         "id": str(c.id),
         "employee_id": str(c.employee_id) if c.employee_id else None,
+        "employee_name": who.get(c.employee_id) if c.employee_id else None,
         "paid_by": c.paid_by,
+        "spent_on": c.spent_on.isoformat(),
+        "created_at": _iso(c.created_at),
         "amount_minor": c.amount_minor,
         "currency": c.currency,
         "category": c.category,
         "description": c.description,
         "status": c.status,
         "bill_id": str(c.bill_id) if c.bill_id else None,
+        # the card that asks before the money is paid back, once the claim is approved
+        "payment_decision_id": str(card) if card else None,
     }
+
+
+async def _pay_cards(ctx: BusinessDep, rows: list[hr.ExpenseClaim]) -> dict[uuid.UUID, uuid.UUID]:
+    """The payment card of each claim's bill."""
+    from projectx.modules.finance.models import Bill
+
+    bills = [c.bill_id for c in rows if c.bill_id]
+    if not bills:
+        return {}
+    found = await ctx.session.execute(select(Bill.id, Bill.decision_id).where(Bill.id.in_(bills)))
+    return {i: d for i, d in found.all() if d}
+
+
+async def _claim_out(ctx: BusinessDep, c: hr.ExpenseClaim) -> dict[str, Any]:
+    await ctx.session.flush()
+    await ctx.session.refresh(c)
+    return _claim(c, await views.names(ctx.session, [c.employee_id]), await _pay_cards(ctx, [c]))
 
 
 @router.post("/claims", status_code=201)
@@ -201,15 +253,34 @@ async def claim(body: ClaimIn, ctx: BusinessDep) -> dict[str, Any]:
     fields = body.model_dump()
     fields["currency"] = (fields["currency"] or ctx.business.currency).upper()
     c = await hr.submit_claim(ctx.session, ctx.business, **fields)
-    return _claim(c)
+    return await _claim_out(ctx, c)
 
 
 @router.get("/claims")
-async def claims(ctx: AdminDep, status: str | None = None) -> dict[str, Any]:
-    q = select(hr.ExpenseClaim).order_by(hr.ExpenseClaim.created_at.desc())
+async def claims(
+    ctx: AdminDep,
+    status: str | None = None,
+    employee_id: uuid.UUID | None = None,
+    cursor: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    n = clamp_limit(limit)
+    q = select(hr.ExpenseClaim)
     if status:
-        q = q.where(hr.ExpenseClaim.status == status)
-    return {"items": [_claim(c) for c in (await ctx.session.execute(q)).scalars()]}
+        q = q.where(hr.ExpenseClaim.status.in_(status.split(",")))
+    if employee_id:
+        q = q.where(hr.ExpenseClaim.employee_id == employee_id)
+    if cursor:
+        q = q.where(tuple_(hr.ExpenseClaim.created_at, hr.ExpenseClaim.id) < views.read_stamp_cursor(cursor))
+    q = q.order_by(hr.ExpenseClaim.created_at.desc(), hr.ExpenseClaim.id.desc())
+    rows = list((await ctx.session.execute(q.limit(n + 1))).scalars())
+    more, rows = len(rows) > n, rows[:n]
+    who = await views.names(ctx.session, (c.employee_id for c in rows))
+    cards = await _pay_cards(ctx, rows)
+    return {
+        "items": [_claim(c, who, cards) for c in rows],
+        "next_cursor": views.stamp_cursor(rows[-1].created_at, rows[-1].id) if more else None,
+    }
 
 
 class ClaimDecisionIn(BaseModel):
@@ -219,12 +290,12 @@ class ClaimDecisionIn(BaseModel):
 @router.post("/claims/{claim_id}/decide")
 async def decide(claim_id: uuid.UUID, body: ClaimDecisionIn, ctx: AdminDep) -> dict[str, Any]:
     c = await hr.decide_claim(ctx.session, ctx.business, claim_id, approve=body.approve, user_id=ctx.user.id)
-    return _claim(c)
+    return await _claim_out(ctx, c)
 
 
 class ContractorIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    email: str = Field(default="", max_length=320)
+    email: EmailStr | Literal[""] = ""
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     rate_minor: int | None = Field(default=None, gt=0)
 
@@ -233,8 +304,8 @@ class ContractorIn(BaseModel):
 async def add_contractor(body: ContractorIn, ctx: AdminDep) -> dict[str, Any]:
     c = hr.Contractor(
         business_id=ctx.business_id,
-        name=body.name,
-        email=body.email,
+        name=body.name.strip(),
+        email=str(body.email).strip().lower(),
         currency=(body.currency or ctx.business.currency).upper(),
         rate_minor=body.rate_minor,
     )
@@ -274,7 +345,7 @@ class OpeningStatusIn(BaseModel):
 
 class CandidateIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    email: str = Field(min_length=3, max_length=320)
+    email: EmailStr  # the offer is emailed here, and it becomes the employee's address
     source: str = Field(default="direct", max_length=60)
     skills: list[str] = Field(default_factory=list, max_length=30)
     notes: str = Field(default="", max_length=4000)
@@ -300,17 +371,12 @@ async def openings(ctx: AdminDep, status: str | None = None) -> dict[str, Any]:
     q = select(hiring.Opening).order_by(hiring.Opening.opened_on.desc())
     if status:
         q = q.where(hiring.Opening.status == status)
-    out = []
-    for o in (await ctx.session.execute(q)).scalars():
-        counts: dict[str, int] = {}
-        for stage, n in await ctx.session.execute(
-            select(hiring.Candidate.stage, func.count())
-            .where(hiring.Candidate.opening_id == o.id)
-            .group_by(hiring.Candidate.stage)
-        ):
-            counts[str(stage)] = int(n)
-        out.append(hiring.opening_view(o, counts))
-    return {"items": out, "numbers": await hiring.numbers(ctx.session, ctx.business_id)}
+    rows = list((await ctx.session.execute(q)).scalars())
+    counts = await hiring.stage_counts(ctx.session, [o.id for o in rows])
+    return {
+        "items": [hiring.opening_view(o, counts[o.id]) for o in rows],
+        "numbers": await hiring.numbers(ctx.session, ctx.business_id, today_in(ctx.business.timezone)),
+    }
 
 
 @router.post("/openings", status_code=201)
@@ -323,14 +389,16 @@ async def open_role(body: OpeningIn, ctx: AdminDep) -> dict[str, Any]:
 async def opening_status(opening_id: uuid.UUID, body: OpeningStatusIn, ctx: AdminDep) -> dict[str, Any]:
     o = await hiring.get_opening(ctx.session, opening_id, lock=True)
     await hiring.set_opening_status(ctx.session, ctx.business, o, body.status, user_id=ctx.user.id)
-    return hiring.opening_view(o)
+    return hiring.opening_view(o, (await hiring.stage_counts(ctx.session, [o.id]))[o.id])
 
 
 @router.get("/openings/{opening_id}/candidates")
 async def candidates(opening_id: uuid.UUID, ctx: AdminDep) -> dict[str, Any]:
+    await hiring.get_opening(ctx.session, opening_id)  # an opening nobody knows is said so, not shown as empty
     q = select(hiring.Candidate).where(hiring.Candidate.opening_id == opening_id, hiring.Candidate.erased_at.is_(None))
-    rows = (await ctx.session.execute(q.order_by(hiring.Candidate.fit.desc().nulls_last()))).scalars()
-    return {"items": [hiring.candidate_view(c) for c in rows]}
+    rows = list((await ctx.session.execute(q.order_by(hiring.Candidate.fit.desc().nulls_last()))).scalars())
+    waiting = await hiring.offers_waiting(ctx.session, rows)
+    return {"items": [hiring.candidate_view(c, offer_waiting=c.id in waiting) for c in rows]}
 
 
 @router.post("/openings/{opening_id}/candidates", status_code=201)
@@ -361,7 +429,10 @@ async def offer(candidate_id: uuid.UUID, body: OfferIn, ctx: AdminDep) -> dict[s
     out = await hiring.propose_offer(
         ctx.session, ctx.business, c, salary_minor=body.salary_minor, start_date=body.start_date, user_id=ctx.user.id
     )
-    return {"decision_id": str(out.decision_id) if out.decision_id else None, "candidate": hiring.candidate_view(c)}
+    return {
+        "decision_id": str(out.decision_id) if out.decision_id else None,
+        "candidate": hiring.candidate_view(c, offer_waiting=c.id in await hiring.offers_waiting(ctx.session, [c])),
+    }
 
 
 @router.post("/candidates/{candidate_id}/accept")

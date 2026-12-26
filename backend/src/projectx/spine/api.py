@@ -496,7 +496,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         "three_numbers": None if ctx.areas else steer.three_numbers(numbers),
         "inputs": None if ctx.areas else await steer.inputs(ctx.session, ctx.business_id, price, utcnow()),
         "areas": ctx.areas,
-        "numbers": numbers,  # the departments' detail, for drilling in
+        "numbers": areas.without_pay(numbers, ctx.role),  # the departments' detail, for drilling in
         "briefing": briefing,
         "decisions": {"count": int(pending_count or 0), "items": [decision_view(d) for d in pending]},
     }

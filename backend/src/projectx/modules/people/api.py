@@ -8,12 +8,16 @@ from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import func, select, tuple_
 
 from projectx.api.deps import BusinessDep
 from projectx.kernel.errors import NotFound
+from projectx.kernel.pagination import clamp_limit
+from projectx.kernel.time import today_in
 from projectx.modules.people import service as people
+from projectx.modules.people import views
 from projectx.modules.people.models import Employee, LeaveRequest, PayrollRun
+from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.service import Actor
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/people", tags=["people"])
@@ -95,24 +99,57 @@ async def leave(employee_id: uuid.UUID, body: LeaveIn, ctx: BusinessDep) -> dict
 
 
 @router.get("/leave")
-async def leave_list(ctx: BusinessDep) -> dict[str, Any]:
+async def leave_list(
+    ctx: BusinessDep, employee_id: uuid.UUID | None = None, cursor: str | None = None, limit: int | None = None
+) -> dict[str, Any]:
+    """Time off asked for, latest first, with who it is for, the card that decides it, and the paid days each
+    person has used this year."""
     await _admin(ctx)
-    rows = (
-        await ctx.session.execute(select(LeaveRequest).order_by(LeaveRequest.start_date.desc()).limit(200))
-    ).scalars()
+    n = clamp_limit(limit)
+    q = select(LeaveRequest, Decision.status).outerjoin(Decision, Decision.id == LeaveRequest.decision_id)
+    if employee_id:
+        q = q.where(LeaveRequest.employee_id == employee_id)
+    if cursor:
+        q = q.where(tuple_(LeaveRequest.start_date, LeaveRequest.id) < views.read_day_cursor(cursor))
+    rows = list(
+        (
+            await ctx.session.execute(q.order_by(LeaveRequest.start_date.desc(), LeaveRequest.id.desc()).limit(n + 1))
+        ).all()
+    )
+    more, rows = len(rows) > n, rows[:n]
+    who = await views.names(ctx.session, (r.employee_id for r, _ in rows))
+    year = today_in(ctx.business.timezone).year
+    in_year = func.extract("year", LeaveRequest.start_date)
+    used = await ctx.session.execute(
+        select(LeaveRequest.employee_id, in_year, func.coalesce(func.sum(LeaveRequest.days), 0))
+        .where(LeaveRequest.kind == "annual", LeaveRequest.status == "approved", in_year >= year)
+        .group_by(LeaveRequest.employee_id, in_year)
+    )
+    settings = await people.settings_for(ctx.session, ctx.business_id)
     return {
         "items": [
             {
                 "id": str(r.id),
                 "employee_id": str(r.employee_id),
+                "employee_name": who.get(r.employee_id),
                 "start_date": r.start_date.isoformat(),
                 "end_date": r.end_date.isoformat(),
                 "days": r.days,
                 "kind": r.kind,
-                "status": r.status,
+                # a request whose card was answered no before requests were turned down by themselves
+                "status": "declined" if r.status == "pending" and card in ("rejected", "expired") else r.status,
+                "decision_id": str(r.decision_id) if r.decision_id else None,
+                "asked_at": r.created_at.isoformat() if r.created_at else None,
             }
-            for r in rows
-        ]
+            for r, card in rows
+        ],
+        "next_cursor": views.day_cursor(rows[-1][0].start_date, rows[-1][0].id) if more else None,
+        "allowance": {
+            "year": year,
+            "days_per_year": settings.leave_days_per_year,
+            # approved paid days, counted in the year the time off starts (as the check on a new request counts them)
+            "used": [{"employee_id": str(i), "year": int(y), "days": int(d)} for i, y, d in used.all()],
+        },
     }
 
 

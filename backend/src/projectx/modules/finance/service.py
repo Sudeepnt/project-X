@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow, zone
+from projectx.kernel.words import count
 from projectx.modules.finance import books, gst
 from projectx.modules.finance.models import Bill, BillingDetails, FinanceSettings, Invoice, TaxFiling
 from projectx.services import Services
@@ -250,7 +251,7 @@ async def propose_send(session: AsyncSession, business: Business, inv: Invoice, 
         decisions.Proposal(
             action_type=SEND_INVOICE.key,
             title=f"Send invoice {inv.number} to {who} for {format_money(inv.total_minor, inv.currency)}",
-            summary=f"{len(inv.lines)} line(s), {format_money(inv.tax_minor, inv.currency)} tax.",
+            summary=f"{count(len(inv.lines), 'line')}, {format_money(inv.tax_minor, inv.currency)} tax.",
             payload={"invoice_id": str(inv.id)},
             value_minor=inv.total_minor,
             currency=inv.currency,

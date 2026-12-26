@@ -34,6 +34,7 @@ from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.words import count
 from projectx.modules.legal.models import Contract
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
@@ -335,7 +336,7 @@ async def request_signatures(
         business.id,
         decisions.Proposal(
             action_type=SEND_FOR_SIGNATURE.key,
-            title=f"Send “{c.title}” to {len(signers)} signer(s)",
+            title=f"Send “{c.title}” to {count(len(signers), 'person', 'people')}",
             summary=", ".join(n for n, _ in signers)[:300],
             payload={"request_id": str(req.id)},
             preview={"body": c.body[:5000], "sha256": req.document_sha256},

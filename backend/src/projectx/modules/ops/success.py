@@ -32,6 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.words import count
 from projectx.modules.ops.models import Article, Project, Ticket
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
@@ -210,7 +211,7 @@ async def score(session: AsyncSession, contact_id: uuid.UUID, today: date) -> tu
         late = max((today - d).days for d in overdue if d)
         cut = 30 if late > 30 else 15
         s -= cut
-        why.append(f"{len(overdue)} unpaid invoice(s), up to {late} days late (-{cut})")
+        why.append(f"{count(len(overdue), 'unpaid invoice')}, up to {late} days late (-{cut})")
     since = utcnow() - timedelta(days=30)
     tickets = list(
         (
@@ -225,7 +226,7 @@ async def score(session: AsyncSession, contact_id: uuid.UUID, today: date) -> tu
     problems = sum(t[1] in ("problem", "bug") for t in tickets)
     if angry:
         s -= min(30, 12 * angry)
-        why.append(f"{angry} unhappy ticket(s) this month (-{min(30, 12 * angry)})")
+        why.append(f"{count(angry, 'unhappy ticket')} this month (-{min(30, 12 * angry)})")
     if problems >= 3:
         s -= 10
         why.append(f"{problems} problems reported this month (-10)")

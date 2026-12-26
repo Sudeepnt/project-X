@@ -26,6 +26,7 @@ from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.words import count
 from projectx.modules.ops.models import Project, Task
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
@@ -631,7 +632,7 @@ async def daily(services: Services, business_id: uuid.UUID) -> None:
                 session,
                 business_id,
                 kind="ops.po_late",
-                title=f"{len(late)} vendor order(s) are late; vendors chased",
+                title=f"{count(len(late), 'vendor order')} late; the vendors have been chased",
                 link="/work?tab=suppliers",
             )
 

@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
-from projectx.kernel import keys
+from projectx.kernel import keys, words
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
@@ -564,7 +564,7 @@ async def bill_usage(session: AsyncSession, business: Business, month_start: dat
                 source_key=f"usage:{meter.id}:{contact_id}:{period}",
                 lines=[
                     {
-                        "description": f"{meter.name}, {period}: {billable} {meter.unit}(s)"
+                        "description": f"{meter.name}, {period}: {words.count(billable, meter.unit)}"
                         + (f" beyond {meter.included_units} included" if meter.included_units else ""),
                         "quantity": billable,
                         "unit_minor": meter.unit_price_minor,

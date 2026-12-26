@@ -463,6 +463,8 @@ async def submit_claim(session: AsyncSession, business: Business, **fields: Any)
         raise ValidationFailed("The amount must be more than zero")
     if fields["paid_by"] == "employee" and not fields.get("employee_id"):
         raise ValidationFailed("Who paid?")
+    if fields.get("employee_id") and await session.get(Employee, fields["employee_id"]) is None:
+        raise NotFound("Employee not found")
     c = ExpenseClaim(business_id=business.id, **fields)
     session.add(c)
     await session.flush()

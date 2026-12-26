@@ -9,7 +9,7 @@ new feature is shut until someone decides (a test lists what is undecided).
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Final
+from typing import Any, Final
 
 # What the founder can pick, in plain words.
 AREAS: Final[dict[str, str]] = {
@@ -98,3 +98,13 @@ def action_types(areas: list[str]) -> list[str]:
 
 def of_notice(kind: str) -> str | None:
     return OF_ADDRESS.get(kind.split(".", 1)[0])
+
+
+# What people are paid is for the owner and admins, wherever it would show up (a number on the home, a person's record).
+PAY = frozenset({"monthly_payroll_minor", "monthly_salary_minor", "salary_minor", "rate_minor"})
+
+
+def without_pay(values: dict[str, Any], role: str) -> dict[str, Any]:
+    from projectx.spine.tenancy.service import role_at_least
+
+    return values if role_at_least(role, "admin") else {k: v for k, v in values.items() if k not in PAY}

@@ -47,7 +47,7 @@ def short_url(base_url: str, slug: str) -> str:
 def _validate_destination(url: str) -> str:
     parts = urlsplit(url.strip())
     if parts.scheme not in ("http", "https") or not parts.netloc:
-        raise ValidationFailed("Links must be full http(s) URLs", extra={"field": "destination"})
+        raise ValidationFailed("Write the whole address, starting with https://", extra={"field": "destination"})
     return url.strip()
 
 

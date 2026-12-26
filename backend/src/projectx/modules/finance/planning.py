@@ -27,6 +27,7 @@ from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.words import count
 from projectx.modules.finance import books
 from projectx.modules.finance.models import Bill, Invoice
 from projectx.services import Services
@@ -518,7 +519,7 @@ async def draft_investor_update(
         business.id,
         decisions.Proposal(
             action_type=SEND_UPDATE.key,
-            title=f"Send the {report.period} investor update to {len(_investors(business))} investor(s)",
+            title=f"Send the {report.period} investor update to {count(len(_investors(business)), 'investor')}",
             summary="Fill in the three short sections first; the numbers come from the closed books.",
             payload={"update_id": str(up.id)},
             preview={"text": text},

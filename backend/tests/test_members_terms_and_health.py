@@ -65,6 +65,15 @@ def test_every_action_belongs_to_a_department_or_to_the_whole_business() -> None
         assert areas.of_action(action.key) in {None, *areas.AREAS}, action.key
 
 
+async def test_what_people_are_paid_is_for_the_owner_and_admins(
+    services: Services, founder: Any, business: dict[str, Any], another_client: Any
+) -> None:
+    editor = await _join(services, another_client, business, role="editor")
+    assert "monthly_payroll_minor" in (await founder.get(b(business, "/cockpit"))).json()["numbers"]
+    theirs = (await editor.get(b(business, "/cockpit"))).json()["numbers"]
+    assert "monthly_payroll_minor" not in theirs and "headcount" in theirs
+
+
 async def test_a_limited_member_sees_only_their_part(
     services: Services, founder: Any, business: dict[str, Any], another_client: httpx.AsyncClient
 ) -> None:

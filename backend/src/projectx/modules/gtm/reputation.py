@@ -194,6 +194,10 @@ for _k, _d in (
     register_event(_k, _d, RepEvent)
 
 
+def _usually(per_day: float) -> str:
+    return "almost none on a usual day" if per_day < 0.5 else f"about {round(per_day)} on a usual day"
+
+
 async def _emit(
     session: AsyncSession,
     business_id: uuid.UUID,
@@ -617,7 +621,7 @@ async def watch_crisis(services: Services, business_id: uuid.UUID, now: datetime
             business_id,
             kind="crisis",
             module="gtm",
-            title=f"Complaints spiked: {total} in a day against about {baseline:.1f} usually",
+            title=f"Complaints spiked: {total} in a day, against {_usually(baseline)}",
             severity=0.9,
             source=("crisis", str(c.id)),
             occurred_at=now,

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.modules.people import hiring, hr, service
 from projectx.modules.people.api import router
 from projectx.modules.people.hr_api import router as hr_router
+from projectx.modules.people.screen_api import router as screen_router
 from projectx.services import Services
 from projectx.spine.modules import Module, register_module
 
@@ -32,7 +33,7 @@ MODULE = register_module(
         key="people",
         title="People",
         description="Hiring, on- and offboarding, leave, reviews, learning, policies, payroll, claims, contractors.",
-        routers=[router, hr_router],
+        routers=[router, hr_router, screen_router],
         daily_cycle=_daily,
         numbers=_numbers,
     )

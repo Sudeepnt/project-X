@@ -86,7 +86,7 @@ class _GuardedBackend(httpcore.AsyncNetworkBackend):
 def _check_url(url: str) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ValidationFailed("Only public http(s) addresses can be fetched")
+        raise ValidationFailed("Only public web addresses can be read")
     if parts.port is not None and parts.port not in _ALLOWED_PORTS:
         raise ValidationFailed("That port is not allowed")
     try:

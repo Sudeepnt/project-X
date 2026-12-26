@@ -31,6 +31,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.time import today_in
+from projectx.kernel.words import count
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.models import Deal, Pipeline
 
@@ -138,7 +139,7 @@ async def calibrate(session: AsyncSession, business: Business) -> Baseline:
     # Beta(1, 20) prior: about 5% a month until the business's own history says otherwise.
     exposure = max(len(active) + int(cancelled or 0), 0) * 3
     churn = (1 + int(cancelled or 0)) / (21 + exposure)
-    a.append(Assumption("Monthly recurring revenue", mrr, f"your data: {len(active)} active subscription(s)"))
+    a.append(Assumption("Monthly recurring revenue", mrr, f"your data: {count(len(active), 'active subscription')}"))
     a.append(
         Assumption(
             "Monthly cancellations",
