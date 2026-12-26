@@ -19,6 +19,7 @@ import { Departments } from "./Departments";
 import { GoalSummary, NoGoal } from "./Goal";
 import { target } from "./go";
 import { Opinions } from "./Opinions";
+import { PartHome } from "./PartHome";
 import { areasOfDepartment, departmentPlace } from "./places";
 import { Setup } from "./Setup";
 import type { Agenda, CockpitData } from "./types";
@@ -128,7 +129,7 @@ function Numbers({ bid, c }: { bid: string; c: CockpitData }) {
   );
 }
 
-function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
+export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Card>
@@ -163,32 +164,42 @@ function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
 export function Cockpit() {
   const bid = useBid();
   const cockpit = useApi<CockpitData>(bpath(bid, "/cockpit"), { refetchInterval: 60_000 });
+  const c = cockpit.data;
+  // A refresh that fails keeps what was on screen; only a first load that fails shows the error.
+  if (!c)
+    return cockpit.error ? <LoadError error={cockpit.error} retry={() => cockpit.refetch()} /> : <Loading rows={4} />;
+  return c.areas?.length ? <PartHome bid={bid} c={c} /> : <WholeHome bid={bid} c={c} />;
+}
+
+/** The day, a greeting, and how much waits. */
+export function Hello({ c }: { c: CockpitData }) {
+  return (
+    <header className="mb-5">
+      <p className="text-[14px] text-muted">
+        {formatDate(new Date().toISOString(), { weekday: "long", day: "numeric", month: "long" })}
+      </p>
+      <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-[-0.03em] sm:text-[32px]">
+        {greeting()}, {c.user.name.split(" ")[0]}.
+      </h1>
+      <p className="mt-1 text-[15px] text-muted">
+        {c.decisions.count === 0
+          ? "Nothing needs you right now. Everything is running."
+          : c.decisions.count === 1
+            ? "1 thing needs your call. Everything else is running."
+            : `${formatNumber(c.decisions.count)} things need your call. Everything else is running.`}
+      </p>
+    </header>
+  );
+}
+
+function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
   const agenda = useApi<Agenda>(bpath(bid, "/ceo/agenda"));
   const goals = useApi<{ active: Goal | null }>(gpath(bid, "/goals"));
   const [draft, setDraft] = useState<{ text: string; n: number }>();
 
-  // A refresh that fails keeps what was on screen; only a first load that fails shows the error.
-  const c = cockpit.data;
-  if (!c)
-    return cockpit.error ? <LoadError error={cockpit.error} retry={() => cockpit.refetch()} /> : <Loading rows={4} />;
   return (
     <div>
-      <header className="mb-5">
-        <p className="text-[14px] text-muted">
-          {formatDate(new Date().toISOString(), { weekday: "long", day: "numeric", month: "long" })}
-        </p>
-        <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-[-0.03em] sm:text-[32px]">
-          {greeting()}, {c.user.name.split(" ")[0]}.
-        </h1>
-        <p className="mt-1 text-[15px] text-muted">
-          {c.decisions.count === 0
-            ? "Nothing needs you right now. Everything is running."
-            : c.decisions.count === 1
-              ? "1 thing needs your call. Everything else is running."
-              : `${formatNumber(c.decisions.count)} things need your call. Everything else is running.`}
-        </p>
-      </header>
-
+      <Hello c={c} />
       <AskBox bid={bid} draft={draft} className="mb-6" />
       <Numbers bid={bid} c={c} />
 

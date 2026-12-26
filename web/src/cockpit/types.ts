@@ -4,19 +4,21 @@ import type { BriefingItem, Decision } from "@/lib/types";
 export interface CockpitData {
   business: { id: string; name: string; timezone: string; currency: string; practice_mode: boolean };
   user: { name: string };
+  /** Set when this person sees only some departments. */
+  areas?: string[] | null;
   three_numbers?: {
     revenue_minor?: number | null;
     profit_minor?: number | null;
     churn_rate?: number | null;
     currency?: string;
     period?: string;
-  };
+  } | null;
   inputs?: {
     loops_closed_7d?: number;
     founder_override_rate_30d?: number;
     compute_within_rule?: boolean;
     compute_rule?: string;
-  };
+  } | null;
   numbers: Record<string, unknown>;
   briefing: BriefingItem[];
   decisions: { count: number; items: Decision[] };

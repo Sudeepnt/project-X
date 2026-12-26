@@ -28,6 +28,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { AskSheet } from "@/cockpit/AskBox";
 import { target } from "@/cockpit/go";
+import { NotYours } from "@/cockpit/Lost";
 import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { Badge, Kbd } from "@/components/ui";
@@ -393,9 +394,11 @@ function PersonMenu({ bid, side, compact }: { bid: string; side: "top" | "bottom
             </DropdownMenu.CheckboxItem>
           ))}
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          <DropdownMenu.Item onSelect={() => navigate({ to: `/b/${bid}/settings` as string })} className={menuItem}>
-            <Settings className="size-4" /> Settings
-          </DropdownMenu.Item>
+          {me?.businesses.find((b) => b.id === bid)?.areas?.length ? null : (
+            <DropdownMenu.Item onSelect={() => navigate({ to: `/b/${bid}/settings` as string })} className={menuItem}>
+              <Settings className="size-4" /> Settings
+            </DropdownMenu.Item>
+          )}
           {me?.user?.desk ? (
             <DropdownMenu.Item onSelect={() => navigate({ to: "/desk" as string })} className={menuItem}>
               <Store className="size-4" /> {BRAND.desk}
@@ -485,6 +488,10 @@ export function AppShell() {
   const { pins } = usePins();
   const business = me?.businesses.find((b) => b.id === bid);
   const areas = useMemo(() => visibleAreas(business, AREAS), [business]);
+  // Someone let into some departments only: no asking about the whole business, no settings.
+  const whole = !business?.areas?.length;
+  const here = areaById(path.split("/")[3] ?? "");
+  const closed = !whole && !!here && !areas.includes(here);
   const pinned = pins.map((id) => areas.find((a) => a.id === id)).filter((a): a is HubMeta => !!a);
   const waiting = pending?.items.length ?? 0;
   // The list that is counted stops at two hundred; past that, say so instead of a wrong number.
@@ -513,10 +520,12 @@ export function AppShell() {
         item={{ id: "decisions", label: "Waiting for you", icon: CheckCircle2, count: waitingText }}
         active={at("decisions")}
       />
-      <button type="button" onClick={() => openAsk()} className={sideLink(false)}>
-        <Sparkles className="size-[18px]" aria-hidden />
-        <span className="flex-1">Ask</span>
-      </button>
+      {whole ? (
+        <button type="button" onClick={() => openAsk()} className={sideLink(false)}>
+          <Sparkles className="size-[18px]" aria-hidden />
+          <span className="flex-1">Ask</span>
+        </button>
+      ) : null}
       <SideLink bid={bid} item={{ id: "everything", label: "Everything", icon: Shapes }} active={at("everything")} />
       <div className="mt-1">
         <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-faint">Pinned</div>
@@ -535,9 +544,11 @@ export function AppShell() {
         )}
       </div>
       <div className="mt-auto space-y-1 pt-4">
-        <Link to={`/b/${bid}/settings` as string} className={sideLink(at("settings"))}>
-          <Settings className="size-[18px]" aria-hidden /> Settings
-        </Link>
+        {whole ? (
+          <Link to={`/b/${bid}/settings` as string} className={sideLink(at("settings"))}>
+            <Settings className="size-[18px]" aria-hidden /> Settings
+          </Link>
+        ) : null}
         <PersonMenu bid={bid} side="top" />
       </div>
     </nav>
@@ -591,7 +602,7 @@ export function AppShell() {
             </div>
           </div>
         </header>
-        {at("village") ? (
+        {at("village") && !closed ? (
           // The village fills the window: a map in a box is no place to walk around in.
           <main id="main" className="h-[calc(100dvh-56px-60px-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-56px)]">
             <Outlet />
@@ -602,7 +613,7 @@ export function AppShell() {
             className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-28 sm:px-8 sm:pt-8 lg:pb-8 animate-in"
             key={path}
           >
-            <Outlet />
+            {closed ? <NotYours /> : <Outlet />}
           </main>
         )}
       </div>
@@ -610,7 +621,7 @@ export function AppShell() {
       {/* A phone: the same four, under the thumb. */}
       <nav
         aria-label="Main, at the bottom"
-        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--hairline)] lg:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--hairline)] lg:hidden"
       >
         <BarLink bid={bid} id="today" label="Home" icon={LayoutGrid} active={at("today")} />
         <BarLink
@@ -621,10 +632,12 @@ export function AppShell() {
           active={at("decisions")}
           count={waiting}
         />
-        <button type="button" onClick={() => openAsk()} className={barItem(false)}>
-          <Sparkles className="size-[22px]" aria-hidden />
-          Ask
-        </button>
+        {whole ? (
+          <button type="button" onClick={() => openAsk()} className={barItem(false)}>
+            <Sparkles className="size-[22px]" aria-hidden />
+            Ask
+          </button>
+        ) : null}
         <BarLink bid={bid} id="everything" label="Everything" icon={Shapes} active={at("everything")} />
       </nav>
 

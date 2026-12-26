@@ -135,11 +135,12 @@ describe("who sees what", () => {
   it("hides what a role may not see, and other departments from a narrow membership", () => {
     expect(visibleAreas({ role: "viewer" }, WITH_HUBS)).not.toContain(people);
     expect(visibleAreas({ role: "editor" }, WITH_HUBS)).toContain(people);
-    const narrow = visibleAreas({ role: "editor", areas: ["finance"] }, WITH_HUBS);
+    const narrow = visibleAreas({ role: "editor", areas: ["finance"] }, [...WITH_HUBS, ...LEGACY]);
     expect(narrow).toContain(money);
     expect(narrow).not.toContain(people);
-    // Areas that belong to no department (settings, decisions) stay.
-    expect(narrow.some((a) => a.id === "settings")).toBe(true);
+    // What belongs to no department is for the whole business; the waiting list stays (the server filters it).
+    expect(narrow.some((a) => a.id === "settings")).toBe(false);
+    expect(narrow.some((a) => a.id === "decisions")).toBe(true);
     expect(visibleAreas({ role: "owner", areas: [] }, WITH_HUBS)).toHaveLength(WITH_HUBS.length);
     expect(visibleAreas(undefined, WITH_HUBS)).toHaveLength(WITH_HUBS.length);
   });

@@ -63,6 +63,10 @@ async def heartbeat(services: Services, now: datetime) -> None:
         await note(session, HEARTBEAT, {})
 
 
+def _minutes(n: int) -> str:
+    return "a minute" if n == 1 else f"{n} minutes"
+
+
 async def _scheduler(session: AsyncSession, now: datetime) -> Check:
     row = await _cursor(session, HEARTBEAT)
     title, fix = "The clock that starts work", "Start a worker (projectx worker); one of them keeps the clock."
@@ -70,7 +74,7 @@ async def _scheduler(session: AsyncSession, now: datetime) -> Check:
         return Check("scheduler", title, "bad", "It has never run here.", fix)
     minutes = int((now - row.updated_at).total_seconds() // 60)
     if minutes >= 5:
-        return Check("scheduler", title, "bad", f"It last ran {minutes} minutes ago.", fix)
+        return Check("scheduler", title, "bad", f"It last ran {_minutes(minutes)} ago.", fix)
     return Check("scheduler", title, "good", "Running.")
 
 
@@ -85,7 +89,7 @@ async def _queue(session: AsyncSession) -> Check:
     ).one()
     minutes = row.wait // 60
     state: State = "bad" if minutes >= 30 else "warning" if minutes >= 10 else "good"
-    says = f"{row.n} waiting; the oldest for {minutes} minutes." if row.n else "Nothing is waiting."
+    says = f"{row.n} waiting; the oldest for {_minutes(minutes)}." if row.n else "Nothing is waiting."
     return Check("queue", "Work waiting to be done", state, says, "Add workers." if state != "good" else "")
 
 

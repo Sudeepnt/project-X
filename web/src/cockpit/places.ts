@@ -128,7 +128,8 @@ export function visibleAreas(
   return areas.filter((a) => {
     if (a.minRole === "owner" && rank < 3) return false;
     if (a.minRole === "editor" && rank < 1) return false;
-    if (only && a.area && !only.has(a.area)) return false;
+    // Closed by default, as on the server: an area that names no department belongs to the whole business.
+    if (only && a.id !== "decisions" && !only.has(a.area ?? "")) return false;
     return true;
   });
 }

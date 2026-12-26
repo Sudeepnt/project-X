@@ -27,6 +27,8 @@ export interface Business {
   onboarding: Record<string, unknown>;
   settings: Record<string, unknown>;
   role?: string;
+  /** The departments this person was let into; empty or null: the whole business. */
+  areas?: string[] | null;
 }
 
 export interface Me {

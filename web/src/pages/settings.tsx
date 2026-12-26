@@ -62,6 +62,8 @@ interface Member {
   name: string;
   email: string;
   role: string;
+  /** The departments they may open; null: the whole business. */
+  areas?: string[] | null;
 }
 interface LedgerRow {
   seq: number;
@@ -428,19 +430,64 @@ function AutonomyTab({ bid }: { bid: string }) {
   );
 }
 
+/** Which parts of the business someone may open. Nothing picked means all of it. */
+function AreaPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { data } = useApi<{ key: string; title: string }[]>("/api/v1/member-areas");
+  return (
+    <fieldset>
+      <legend className="mb-1 text-[14px] font-medium">What they can open</legend>
+      <p className="mb-2 text-[13px] text-muted">
+        {value.length
+          ? "Only what you picked. The rest of the business stays closed to them."
+          : "The whole business. Pick some parts to let them into those only."}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {(data ?? []).map((a) => {
+          const on = value.includes(a.key);
+          return (
+            <button
+              key={a.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((k) => k !== a.key) : [...value, a.key])}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[13px] ring-1",
+                on ? "bg-accent-soft font-medium text-accent ring-accent" : "bg-surface text-text-2 ring-hairline",
+              )}
+            >
+              {a.title}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 function TeamTab({ bid }: { bid: string }) {
   const { data: me } = useMe();
   const { data, isLoading } = useApi<Member[]>(bpath(bid, "/members"));
-  const [invite, setInvite] = useState({ open: false, email: "", role: "editor" });
+  const [invite, setInvite] = useState({ open: false, email: "", role: "editor", areas: [] as string[] });
+  const [limits, setLimits] = useState<{ id: string; name: string; areas: string[] } | null>(null);
+  const { data: names } = useApi<{ key: string; title: string }[]>("/api/v1/member-areas");
+  const areaNames = (keys: string[]) =>
+    keys.map((k) => names?.find((n) => n.key === k)?.title ?? sentence(k)).join(", ");
   const inv = [bpath(bid, "/members")];
-  const send = useAction(() => api.post(bpath(bid, "/members/invite"), { email: invite.email, role: invite.role }), {
-    invalidate: inv,
-    success: "Invitation sent",
-    onSuccess: () => setInvite({ open: false, email: "", role: "editor" }),
-  });
+  const send = useAction(
+    () => api.post(bpath(bid, "/members/invite"), { email: invite.email, role: invite.role, areas: invite.areas }),
+    {
+      invalidate: inv,
+      success: "Invitation sent",
+      onSuccess: () => setInvite({ open: false, email: "", role: "editor", areas: [] }),
+    },
+  );
   const role = useAction(
     ({ id, r }: { id: string; r: string }) => api.patch(bpath(bid, `/members/${id}`), { role: r }),
     { invalidate: inv, success: "Role updated" },
+  );
+  const limit = useAction(
+    ({ id, areas }: { id: string; areas: string[] }) => api.patch(bpath(bid, `/members/${id}`), { areas }),
+    { invalidate: inv, success: "Saved", onSuccess: () => setLimits(null) },
   );
   const remove = useAction((id: string) => api.delete(bpath(bid, `/members/${id}`)), {
     invalidate: inv,
@@ -478,7 +525,16 @@ function TeamTab({ bid }: { bid: string }) {
                   {m.name}
                   {m.user_id === me?.user?.id ? <span className="text-muted"> (you)</span> : null}
                 </div>
-                <div className="text-[12px] text-muted">{m.email}</div>
+                <div className="text-[13px] text-muted">{m.email}</div>
+                {m.role === "owner" ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setLimits({ id: m.user_id, name: m.name, areas: m.areas ?? [] })}
+                    className="mt-0.5 text-start text-[13px] font-medium text-accent"
+                  >
+                    {m.areas?.length ? `Opens: ${areaNames(m.areas)}` : "Opens the whole business"}
+                  </button>
+                )}
               </div>
               {m.role === "owner" ? (
                 <Badge tone="accent">Owner</Badge>
@@ -539,12 +595,27 @@ function TeamTab({ bid }: { bid: string }) {
                 </Select>
               )}
             </Field>
+            <AreaPicker value={invite.areas} onChange={(areas) => setInvite({ ...invite, areas })} />
             <div className="flex justify-end">
               <Button variant="primary" disabled={!invite.email} loading={send.isPending} onClick={() => send.mutate()}>
                 Send invitation
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!limits} onOpenChange={(o) => (o ? null : setLimits(null))}>
+        <DialogContent title={limits ? `What ${limits.name} can open` : ""}>
+          {limits ? (
+            <div className="space-y-4">
+              <AreaPicker value={limits.areas} onChange={(areas) => setLimits({ ...limits, areas })} />
+              <div className="flex justify-end">
+                <Button variant="primary" loading={limit.isPending} onClick={() => limit.mutate(limits)}>
+                  Save
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </DialogContent>
       </Dialog>
     </Card>
