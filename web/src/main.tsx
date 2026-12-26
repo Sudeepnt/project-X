@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { TooltipProvider } from "@/components/ui";
 import { ConfirmHost } from "@/components/ui/confirm";
 import { ApiError } from "@/lib/api";
+import { startPhoneHelper } from "@/lib/phone";
 import { router } from "./router";
 import "./styles.css";
 
@@ -13,6 +14,8 @@ import "./styles.css";
 const saved = localStorage.getItem("px-theme") ?? "system";
 const dark = saved === "dark" || (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 document.documentElement.dataset.theme = dark ? "dark" : "light";
+
+startPhoneHelper();
 
 const queryClient = new QueryClient({
   defaultOptions: {
