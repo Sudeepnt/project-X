@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { askAndWait, SimAsk, SimOpinions } from "@/sim";
+import { AnswerBody } from "@/sim/Answer";
 
 // The two pieces only need links to render as links: no router is set up here.
 vi.mock("@/lib/nav", () => ({
@@ -115,5 +116,15 @@ describe("the two pieces the cockpit uses", () => {
     expect(q.status).toBe("cannot");
     expect(q.missing).toEqual(["Costs"]);
     expect(reads).toBe(2);
+  });
+});
+
+describe("a question the records say nothing about", () => {
+  it("asks what you think it would do, and asks again with that guess", () => {
+    const onAsk = vi.fn();
+    const q = { id: "q1", text: "What if we paint the shop blue?", status: "cannot", reply: "I can't simulate that." };
+    render(wrap(<AnswerBody q={q as never} onAsk={onAsk} />));
+    fireEvent.click(screen.getByRole("button", { name: /^Many more leads/ }));
+    expect(onAsk).toHaveBeenCalledWith("What if we paint the shop blue, if it brings 50% more leads?");
   });
 });

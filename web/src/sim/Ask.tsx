@@ -111,7 +111,7 @@ export function AskPanel({ place, open, onOpen, ideas, send, placeholder, note }
       <Ideas ideas={ideas ?? own.data?.items ?? []} onPick={(example) => put({ text: example })} />
       {open && question.data ? (
         <div className="mt-4">
-          <AnswerCard q={question.data} desk={place.desk} onAgain={again} />
+          <AnswerCard q={question.data} desk={place.desk} onAgain={again} onAsk={(words) => put({ text: words })} />
         </div>
       ) : open && question.error ? (
         <p className="mt-4 text-[14px] text-muted">

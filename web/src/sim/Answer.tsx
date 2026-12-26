@@ -114,6 +114,33 @@ function Answered({ q }: { q: Question }) {
   );
 }
 
+/** Guesses a person can put on something the records say nothing about: a new sign, a festival, a rival. */
+const GUESSES = [
+  { label: "A few more leads", say: "10% more leads" },
+  { label: "Many more leads", say: "50% more leads" },
+  { label: "Fewer leads", say: "20% fewer leads" },
+];
+
+/** Anything can be tried, as long as someone says what they think it would do: the rest is worked out. */
+function YourGuess({ text, onAsk }: { text: string; onAsk: (text: string) => void }) {
+  const base = text.trim().replace(/[?.!\s]+$/, "");
+  return (
+    <div>
+      <p className="text-[14px] font-medium">What do you think it would do?</p>
+      <p className="text-[13px] text-text-2">
+        Your records can't say, but you can guess, and see where that leads. For another guess, add it to your question.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {GUESSES.map((g) => (
+          <Button key={g.say} size="sm" onClick={() => onAsk(`${base}, if it brings ${g.say}?`)}>
+            {g.label} ({g.say.split(" ")[0]})
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The body of one question, whatever state it is in. `onAgain` puts the words back in the box (to add the
  * missing number, or to try again).
@@ -121,10 +148,13 @@ function Answered({ q }: { q: Question }) {
 export function AnswerBody({
   q,
   onAgain,
+  onAsk,
   bare,
 }: {
   q: Question;
   onAgain?: (text: string) => void;
+  /** Ask these words now. */
+  onAsk?: (text: string) => void;
   /** The status is already shown beside the question (a row in a list). */
   bare?: boolean;
 }) {
@@ -143,6 +173,8 @@ export function AnswerBody({
     );
   if (q.status === "answered") return <Answered q={q} />;
   const word = statusWord(q.status);
+  // Nothing in the words is something the records measure: the person can put a guess on it.
+  if (q.status === "cannot" && !q.understood && !q.by_button && onAsk) return <YourGuess text={q.text} onAsk={onAsk} />;
   const again =
     onAgain && !q.by_button && (q.status === "needs_more" || q.status === "failed") ? (
       <Button size="sm" onClick={() => onAgain(q.text)}>
@@ -160,7 +192,17 @@ export function AnswerBody({
 }
 
 /** A question with its answer under it, as a block. */
-export function AnswerCard({ q, desk, onAgain }: { q: Question; desk: boolean; onAgain?: (text: string) => void }) {
+export function AnswerCard({
+  q,
+  desk,
+  onAgain,
+  onAsk,
+}: {
+  q: Question;
+  desk: boolean;
+  onAgain?: (text: string) => void;
+  onAsk?: (text: string) => void;
+}) {
   return (
     <div aria-live="polite" className="rounded-[14px] bg-fill-2 px-4 py-4">
       <p className="mb-3 flex items-start gap-2 text-[13px] text-muted">
@@ -170,7 +212,7 @@ export function AnswerCard({ q, desk, onAgain }: { q: Question; desk: boolean; o
           {q.asked_at ? <span className="text-faint"> · {timeAgo(q.asked_at)}</span> : null}
         </span>
       </p>
-      <AnswerBody q={q} onAgain={onAgain} />
+      <AnswerBody q={q} onAgain={onAgain} onAsk={onAsk} />
     </div>
   );
 }

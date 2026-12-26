@@ -1,4 +1,5 @@
 /** Decision cards: the single place a founder says yes, no, or "yes, with this change". */
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Check, ChevronRight, Clock, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
@@ -208,6 +209,13 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
         ))
       ) : (
         <>
+          <Link
+            to={`/b/${bid}/experts` as never}
+            search={{ tab: "ask", decision: d.id } as never}
+            className="me-auto self-center text-[13px] text-text-2 hover:text-accent"
+          >
+            Ask an expert first
+          </Link>
           <Button variant="ghost" icon={<X className="size-4" />} onClick={() => setRejecting(true)}>
             {d.kind === "manual_task" ? "Skip" : "Decline"}
           </Button>
