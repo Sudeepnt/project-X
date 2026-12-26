@@ -1,8 +1,9 @@
 """Letting someone into part of a business: an accountant to the money, a recruiter to hiring.
 
-A membership may name some departments (``areas``). Empty means all of them, as before. This file is the one place
-that says which department an address belongs to; ``api/deps.py`` asks it on every request. An address nobody listed
-is closed to a person with limits, so a new feature is shut until someone decides (a test lists what is undecided).
+A membership may name some departments (``areas``). Empty means all of them, as before. The role still counts: an
+admin limited to hiring runs hiring and nothing else. This file is the one place that says which department an address
+belongs to; ``api/deps.py`` asks it on every request. An address nobody listed is closed to a person with limits, so a
+new feature is shut until someone decides (a test lists what is undecided).
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@ from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator
 from sqlalchemy import select
 
 from projectx.api.deps import AdminDep, AuthDep, BusinessDep, OwnerDep, ServicesDep, SessionDep
-from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from projectx.spine.billing.plans import check_quota
 from projectx.spine.identity.models import User
 from projectx.spine.identity.service import issue_email_token
@@ -93,6 +93,8 @@ async def get_business(ctx: BusinessDep) -> dict[str, Any]:
 async def update_business(body: BusinessPatch, ctx: AdminDep) -> dict[str, Any]:
     from projectx.kernel.time import is_valid_timezone
 
+    if ctx.areas:  # an admin of some departments runs those, not the business
+        raise Forbidden("Only someone with the whole business can change this.", code="area_closed")
     b = ctx.business
     data = body.model_dump(exclude_unset=True)
     if "timezone" in data and data["timezone"] and not is_valid_timezone(data["timezone"]):
@@ -135,8 +137,6 @@ async def members(ctx: BusinessDep) -> list[dict[str, Any]]:
 
 @router.post("/b/{business_id}/members/invite", status_code=status.HTTP_202_ACCEPTED)
 async def invite(body: InviteIn, ctx: AdminDep) -> dict[str, Any]:
-    if body.role == "admin" and body.areas:
-        raise ValidationFailed("An admin sees the whole business. Pick another role to limit someone.")
     await check_quota(ctx.session, ctx.business, "seats")
     settings = ctx.services.settings
     token = await issue_email_token(
@@ -189,8 +189,6 @@ async def change_role(user_id: uuid.UUID, body: RoleIn, ctx: OwnerDep) -> dict[s
     membership.role = body.role or membership.role
     if body.areas is not None:
         membership.areas = body.areas or None
-    if membership.role == "admin" and membership.areas:
-        raise ValidationFailed("An admin sees the whole business. Pick another role to limit someone.")
     await append(
         ctx.session,
         business_id=ctx.business_id,

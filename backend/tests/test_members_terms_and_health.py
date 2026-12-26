@@ -108,7 +108,7 @@ async def test_the_owner_opens_and_closes_parts(
 ) -> None:
     person = await _join(services, another_client, business, role="editor", areas=None)
     member = b(business, f"/members/{person.user['id']}")
-    assert (await person.get(b(business, "/people/employees"))).status_code == 200  # as before: everything
+    assert (await person.get(b(business, "/gtm/contacts"))).status_code == 200  # as before: everything
     changed = await founder.patch(member, json={"areas": ["people", "legal"]})
     assert changed.status_code == 200 and changed.json() == {
         "user_id": person.user["id"],
@@ -118,7 +118,12 @@ async def test_the_owner_opens_and_closes_parts(
     assert (await person.get(b(business, "/finance/invoices"))).status_code == 403
     assert (await person.get(b(business, "/legal/contracts"))).status_code == 200
     assert (await founder.patch(member, json={"areas": ["kitchen"]})).status_code == 422
-    assert (await founder.patch(member, json={"role": "admin"})).status_code == 422  # an admin sees everything
+    assert (await person.get(b(business, "/people/employees"))).status_code == 403  # pay and staff need an admin
+    assert (await founder.patch(member, json={"role": "admin"})).status_code == 200  # who runs hiring, and only that
+    assert (await person.get(b(business, "/people/employees"))).status_code == 200
+    assert (await person.get(b(business, "/finance/invoices"))).status_code == 403
+    renamed = await person.patch(b(business), json={"name": "Mine now"})
+    assert renamed.status_code == 403 and renamed.json()["code"] == "area_closed"
     assert (await founder.patch(member, json={"areas": []})).json()["areas"] is None
     assert (await person.get(b(business, "/finance/invoices"))).status_code == 200
     listed = (await founder.get(b(business, "/members"))).json()
