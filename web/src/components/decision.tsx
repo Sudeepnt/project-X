@@ -48,7 +48,8 @@ export function forecastRows(forecast: Record<string, unknown>, fallbackCurrency
       if (k.endsWith("_minor") && typeof v === "number")
         return [sentence(k.replace(/_minor$/, "")), formatMoney(v, currency)];
       if (typeof v === "number") return [sentence(k), Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2)];
-      return [sentence(k), String(v)];
+      // A name from the records ("new_subscribers") reads as words.
+      return [sentence(k), /^[a-z]+(_[a-z]+)+$/.test(String(v)) ? sentence(String(v)) : String(v)];
     });
 }
 
