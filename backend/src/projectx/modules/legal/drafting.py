@@ -47,6 +47,7 @@ from projectx.spine.tenancy.models import Business
 AGENT = Actor.agent("legal")
 ACCEPTABLE_RATIO = 0.9  # how close a changed clause must be to an acceptable wording
 IP_LEAD_DAYS = 90
+POLICY_KINDS = ("privacy", "terms", "cookies")
 
 SEND_FOR_SIGNATURE = register_action(
     ActionType(
@@ -298,7 +299,8 @@ def sign_url(services: Services, business_id: uuid.UUID, signer_id: uuid.UUID) -
     from projectx.modules.finance.payments import _sign
 
     token = _sign(services.settings.secret_key.get_secret_value(), "esign", business_id, signer_id)
-    return f"{services.settings.base_url}/sign/{token}"
+    # The page a signer reads is part of the web app, like a quote's page.
+    return f"{services.settings.web_url}/sign/{token}"
 
 
 def signer_ids(services: Services, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -441,15 +443,24 @@ async def sign(
 async def audit_trail(session: AsyncSession, contract_id: uuid.UUID) -> list[dict[str, Any]]:
     out = []
     for req in (
-        await session.execute(select(SignatureRequest).where(SignatureRequest.contract_id == contract_id))
+        await session.execute(
+            select(SignatureRequest)
+            .where(SignatureRequest.contract_id == contract_id)
+            .order_by(SignatureRequest.created_at.desc())
+        )
     ).scalars():
-        signers = (await session.execute(select(Signer).where(Signer.request_id == req.id))).scalars()
+        signers = (
+            await session.execute(select(Signer).where(Signer.request_id == req.id).order_by(Signer.created_at))
+        ).scalars()
         out.append(
             {
                 "request_id": str(req.id),
                 "status": req.status,
                 "sha256": req.document_sha256,
                 "provider": req.provider,
+                "decision_id": str(req.decision_id) if req.decision_id else None,
+                "created_at": req.created_at.isoformat() if req.created_at else None,
+                "completed_at": req.completed_at.isoformat() if req.completed_at else None,
                 "signers": [
                     {
                         "name": s.name,
@@ -580,13 +591,27 @@ def write_policy(kind: str, business: Business, tools: list[str], contact_email:
     raise ValidationFailed("Policies are privacy, terms or cookies")
 
 
+def policy_contact(business: Business) -> str | None:
+    """The address a written policy tells people to write to, if the business has given one."""
+    settings = business.settings or {}
+    known = (settings.get("legal") or {}).get("privacy_email") or settings.get("reply_to_email")
+    if known:
+        return str(known)
+    return f"privacy@{business.website.split('//')[-1].strip('/')}" if business.website else None
+
+
+async def draft_policy(
+    services: Services, session: AsyncSession, business: Business, kind: str, contact_email: str | None = None
+) -> str:
+    """The policy as it would be written from the business's own facts. Nothing is saved or published."""
+    contact = contact_email or policy_contact(business) or "privacy@example.com"
+    return write_policy(kind, business, await processors(services, session, business.id), contact)
+
+
 async def publish_policy(
     services: Services, session: AsyncSession, business: Business, kind: str, body: str | None
 ) -> PolicyDoc:
-    contact = ((business.settings or {}).get("legal") or {}).get(
-        "privacy_email"
-    ) or f"privacy@{(business.website or 'example.com').split('//')[-1].strip('/')}"
-    text = body or write_policy(kind, business, await processors(services, session, business.id), contact)
+    text = body or await draft_policy(services, session, business, kind)
     last = await session.scalar(select(func.max(PolicyDoc.version)).where(PolicyDoc.kind == kind)) or 0
     doc = PolicyDoc(business_id=business.id, kind=kind, version=int(last) + 1, body=text, published_at=utcnow())
     session.add(doc)

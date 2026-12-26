@@ -490,4 +490,5 @@ def item_view(i: ComplianceItem) -> dict[str, Any]:
         "professional": i.handshake,
         "decision_id": str(i.decision_id) if i.decision_id else None,
         "reference": i.reference,
+        "filed_at": i.filed_at.isoformat() if i.filed_at else None,
     }

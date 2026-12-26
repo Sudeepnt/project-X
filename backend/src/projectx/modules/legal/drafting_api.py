@@ -11,8 +11,10 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
-from projectx.kernel.errors import NotFound
+from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.modules.legal import drafting as d
+from projectx.modules.legal.service import TEMPLATE_NOTE
+from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/legal", tags=["legal"])
 public_router = APIRouter(prefix="/api/v1/public", tags=["public"])
@@ -28,6 +30,8 @@ class ClauseIn(BaseModel):
 
 @router.put("/clauses/{key}")
 async def put_clause(key: str, body: ClauseIn, ctx: EditorDep) -> dict[str, Any]:
+    if body.key != key:  # the short name is how contracts point at the clause, so it never changes
+        raise ValidationFailed("A clause keeps the short name it was made with")
     c = await ctx.session.scalar(select(d.Clause).where(d.Clause.key == key))
     if c is None:
         c = d.Clause(business_id=ctx.business_id, **body.model_dump())
@@ -78,6 +82,8 @@ def _version(v: d.ContractVersion) -> dict[str, Any]:
         "status": v.status,
         "diff": v.diff,
         "review": v.review,
+        "body": v.body,
+        "created_at": v.created_at.isoformat() if v.created_at else None,
     }
 
 
@@ -172,6 +178,7 @@ async def ip(ctx: BusinessDep) -> dict[str, Any]:
                 "name": a.name,
                 "number": a.number,
                 "jurisdiction": a.jurisdiction,
+                "classes": a.classes,
                 "status": a.status,
                 "renewal_due": a.renewal_due.isoformat() if a.renewal_due else None,
                 "renewal_decision_id": str(a.renewal_decision_id) if a.renewal_decision_id else None,
@@ -183,17 +190,64 @@ async def ip(ctx: BusinessDep) -> dict[str, Any]:
 
 class PolicyIn(BaseModel):
     body: str | None = Field(default=None, max_length=100_000)
+    # The address the written policy tells people to write to. Kept for the next time one is written.
+    contact_email: EmailStr | None = None
+
+
+class PolicyDraftIn(BaseModel):
+    contact_email: EmailStr | None = None
+
+
+def _policy_url(ctx: BusinessDep, kind: str) -> str:
+    """The page a customer can read (the web app shows the published text there)."""
+    return f"{ctx.services.settings.web_url}/policies/{ctx.business.slug}/{kind}"
 
 
 @router.post("/policies/{kind}", status_code=201)
 async def publish(kind: str, body: PolicyIn, ctx: OwnerDep) -> dict[str, Any]:
+    if kind not in d.POLICY_KINDS:
+        raise ValidationFailed("Policies are privacy, terms or cookies")
+    if body.contact_email:
+        business = await ctx.session.get(Business, ctx.business_id, with_for_update=True)
+        assert business is not None
+        settings = business.settings or {}
+        business.settings = {
+            **settings,
+            "legal": {**(settings.get("legal") or {}), "privacy_email": str(body.contact_email)},
+        }
     doc = await d.publish_policy(ctx.services, ctx.session, ctx.business, kind, body.body)
-    return {
-        "kind": doc.kind,
-        "version": doc.version,
-        "body": doc.body,
-        "url": f"{ctx.services.settings.base_url}/api/v1/public/policies/{ctx.business.slug}/{kind}",
-    }
+    return {"kind": doc.kind, "version": doc.version, "body": doc.body, "url": _policy_url(ctx, kind)}
+
+
+@router.post("/policies/{kind}/draft")
+async def draft(kind: str, body: PolicyDraftIn, ctx: BusinessDep) -> dict[str, Any]:
+    """The policy written from the business's own facts, to read and change before publishing. Nothing is saved."""
+    if kind not in d.POLICY_KINDS:
+        raise ValidationFailed("Policies are privacy, terms or cookies")
+    contact = str(body.contact_email) if body.contact_email else None
+    text = await d.draft_policy(ctx.services, ctx.session, ctx.business, kind, contact)
+    return {"kind": kind, "body": text, "note": TEMPLATE_NOTE}
+
+
+@router.get("/policies")
+async def policies(ctx: BusinessDep) -> dict[str, Any]:
+    """Each kind of policy with what is public now (nothing yet: `version` is null)."""
+    latest: dict[str, d.PolicyDoc] = {}
+    for doc in (await ctx.session.execute(select(d.PolicyDoc).order_by(d.PolicyDoc.version))).scalars():
+        latest[doc.kind] = doc
+    items = []
+    for kind in d.POLICY_KINDS:
+        found = latest.get(kind)
+        items.append(
+            {
+                "kind": kind,
+                "version": found.version if found else None,
+                "published_at": found.published_at.isoformat() if found and found.published_at else None,
+                "body": found.body if found else None,
+                "url": _policy_url(ctx, kind),
+            }
+        )
+    return {"items": items, "note": TEMPLATE_NOTE, "contact_email": d.policy_contact(ctx.business)}
 
 
 @router.get("/processors")
@@ -203,6 +257,6 @@ async def processors(ctx: BusinessDep) -> dict[str, Any]:
 
 @public_router.get("/policies/{slug}/{kind}")
 async def public_policy(slug: str, kind: str, request: Request) -> dict[str, Any]:
-    if kind not in ("privacy", "terms", "cookies"):
+    if kind not in d.POLICY_KINDS:
         raise NotFound("Not found")
     return await d.public_policy(request.app.state.services, slug, kind)

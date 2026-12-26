@@ -161,6 +161,23 @@ TEMPLATES = {
     ),
 }
 
+# The blanks a template may use, and what goes into each when a draft is written.
+TEMPLATE_BLANKS = {
+    "business": "your business's name",
+    "counterparty": "the other side's name",
+    "title": "what the work or the role is",
+    "value": "the price or the pay",
+    "billing": "when it is invoiced",
+    "terms": "how many days there are to pay",
+    "start": "the day it starts",
+    "notice": "how many days' notice ends it",
+    "number": "the invoice's number (payment demand only)",
+    "due": "the day the invoice was due (payment demand only)",
+}
+TEMPLATE_NOTE = (
+    "Starting templates from general practice, not legal advice; have a lawyer check them for your business."
+)
+
 
 class _Safe(dict[str, Any]):
     def __missing__(self, key: str) -> str:
@@ -478,6 +495,14 @@ async def mark_signed(session: AsyncSession, business: Business, c: Contract) ->
         data=_c(c),
     )
     await _contract_reminders(session, business, c)
+    # Its dated promises are read out now that the words are final, as for a contract added already signed.
+    await enqueue(
+        session,
+        "legal.extract_obligations",
+        {"contract_id": str(c.id)},
+        business_id=business.id,
+        idempotency_key=f"oblig:{c.id}",
+    )
     if c.decision_id is not None:
         await decisions.cancel(session, business.id, c.decision_id, reason="Signed")
 
@@ -794,6 +819,11 @@ def contract_view(c: Contract) -> dict[str, Any]:
         "notice_days": c.notice_days,
         "decision_id": str(c.decision_id) if c.decision_id else None,
         "body": c.body,
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+        "signed_at": c.signed_at.isoformat() if c.signed_at else None,
+        "contact_id": str(c.contact_id) if c.contact_id else None,
+        "deal_id": str(c.deal_id) if c.deal_id else None,
+        "employee_id": str(c.employee_id) if c.employee_id else None,
     }
 
 
