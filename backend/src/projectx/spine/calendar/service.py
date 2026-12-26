@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import calendar as _cal
 import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
@@ -437,6 +438,33 @@ async def _cancel_pending_invites(session: AsyncSession, business_id: uuid.UUID,
         await decisions.cancel(session, business_id, decision_id, reason="Replaced by a newer change to the event.")
 
 
+# Where the latest invitation card of an event stands, in the words the event carries.
+_INVITE_STATES = {"pending": "waiting", "approved": "sending", "failed": "failed"}
+
+
+async def invite_states(session: AsyncSession, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+    """For each of these events, its latest invitation card when that is not finished: `waiting` for a yes,
+    `yours` (the founder keeps invitations to themselves, so the card is a task: tell the people, then mark it
+    done), `sending` (the yes was given, the email has not gone yet) or `failed` (the email could not be sent)."""
+    if not event_ids:
+        return {}
+    rows = await session.execute(
+        select(Decision.subject_id, Decision.id, Decision.status, Decision.kind)
+        .where(
+            Decision.action_type == INVITE,
+            Decision.subject_type == "calendar_event",
+            Decision.subject_id.in_(event_ids),
+        )
+        .order_by(Decision.created_at, Decision.id)
+    )
+    latest = {subject_id: (decision_id, status, kind) for subject_id, decision_id, status, kind in rows.all()}
+    return {
+        event_id: (decision_id, "yours" if status == "pending" and kind == "manual_task" else _INVITE_STATES[status])
+        for event_id, (decision_id, status, kind) in latest.items()
+        if event_id is not None and status in _INVITE_STATES
+    }
+
+
 async def _send_invites(ctx: ExecutionContext, method: str) -> dict[str, Any]:
     services = ctx.services
     async with services.db.tenant(ctx.business_id) as session:
@@ -785,13 +813,15 @@ async def capture_reminders(
             if problem or due is None:
                 skipped.append({"title": draft.title, "reason": problem or "No date"})
                 continue
-            if due <= now and draft.repeat == "none":
+            # Something for a whole day is late once the day is over, not from nine in the morning.
+            late = due.astimezone(tz).date() < today if all_day else due <= now
+            if late and draft.repeat == "none":
                 skipped.append({"title": draft.title, "reason": "Already in the past"})
                 continue
             if draft.evidence and not _evidence_in(draft.evidence, text):
                 skipped.append({"title": draft.title, "reason": "The date isn't in the text"})
                 continue
-            if due <= now:
+            if late:
                 due = roll_forward(due, draft.repeat, tz_name, now)
             key = _dedupe_key(draft.kind, draft.title, due.astimezone(tz).date())
             exists = await session.scalar(select(Reminder.id).where(Reminder.dedupe_key == key))
@@ -875,29 +905,144 @@ _KIND_WORDS = (
     ("follow_up", ("follow up", "follow-up", "get back")),
 )
 
+# Days the way people write them in a note: "tomorrow", "on Friday", "next Tuesday", "in 3 days", "5 March".
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH = (
+    r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?"
+    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+)
+_WRITTEN_DAY = re.compile(
+    r"\b(?:(?P<rel>today|tonight|tomorrow|next week|next month)"
+    r"|(?:(?P<next>next|this|on)\s+)?(?P<weekday>" + "|".join(_WEEKDAYS) + r")"
+    r"|in\s+(?P<n>\d{1,3})\s+(?P<unit>day|week|month)s?"
+    r"|(?P<d1>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>" + _MONTH + r")(?:,?\s+(?P<y1>\d{4}))?"
+    r"|(?P<m2>" + _MONTH + r")\s+(?P<d2>\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(?P<y2>\d{4}))?)\b",
+    re.IGNORECASE,
+)
+_WRITTEN_TIME = re.compile(
+    r"\b(?:at\s+)?(?:(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ap>am|pm)|(?:at\s+)(?P<h24>\d{1,2}):(?P<m24>\d{2}))\b",
+    re.IGNORECASE,
+)
+
+
+def _months_on(day: date, months: int) -> date:
+    y, m = divmod(day.month - 1 + months, 12)
+    year, month = day.year + y, m + 1
+    return date(year, month, min(day.day, _cal.monthrange(year, month)[1]))
+
+
+def written_day(line: str, today: date) -> tuple[date, str] | None:
+    """The first day written out in `line`, worked out from `today`, with the exact words that gave it."""
+    m = _WRITTEN_DAY.search(line)
+    if not m:
+        return None
+    try:
+        if rel := m.group("rel"):
+            rel = rel.lower()
+            day = {
+                "today": today,
+                "tonight": today,
+                "tomorrow": today + timedelta(days=1),
+                "next week": today + timedelta(days=7),
+                "next month": _months_on(today, 1),
+            }[rel]
+        elif weekday := m.group("weekday"):
+            ahead = (_WEEKDAYS.index(weekday.lower()) - today.weekday()) % 7
+            # "Friday" said on a Friday means the next one; "next Friday" never means tomorrow.
+            said = (m.group("next") or "").lower()
+            if (ahead == 0 and said != "this") or (said == "next" and 0 < ahead < 2):
+                ahead += 7
+            day = today + timedelta(days=ahead)
+        elif n := m.group("n"):
+            unit = m.group("unit").lower()
+            day = (
+                _months_on(today, int(n))
+                if unit == "month"
+                else today + timedelta(days=int(n) * (7 if unit == "week" else 1))
+            )
+        else:
+            number, month, year = (
+                (m.group("d1"), m.group("m1"), m.group("y1"))
+                if m.group("d1")
+                else (m.group("d2"), m.group("m2"), m.group("y2"))
+            )
+            month_no = _MONTHS.index(month.lower()[:3]) + 1
+            day = date(int(year) if year else today.year, month_no, int(number))
+            if not year and day < today:  # "5 March" said in June is next year's
+                day = date(today.year + 1, month_no, int(number))
+    except ValueError:
+        return None
+    return day, m.group(0)
+
+
+def written_time(line: str) -> tuple[str, str] | None:
+    """A time of day written in `line` ("at 3pm", "at 15:30") as HH:MM, with the words that gave it."""
+    m = _WRITTEN_TIME.search(line)
+    if not m:
+        return None
+    if m.group("ap"):
+        hour, minute = int(m.group("h")), int(m.group("m") or 0)
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m.group("ap").lower() == "pm" else 0)
+    else:
+        hour, minute = int(m.group("h24")), int(m.group("m24"))
+    if hour > 23 or minute > 59:
+        return None
+    return f"{hour:02d}:{minute:02d}", m.group(0)
+
+
+def _plain_title(line: str, *cut: str) -> str:
+    """The sentence without the words that gave the date, tidied into a title."""
+    for words in cut:
+        if words:
+            line = line.replace(words, " ")
+    line = re.sub(r"\s+", " ", line).strip(" .,:;-")
+    line = re.sub(r"\s+(?:on|at|by|before|until|due)$", "", line, flags=re.IGNORECASE).strip(" .,:;-")
+    line = re.sub(r"^(?:please\s+)?remind me to\s+", "", line, flags=re.IGNORECASE)
+    return (line[:1].upper() + line[1:])[:120] or "Reminder"
+
 
 @offline_generator("spine.reminders.extract")
 def _offline_extract(req: ModelRequest) -> dict[str, Any]:
     text = str(req.context.get("text", ""))
+    try:
+        today = date.fromisoformat(str(req.context.get("today", "")))
+    except ValueError:
+        today = utcnow().date()
     out: list[dict[str, Any]] = []
     for line in re.split(r"(?<=[.!?\n])\s+", text):
-        m = _ISO_IN_TEXT.search(line)
-        if not m:
-            continue
         lower = line.lower()
-        kind = next((k for k, words in _KIND_WORDS if any(w in lower for w in words)), "other")
-        title = re.sub(r"\s+", " ", line.replace(m.group(0), "")).strip(" .,:;-")[:120] or "Reminder"
+        kind = next((k for k, words in _KIND_WORDS if any(w in lower for w in words)), None)
+        if m := _ISO_IN_TEXT.search(line):
+            due, has_time, evidence = (
+                (f"{m.group(1)}T{m.group(2)}" if m.group(2) else m.group(1)),
+                bool(m.group(2)),
+                m.group(0),
+            )
+            title = _plain_title(line, m.group(0))
+            kind = kind or "other"
+        elif found := written_day(line, today):
+            day, evidence = found
+            at = written_time(line)
+            due, has_time = (f"{day.isoformat()}T{at[0]}" if at else day.isoformat()), bool(at)
+            title = _plain_title(line, evidence, at[1] if at else "")
+            # A note to oneself ("call the bank on Friday") is something to do, unless it names a bill or a renewal.
+            kind = kind if kind in ("renewal", "payment", "deadline", "follow_up") else "task"
+        else:
+            continue
         out.append(
             {
                 "title": title,
                 "kind": kind,
-                "due": f"{m.group(1)}T{m.group(2)}" if m.group(2) else m.group(1),
-                "all_day": not m.group(2),
+                "due": due,
+                "all_day": not has_time,
                 "notify_before_minutes": [],
                 "repeat": "yearly" if kind == "renewal" and "year" in lower else "none",
                 "importance": "high" if kind in ("renewal", "payment") else "normal",
                 "notes": "",
-                "evidence": m.group(0),
+                "evidence": evidence,
             }
         )
     return {"reminders": out[:10]}
