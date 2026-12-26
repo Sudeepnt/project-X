@@ -19,8 +19,7 @@ import { AskBox } from "./AskBox";
 import { Departments } from "./Departments";
 import { GoalSummary, NoGoal } from "./Goal";
 import { target } from "./go";
-      <Hello c={c} />
-      <AskBox bid={bid} className="mb-6" />
+import { PartHome } from "./PartHome";
 import { areasOfDepartment, departmentPlace } from "./places";
 import { Setup } from "./Setup";
 import type { Agenda, CockpitData } from "./types";
