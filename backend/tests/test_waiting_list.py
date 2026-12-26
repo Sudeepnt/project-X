@@ -12,6 +12,7 @@ from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
+from projectx.spine.decisions.service import Proposal, propose
 from projectx.spine.policy.actions import asks_for, check_answers
 
 
@@ -66,3 +67,26 @@ async def test_the_waiting_list_is_whole_and_most_urgent_first(
     assert (await founder.get(f"{root}/count")).json()["pending"] == total - 1
     closed = (await founder.get(f"{root}?status=closed")).json()["items"]
     assert task["id"] in {d["id"] for d in closed} and all(d["status"] != "pending" for d in closed)
+
+
+async def test_approving_the_brand_book_on_its_page_answers_its_card(
+    founder: Any, business: Any, services: Any
+) -> None:
+    bid = business["id"]
+    book = (await founder.post(f"/api/v1/b/{bid}/gtm/brand-book/edit")).json()
+    async with services.db.tenant(uuid.UUID(bid)) as session:
+        await propose(
+            session,
+            uuid.UUID(bid),
+            Proposal(
+                action_type="gtm.adopt_brand_book",
+                title="Adopt brand book v1",
+                payload={"brand_book_id": book["id"]},
+                subject=("brand_book", uuid.UUID(book["id"])),
+                requested_by="pack:gtm.brand",
+            ),
+        )
+    waiting = f"/api/v1/b/{bid}/decisions?status=pending"
+    assert any(d["action_type"] == "gtm.adopt_brand_book" for d in (await founder.get(waiting)).json()["items"])
+    assert (await founder.post(f"/api/v1/b/{bid}/gtm/brand-book/{book['id']}/approve")).status_code == 200
+    assert not any(d["action_type"] == "gtm.adopt_brand_book" for d in (await founder.get(waiting)).json()["items"])

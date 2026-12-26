@@ -125,6 +125,69 @@ function Section({ title, children, icon }: { title: string; children: ReactNode
   );
 }
 
+function Said({ label, children }: { label: string; children?: string | string[] | null }) {
+  const lines = (Array.isArray(children) ? children : [children]).filter((x): x is string => !!x);
+  if (!lines.length) return null;
+  return (
+    <div>
+      <h3 className="text-[13px] text-muted">{label}</h3>
+      {Array.isArray(children) ? (
+        <ul className="mt-1 list-disc space-y-0.5 ps-5 text-[15px] marker:text-faint">
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-[15px] whitespace-pre-line">{lines[0]}</p>
+      )}
+    </div>
+  );
+}
+
+const EMOJI: Record<string, string> = { none: "No emoji", sparing: "Now and then", liberal: "Often" };
+
+/** The version in use, as something to read. Changing it starts a draft. */
+function BookToRead({ book: b }: { book: Book }) {
+  const v = b.voice;
+  const objections = (b.positioning.objections ?? []).map((o) =>
+    typeof o === "string" ? o : `${o.objection} ${o.answer}`,
+  );
+  return (
+    <div className="space-y-5">
+      <Section title="Who you are">
+        <Said label="In short">{b.summary}</Said>
+        <Said label="What people get from you">{b.offer.value_proposition}</Said>
+        <Said label="Where you stand">{b.positioning.statement}</Said>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Said label="What makes you different">{b.positioning.differentiators ?? []}</Said>
+          <Said label="Doubts people have, and your answer">{objections}</Said>
+        </div>
+      </Section>
+      <Section title="How you sound">
+        <Said label="Personality">{v.personality}</Said>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Said label="Tone">{sentence((v.tone ?? []).join(", "))}</Said>
+          <Said label="How simple">{v.reading_level}</Said>
+          <Said label="Emoji">{EMOJI[v.emoji_policy ?? "sparing"] ?? v.emoji_policy}</Said>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Said label="Words you use">{v.vocabulary_use ?? []}</Said>
+          <Said label="Words you avoid">{v.vocabulary_avoid ?? []}</Said>
+        </div>
+        <Said label="It sounds like this">{v.sample_lines ?? []}</Said>
+      </Section>
+      <Section title="Rules" icon={<ShieldCheck className="size-4 text-good" />}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Said label="Always">{b.do_list}</Said>
+          <Said label="Never">{b.dont_list}</Said>
+          <Said label="A post with one of these is stopped">{b.banned_words}</Said>
+          <Said label="Hashtags">{b.hashtags}</Said>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
 function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable: boolean }) {
   const [b, setB] = useState(book);
   useEffect(() => setB(book), [book]);
@@ -164,40 +227,33 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
   const objections = (b.positioning.objections ?? []).map((o) =>
     typeof o === "string" ? o : `${o.objection} → ${o.answer}`,
   );
+  if (!editable) return <BookToRead book={book} />;
   return (
     <div className="space-y-5">
-      {editable ? (
-        <div className="glass sticky top-14 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 ring-1 ring-hairline">
-          <Badge tone="warning">Draft v{book.version}</Badge>
-          <span className="flex-1 text-[13px] text-muted">
-            Nothing changes until you approve. The current version stays in use.
-          </span>
-          {dirty ? (
-            <Button size="sm" onClick={() => save.mutate()} loading={save.isPending}>
-              Save draft
-            </Button>
-          ) : null}
-          <Button
-            size="sm"
-            variant="primary"
-            icon={<CheckCircle2 className="size-4" />}
-            onClick={() => approve.mutate()}
-            loading={approve.isPending}
-          >
-            Approve v{book.version}
+      <div className="glass sticky top-14 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 ring-1 ring-hairline">
+        <Badge tone="warning">Draft v{book.version}</Badge>
+        <span className="flex-1 text-[13px] text-muted">
+          Nothing changes until you approve. The current version stays in use.
+        </span>
+        {dirty ? (
+          <Button size="sm" onClick={() => save.mutate()} loading={save.isPending}>
+            Save draft
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+        <Button
+          size="sm"
+          variant="primary"
+          icon={<CheckCircle2 className="size-4" />}
+          onClick={() => approve.mutate()}
+          loading={approve.isPending}
+        >
+          Approve v{book.version}
+        </Button>
+      </div>
       <Section title="Who you are">
         <Field label="Summary">
           {(id) => (
-            <Textarea
-              id={id}
-              rows={3}
-              disabled={!editable}
-              value={b.summary}
-              onChange={(e) => setB({ ...b, summary: e.target.value })}
-            />
+            <Textarea id={id} rows={3} value={b.summary} onChange={(e) => setB({ ...b, summary: e.target.value })} />
           )}
         </Field>
         <Field label="Value proposition">
@@ -205,7 +261,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             <Textarea
               id={id}
               rows={2}
-              disabled={!editable}
               value={b.offer.value_proposition ?? ""}
               onChange={(e) => setB({ ...b, offer: { ...b.offer, value_proposition: e.target.value } })}
             />
@@ -216,7 +271,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             <Textarea
               id={id}
               rows={3}
-              disabled={!editable}
               value={b.positioning.statement ?? ""}
               onChange={(e) => setB({ ...b, positioning: { ...b.positioning, statement: e.target.value } })}
             />
@@ -225,14 +279,12 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
         <div className="grid gap-4 md:grid-cols-2">
           <ListEditor
             label="What makes you different"
-            disabled={!editable}
             value={b.positioning.differentiators ?? []}
             onChange={(v) => setB({ ...b, positioning: { ...b.positioning, differentiators: v } })}
           />
           <ListEditor
             label="Objections and answers"
             hint="One per line: objection → answer"
-            disabled={!editable}
             value={objections}
             onChange={(v) =>
               setB({
@@ -255,7 +307,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             <Textarea
               id={id}
               rows={2}
-              disabled={!editable}
               value={voice.personality ?? ""}
               onChange={(e) => setVoice({ personality: e.target.value })}
             />
@@ -266,7 +317,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             {(id) => (
               <Input
                 id={id}
-                disabled={!editable}
                 value={(voice.tone ?? []).join(", ")}
                 onChange={(e) =>
                   setVoice({
@@ -283,7 +333,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             {(id) => (
               <Input
                 id={id}
-                disabled={!editable}
                 value={voice.reading_level ?? ""}
                 onChange={(e) => setVoice({ reading_level: e.target.value })}
               />
@@ -293,7 +342,6 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
             {(id) => (
               <Select
                 id={id}
-                disabled={!editable}
                 value={voice.emoji_policy ?? "sparing"}
                 onChange={(e) => setVoice({ emoji_policy: e.target.value })}
               >
@@ -309,51 +357,32 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
         <div className="grid gap-4 md:grid-cols-2">
           <ListEditor
             label="Words we use"
-            disabled={!editable}
             value={voice.vocabulary_use ?? []}
             onChange={(v) => setVoice({ vocabulary_use: v })}
           />
           <ListEditor
             label="Words we avoid"
-            disabled={!editable}
             value={voice.vocabulary_avoid ?? []}
             onChange={(v) => setVoice({ vocabulary_avoid: v })}
           />
         </div>
         <ListEditor
           label="Sample lines in our voice"
-          disabled={!editable}
           value={voice.sample_lines ?? []}
           onChange={(v) => setVoice({ sample_lines: v })}
         />
       </Section>
       <Section title="Rules" icon={<ShieldCheck className="size-4 text-good" />}>
         <div className="grid gap-4 md:grid-cols-2">
-          <ListEditor
-            label="Always"
-            disabled={!editable}
-            value={b.do_list}
-            onChange={(v) => setB({ ...b, do_list: v })}
-          />
-          <ListEditor
-            label="Never"
-            disabled={!editable}
-            value={b.dont_list}
-            onChange={(v) => setB({ ...b, dont_list: v })}
-          />
+          <ListEditor label="Always" value={b.do_list} onChange={(v) => setB({ ...b, do_list: v })} />
+          <ListEditor label="Never" value={b.dont_list} onChange={(v) => setB({ ...b, dont_list: v })} />
           <ListEditor
             label="Banned words"
             hint="Posts containing these are blocked."
-            disabled={!editable}
             value={b.banned_words}
             onChange={(v) => setB({ ...b, banned_words: v })}
           />
-          <ListEditor
-            label="Hashtags"
-            disabled={!editable}
-            value={b.hashtags}
-            onChange={(v) => setB({ ...b, hashtags: v })}
-          />
+          <ListEditor label="Hashtags" value={b.hashtags} onChange={(v) => setB({ ...b, hashtags: v })} />
         </div>
       </Section>
     </div>
@@ -429,7 +458,7 @@ function Audiences({ bid }: { bid: string }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-[16px] font-semibold">{a.name}</h2>
-                <div className="text-[12px] text-muted uppercase">{a.segment}</div>
+                <div className="text-[12px] text-muted">{a.segment === "b2b" ? "Businesses" : "People"}</div>
               </div>
               {a.is_primary ? <Badge tone="accent">Primary</Badge> : null}
             </div>
@@ -566,7 +595,7 @@ function Themes({ bid }: { bid: string }) {
     <div>
       <div className="mb-4 flex items-center justify-between gap-4">
         <p className="text-[13px] text-muted">
-          The recurring topics your content rotates through. Weight sets how often each comes up.
+          The topics you keep coming back to. The number says how often each comes up.
         </p>
         <Button
           icon={<Plus className="size-4" />}
@@ -610,7 +639,7 @@ function Themes({ bid }: { bid: string }) {
                 )}
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Pillar">
+                <Field label="What it does for the reader">
                   {(id) => (
                     <Select id={id} value={edit.pillar} onChange={(e) => setEdit({ ...edit, pillar: e.target.value })}>
                       {PILLARS.map((p) => (
@@ -621,7 +650,7 @@ function Themes({ bid }: { bid: string }) {
                     </Select>
                   )}
                 </Field>
-                <Field label="Weight">
+                <Field label="How often">
                   {(id) => (
                     <Input
                       id={id}

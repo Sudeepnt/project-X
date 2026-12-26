@@ -69,6 +69,15 @@ async def snapshot(session: AsyncSession, business: Business) -> dict[str, Any]:
     }
 
 
+KIND_WORDS = {
+    "media": "media businesses",
+    "service": "service businesses",
+    "software": "software businesses",
+    "ecommerce": "online shops",
+    "creator": "creators",
+}
+
+
 def recommend(numbers: dict[str, Any], business: Business, *, launching: bool = False) -> dict[str, Any]:
     """The plan's decision table, in order of urgency."""
     followers, contacts = numbers["followers"], numbers["contacts"]
@@ -93,7 +102,7 @@ def recommend(numbers: dict[str, Any], business: Business, *, launching: bool = 
     elif customers >= 20 and numbers["churn_30d"] < 0.03:
         goal = ("partnerships", "partners_signed", "Happy customers but flat growth: upsell, referrals and partners.")
     else:
-        goal = ("demand", "new_leads", "Grow the top of the funnel steadily.")
+        goal = ("demand", "new_leads", "Keep new people coming in steadily.")
     goal_type, metric, why = goal
     approach = APPROACH_BY_MODEL.get(business.business_model, "sales_referrals")
     return {
@@ -101,7 +110,7 @@ def recommend(numbers: dict[str, Any], business: Business, *, launching: bool = 
         "growth_approach": {
             "key": approach,
             "label": APPROACH_LABEL[approach],
-            "why": f"Typical for {business.business_model} businesses; change it if yours differs.",
+            "why": f"Typical for {KIND_WORDS.get(business.business_model, 'businesses like yours')}; change it if yours differs.",
         },
         "alternatives": [
             g for g in ("awareness", "demand", "sales", "retention", "partnerships", "reputation") if g != goal_type

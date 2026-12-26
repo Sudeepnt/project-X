@@ -18,7 +18,8 @@ from projectx.modules.gtm.brand.site import SiteSummary, read_site
 from projectx.modules.gtm.models import Audience, BrandBook
 from projectx.services import Services
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
-from projectx.spine.decisions.service import Proposal, propose
+from projectx.spine.decisions.models import Decision
+from projectx.spine.decisions.service import Proposal, cancel, propose
 from projectx.spine.gateway.contracts import ChatMessage, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.jobs.registry import JobContext, job
@@ -381,6 +382,19 @@ async def approve_book(
                     platform_affinity=audience.get("platform_affinity", {}),
                 )
             )
+    # Its card has been answered by this, and a card for an older draft has nothing left to ask.
+    cards = await session.execute(
+        select(Decision.id)
+        .join(BrandBook, BrandBook.id == Decision.subject_id)
+        .where(
+            Decision.business_id == business.id,
+            Decision.action_type == "gtm.adopt_brand_book",
+            Decision.status == "pending",
+            BrandBook.version <= book.version,
+        )
+    )
+    for decision_id in list(cards.scalars()):
+        await cancel(session, business.id, decision_id, reason=f"Brand book v{book.version} was approved")
     business.onboarding = {**(business.onboarding or {}), "brand_book": "approved"}
     await append(
         session,

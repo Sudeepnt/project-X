@@ -50,8 +50,8 @@ const GOAL_TYPES = [
   { key: "awareness", label: "Get known", body: "Followers, reach, views" },
   { key: "demand", label: "Get leads", body: "Subscribers, signups, leads" },
   { key: "sales", label: "Get customers", body: "New customers, revenue" },
-  { key: "partnerships", label: "Get partners", body: "Sponsors, affiliates, resellers" },
-  { key: "retention", label: "Keep customers", body: "Churn, repeat purchase" },
+  { key: "partnerships", label: "Get partners", body: "Sponsors, resellers, people who refer you" },
+  { key: "retention", label: "Keep customers", body: "Fewer leaving, more coming back" },
   { key: "reputation", label: "Build trust", body: "Reviews, rating, mentions" },
 ];
 

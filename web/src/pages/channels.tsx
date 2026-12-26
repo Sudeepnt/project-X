@@ -75,9 +75,9 @@ const TOKEN_FIELDS: Record<
 };
 
 const POSTING: Record<string, { label: string; tone: "good" | "warning" | "neutral" }> = {
-  instant: { label: "Auto-posting", tone: "good" },
-  review_required: { label: "Needs app review", tone: "warning" },
-  unaudited_private: { label: "Private until audited", tone: "warning" },
+  instant: { label: "Posts by itself", tone: "good" },
+  review_required: { label: "Needs their approval", tone: "warning" },
+  unaudited_private: { label: "Private until approved", tone: "warning" },
   manual_only: { label: "You post, we prepare", tone: "neutral" },
 };
 
@@ -244,7 +244,7 @@ function PlatformCard({
             Practice account
           </Button>
         ) : null}
-        {p.oauth ? (
+        {p.oauth && (p.app_configured || !practice) ? (
           <Button
             size="sm"
             variant={practice ? "secondary" : "primary"}
@@ -272,14 +272,22 @@ function PlatformCard({
           </Button>
         ) : null}
       </div>
-      {p.key === "discord" ? (
-        <p className="mt-3 text-[12px] text-muted">
-          The bot answers <span className="font-mono">/ask</span> in your brand voice (anything tricky comes to your
-          inbox), signs people up with <span className="font-mono">/subscribe</span>, and shares{" "}
-          <span className="font-mono">/latest</span> posts.
-        </p>
+      {p.key === "discord" || p.approval_notes || (p.oauth && !p.app_configured) ? (
+        <details className="mt-3 text-[12.5px] text-muted">
+          <summary className="cursor-pointer select-none hover:text-text">Good to know</summary>
+          {p.oauth && !p.app_configured ? (
+            <p className="mt-1.5">Connecting your real account opens once we have {p.label}'s go-ahead.</p>
+          ) : null}
+          {p.key === "discord" ? (
+            <p className="mt-1.5">
+              The bot answers <span className="font-mono">/ask</span> in your brand voice (anything tricky comes to your
+              inbox), signs people up with <span className="font-mono">/subscribe</span>, and shares{" "}
+              <span className="font-mono">/latest</span> posts.
+            </p>
+          ) : null}
+          {p.approval_notes ? <p className="mt-1.5">{p.approval_notes}</p> : null}
+        </details>
       ) : null}
-      {p.approval_notes ? <p className="mt-3 text-[11px] leading-relaxed text-faint">{p.approval_notes}</p> : null}
     </Card>
   );
 }

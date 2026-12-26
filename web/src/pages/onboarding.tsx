@@ -64,7 +64,7 @@ export function Onboarding() {
   const [form, setForm] = useState({
     name: "",
     website: "",
-    business_model: "media",
+    business_model: "service",
     description: "",
     industry: "",
     currency: guessCurrency(),
