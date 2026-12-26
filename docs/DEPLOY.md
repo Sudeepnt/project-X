@@ -136,6 +136,8 @@ readiness and `/healthz` for liveness.
   list: stored hashes come from it. `PX_VAULT_MASTER_KEY` is separate: changing it needs every key wrapped again.
 - **Models need a price**: outside development the server refuses to start when a model it is set to use has no known
   price; give it in `PX_LLM_PRICES` (0 is a price).
+- **Hearing about trouble**: set `PX_OPS_EMAIL`, and point an outside monitor at `/healthz/deep` (503 when work is not
+  being done). Staff see every check at `/api/v1/platform/health`.
 - **How long records are kept**: `backend/src/projectx/spine/retention.py` is the one list.
 - **Data requests**: exports and erasures run from Settings → Privacy, and Meta's data-deletion callback is
   handled automatically.
