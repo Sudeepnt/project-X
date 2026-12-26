@@ -113,3 +113,11 @@ async def test_spa_assets_are_cached_and_head_works(client: Any) -> None:
     cached = await client.get(f"/assets/{asset.name}")
     assert cached.status_code == 200
     assert "immutable" in cached.headers["cache-control"]
+
+
+async def test_someone_signed_in_through_a_key_change_can_save_again(founder: Any) -> None:
+    founder.client.cookies.set("px_csrf", "made-with-yesterdays-key", domain="test.local", path="/")
+    me = await founder.client.get("/api/v1/auth/me")
+    assert me.cookies.get("px_csrf") == me.json()["csrf_token"] == founder.csrf
+    again = await founder.client.get("/api/v1/auth/me")
+    assert "px_csrf" not in again.cookies  # in order: nothing to set

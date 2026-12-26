@@ -1,16 +1,17 @@
-import { ArrowRight, BookOpen, CheckCircle2, Circle, Plug, Target } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Globe, Plug, Target } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
-import { gpath, useApi } from "@/lib/queries";
+import { bpath, gpath, useApi } from "@/lib/queries";
 import type { Goal, PlatformInfo } from "@/lib/types";
 
-/** The first three things a new business does. Gone once all three are done. */
+/** The first few things a new business does. Gone once all are done. The goal is asked for here and nowhere else. */
 export function Setup({ bid }: { bid: string }) {
   const { data: brand } = useApi<{ current: { status: string } | null; draft: unknown }>(gpath(bid, "/brand-book"));
   const { data: channels } = useApi<{ platforms: PlatformInfo[] }>(gpath(bid, "/channels"));
   const { data: goals } = useApi<{ active: Goal | null }>(gpath(bid, "/goals"));
-  if (!brand || !channels || !goals) return null;
+  const sites = useApi<{ items: { status: string }[] }>(bpath(bid, "/product/sites"));
+  if (!brand || !channels || !goals || (!sites.data && !sites.error)) return null;
   const steps = [
     {
       done: brand.current?.status === "approved",
@@ -18,6 +19,13 @@ export function Setup({ bid }: { bid: string }) {
       body: "Voice, audience and positioning. Every post is checked against it.",
       to: "brand",
       icon: <BookOpen className="size-4" />,
+    },
+    {
+      done: !sites.data || sites.data.items.some((s) => s.status === "published"),
+      label: "Make your website",
+      body: "Answer a few questions and we write it. It remembers visitors and nudges them to get in touch.",
+      to: "website",
+      icon: <Globe className="size-4" />,
     },
     {
       done: channels.platforms.some((p) => p.accounts.length > 0),

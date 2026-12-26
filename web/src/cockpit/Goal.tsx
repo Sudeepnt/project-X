@@ -1,7 +1,6 @@
-import { Sparkles } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { formatNumber, formatPercent, sentence } from "@/lib/format";
-import { Link, useNavigate } from "@/lib/nav";
+import { Link } from "@/lib/nav";
 import type { Goal } from "@/lib/types";
 
 const PACE_TONE: Record<string, "good" | "warning" | "critical"> = {
@@ -71,22 +70,5 @@ export function GoalSummary({ goal, bid }: { goal: Goal; bid: string }) {
         {goal.pace ? <span>Expected by now {formatNumber(goal.pace.expected_to_date)}</span> : null}
       </div>
     </Link>
-  );
-}
-
-/** Shown where the goal would be when there is none yet. */
-export function NoGoal({ bid }: { bid: string }) {
-  const navigate = useNavigate();
-  return (
-    <Card className="p-5">
-      <div className="mb-3 flex size-10 items-center justify-center rounded-[12px] bg-accent-soft text-accent">
-        <Sparkles className="size-5" />
-      </div>
-      <div className="text-[17px] font-semibold">Set your main goal</div>
-      <p className="mt-1 text-[14px] text-muted">One goal at a time. We forecast it before you commit.</p>
-      <Button variant="primary" className="mt-4" onClick={() => navigate({ to: `/b/${bid}/goals/new` as string })}>
-        Set a goal
-      </Button>
-    </Card>
   );
 }

@@ -29,7 +29,7 @@ const nobodyThere = () => document.visibilityState === "hidden" || Date.now() - 
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
-export async function request<T>(method: Method, path: string, body?: unknown, init?: RequestInit): Promise<T> {
+export async function request<T>(method: Method, path: string, body?: unknown, init?: RequestInit, renewed = false): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -49,7 +49,15 @@ export async function request<T>(method: Method, path: string, body?: unknown, i
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   const data = text ? (JSON.parse(text) as unknown) : undefined;
-  if (!response.ok) throw new ApiError(response.status, (data as Record<string, unknown>) ?? {});
+  if (!response.ok) {
+    const problem = new ApiError(response.status, (data as Record<string, unknown>) ?? {});
+    // Our page's own proof went out of date (the server was updated): ask who we are, which renews it, and try once more.
+    if (problem.code === "csrf_failed" && !renewed) {
+      await fetch("/api/v1/auth/me", { credentials: "same-origin" });
+      return request<T>(method, path, body, init, true);
+    }
+    throw problem;
+  }
   return data as T;
 }
 

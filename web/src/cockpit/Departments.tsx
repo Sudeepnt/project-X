@@ -55,6 +55,11 @@ export function Departments({ bid }: { bid: string }) {
     bpath(bid, "/decisions?status=executed&limit=100"),
   );
   const done = doneByDepartment(history.data?.items, !!history.data?.next_cursor);
+  // Only what did something or needs something is spelled out; the rest is one line, one click away.
+  const loud = (d: Department) =>
+    d.status !== "on_track" || !!d.decisions_waiting?.count || !!d.why?.length || !!done[d.module];
+  const busy = team.data?.items.filter(loud) ?? [];
+  const quiet = team.data?.items.filter((d) => !loud(d)) ?? [];
   return (
     <Card>
       <CardHeader title="Your team" subtitle="What each department did lately, and what it needs from you." />
@@ -72,73 +77,99 @@ export function Departments({ bid }: { bid: string }) {
           <Skeleton className="h-12" />
         </div>
       ) : team.data.items.length ? (
-        <ul className="divide-y divide-hairline border-t border-hairline">
-          {team.data.items.map((d) => {
-            const status = STATUS[d.status];
-            const areas = areasOfDepartment(d.module);
-            const home = areas[0];
-            const did = done[d.module];
-            const waiting = d.decisions_waiting?.count ?? 0;
-            const name = PLAIN_NAME[d.module] ?? d.title;
-            const needs = d.why?.[0];
-            return (
-              <li key={d.module} className="px-5 py-3.5">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  {home ? (
-                    <Link
-                      to={`/b/${bid}/${home.id}` as string}
-                      className="group inline-flex min-w-0 items-center gap-1 text-[15px] font-semibold hover:text-accent"
-                    >
-                      <span className="truncate">{name}</span>
-                      <ChevronRight className="size-4 shrink-0 text-faint group-hover:text-accent" aria-hidden />
-                    </Link>
-                  ) : (
-                    <span className="text-[15px] font-semibold">{name}</span>
-                  )}
-                  <Badge tone={status?.tone ?? "neutral"}>{status?.label ?? sentence(d.status)}</Badge>
-                  {waiting ? (
-                    <Link to={`/b/${bid}/decisions` as string} className="ms-auto">
-                      <Badge tone="warning">
-                        {waiting === 1 ? "1 waiting for your yes" : `${formatNumber(waiting)} waiting for your yes`}
-                      </Badge>
-                    </Link>
-                  ) : null}
-                </div>
-                {needs ? <p className="mt-1 text-[14px] text-text-2">{needs}</p> : null}
-                {did ? (
-                  <p className="mt-1 text-[13px] text-muted">
-                    {/* A count only when the history read reaches back the whole week; else just the latest. */}
-                    {did.atLeast ? null : <span>Done this week: {formatNumber(did.count)}</span>}
-                    {did.latest ? (
-                      <span>
-                        {did.atLeast ? "" : " · "}
-                        Latest: {did.latest.title} ({timeAgo(did.latest.executed_at ?? did.latest.decided_at)})
-                      </span>
-                    ) : null}
-                  </p>
-                ) : !needs && !waiting ? (
-                  <p className="mt-1 text-[13px] text-muted">Nothing needed, nothing done this week.</p>
-                ) : null}
-                {areas.length > 1 ? (
-                  <p className="mt-2 flex flex-wrap gap-1.5">
-                    {areas.map((a) => (
-                      <Link
-                        key={a.id}
-                        to={`/b/${bid}/${a.id}` as string}
-                        className="rounded-full bg-fill-2 px-2.5 py-0.5 text-[12.5px] font-medium text-text-2 hover:bg-accent-soft hover:text-accent"
-                      >
-                        {a.title}
-                      </Link>
-                    ))}
-                  </p>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <DepartmentRows bid={bid} items={busy} done={done} />
+          {quiet.length ? (
+            <details className="group/quiet border-t border-hairline">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[14px] text-muted hover:text-text [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  className="size-4 shrink-0 transition-transform group-open/quiet:rotate-90 rtl:rotate-180"
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  {busy.length
+                    ? quiet.length === 1
+                      ? "One other is on track and needs nothing"
+                      : `${formatNumber(quiet.length)} others are on track and need nothing`
+                    : "All on track. Nothing needs you."}
+                </span>
+              </summary>
+              <DepartmentRows bid={bid} items={quiet} done={done} />
+            </details>
+          ) : null}
+        </>
       ) : (
         <p className="px-5 pb-5 text-[14px] text-muted">No departments are running yet.</p>
       )}
     </Card>
+  );
+}
+
+function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]; done: Record<string, Done> }) {
+  return (
+    <ul className="divide-y divide-hairline border-t border-hairline">
+      {items.map((d) => {
+        const status = STATUS[d.status];
+        const areas = areasOfDepartment(d.module);
+        const home = areas[0];
+        const did = done[d.module];
+        const waiting = d.decisions_waiting?.count ?? 0;
+        const name = PLAIN_NAME[d.module] ?? d.title;
+        const needs = d.why?.[0];
+        return (
+          <li key={d.module} className="px-5 py-3.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              {home ? (
+                <Link
+                  to={`/b/${bid}/${home.id}` as string}
+                  className="group inline-flex min-w-0 items-center gap-1 text-[15px] font-semibold hover:text-accent"
+                >
+                  <span className="truncate">{name}</span>
+                  <ChevronRight className="size-4 shrink-0 text-faint group-hover:text-accent" aria-hidden />
+                </Link>
+              ) : (
+                <span className="text-[15px] font-semibold">{name}</span>
+              )}
+              <Badge tone={status?.tone ?? "neutral"}>{status?.label ?? sentence(d.status)}</Badge>
+              {waiting ? (
+                <Link to={`/b/${bid}/decisions` as string} className="ms-auto">
+                  <Badge tone="warning">
+                    {waiting === 1 ? "1 waiting for your yes" : `${formatNumber(waiting)} waiting for your yes`}
+                  </Badge>
+                </Link>
+              ) : null}
+            </div>
+            {needs ? <p className="mt-1 text-[14px] text-text-2">{needs}</p> : null}
+            {did ? (
+              <p className="mt-1 text-[13px] text-muted">
+                {/* A count only when the history read reaches back the whole week; else just the latest. */}
+                {did.atLeast ? null : <span>Done this week: {formatNumber(did.count)}</span>}
+                {did.latest ? (
+                  <span>
+                    {did.atLeast ? "" : " · "}
+                    Latest: {did.latest.title} ({timeAgo(did.latest.executed_at ?? did.latest.decided_at)})
+                  </span>
+                ) : null}
+              </p>
+            ) : !needs && !waiting ? (
+              <p className="mt-1 text-[13px] text-muted">Nothing needed, nothing done this week.</p>
+            ) : null}
+            {areas.length > 1 ? (
+              <p className="mt-2 flex flex-wrap gap-1.5">
+                {areas.map((a) => (
+                  <Link
+                    key={a.id}
+                    to={`/b/${bid}/${a.id}` as string}
+                    className="rounded-full bg-fill-2 px-2.5 py-0.5 text-[12.5px] font-medium text-text-2 hover:bg-accent-soft hover:text-accent"
+                  >
+                    {a.title}
+                  </Link>
+                ))}
+              </p>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

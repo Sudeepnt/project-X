@@ -70,18 +70,24 @@ class ChangePasswordIn(BaseModel):
 
 
 def _set_cookies(response: Response, token: str, token_hash: bytes, settings: Settings) -> str:
-    max_age = settings.session_ttl_days * 86400
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, **_cookie(settings))
+    return _set_csrf(response, token_hash, settings)
+
+
+def _set_csrf(response: Response, token_hash: bytes, settings: Settings) -> str:
     csrf = csrf_token_for(token_hash, keys.signing(settings, "session"))
-    common: dict[str, Any] = {
-        "max_age": max_age,
+    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, **_cookie(settings))
+    return csrf
+
+
+def _cookie(settings: Settings) -> dict[str, Any]:
+    return {
+        "max_age": settings.session_ttl_days * 86400,
         "secure": settings.secure_cookies,
         "samesite": "lax",
         "path": "/",
         "domain": settings.cookie_domain,
     }
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, **common)
-    response.set_cookie(CSRF_COOKIE, csrf, httponly=False, **common)
-    return csrf
 
 
 def _clear_cookies(response: Response, settings: Settings) -> None:
@@ -161,12 +167,17 @@ async def logout(auth: AuthDep, response: Response, session: SessionDep, service
 
 
 @router.get("/me")
-async def me(auth: OptionalAuthDep, session: SessionDep, services: ServicesDep) -> dict[str, Any]:
+async def me(
+    auth: OptionalAuthDep, session: SessionDep, services: ServicesDep, request: Request, response: Response
+) -> dict[str, Any]:
     if auth is None:
         return {"user": None, "businesses": [], "csrf_token": None}
     user = await session.get(User, auth.user.id)
     assert user is not None
     csrf = csrf_token_for(auth.token_hash, keys.signing(services.settings, "session"))
+    if request.cookies.get(CSRF_COOKIE) != csrf:
+        # Made with a key we no longer use: replaced here, or someone signed in through an update could save nothing.
+        _set_csrf(response, auth.token_hash, services.settings)
     return await _me_payload(session, user, csrf)
 
 

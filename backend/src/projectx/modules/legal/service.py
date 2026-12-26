@@ -712,6 +712,8 @@ async def extract(ctx: JobContext) -> dict[str, Any]:
         for item in found.items[:30]:
             if len(_n(item.evidence)) < 8 or _n(item.evidence) not in _n(body):
                 continue
+            if len(re.findall(r"[^\W\d_]{2,}", item.text)) < 2:  # a bare date says nothing anyone could act on
+                continue
             try:
                 due = date.fromisoformat(item.due.strip())
             except ValueError:

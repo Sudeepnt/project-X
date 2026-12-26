@@ -108,11 +108,6 @@ async def business_context(
         if membership.areas and not may_open(membership.areas, address):
             raise Forbidden("Your access doesn't cover this part of the business. Ask the owner.", code="area_closed")
         await set_tenant(session, business_id)
-        if request.headers.get("x-px-background") != "1":  # founder minutes: time active in the product
-            from projectx.kernel.time import today_in
-            from projectx.spine.dashboard import touch
-
-            await touch(session, business_id, auth.user.id, today_in(business.timezone))
         token = asked_by_person.set(request.method not in _SAFE_METHODS)
         try:
             yield BusinessContext(
@@ -123,6 +118,12 @@ async def business_context(
                 services=services,
                 areas=membership.areas or None,
             )
+            if request.headers.get("x-px-background") != "1":  # founder minutes: time active in the product
+                from projectx.kernel.time import today_in
+                from projectx.spine.dashboard import touch
+
+                # Last, so a slow page doesn't hold this person's row and make their other requests wait for it.
+                await touch(session, business_id, auth.user.id, today_in(business.timezone))
         finally:
             asked_by_person.reset(token)
 

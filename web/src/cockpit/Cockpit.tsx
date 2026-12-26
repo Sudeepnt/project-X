@@ -17,7 +17,7 @@ import { LoadError, Loading } from "@/pages/system";
 import { SimOpinions } from "@/sim";
 import { AskBox } from "./AskBox";
 import { Departments } from "./Departments";
-import { GoalSummary, NoGoal } from "./Goal";
+import { GoalSummary } from "./Goal";
 import { target } from "./go";
 import { PartHome } from "./PartHome";
 import { areasOfDepartment, departmentPlace } from "./places";
@@ -204,17 +204,13 @@ function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
+          <Setup bid={bid} />
           <Waiting bid={bid} c={c} />
           <SimOpinions bid={bid} />
           <Departments bid={bid} />
         </div>
         <div className="min-w-0 space-y-6">
-          <Setup bid={bid} />
-          {goals.data?.active ? (
-            <GoalSummary goal={goals.data.active} bid={bid} />
-          ) : goals.data ? (
-            <NoGoal bid={bid} />
-          ) : null}
+          {goals.data?.active ? <GoalSummary goal={goals.data.active} bid={bid} /> : null}
           <ThisWeek bid={bid} agenda={agenda.error ? { items: [] } : agenda.data} />
           <ComingUp bid={bid} currency={c.business.currency} />
           <Briefing bid={bid} items={c.briefing} />

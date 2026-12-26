@@ -31,7 +31,7 @@ def three_numbers(numbers: dict[str, Any]) -> dict[str, Any]:
         "profit_minor": numbers.get("net_mtd_minor"),
         "churn_rate": churn,
         "currency": numbers.get("currency"),
-        "period": "this month (churn: last 30 days)",
+        "period": "this month; customers leaving over the last 30 days",
     }
 
 

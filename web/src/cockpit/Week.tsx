@@ -47,37 +47,34 @@ export function ThisWeek({ bid, agenda }: { bid: string; agenda: Agenda | undefi
       </Card>
     );
   }
+  if (!agenda.items.length) return null; // nothing stands out: no box to read
   return (
     <Card>
       <CardHeader title="This week" subtitle="What matters most, in order, and whose it is." />
-      {agenda.items.length ? (
-        <ol className="space-y-0.5 px-2 pb-3">
-          {agenda.items.slice(0, 5).map((item) => (
-            <li key={item.key}>
-              <Row to={agendaLink(bid, item)}>
-                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-fill-2 text-[12px] font-semibold tabular text-text-2">
-                  {item.rank}
+      <ol className="space-y-0.5 px-2 pb-3">
+        {agenda.items.slice(0, 5).map((item) => (
+          <li key={item.key}>
+            <Row to={agendaLink(bid, item)}>
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-fill-2 text-[12px] font-semibold tabular text-text-2">
+                {item.rank}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-medium break-words">{item.title}</span>
+                {item.why ? <span className="block text-[13px] text-muted break-words">{item.why}</span> : null}
+                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                  {item.owner_role ? <span>{item.owner_role}</span> : null}
+                  {item.needs_founder ? <Badge tone="warning">Needs you</Badge> : null}
+                  {item.carried_weeks ? (
+                    <Badge>
+                      {item.carried_weeks === 1 ? "Carried over a week" : `Carried over ${item.carried_weeks} weeks`}
+                    </Badge>
+                  ) : null}
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium break-words">{item.title}</span>
-                  {item.why ? <span className="block text-[13px] text-muted break-words">{item.why}</span> : null}
-                  <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
-                    {item.owner_role ? <span>{item.owner_role}</span> : null}
-                    {item.needs_founder ? <Badge tone="warning">Needs you</Badge> : null}
-                    {item.carried_weeks ? (
-                      <Badge>
-                        {item.carried_weeks === 1 ? "Carried over a week" : `Carried over ${item.carried_weeks} weeks`}
-                      </Badge>
-                    ) : null}
-                  </span>
-                </span>
-              </Row>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="px-5 pb-5 text-[14px] text-muted">Nothing stands out this week.</p>
-      )}
+              </span>
+            </Row>
+          </li>
+        ))}
+      </ol>
     </Card>
   );
 }
@@ -91,7 +88,7 @@ function deadlineLink(bid: string, d: Deadline): string | null {
 
 export function ComingUp({ bid, currency }: { bid: string; currency: string }) {
   const { data, error } = useApi<Deadlines>(bpath(bid, "/twin/deadlines"));
-  if (error) return null;
+  if (error || data?.items.length === 0) return null;
   const calendar = areasOfDepartment("calendar")[0];
   const total = data?.total ?? data?.items.length ?? 0;
   return (
@@ -120,7 +117,7 @@ export function ComingUp({ bid, currency }: { bid: string; currency: string }) {
           <Skeleton className="h-9" />
           <Skeleton className="h-9" />
         </div>
-      ) : data.items.length ? (
+      ) : (
         <ul className="space-y-0.5 px-2 pb-3">
           {data.items.slice(0, 5).map((d) => (
             <li key={`${d.kind}${d.entity?.id ?? d.title}${d.date}`}>
@@ -143,8 +140,6 @@ export function ComingUp({ bid, currency }: { bid: string; currency: string }) {
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="px-5 pb-5 text-[14px] text-muted">Nothing dated in the weeks ahead.</p>
       )}
     </Card>
   );
@@ -158,32 +153,29 @@ const LEVEL: Record<string, { icon: ReactNode; word: string }> = {
 };
 
 export function Briefing({ bid, items }: { bid: string; items: BriefingItem[] }) {
+  if (!items.length) return null;
   return (
     <Card>
       <CardHeader title="Briefing" />
-      {items.length ? (
-        <ul className="space-y-0.5 px-2 pb-3">
-          {items.map((b) => {
-            const level = LEVEL[b.level] ?? (LEVEL.info as { icon: ReactNode; word: string });
-            return (
-              <li key={`${b.kind}${b.title}`}>
-                <Row to={b.link ? `/b/${bid}${b.link}` : null}>
-                  <span className="mt-0.5 shrink-0">
-                    {level.icon}
-                    <span className="sr-only">{level.word}: </span>
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[14px] font-medium break-words">{b.title}</span>
-                    {b.body ? <span className="block text-[13px] text-muted break-words">{b.body}</span> : null}
-                  </span>
-                </Row>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="px-5 pb-5 text-[14px] text-muted">Nothing unusual today.</p>
-      )}
+      <ul className="space-y-0.5 px-2 pb-3">
+        {items.map((b) => {
+          const level = LEVEL[b.level] ?? (LEVEL.info as { icon: ReactNode; word: string });
+          return (
+            <li key={`${b.kind}${b.title}`}>
+              <Row to={b.link ? `/b/${bid}${b.link}` : null}>
+                <span className="mt-0.5 shrink-0">
+                  {level.icon}
+                  <span className="sr-only">{level.word}: </span>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-medium break-words">{b.title}</span>
+                  {b.body ? <span className="block text-[13px] text-muted break-words">{b.body}</span> : null}
+                </span>
+              </Row>
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }
