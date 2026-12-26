@@ -62,7 +62,7 @@ NET = "projectx.modules.network"
 
 TYPES: tuple[ObjectType, ...] = (
     # The cash loop, in order.
-    _t("client", "Client", "gtm", f"{TWIN}:Contact", "Who buys from the business: the contact as a buyer."),
+    _t("client", "Client", "gtm", f"{TWIN}:Contact", "Someone who buys from the business."),
     _t("deal", "Deal", "gtm", f"{TWIN}:Deal", "A sale in progress, won or lost."),
     _t("proposal", "Proposal", "gtm", f"{GTM}.sales:SalesProposal", "What the business offers to do, and its price."),
     _t("contract", "Contract", "legal", f"{LEGAL}.models:Contract", "An agreement, with dates and notice."),
@@ -663,6 +663,32 @@ def table_kind() -> dict[str, str]:
 
 
 _HIDDEN = ("secret", "password", "token", "_hash", "embedding", "search", "sha256", "blob_key", "api_key")
+
+
+# What the department's own screen asks for the admin role to read, by table, asks for it here too.
+ADMINS_ONLY = frozenset(
+    {
+        "people_employees",
+        "people_payroll_runs",
+        "people_leave",
+        "people_openings",
+        "people_candidates",
+        "people_contractors",
+        "people_checklists",
+        "people_reviews",
+        "people_courses",
+        "people_expense_claims",
+        "fin_room_documents",
+        "fin_investor_updates",
+        "admin_backups",
+    }
+)
+
+
+def may_see(table_name: str, role: str) -> bool:
+    from projectx.spine.tenancy.service import role_at_least
+
+    return table_name not in ADMINS_ONLY or role_at_least(role, "admin")
 
 
 def _hidden(column: Column[Any]) -> bool:

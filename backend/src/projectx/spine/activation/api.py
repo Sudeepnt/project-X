@@ -7,10 +7,11 @@ from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import Select, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.spine.activation import cases
 from projectx.spine.activation import service as activation
 from projectx.spine.activation.models import ActivationContract, PackCase
@@ -58,7 +59,7 @@ async def read(ctx: BusinessDep) -> dict[str, Any]:
 async def agree(body: AgreeIn, ctx: OwnerDep) -> dict[str, Any]:
     """Agree the first contract. Packs it leaves out are off: agents leave them alone."""
     if len({p.pack for p in body.packs}) != len(body.packs):
-        raise ValidationFailed("Each pack once")
+        raise ValidationFailed("Each skill once")
     await activation.agree(ctx.session, ctx.business_id, [p.terms(p.pack) for p in body.packs], ctx.user.id)
     return await activation.view(ctx.session, ctx.business_id)
 
@@ -70,11 +71,9 @@ async def change_pack(pack: str, body: PackIn, ctx: OwnerDep) -> dict[str, Any]:
 
 
 @router.get("/versions")
-async def versions(ctx: BusinessDep) -> dict[str, Any]:
+async def versions(ctx: BusinessDep, cursor: str | None = None, limit: int | None = None) -> dict[str, Any]:
     """Every version of the agreement, newest first."""
-    rows = (
-        await ctx.session.execute(select(ActivationContract).order_by(ActivationContract.version.desc()).limit(100))
-    ).scalars()
+    rows, more = await _page(ctx, select(ActivationContract), ActivationContract, cursor, limit)
     return {
         "items": [
             {
@@ -85,8 +84,23 @@ async def versions(ctx: BusinessDep) -> dict[str, Any]:
                 "terms": c.terms,
             }
             for c in rows
-        ]
+        ],
+        "next_cursor": more,
     }
+
+
+async def _page(
+    ctx: BusinessDep, stmt: Select[Any], model: Any, cursor: str | None, limit: int | None
+) -> tuple[list[Any], str | None]:
+    """One page, newest first, and the cursor for the next."""
+    n = clamp_limit(limit)
+    if cursor:
+        at, last = decode_cursor(cursor)
+        stmt = stmt.where((model.created_at < at) | ((model.created_at == at) & (model.id < last)))
+    rows = list(
+        (await ctx.session.execute(stmt.order_by(model.created_at.desc(), model.id.desc()).limit(n + 1))).scalars()
+    )
+    return rows[:n], encode_cursor(rows[n - 1].created_at, rows[n - 1].id) if len(rows) > n else None
 
 
 def _draft(d: Decision) -> dict[str, Any]:
@@ -105,12 +119,14 @@ def _draft(d: Decision) -> dict[str, Any]:
 
 
 @router.get("/shadow")
-async def shadow(ctx: BusinessDep, graded: bool = False, limit: int = 100) -> dict[str, Any]:
+async def shadow(
+    ctx: BusinessDep, graded: bool = False, cursor: str | None = None, limit: int | None = None
+) -> dict[str, Any]:
     """What the agents would have done in shadow mode. Nothing here was sent."""
     q = select(Decision).where(Decision.kind == "shadow")
     q = q.where(Decision.result.is_not(None) if graded else Decision.result.is_(None))
-    rows = (await ctx.session.execute(q.order_by(Decision.created_at.desc()).limit(min(max(limit, 1), 200)))).scalars()
-    return {"items": [_draft(d) for d in rows]}
+    rows, more = await _page(ctx, q, Decision, cursor, limit)
+    return {"items": [_draft(d) for d in rows], "next_cursor": more}
 
 
 class GradeIn(BaseModel):
@@ -127,7 +143,7 @@ async def grade(decision_id: uuid.UUID, body: GradeIn, ctx: EditorDep) -> dict[s
         raise ValidationFailed("Unknown reason")
     d = await ctx.session.get(Decision, decision_id, with_for_update=True)
     if d is None:
-        raise NotFound("No such draft")
+        raise NotFound("There is nothing on trial by that id")
     await activation.mark(
         ctx.session,
         d,
@@ -142,12 +158,15 @@ async def grade(decision_id: uuid.UUID, body: GradeIn, ctx: EditorDep) -> dict[s
 
 
 @router.get("/cases")
-async def list_cases(ctx: BusinessDep, pack: str | None = None, limit: int = 100) -> dict[str, Any]:
+async def list_cases(
+    ctx: BusinessDep, pack: str | None = None, cursor: str | None = None, limit: int | None = None
+) -> dict[str, Any]:
     """The corrections kept as tests: each later proposal of the same kind is checked against them."""
-    q = select(PackCase).order_by(PackCase.created_at.desc()).limit(min(max(limit, 1), 300))
+    q = select(PackCase)
     if pack:
         q = q.where(PackCase.pack == pack)
-    return {"items": [cases.view(c) for c in (await ctx.session.execute(q)).scalars()]}
+    rows, more = await _page(ctx, q, PackCase, cursor, limit)
+    return {"items": [cases.view(c) for c in rows], "next_cursor": more}
 
 
 @router.delete("/cases/{case_id}", status_code=204)

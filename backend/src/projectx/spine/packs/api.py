@@ -16,10 +16,15 @@ router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["packs"])
 
 
 @router.get("/packs")
-async def packs(ctx: BusinessDep, days: int = 30) -> dict[str, Any]:
+async def packs(ctx: BusinessDep, days: int = 30, module: str | None = None) -> dict[str, Any]:
+    """Every skill, or one department's (`module`)."""
     since = utcnow() - timedelta(days=max(1, min(days, 365)))
     return {
-        "items": [await registry.pack_view(ctx.session, ctx.business_id, p, since) for p in registry.PACKS.values()]
+        "items": [
+            await registry.pack_view(ctx.session, ctx.business_id, p, since)
+            for p in registry.PACKS.values()
+            if module is None or p.module == module
+        ]
     }
 
 
@@ -27,7 +32,7 @@ async def packs(ctx: BusinessDep, days: int = 30) -> dict[str, Any]:
 async def pack(key: str, ctx: BusinessDep, days: int = 30) -> dict[str, Any]:
     p = registry.PACKS.get(key)
     if p is None:
-        raise NotFound("Pack not found")
+        raise NotFound("There is no skill by that name")
     return await registry.pack_view(ctx.session, ctx.business_id, p, utcnow() - timedelta(days=max(1, min(days, 365))))
 
 

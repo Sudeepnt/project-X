@@ -41,7 +41,7 @@ async def run_now(ctx: OwnerDep) -> dict[str, Any]:
 @router.get("/{pack_key}")
 async def one(pack_key: str, ctx: BusinessDep) -> dict[str, Any]:
     if pack_key not in PACKS:
-        raise NotFound("Unknown pack")
+        raise NotFound("There is no skill by that name")
     rows = (
         await ctx.session.execute(
             select(pb.PlaybookVersion)

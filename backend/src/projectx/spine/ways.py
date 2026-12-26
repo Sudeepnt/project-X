@@ -53,7 +53,7 @@ class Job:
 def _human(what: str, kind: str, typical: str, time: str = "A few days to two weeks") -> Option:
     return Option(
         "human",
-        f"A {kind} professional does it",
+        f"{'An' if kind[0] in 'aeiou' else 'A'} {kind} professional does it",
         what,
         f"Quoted by them (typically {typical})",
         time,

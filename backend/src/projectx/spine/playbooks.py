@@ -34,6 +34,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import utcnow
+from projectx.kernel.words import count
 from projectx.modules.gtm.actions import UPDATE_PLAYBOOK
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
@@ -283,7 +284,9 @@ async def update_week(services: Services, business_id: uuid.UUID, now: datetime)
             decisions.Proposal(
                 action_type=UPDATE_PLAYBOOK.key,
                 title=f"Update how {len(proposed)} job{'s are' if len(proposed) != 1 else ' is'} done: {packs}"[:200],
-                summary="; ".join(f"{PACKS[v.pack_key].title}: {len(v.rules)} lesson(s)" for v in proposed)[:1000],
+                summary="; ".join(f"{PACKS[v.pack_key].title}: {count(len(v.rules), 'lesson')}" for v in proposed)[
+                    :1000
+                ],
                 payload={"version_ids": [str(v.id) for v in proposed]},
                 preview={
                     "changes": [
@@ -357,7 +360,7 @@ async def _ship_versions(ctx: ExecutionContext) -> ExecutionResult:
             await _ship(session, ctx.business_id, v, AGENT)
             done.append(v.pack_key)
     return ExecutionResult(
-        data={"shipped": done}, undo_payload={"items": undo}, summary=f"Updated {len(done)} playbook(s)."
+        data={"shipped": done}, undo_payload={"items": undo}, summary=f"Updated {count(len(done), 'playbook')}."
     )
 
 

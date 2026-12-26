@@ -19,10 +19,11 @@ from typing import Any
 
 import httpx
 import structlog
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound
+from projectx.kernel.pagination import decode_cursor, encode_cursor
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.gateway.contracts import ChatMessage, ModelRequest
@@ -34,22 +35,33 @@ from projectx.spine.ledger.models import LedgerEvent
 log = structlog.get_logger("tracing")
 
 
-async def recent(session: AsyncSession, business_id: uuid.UUID, limit: int = 50) -> list[dict[str, Any]]:
-    """The latest traced tasks with their step counts and model cost."""
+async def recent(
+    session: AsyncSession, business_id: uuid.UUID, limit: int = 50, cursor: str | None = None
+) -> tuple[list[dict[str, Any]], str | None]:
+    """The latest traced tasks with what they worked on, their step counts and model cost, and the next page."""
+    began = func.min(ModelCall.created_at)
+    older: ColumnElement[bool] = true()
+    if cursor:
+        at, last = decode_cursor(cursor)
+        older = or_(began < at, and_(began == at, ModelCall.correlation_id < last))
     calls = (
         await session.execute(
             select(
                 ModelCall.correlation_id,
                 func.count(),
                 func.coalesce(func.sum(ModelCall.cost_micro_usd), 0),
-                func.min(ModelCall.created_at),
+                began,
+                func.array_agg(ModelCall.task.distinct()),
             )
             .where(ModelCall.business_id == business_id, ModelCall.correlation_id.is_not(None))
             .group_by(ModelCall.correlation_id)
-            .order_by(func.min(ModelCall.created_at).desc())
-            .limit(limit)
+            .having(older)
+            .order_by(began.desc(), ModelCall.correlation_id.desc())
+            .limit(limit + 1)
         )
     ).all()
+    more = encode_cursor(calls[limit - 1][3], calls[limit - 1][0]) if len(calls) > limit else None
+    calls = calls[:limit]
     jobs = {
         j.id: j
         for j in (
@@ -58,17 +70,19 @@ async def recent(session: AsyncSession, business_id: uuid.UUID, limit: int = 50)
             )
         ).scalars()
     }
-    return [
+    items = [
         {
             "trace_id": str(tid),
             "task": jobs[tid].kind if tid in jobs else None,
             "status": jobs[tid].status if tid in jobs else None,
+            "work": list(work),
             "model_calls": int(n),
             "cost_usd": round(int(cost) / 1e6, 6),
             "started_at": started.isoformat(),
         }
-        for tid, n, cost, started in calls
+        for tid, n, cost, started, work in calls
     ]
+    return items, more
 
 
 async def trace(session: AsyncSession, business_id: uuid.UUID, trace_id: uuid.UUID) -> dict[str, Any]:
@@ -122,6 +136,7 @@ async def trace(session: AsyncSession, business_id: uuid.UUID, trace_id: uuid.UU
                 "name": e.type,
                 "actor": f"{e.actor_type}:{e.actor_id}" if e.actor_id else e.actor_type,
                 "data": e.data,
+                "subject": {"kind": e.subject_type, "id": str(e.subject_id)} if e.subject_id else None,
             }
         )
     for d in cards:
@@ -131,13 +146,14 @@ async def trace(session: AsyncSession, business_id: uuid.UUID, trace_id: uuid.UU
                 "kind": "decision",
                 "id": str(d.id),
                 "name": d.action_type,
+                "title": d.title,
                 "status": d.status,
                 "level": d.level,
                 "reasons": [r.get("code") for r in d.reasons],
             }
         )
     if job is None and not steps:
-        raise NotFound("No trace with that id")
+        raise NotFound("There is no record of that piece of work")
     steps.sort(key=lambda s: s["at"])
     return {
         "trace_id": str(trace_id),
@@ -155,9 +171,9 @@ async def replay(services: Services, business_id: uuid.UUID, call_id: uuid.UUID)
     async with services.db.tenant(business_id) as session:
         call = await session.get(ModelCall, call_id)
         if call is None:
-            raise NotFound("Model call not found")
+            raise NotFound("That step is not on record")
         if call.prompt is None:
-            raise Conflict("This step's prompt wasn't logged (PX_LLM_LOG_PROMPTS is off), so it can't be replayed")
+            raise Conflict("What the AI was asked in this step wasn't kept, so it can't be asked again.")
         original = (call.response or {}).get("text")
         prompt, task, rung = dict(call.prompt), call.task, call.rung
     req = ModelRequest(

@@ -15,14 +15,20 @@ from typing import Any
 from sqlalchemy import Uuid, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.kernel.errors import NotFound
+from projectx.kernel.errors import Forbidden, NotFound
 from projectx.kernel.money import format_money
+from projectx.spine.tenancy.areas import without_pay
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin import objects
 from projectx.spine.twin.cash_loop import PATH
 from projectx.spine.twin.objects import ObjectType
 
-_NAMES = ("name", "title", "number", "subject", "display_name", "headline", "label", "key", "pack", "scope", "text")
+LABELS = (
+    *("name", "title", "number", "subject", "display_name", "headline", "label", "key", "pack", "scope", "text"),
+    # Then what tells one of a kind apart when it has no name of its own: who a bill is from, what was asked for.
+    *("supplier", "topic", "item", "code", "destination", "idea", "event", "system", "app", "agent_name", "question"),
+    *("email", "company", "period", "week", "tax_name"),
+)
 LINKED_SHOWN = 10  # the newest of each kind of incoming link; `more` says there are others
 TRACE_SHOWN = 50
 
@@ -37,7 +43,7 @@ STEP_VIA: dict[str, str] = {
 }
 
 
-def _plain(value: Any) -> Any:
+def plain(value: Any) -> Any:
     if isinstance(value, uuid.UUID):
         return str(value)
     if isinstance(value, (datetime, date)):
@@ -51,8 +57,9 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def _label(t: ObjectType, row: Any) -> str:
-    for name in _NAMES:
+def label(t: ObjectType, row: Any) -> str:
+    """What to call it: its own name, else its amount, else the day it was made. Never a piece of its id."""
+    for name in LABELS:
         value = getattr(row, name, None)
         if isinstance(value, str) and value.strip():
             return value.strip()[:120]
@@ -60,8 +67,8 @@ def _label(t: ObjectType, row: Any) -> str:
         amount, currency = getattr(row, money, None), getattr(row, "currency", None)
         if isinstance(amount, int) and isinstance(currency, str):
             return f"{t.title} of {format_money(amount, currency)}"
-    ident = getattr(row, "id", None)
-    return f"{t.title} {str(ident)[:8]}" if ident else t.title
+    made = getattr(row, "created_at", None)
+    return f"{t.title}, {made.day} {made:%b %Y}" if isinstance(made, datetime) else t.title
 
 
 async def _find(session: AsyncSession, t: ObjectType, object_id: str) -> tuple[str, Any] | None:
@@ -86,20 +93,28 @@ def _ident(path: str, row: Any) -> str:
     return str(getattr(row, objects.key_columns(path)[0].name))
 
 
-def _properties(path: str, row: Any) -> list[dict[str, Any]]:
+def _no_pay(value: Any, role: str) -> Any:
+    """The same value without what someone is paid, however deep it sits (an offer's card carries the salary)."""
+    if isinstance(value, dict):
+        return {k: _no_pay(v, role) for k, v in without_pay(value, role).items()}
+    return [_no_pay(v, role) for v in value] if isinstance(value, list) else value
+
+
+def _properties(path: str, row: Any, role: str) -> list[dict[str, Any]]:
     out = []
-    for prop in objects.properties(path):
-        item = {**prop, "value": _plain(getattr(row, prop["name"], None))}
+    shown = without_pay({p["name"]: p for p in objects.properties(path)}, role)
+    for prop in shown.values():
+        item = {**prop, "value": _no_pay(plain(getattr(row, prop["name"], None)), role)}
         if prop["type"] == "money" and prop.get("currency"):
             item["currency"] = getattr(row, prop["currency"], None)
         out.append(item)
     return out
 
 
-async def _links_out(session: AsyncSession, path: str, row: Any) -> list[dict[str, Any]]:
+async def _links_out(session: AsyncSession, path: str, row: Any, role: str) -> list[dict[str, Any]]:
     out = []
     for link in objects.links():
-        if link.model != path:
+        if link.model != path or not objects.may_see(link.to_table, role):
             continue
         value = getattr(row, link.column, None)
         if value is None:
@@ -113,12 +128,12 @@ async def _links_out(session: AsyncSession, path: str, row: Any) -> list[dict[st
                 select(objects.model(target_path)).where(objects.key_columns(target_path)[0] == value)
             )
             if found is not None:
-                name = _label(target, found)
+                name = label(target, found)
         out.append({"via": link.column, "kind": link.to, "id": str(value), "name": name})
     return out
 
 
-async def _links_in(session: AsyncSession, path: str, row: Any) -> list[dict[str, Any]]:
+async def _links_in(session: AsyncSession, path: str, row: Any, role: str) -> list[dict[str, Any]]:
     """Every object that points at this one, grouped by the column that points, newest first."""
     here = objects.table(path).name
     ident = getattr(row, "id", None)
@@ -126,7 +141,7 @@ async def _links_in(session: AsyncSession, path: str, row: Any) -> list[dict[str
         return []
     out = []
     for link in objects.links():
-        if link.to_table != here:
+        if link.to_table != here or not objects.may_see(objects.table(link.model).name, role):
             continue
         source = objects.model(link.model)
         column = objects.table(link.model).columns[link.column]
@@ -142,7 +157,7 @@ async def _links_in(session: AsyncSession, path: str, row: Any) -> list[dict[str
                 "kind": link.source,
                 "via": f"{objects.table(link.model).name}.{link.column}",
                 "items": [
-                    {"id": _ident(link.model, x), "name": _label(t, x), "status": _plain(getattr(x, "status", None))}
+                    {"id": _ident(link.model, x), "name": label(t, x), "status": plain(getattr(x, "status", None))}
                     for x in found[:LINKED_SHOWN]
                 ],
                 "more": len(found) > LINKED_SHOWN,
@@ -186,8 +201,8 @@ def _decision_view(d: Any) -> dict[str, Any]:
         "status": d.status,
         "title": d.title,
         "asked_by": d.requested_by,
-        "at": _plain(d.created_at),
-        "decided_at": _plain(d.decided_at),
+        "at": plain(d.created_at),
+        "decided_at": plain(d.decided_at),
     }
 
 
@@ -236,10 +251,10 @@ async def _actions(
 
 
 _MODE_SAYS = {
-    "off": ("person", "Switched off in your activation contract, so a person does this."),
-    "shadow": ("person", "In shadow mode: the agent drafts beside you and a person does the real work."),
-    "approve": ("agent", "The agent prepares it and a person approves each one."),
-    "exception": ("agent", "The agent does it alone within your limits; anything over them comes to a person."),
+    "off": ("person", "You switched the AI off for this, so a person does it."),
+    "shadow": ("person", "On trial: the AI writes down what it would do, and a person does the real work."),
+    "approve": ("agent", "The AI prepares it and a person approves each one."),
+    "exception": ("agent", "The AI does it alone within your limits; anything over them comes to a person."),
 }
 
 
@@ -247,15 +262,15 @@ def _who_by_level(levels: list[int]) -> tuple[str, str]:
     from projectx.spine.policy.levels import Level
 
     if not levels:
-        return "agent", "The agent keeps this up to date; it does nothing outward on its own."
+        return "agent", "The AI keeps this up to date; it sends nothing out on its own."
     top = max(levels)
     if top <= Level.NEVER:
-        return "person", "Agents never do this; a person does."
+        return "person", "The AI never does this; a person does."
     if top == Level.DRAFT:
-        return "person", "The agent drafts it; a person does it."
+        return "person", "The AI drafts it; a person does it."
     if top == Level.ASK_FIRST:
-        return "agent", "The agent prepares it and does it after a person's yes."
-    return "agent", "The agent does it and tells you."
+        return "agent", "The AI prepares it and does it after a person's yes."
+    return "agent", "The AI does it and tells you."
 
 
 async def owner_and_rules(
@@ -333,10 +348,10 @@ async def trace(session: AsyncSession, subject_id: uuid.UUID, decided: list[Any]
         "events": [
             {
                 "type": e.type,
-                "at": _plain(e.occurred_at),
+                "at": plain(e.occurred_at),
                 "actor": e.actor_type,
                 "data": e.data,
-                "chain": _plain(e.correlation_id),
+                "chain": plain(e.correlation_id),
             }
             for e in events
         ],
@@ -345,7 +360,9 @@ async def trace(session: AsyncSession, subject_id: uuid.UUID, decided: list[Any]
     }
 
 
-async def view(session: AsyncSession, business: Business, kind: str, object_id: str) -> dict[str, Any]:
+async def view(session: AsyncSession, business: Business, kind: str, object_id: str, *, role: str) -> dict[str, Any]:
+    """`role`: of the person asking. Pay, reviews, candidates and investors are for admins only, here as on the
+    department's own screen, and a link to one is left out for anyone else."""
     t = objects.kind_of(kind)
     if t is None:
         raise NotFound(f"There is no kind of object called “{kind}”")
@@ -353,9 +370,11 @@ async def view(session: AsyncSession, business: Business, kind: str, object_id: 
     if found is None:
         raise NotFound(f"No {t.title.lower()} with that id")
     path, row = found
+    if not objects.may_see(objects.table(path).name, role):
+        raise Forbidden("This needs the admin role or higher.")
     ident = getattr(row, "id", None)
     decided = await _decisions(session, ident) if isinstance(ident, uuid.UUID) else []
-    out, into = await _links_out(session, path, row), await _links_in(session, path, row)
+    out, into = await _links_out(session, path, row, role), await _links_in(session, path, row, role)
     actions, levels = await _actions(session, business.id, t.kind, decided)
     return {
         "kind": t.kind,
@@ -364,8 +383,8 @@ async def view(session: AsyncSession, business: Business, kind: str, object_id: 
         "what": t.what,
         "table": objects.table(path).name,
         "id": _ident(path, row),
-        "name": _label(t, row),
-        "properties": _properties(path, row),
+        "name": label(t, row),
+        "properties": _properties(path, row, role),
         "links": {"out": out, "in": into},
         "cash_loop": _cash_loop(t.kind, out, into),
         "actions": actions,

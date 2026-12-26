@@ -104,7 +104,7 @@ def acting_packs() -> dict[str, Pack]:
 def _pack(key: str) -> Pack:
     pack = acting_packs().get(key)
     if pack is None:
-        raise NotFound("That pack doesn't act on its own, so there is nothing to agree")
+        raise NotFound("That skill doesn't act on its own, so there is nothing to agree")
     return pack
 
 
@@ -163,10 +163,10 @@ async def gate(
     if limit is not None and amount_minor:
         policy = await get_policy(session, business_id)
         if currency and currency != policy.currency:
-            said = f"It's in {currency}; your line for this pack is in {policy.currency}."
+            said = f"It's in {currency}; your limit for this work is in {policy.currency}."
             found.append(Violation("over_pack_limit", said, hard=False))
         elif amount_minor > int(limit):
-            found.append(Violation("over_pack_limit", "The amount is above your line for this pack.", hard=False))
+            found.append(Violation("over_pack_limit", "The amount is above your limit for this work.", hard=False))
     if rule.new_customer_asks and await _new_customer(session, payload, subject):
         found.append(Violation("new_customer", "This customer hasn't paid you before.", hard=False))
     return Gate(mode, tuple(found))
@@ -255,9 +255,9 @@ async def mark(
     from projectx.spine.memory.service import remember
 
     if d.kind != "shadow":
-        raise NotFound("That isn't a shadow draft")
+        raise NotFound("That isn't something from a trial period")
     if d.result is not None:
-        raise Conflict("This one is already graded")
+        raise Conflict("You have already said whether this one was right")
     d.result = {"right": right, "by": by}
     d.reason_code, d.note, d.decided_at = reason_code, note, utcnow()
     if not right:
@@ -272,7 +272,7 @@ async def mark(
                 shelf="cases",
                 kind="decision_rejected",
                 action_type=d.action_type,
-                title=f"Wrong in shadow mode: {d.title}",
+                title=f"Wrong while on trial: {d.title}",
                 lesson=note or (reason_code or "").replace("_", " "),
                 situation={"decision_id": str(d.id), "payload_keys": sorted(d.payload)},
                 outcome={"reason_code": reason_code},
@@ -378,7 +378,7 @@ async def suggestion(session: AsyncSession, business_id: uuid.UUID) -> list[dict
                 "currency": policy.currency,
                 "new_customer_asks": True,
                 "first": "founder",
-                "why": "You already use it here." if key in used else "Part of the cash loop.",
+                "why": "You already use it here." if key in used else "Part of selling and getting paid.",
             }
         )
     return out
@@ -389,15 +389,16 @@ async def agree(
 ) -> ActivationContract:
     """The first agreement. Packs it doesn't name are off from here on."""
     if await current(session, business_id) is not None:
-        raise Conflict("There is an agreement already; change its packs one by one")
+        raise Conflict("You have agreed already; change the skills one by one")
     if not wanted:
-        raise ValidationFailed("Pick at least one pack to start with")
+        raise ValidationFailed("Pick at least one skill to start with")
     now = utcnow()
     allowed = set(CASH_LOOP) | await running(session, business_id, now)
     if extra := sorted({w.pack for w in wanted} - allowed):
         names = ", ".join(_pack(key).title for key in extra)
         raise ValidationFailed(
-            f"Start with the cash loop and what you already use here. {names} can follow once that runs clean.",
+            f"Start with selling and getting paid, and what you already use here. {names} can follow once that "
+            "runs well.",
             code="start_small",
         )
     for want in wanted:
@@ -412,7 +413,7 @@ async def agree(
 async def change(session: AsyncSession, business_id: uuid.UUID, want: Terms, user_id: uuid.UUID) -> ActivationContract:
     """Change one pack. Tightening works at once; starting a new pack waits for the last one to be clean."""
     if await current(session, business_id) is None:
-        raise Conflict("Nothing is agreed yet; agree the first contract")
+        raise Conflict("Nothing is agreed yet; agree the first set")
     pack, now = _pack(want.pack), utcnow()
     rule = await session.get(PackRule, (business_id, want.pack), with_for_update=True)
     mode = want.mode or (rule.mode if rule else "shadow")
@@ -446,7 +447,7 @@ async def _apply(
 
     pack = _pack(want.pack)
     if mode not in MODES:
-        raise ValidationFailed("Pick off, shadow, approve or exception")
+        raise ValidationFailed("Pick off, on trial, asks each time, or alone within limits")
     if mode == "exception" and rule.mode != "exception" and not await _earned_alone(session, rule.business_id, pack):
         threshold = (await get_policy(session, rule.business_id)).promotion_threshold
         raise ValidationFailed(
@@ -468,7 +469,7 @@ async def _apply(
     if want.limits is not None:
         keys = {a.key for a in pack.actions()}
         if unknown := sorted(set(want.limits) - keys):
-            raise ValidationFailed(f"{pack.title} has no action called {unknown[0]}")
+            raise ValidationFailed(f"{pack.title} can't do {unknown[0]}")
         rule.limits = dict(want.limits)
     if want.new_customer_asks is not None:
         rule.new_customer_asks = want.new_customer_asks
@@ -478,7 +479,7 @@ async def _apply(
         if want.then == "team":
             await bench._require_team_member(session, rule.business_id, want.then_assignee_id)
         elif want.then not in ("founder", "projectx"):
-            raise ValidationFailed("It can go on to the founder, the team or projectx")
+            raise ValidationFailed("It can go on to you, someone on your team, or one of our people")
         rule.then_handler = want.then
         rule.then_assignee_id = want.then_assignee_id if want.then == "team" else None
     if want.after_hours is not None:
@@ -539,8 +540,8 @@ async def _may_start(session: AsyncSession, business_id: uuid.UUID, pack: Pack, 
     for rule in (r for r in on if r.started_at == latest):
         if (days := await clean_days(session, rule, now)) < CLEAN_DAYS:
             raise ValidationFailed(
-                f"{pack.title} can start once {_pack(rule.pack).title} has run clean for {CLEAN_DAYS} days. It has "
-                f"{days} so far.",
+                f"{pack.title} can start once {_pack(rule.pack).title} has gone {CLEAN_DAYS} days without a mistake. "
+                f"It has {days} so far.",
                 code="last_pack_not_clean",
             )
 
@@ -595,7 +596,7 @@ async def _shadow_over(session: AsyncSession, rule: PackRule, now: datetime) -> 
             session,
             rule.business_id,
             kind="activation.shadow_longer",
-            title=f"{pack.title} stays in shadow mode another week",
+            title=f"{pack.title} stays on trial another week",
             body=(
                 f"You graded {got['graded']} of {got['drafts']} drafts; {ENOUGH_MARKS} are enough to judge it."
                 if thin
@@ -605,9 +606,9 @@ async def _shadow_over(session: AsyncSession, rule: PackRule, now: datetime) -> 
         )
         return
     summary = (
-        f"In shadow mode it was right {got['right']} out of {got['graded']} times."
+        f"On trial it was right {got['right']} out of {got['graded']} times."
         if got["drafts"]
-        else "Nothing came up for it in shadow mode, so there is no record to judge it by."
+        else "Nothing came up for it during the trial, so there is no record to judge it by."
     )
     card = Decision(
         business_id=rule.business_id,
@@ -617,9 +618,9 @@ async def _shadow_over(session: AsyncSession, rule: PackRule, now: datetime) -> 
         level=int(Level.ASK_FIRST),
         title=f"Let {pack.title} start, asking you each time?",
         summary=summary,
-        why_now=f"Its {SHADOW_DAYS} days of shadow mode are over.",
-        if_no="It stays in shadow mode for another 14 days.",
-        undo="You can put it back in shadow mode or switch it off at any time.",
+        why_now=f"Its {SHADOW_DAYS} days on trial are over.",
+        if_no="It stays on trial for another 14 days.",
+        undo="You can put it back on trial or switch it off at any time.",
         payload={"pack": rule.pack},
         reasons=[],
         requested_by="spine.activation",
@@ -649,7 +650,7 @@ async def _remind_to_grade(session: AsyncSession, business_id: uuid.UUID, now: d
             session,
             business_id,
             kind="activation.shadow",
-            title=f"Shadow mode: {len(titles)} draft{'s' if len(titles) != 1 else ''} to grade",
+            title=f"On trial: {len(titles)} draft{'s' if len(titles) != 1 else ''} to grade",
             body=f"Nothing was sent. It would have done this: {'; '.join(titles[:3])}{more}.",
             link="/activation/shadow",
         )
@@ -731,7 +732,7 @@ async def view(session: AsyncSession, business_id: uuid.UUID) -> dict[str, Any]:
     if contract is None:
         return {
             "agreed": False,
-            "until_then": "Agents follow your money limits, approval mode and the level each action has earned.",
+            "until_then": "The AI follows your money limits, and does alone only what each kind of work has earned.",
             "suggestion": await suggestion(session, business_id),
         }
     have, items = await rules(session, business_id), []

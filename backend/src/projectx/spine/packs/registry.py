@@ -528,7 +528,7 @@ PACKS: dict[str, Pack] = {
         Pack(
             "finance.quotes",
             "finance",
-            "Quotes to invoices",
+            "Quotes",
             "lead_to_deal",
             (
                 "Price the lines and send the quote with an accept link (a person approves the send)",

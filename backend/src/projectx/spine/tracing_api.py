@@ -8,14 +8,16 @@ from typing import Any
 from fastapi import APIRouter
 
 from projectx.api.deps import AdminDep, BusinessDep
+from projectx.kernel.pagination import clamp_limit
 from projectx.spine import tracing
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/traces", tags=["tracing"])
 
 
 @router.get("")
-async def recent(ctx: BusinessDep, limit: int = 50) -> dict[str, Any]:
-    return {"items": await tracing.recent(ctx.session, ctx.business_id, max(1, min(limit, 200)))}
+async def recent(ctx: BusinessDep, limit: int | None = None, cursor: str | None = None) -> dict[str, Any]:
+    items, more = await tracing.recent(ctx.session, ctx.business_id, clamp_limit(limit), cursor)
+    return {"items": items, "next_cursor": more}
 
 
 @router.get("/{trace_id}")

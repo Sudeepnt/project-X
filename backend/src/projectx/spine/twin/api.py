@@ -8,7 +8,8 @@ from typing import Any
 from fastapi import APIRouter, Path, Query
 
 from projectx.api.deps import BusinessDep
-from projectx.spine.twin import graph, object_view, objects
+from projectx.kernel.pagination import clamp_limit
+from projectx.spine.twin import browse, graph, object_view, objects
 from projectx.spine.twin.cash_loop import PATH
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/twin", tags=["twin"])
@@ -26,6 +27,41 @@ async def object_types(ctx: BusinessDep) -> dict[str, Any]:
     return {"cash_loop": list(PATH), "types": objects.types_view()}
 
 
+@router.get("/words")
+async def words(ctx: BusinessDep) -> dict[str, dict[str, str]]:
+    """The plain names of every kind, event, skill, action and department, for screens that show the records."""
+    return browse.words()
+
+
+@router.get("/kinds")
+async def kinds(ctx: BusinessDep) -> dict[str, Any]:
+    """Every kind of thing the business has, and how many of each there are now."""
+    return {"items": await browse.kinds(ctx.session, ctx.role)}
+
+
+@router.get("/objects/{kind}")
+async def of_one_kind(
+    ctx: BusinessDep,
+    kind: str = Path(max_length=40),
+    q: str | None = Query(default=None, max_length=120),
+    of_kind: str | None = Query(default=None, max_length=40),
+    of_id: uuid.UUID | None = None,
+    cursor: str | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """The business's invoices, customers, jobs… newest first; `q` looks in their names, and `of_kind` with `of_id`
+    keeps those linked to one object (one customer's invoices)."""
+    return await browse.listing(
+        ctx.session,
+        kind,
+        q=q,
+        cursor=cursor,
+        limit=clamp_limit(limit),
+        role=ctx.role,
+        of=(of_kind, of_id) if of_kind and of_id else None,
+    )
+
+
 @router.get("/objects/{kind}/{object_id}")
 async def one_object(
     ctx: BusinessDep,
@@ -33,7 +69,7 @@ async def one_object(
     object_id: str = Path(max_length=120),
 ) -> dict[str, Any]:
     """One object, whole: properties, links both ways, actions, owner and rules, and its trace."""
-    return await object_view.view(ctx.session, ctx.business, kind, object_id)
+    return await object_view.view(ctx.session, ctx.business, kind, object_id, role=ctx.role)
 
 
 @router.get("/customers/{contact_id}")
@@ -43,6 +79,10 @@ async def customer(contact_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
 
 
 @router.get("/deadlines")
-async def deadlines(ctx: BusinessDep, days: int = Query(default=30, ge=1, le=365)) -> dict[str, Any]:
-    """Every date the business is held to, from every department, overdue first."""
-    return await graph.deadlines(ctx.session, ctx.business, days)
+async def deadlines(
+    ctx: BusinessDep,
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=200, ge=1, le=2000),
+) -> dict[str, Any]:
+    """Every date the business is held to, from every department, overdue first. `total` says when there are more."""
+    return await graph.deadlines(ctx.session, ctx.business, days, limit)

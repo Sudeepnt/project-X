@@ -129,7 +129,7 @@ async def repeats(
 async def retire(session: AsyncSession, case_id: uuid.UUID) -> None:
     case = await session.get(PackCase, case_id, with_for_update=True)
     if case is None:
-        raise NotFound("No such case")
+        raise NotFound("That correction is not here any more")
     case.retired = True
 
 

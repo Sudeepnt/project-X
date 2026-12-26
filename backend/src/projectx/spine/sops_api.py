@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/b/{business_id}/sops", tags=["SOPs"])
 @router.get("/{pack}")
 async def read(pack: str, ctx: BusinessDep) -> dict[str, Any]:
     if pack not in PACKS:
-        raise NotFound("Unknown pack")
+        raise NotFound("There is no skill by that name")
     own = (
         await ctx.session.execute(
             select(sops.BusinessSop).where(sops.BusinessSop.pack == pack).order_by(sops.BusinessSop.version.desc())

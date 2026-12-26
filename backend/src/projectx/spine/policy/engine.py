@@ -106,9 +106,9 @@ def evaluate(inp: PolicyInput) -> PolicyVerdict:
             Reason("founder_rule", f"Your rule caps this action at '{inp.founder_cap.label}'.", inp.founder_cap)
         )
     if inp.pack_mode == "off":
-        caps.append(Reason(PACK_OFF, "This pack isn't part of your agreement.", Level.NEVER))
+        caps.append(Reason(PACK_OFF, "You switched this kind of work off for the AI.", Level.NEVER))
     elif inp.pack_mode == "shadow":
-        caps.append(Reason(PACK_SHADOW, "This pack is in shadow mode: it prepares, nothing goes out.", Level.DRAFT))
+        caps.append(Reason(PACK_SHADOW, "This work is on trial: the AI prepares it, nothing goes out.", Level.DRAFT))
     elif inp.pack_mode == "approve":
         caps.append(Reason("pack_approve", "You agreed to approve each of these.", Level.ASK_FIRST))
     if inp.degraded:

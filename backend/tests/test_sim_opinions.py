@@ -467,7 +467,8 @@ async def test_an_operator_asks_only_about_a_business_they_look_after_and_staff_
     # staff: any business
     by_staff = await ask(staff, f"{desk}/questions", services, text="What if they get 20% more leads?")
     assert by_staff["asked_by"]["as"] == "staff" and by_staff["status"] == "answered"
-    assert str(bid) in {x["business_id"] for x in (await staff.get("/api/v1/bench/what-if/businesses")).json()["items"]}
+    found = await staff.get("/api/v1/bench/what-if/businesses", params={"search": business["name"]})
+    assert str(bid) in {x["business_id"] for x in found.json()["items"]}
 
     # the business sees that our people asked, and what
     listed = {x["id"]: x for x in (await founder.get(b(business, "/questions"))).json()["items"]}
