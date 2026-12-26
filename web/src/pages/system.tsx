@@ -9,7 +9,7 @@ export function NotFound() {
       <h1 className="mt-2 text-[28px] font-bold tracking-[-0.03em]">This page doesn't exist.</h1>
       <p className="mt-2 text-muted">The link may be old, or the page was moved.</p>
       <Link to="/" className="mt-6">
-        <Button variant="primary">Go to Today</Button>
+        <Button variant="primary">Go to your home</Button>
       </Link>
     </div>
   );

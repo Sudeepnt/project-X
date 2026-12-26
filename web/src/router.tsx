@@ -19,9 +19,15 @@ interface Ctx {
   queryClient: QueryClient;
 }
 
+// Kept until something says it changed (a business made or joined): then it is asked for again before the next page,
+// or a person's new business would be unknown and they would be sent back to where they came from.
 const fetchMe = (qc: QueryClient) =>
   qc
-    .ensureQueryData<Me>({ queryKey: ["/api/v1/auth/me"], queryFn: () => api.get<Me>("/api/v1/auth/me") })
+    .fetchQuery<Me>({
+      queryKey: ["/api/v1/auth/me"],
+      queryFn: () => api.get<Me>("/api/v1/auth/me"),
+      staleTime: Number.POSITIVE_INFINITY,
+    })
     .catch((e) => {
       if (e instanceof ApiError && e.status === 401) return { user: null, businesses: [], csrf_token: null } as Me;
       throw e;

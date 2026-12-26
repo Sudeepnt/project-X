@@ -6,6 +6,7 @@ import { Button, Field, Input, Select, Switch, Textarea } from "@/components/ui"
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import type { Business } from "@/lib/types";
+import { countries, currencies } from "@/lib/world";
 
 const MODELS = [
   { value: "media", label: "Media & newsletters", hint: "Audience, subscribers, sponsors" },
@@ -15,8 +16,6 @@ const MODELS = [
   { value: "creator", label: "Creator & coaching", hint: "Followers, community, offers" },
   { value: "other", label: "Something else", hint: "We'll adapt" },
 ];
-
-const CURRENCIES = ["USD", "INR", "EUR", "GBP", "AUD", "CAD", "SGD", "AED", "JPY"];
 
 function guessCurrency(): string {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -59,6 +58,8 @@ export function Onboarding() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const places = useMemo(() => countries(), []);
+  const money = useMemo(() => currencies(), []);
   const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const [form, setForm] = useState({
     name: "",
@@ -167,14 +168,24 @@ export function Onboarding() {
                 <Field label="Currency">
                   {(id) => (
                     <Select id={id} value={form.currency} onChange={set("currency")}>
-                      {CURRENCIES.map((c) => (
-                        <option key={c}>{c}</option>
+                      {[...money.common, ...money.others].map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name} ({c.code})
+                        </option>
                       ))}
                     </Select>
                   )}
                 </Field>
-                <Field label="Country code">
-                  {(id) => <Input id={id} maxLength={2} value={form.country} onChange={set("country")} />}
+                <Field label="Country">
+                  {(id) => (
+                    <Select id={id} value={form.country} onChange={set("country")}>
+                      {places.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                 </Field>
               </div>
               <div className="flex items-center justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
@@ -260,8 +271,7 @@ export function Onboarding() {
               </div>
               <h1 className="text-[26px] font-bold tracking-[-0.03em]">{business?.name} is set up</h1>
               <p className="text-[14px] text-muted">
-                Next: approve your brand book, connect channels, and set one main goal. The Today screen walks you
-                through it.
+                Next: approve your brand book, connect channels, and set one main goal. Your home walks you through it.
               </p>
               <Button
                 variant="primary"
@@ -269,7 +279,7 @@ export function Onboarding() {
                 className="w-full justify-center"
                 onClick={() => business && navigate({ to: "/b/$bid/today", params: { bid: business.id } })}
               >
-                Open Today <ArrowRight className="size-4" />
+                Open your home <ArrowRight className="size-4" />
               </Button>
             </div>
           )}

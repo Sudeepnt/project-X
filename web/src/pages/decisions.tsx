@@ -74,7 +74,7 @@ export function Decisions() {
             <EmptyState
               icon={<CheckCircle2 className="size-6" />}
               title={filter === "history" ? "No history yet" : "You're all caught up"}
-              body="New decisions appear here and on Today."
+              body="New decisions appear here and on your home."
             />
           )}
           {hasMore ? (
