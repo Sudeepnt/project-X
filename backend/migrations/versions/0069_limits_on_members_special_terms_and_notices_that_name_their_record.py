@@ -2,7 +2,7 @@
 record it is about, and a place on the permanent record to check from (with an index for following one task through it).
 
 Revision ID: 0069
-Revises: 0067
+Revises: 0068
 Create Date: 2026-12-26
 """
 
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0069"
-down_revision: str | None = "0067"
+down_revision: str | None = "0068"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

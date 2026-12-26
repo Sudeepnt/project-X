@@ -242,7 +242,12 @@ export const LEGACY: HubMeta[] = [
     group: "ai",
     order: 60,
     area: "strategy",
-    tabs: [],
+    tabs: [
+      { id: "ask", label: "Ask" },
+      { id: "history", label: "Asked before" },
+      { id: "campaigns", label: "Change a campaign" },
+      { id: "working", label: "The working", keywords: ["opinions", "track record"] },
+    ],
     keywords: ["simulation", "forecast", "scenario", "odds", "chance"],
   },
 ];

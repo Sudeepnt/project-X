@@ -7,7 +7,12 @@ The same list of tables drives the export a person can ask for (``linked_tables`
 
 from __future__ import annotations
 
-from sqlalchemy import MetaData, Table
+import uuid
+
+from sqlalchemy import MetaData, Table, Text, cast, null, or_, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from projectx.db.base import Base
 
 ERASED: dict[str, str] = {
     "calendar_events": "gtm.compliance: their address and the link go; the meeting stays",
@@ -48,6 +53,29 @@ KEPT: dict[str, str] = {
     "payments": "tax law: money received",
     "product_feedback": _IDS,
 }
+
+
+# What people type or a model was sent has no link to a contact: found by the person's e-mail address or full name.
+# Table -> the columns looked in, and what the row is left with.
+TYPED: dict[str, tuple[tuple[str, ...], dict[str, object]]] = {
+    "model_calls": (("prompt", "response"), {"prompt": null(), "response": null()}),
+    "assistant_turns": (
+        ("text", "understood", "reply", "plan", "results"),
+        {"text": "[erased]", "understood": "", "reply": "[erased]", "plan": {}, "reflections": [], "results": []},
+    ),
+    "strategy_questions": (("text", "reply"), {"text": "[erased]", "reply": ""}),
+}
+
+
+async def erase_typed(session: AsyncSession, business_id: uuid.UUID, email: str | None, name: str | None) -> None:
+    """A first name alone is not searched for: it would clear what was written about somebody else."""
+    words = [w for w in (email, name if name and " " in name.strip() else None) if w]
+    if not words:
+        return
+    for key, (columns, blank) in TYPED.items():
+        t = Base.metadata.tables[key]
+        found = or_(*(cast(t.c[c], Text).icontains(w.strip(), autoescape=True) for c in columns for w in words))
+        await session.execute(update(t).where(t.c.business_id == business_id, found).values(**blank))
 
 
 def linked_tables(metadata: MetaData) -> list[Table]:

@@ -80,6 +80,22 @@ def _target(res: Outcome, goal: Goal | None) -> tuple[str, float, float, float]:
     return what, med, 1.2533 * float(rev.std()) / math.sqrt(len(rev)), max(abs(med), 1.0)
 
 
+def _same_target(res: Outcome, goal: Goal | None, what: str) -> tuple[float, float]:
+    """A nudged run read the same way as the run it is set beside: (its value, its standard error). Without this a
+    nudge that pushes the odds past the saturation line would be read as the goal's number and set beside odds."""
+    if goal is not None and what == "goal odds":
+        hits = res.goal_hits(goal)
+        if hits is not None:
+            p = float(hits.mean())
+            return p, math.sqrt(max(p * (1 - p), 1e-12) / len(hits))
+    if goal is not None and what == "the goal's number":
+        metric = res.goal_metric(goal)
+        if metric is not None:
+            return float(np.median(metric)), 1.2533 * float(metric.std()) / math.sqrt(len(metric))
+    _, value, se, _ = _target(res, goal if what in ("goal odds", "the goal's number") else None)
+    return value, se
+
+
 def watched_goal(spec: Spec) -> Goal | None:
     return spec.goals[0] if spec.goals else None
 
@@ -109,7 +125,7 @@ def sensitivity(ds: DriverSet, start: Start, spec: Spec, *, swing: float = SWING
             continue  # these never touch revenue: only weigh them when the question is about cash or profit
         signed = swing if up_is_good else -swing
         moved = simulate(ds, start, spec.model_copy(update={"levers": apply(spec.levers, key, signed)}))
-        _, value, se, _ = _target(moved, goal)
+        value, se = _same_target(moved, goal, what)
         change = (value - base_value) / scale
         margin = 2 * math.sqrt(se**2 + base_se**2) / scale
         effects.append(Effect(key, label, signed, what, change, margin, abs(change) > margin))

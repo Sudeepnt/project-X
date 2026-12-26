@@ -19,9 +19,11 @@ from projectx.kernel.time import utcnow
 from projectx.modules.finance.payments import _sign, _unsign
 from projectx.modules.gtm.compliance.service import erase_contact, export_contact
 from projectx.modules.gtm.sales import LeadResearch, MeetingNote, Outreach
+from projectx.modules.strategy.models import SimQuestion
 from projectx.services import Services
 from projectx.settings import Settings
 from projectx.spine import erasure, retention
+from projectx.spine.assistant.models import AssistantTurn
 from projectx.spine.gateway.gateway import ModelGateway
 from projectx.spine.gateway.models import ModelCall
 from projectx.spine.identity.security import csrf_token_for, csrf_valid
@@ -157,6 +159,8 @@ async def test_a_forgotten_person_is_gone_from_everywhere(services: Services, bu
                     business_id=bid, task="t", rung="small", provider="offline", model="m", status="ok",
                     request_hash="h", prompt={"messages": [f"Write to {email}, Vera"]}, response={"text": "Dear Vera"},
                 ),
+                AssistantTurn(business_id=bid, text="Call vera quillon tomorrow", reply="I'll remind you"),
+                SimQuestion(business_id=bid, text="What if Vera Quillon leaves?", text_hash="h", asked_as="member"),
             ]
         )  # fmt: skip
         cid = person.id
@@ -166,7 +170,8 @@ async def test_a_forgotten_person_is_gone_from_everywhere(services: Services, bu
         assert {"gtm_lead_research", "gtm_meeting_notes", "gtm_outreach"} <= set(exported["other_records"])
         await erase_contact(s, person, actor=Actor.system("test"))
     async with services.db.tenant(bid) as s:
-        for table in ("contacts", "deals", "gtm_lead_research", "gtm_meeting_notes", "gtm_outreach", "model_calls"):
+        for table in ("contacts", "deals", "gtm_lead_research", "gtm_meeting_notes", "gtm_outreach", "model_calls",
+                      "assistant_turns", "strategy_questions"):  # fmt: skip
             left = await s.scalar(text(f"SELECT count(*) FROM {table} t WHERE t::text ILIKE '%vera%'"))  # noqa: S608
             assert left == 0, table
         deal = await s.scalar(select(Deal).where(Deal.contact_id == cid))

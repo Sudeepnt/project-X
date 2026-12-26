@@ -14,7 +14,7 @@ import uuid
 from typing import Any
 
 import orjson
-from sqlalchemy import Text, cast, delete, null, or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound
@@ -23,8 +23,7 @@ from projectx.kernel.time import utcnow
 from projectx.modules.gtm.models import CommunityMember, DataRequest, InboxItem, Message, SequenceEnrollment
 from projectx.services import Services
 from projectx.spine.calendar.models import CalendarEvent
-from projectx.spine.erasure import linked_tables
-from projectx.spine.gateway.models import ModelCall
+from projectx.spine.erasure import erase_typed, linked_tables
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.mailbox.models import MailMessage
 from projectx.spine.twin.models import Consent, Contact, ContactStageChange, Deal, Payment, Touch
@@ -103,14 +102,7 @@ async def erase_contact(session: AsyncSession, contact: Contact, *, actor: Actor
     bid, cid = contact.business_id, contact.id
     from projectx.modules.gtm.sales import LeadResearch, MeetingNote, MeetingPrep, Outreach
 
-    if contact.email:  # what was sent to a model about them; the cost of the call stays
-        like = cast(ModelCall.prompt, Text).contains(contact.email, autoescape=True)
-        said = cast(ModelCall.response, Text).contains(contact.email, autoescape=True)
-        await session.execute(
-            update(ModelCall)
-            .where(ModelCall.business_id == bid, or_(like, said))
-            .values(prompt=null(), response=null())
-        )
+    await erase_typed(session, bid, contact.email, contact.name)
     for gone in (LeadResearch, MeetingPrep, CommunityMember):
         await session.execute(delete(gone).where(gone.business_id == bid, gone.contact_id == cid))
     await session.execute(

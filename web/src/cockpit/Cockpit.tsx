@@ -14,12 +14,13 @@ import { Link } from "@/lib/nav";
 import { bpath, gpath, useApi, useBid } from "@/lib/queries";
 import type { Goal } from "@/lib/types";
 import { LoadError, Loading } from "@/pages/system";
+import { SimOpinions } from "@/sim";
 import { AskBox } from "./AskBox";
 import { Departments } from "./Departments";
 import { GoalSummary, NoGoal } from "./Goal";
 import { target } from "./go";
-import { Opinions } from "./Opinions";
-import { PartHome } from "./PartHome";
+      <Hello c={c} />
+      <AskBox bid={bid} className="mb-6" />
 import { areasOfDepartment, departmentPlace } from "./places";
 import { Setup } from "./Setup";
 import type { Agenda, CockpitData } from "./types";
@@ -195,24 +196,17 @@ export function Hello({ c }: { c: CockpitData }) {
 function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
   const agenda = useApi<Agenda>(bpath(bid, "/ceo/agenda"));
   const goals = useApi<{ active: Goal | null }>(gpath(bid, "/goals"));
-  const [draft, setDraft] = useState<{ text: string; n: number }>();
 
   return (
     <div>
       <Hello c={c} />
-      <AskBox bid={bid} draft={draft} className="mb-6" />
+      <AskBox bid={bid} className="mb-6" />
       <Numbers bid={bid} c={c} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
           <Waiting bid={bid} c={c} />
-          <Opinions
-            bid={bid}
-            onAsk={(text) => {
-              setDraft({ text, n: Date.now() });
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-          />
+          <SimOpinions bid={bid} />
           <Departments bid={bid} />
         </div>
         <div className="min-w-0 space-y-6">

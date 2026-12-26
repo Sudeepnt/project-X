@@ -126,6 +126,7 @@ KEPT: dict[str, str] = {
     "product_site_visitors": "deleted by the living website's daily job after the days the business chose",
     "routing_keys": "public addresses must keep working",
     "touches": "how a customer was won",
+    "strategy_opinion_runs": "a few a week at most: when the simulation looked and what set it off",
     "trace_export_cursors": "one row a business",
     "usage_counters": "what a plan was used for",
     "vault_keys": "needed to read what they locked",

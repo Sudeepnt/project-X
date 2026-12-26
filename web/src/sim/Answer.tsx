@@ -1,0 +1,176 @@
+/** One question and what came back: the answer, a question back, or a plain "this can't be simulated yet". */
+import { CornerDownRight } from "lucide-react";
+import { Badge, Button, Spinner } from "@/components/ui";
+import { BRAND } from "@/lib/brand";
+import { formatMoney, formatNumber, formatPercent, timeAgo } from "@/lib/format";
+import { stillWorking } from "./data";
+import type { Answer, Question } from "./types";
+import { isMoney, statusWord, trustWord, typicalWord } from "./words";
+
+/** Who asked, as a whole sentence for each case. */
+export function askedBy(q: Question, desk: boolean): string {
+  const who = q.asked_by ?? {};
+  if (who.you) return "You asked";
+  const ours = who.as === "operator" || who.as === "staff";
+  if (ours && desk) return who.name ? `${who.name} asked` : "Someone on the team asked";
+  if (ours) return who.name ? `${who.name} at ${BRAND.name} asked` : `Someone at ${BRAND.name} asked`;
+  return who.name ? `${who.name} asked` : "Someone in the business asked";
+}
+
+/** A chance as a percentage, never as a certainty: the futures are a sample, so the ends are "over" and "under". */
+function chance(p: number): string {
+  if (p >= 0.995) return "Over 99%";
+  if (p <= 0.005) return "Under 1%";
+  return formatPercent(p, 0);
+}
+
+function Compare({ answer }: { answer: Answer }) {
+  const rows = Object.entries(answer.compared?.typical ?? {});
+  const goals = answer.compared?.goals ?? [];
+  if (!rows.length && !goals.length) return null;
+  const say = (k: string, v: number) => (isMoney(k) ? formatMoney(Math.round(v), answer.currency) : formatNumber(v));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-[14px]">
+        <thead>
+          <tr className="text-[12.5px] text-muted">
+            <th className="pb-1.5 text-start font-medium">Typically</th>
+            <th className="pb-1.5 ps-3 text-end font-medium">As now</th>
+            <th className="pb-1.5 ps-3 text-end font-medium">With the change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k} className="border-t border-hairline">
+              <td className="py-2">{typicalWord(k)}</td>
+              <td className="tabular py-2 ps-3 text-end text-muted">{say(k, v.before)}</td>
+              <td className="tabular py-2 ps-3 text-end font-medium">{say(k, v.after)}</td>
+            </tr>
+          ))}
+          {goals.map((g) => (
+            <tr key={g.kind + g.label} className="border-t border-hairline">
+              <td className="py-2">Chance of “{g.label || typicalWord(g.kind)}”</td>
+              <td className="tabular py-2 ps-3 text-end text-muted">{chance(g.before)}</td>
+              <td className="tabular py-2 ps-3 text-end font-medium">{chance(g.after)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function List({ title, items }: { title: string; items: string[] | undefined }) {
+  if (!items?.length) return null;
+  return (
+    <div>
+      <p className="text-[12.5px] font-medium text-muted">{title}</p>
+      <ul className="mt-1 list-disc space-y-1 ps-5 text-[13.5px] text-text-2">
+        {items.map((x) => (
+          <li key={x} className="break-words">
+            {x}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Answered({ q }: { q: Question }) {
+  const a = q.answer ?? {};
+  const trust = trustWord(a.trust);
+  return (
+    <div className="space-y-4">
+      {a.summary ? <p className="text-[15px] leading-snug text-text-2">{a.summary}</p> : null}
+      <p className="break-words text-[17px] leading-snug tracking-[-0.01em]">{a.headline}</p>
+      <Compare answer={a} />
+      {a.lines?.length ? (
+        <ul className="space-y-1.5 text-[14px] text-text-2">
+          {a.lines.map((l) => (
+            <li key={l} className="break-words">
+              {l}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {trust ? (
+        <div>
+          <Badge tone={trust.tone}>{trust.label}</Badge>
+          {a.trust_reasons?.length ? (
+            <ul className="mt-2 space-y-1 text-[13px] text-muted">
+              {a.trust_reasons.map((r) => (
+                <li key={r} className="break-words">
+                  {r}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      <List title="It rests on these guesses" items={a.assumed} />
+      {q.understood ? <p className="break-words text-[13px] text-muted">{q.understood}</p> : null}
+      {a.label ? <p className="text-[12.5px] text-faint">{a.label}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * The body of one question, whatever state it is in. `onAgain` puts the words back in the box (to add the
+ * missing number, or to try again).
+ */
+export function AnswerBody({
+  q,
+  onAgain,
+  bare,
+}: {
+  q: Question;
+  onAgain?: (text: string) => void;
+  /** The status is already shown beside the question (a row in a list). */
+  bare?: boolean;
+}) {
+  if (stillWorking(q))
+    return (
+      <p className="flex items-center gap-2 text-[14px] text-muted">
+        <Spinner className="size-4" />
+        Running ten thousand possible futures from the records…
+      </p>
+    );
+  if (q.status === "queued" || q.status === "running")
+    return (
+      <p className="text-[14px] text-text-2">
+        This is taking longer than usual. It will show under “Asked before” when it is done; nothing is lost.
+      </p>
+    );
+  if (q.status === "answered") return <Answered q={q} />;
+  const word = statusWord(q.status);
+  const again =
+    onAgain && !q.by_button && (q.status === "needs_more" || q.status === "failed") ? (
+      <Button size="sm" onClick={() => onAgain(q.text)}>
+        {q.status === "needs_more" ? "Add it to my question" : "Ask again"}
+      </Button>
+    ) : null;
+  return (
+    <div className="space-y-3">
+      {bare ? null : <Badge tone={word.tone}>{word.label}</Badge>}
+      <p className="break-words text-[15.5px] leading-snug">{q.reply || "There is no answer for this one."}</p>
+      <List title={q.status === "cannot" ? "What would have to be on record" : "What is missing"} items={q.missing} />
+      {again}
+    </div>
+  );
+}
+
+/** A question with its answer under it, as a block. */
+export function AnswerCard({ q, desk, onAgain }: { q: Question; desk: boolean; onAgain?: (text: string) => void }) {
+  return (
+    <div aria-live="polite" className="rounded-[14px] bg-fill-2 px-4 py-4">
+      <p className="mb-3 flex items-start gap-2 text-[13px] text-muted">
+        <CornerDownRight className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">
+          {askedBy(q, desk)}: <span className="text-text-2">{q.text}</span>
+          {q.asked_at ? <span className="text-faint"> · {timeAgo(q.asked_at)}</span> : null}
+        </span>
+      </p>
+      <AnswerBody q={q} onAgain={onAgain} />
+    </div>
+  );
+}
