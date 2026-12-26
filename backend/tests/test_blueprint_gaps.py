@@ -305,7 +305,8 @@ async def test_the_professional_handshake_from_trigger_to_learning(
     assert q.status_code == 200, q.text
     queue = q.json()["items"]
     item = next(q for q in queue if q["request_id"] == request_id)
-    assert set(item) == {"request_id", "business_id", "kind", "tier", "tier_name", "waiting_since"}  # no case text
+    # no case text: only what kind of work it is, and which money a quote for it is written in
+    assert set(item) == {"request_id", "business_id", "kind", "tier", "tier_name", "waiting_since", "currency"}
     case = f"/api/v1/desk/cases/{business['id']}/{request_id}"
     assert (await pro.get(case)).status_code == 404  # not before accepting
     accepted = await pro.post(f"{case}/accept")
