@@ -334,3 +334,17 @@ async def test_a_referral_link_of_a_business_with_no_website_opens_its_public_ca
     assert hop.headers["location"] == f"{services.settings.web_url}/business/{business['slug']}?ref=abc123"
     card = await client.get(f"/api/v1/public/visibility/{business['slug']}/organization.json")
     assert card.status_code == 200 and card.json()["name"] == business["name"]
+
+
+async def test_staff_take_an_operator_off_a_business(
+    services: Services, app: Any, founder: Any, business: dict[str, Any]
+) -> None:
+    staff = await _staff(app, services)
+    asha = await _operator(app, services, staff)
+    await _assign(staff, business, asha)
+    assert (await asha.get(f"{CLIENTS}/{business['id']}")).status_code == 200
+    path = f"/api/v1/bench/assignments/{business['id']}/primary"
+    assert (await asha.delete(path)).status_code == 403
+    assert (await staff.delete(path)).status_code == 204
+    assert (await staff.delete(path)).status_code == 404
+    assert (await asha.get(f"{CLIENTS}/{business['id']}")).status_code == 404

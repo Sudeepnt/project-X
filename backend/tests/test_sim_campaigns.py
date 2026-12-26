@@ -150,7 +150,7 @@ def test_the_built_in_reader_finds_campaign_changes(text: str, want: list[tuple[
     from projectx.modules.strategy.engine.converse import _campaign_changes
 
     names = ["Newsletter growth", "Instagram", "LinkedIn", "TikTok", "X (Twitter)"]
-    got = [(c["name"], c["scale"], c["extra_spend_monthly_minor"]) for c in _campaign_changes(text, names)]
+    got = [(c["name"], c["scale"], c["extra_spend_monthly_minor"]) for c in _campaign_changes(text, names, "INR")]
     assert got == want
 
 

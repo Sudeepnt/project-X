@@ -34,6 +34,7 @@ class Professional(IdMixin, TimestampMixin, Base):
     verified_by: Mapped[uuid.UUID | None]
     rating_sum: Mapped[int] = mapped_column(Integer, default=0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
+    told_at: Mapped[datetime | None]  # last told by email that cases wait: once a day at most
     lapses: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # promised response times missed
 
 

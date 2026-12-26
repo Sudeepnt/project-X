@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel.money import round_fifty_minor
 from projectx.kernel.time import start_of_day_utc, today_in
 from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.policy.models import PolicySettings
@@ -24,8 +25,8 @@ async def get_policy(session: AsyncSession, business_id: uuid.UUID) -> PolicySet
         row = PolicySettings(
             business_id=business_id,
             currency=currency,
-            per_action_limit_minor=5_000,
-            per_day_limit_minor=20_000,
+            per_action_limit_minor=round_fifty_minor(currency),
+            per_day_limit_minor=4 * round_fifty_minor(currency),
             approval_mode="approve_all",
             promotion_threshold=50,
             level_caps={},

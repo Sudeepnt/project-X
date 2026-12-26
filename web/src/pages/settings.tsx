@@ -35,7 +35,7 @@ import {
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo } from "@/lib/format";
+import { formatDateTime, formatMoney, formatNumber, fromMinor, sentence, timeAgo, toMinor } from "@/lib/format";
 import { bpath, gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
 import type { AutonomyRow, Business, Level, Usage } from "@/lib/types";
 import { LoadError, Loading } from "./system";
@@ -296,16 +296,16 @@ function AutonomyTab({ bid }: { bid: string }) {
   useEffect(() => {
     if (policy)
       setLimits({
-        action: String(policy.per_action_limit_minor / 100),
-        day: String(policy.per_day_limit_minor / 100),
+        action: fromMinor(policy.per_action_limit_minor, policy.currency),
+        day: fromMinor(policy.per_day_limit_minor, policy.currency),
         threshold: String(policy.promotion_threshold),
       });
   }, [policy]);
   const savePolicy = useAction(
     () =>
       api.patch(bpath(bid, "/policy"), {
-        per_action_limit_minor: Math.round(Number(limits.action) * 100),
-        per_day_limit_minor: Math.round(Number(limits.day) * 100),
+        per_action_limit_minor: toMinor(limits.action, policy?.currency) ?? 0,
+        per_day_limit_minor: toMinor(limits.day, policy?.currency) ?? 0,
         promotion_threshold: Number(limits.threshold),
       }),
     { invalidate: [bpath(bid, "/policy")], success: "Limits saved" },

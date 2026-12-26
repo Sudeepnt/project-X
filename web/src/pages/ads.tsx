@@ -19,8 +19,8 @@ import {
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatMoney, formatNumber, sentence } from "@/lib/format";
-import { gpath, useAction, useApi, useBid } from "@/lib/queries";
+import { formatMoney, formatNumber, fromMinor, sentence, toMinor } from "@/lib/format";
+import { gpath, useAction, useApi, useBid, useCurrency } from "@/lib/queries";
 import { LoadError, Loading } from "./system";
 
 interface AdAccount {
@@ -62,7 +62,7 @@ interface Candidate {
   score: number;
 }
 
-const toMinor = (v: string) => Math.round(Number(v || 0) * 100);
+const minor = (v: string, currency?: string) => toMinor(v, currency) ?? 0;
 
 function CapMeter({ a }: { a: AdAccount }) {
   const pct = a.monthly_cap_minor ? Math.min(a.spent_this_month_minor / a.monthly_cap_minor, 1) : 0;
@@ -94,12 +94,15 @@ function CapMeter({ a }: { a: AdAccount }) {
 
 function AccountCard({ bid, a }: { bid: string; a: AdAccount }) {
   const [editing, setEditing] = useState(false);
-  const [cap, setCap] = useState(String(a.monthly_cap_minor / 100));
-  const save = useAction(() => api.put(gpath(bid, `/ads/accounts/${a.id}/cap`), { monthly_cap_minor: toMinor(cap) }), {
-    invalidate: [gpath(bid, "/ads")],
-    success: "Cap saved",
-    onSuccess: () => setEditing(false),
-  });
+  const [cap, setCap] = useState(fromMinor(a.monthly_cap_minor, a.currency));
+  const save = useAction(
+    () => api.put(gpath(bid, `/ads/accounts/${a.id}/cap`), { monthly_cap_minor: minor(cap, a.currency) }),
+    {
+      invalidate: [gpath(bid, "/ads")],
+      success: "Cap saved",
+      onSuccess: () => setEditing(false),
+    },
+  );
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-start gap-3">
@@ -151,6 +154,7 @@ function ConnectDialog({
   setOpen: (o: boolean) => void;
   practice: boolean;
 }) {
+  const currency = useCurrency(bid);
   const [f, setF] = useState({
     platform: "meta",
     cap: "",
@@ -164,12 +168,15 @@ function ConnectDialog({
   const connect = useAction(
     () =>
       practice
-        ? api.post(gpath(bid, "/ads/accounts/practice"), { platform: f.platform, monthly_cap_minor: toMinor(f.cap) })
+        ? api.post(gpath(bid, "/ads/accounts/practice"), {
+            platform: f.platform,
+            monthly_cap_minor: minor(f.cap, currency),
+          })
         : api.post(gpath(bid, "/ads/accounts"), {
             platform: f.platform,
             external_id: f.external_id,
             name: f.name || `${f.platform === "meta" ? "Meta" : "Google"} ads`,
-            monthly_cap_minor: toMinor(f.cap),
+            monthly_cap_minor: minor(f.cap, currency),
             credentials:
               f.platform === "meta"
                 ? { access_token: f.access_token }
@@ -299,11 +306,11 @@ function NewCampaign({
         ad_account_id: account?.id,
         name: f.name,
         objective: f.objective,
-        daily_budget_minor: toMinor(f.daily),
+        daily_budget_minor: minor(f.daily, account?.currency),
         audience_kind: f.audience_kind,
         special_category: f.special_category || null,
         landing_url: f.landing_url || null,
-        target_cpl_minor: f.target_cpl ? toMinor(f.target_cpl) : null,
+        target_cpl_minor: f.target_cpl ? minor(f.target_cpl, account?.currency) : null,
         external_campaign_id: f.external_campaign_id || null,
         content_ids: f.content_ids,
       }),
@@ -462,7 +469,7 @@ function CampaignRow({ bid, c, currency }: { bid: string; c: AdCampaign; currenc
   const change = useAction(
     () =>
       api.post<{ status: string; decision_id?: string }>(gpath(bid, `/ads/campaigns/${c.id}/budget`), {
-        daily_budget_minor: toMinor(budget ?? "0"),
+        daily_budget_minor: minor(budget ?? "0", currency),
       }),
     {
       invalidate: inv,
@@ -498,7 +505,7 @@ function CampaignRow({ bid, c, currency }: { bid: string; c: AdCampaign; currenc
           <button
             type="button"
             className="tabular font-medium hover:text-accent"
-            onClick={() => setBudget(String(c.daily_budget_minor / 100))}
+            onClick={() => setBudget(fromMinor(c.daily_budget_minor, currency))}
           >
             {formatMoney(c.daily_budget_minor, currency)}
           </button>

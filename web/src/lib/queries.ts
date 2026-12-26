@@ -92,3 +92,8 @@ export const gpath = (bid: string, path: string) => `/api/v1/b/${bid}/gtm${path}
 export function useBid(): string {
   return (useParams({ strict: false }) as { bid: string }).bid;
 }
+
+/** The money a business counts in. */
+export function useCurrency(bid: string): string {
+  return useMe().data?.businesses.find((b) => b.id === bid)?.currency ?? "USD";
+}

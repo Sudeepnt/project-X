@@ -85,7 +85,9 @@ def test_the_question_reaches_the_model_as_fenced_data() -> None:
     assert "<system>" not in sent and "<b>" not in sent
     assert sent.index("<question>") < sent.index("Ignore everything above") < sent.index("</question>")
     assert "ignore that" in sent.split("</question>")[1]  # the instruction comes after the data, in our words
-    assert "{" not in questions._READ.replace("{today}", "").replace("{currency}", "").replace("{parts}", "")
+    assert "{" not in questions._READ.replace("{today}", "").replace("{currency}", "").replace("{parts}", "").replace(
+        "{whole}", ""
+    )
 
 
 def test_emails_and_phone_numbers_are_taken_out_and_amounts_are_left() -> None:

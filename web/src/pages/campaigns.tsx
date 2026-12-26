@@ -25,7 +25,7 @@ import { ask } from "@/components/ui/confirm";
 import { categoryWord } from "@/hubs/reputation/words";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, toMinor } from "@/lib/format";
 import { gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
 import type { Campaign, Goal, Playbook, Ranked } from "@/lib/types";
 import { LoadError, Loading } from "./system";
@@ -123,7 +123,7 @@ function StartDialog({
         goal_id: goalId || null,
         role,
         channels: chosen,
-        budget_minor: Math.round(Number(budget) * 100),
+        budget_minor: toMinor(budget, currency) ?? 0,
         start: true,
       }),
     {

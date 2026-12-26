@@ -22,6 +22,7 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field, ValidationError, create_model
 
+from projectx.kernel.money import per_whole
 from projectx.modules.strategy import ask as legacy
 from projectx.modules.strategy.engine import campaigns as camp
 from projectx.modules.strategy.engine import card as cards
@@ -284,7 +285,7 @@ def _campaign(p: CampaignAsk, plan: Plan, w: World, text: str | None) -> None:
         )
     for c in p.changes:
         if c.extra_spend_monthly_minor:
-            _need(c.extra_spend_monthly_minor / 100, text, "an amount of ad money")
+            _need(c.extra_spend_monthly_minor / per_whole(w.currency), text, "an amount of ad money")
         if c.scale not in (0.0, 0.5, 1.0, 2.0, 3.0):
             _need(abs(c.scale - 1) * 100, text, "a change to a campaign")
         if c.all_ads:
@@ -338,7 +339,7 @@ def _ad_spend(p: AdSpendAsk, plan: Plan, w: World, text: str | None) -> None:
             "There's no record yet of what an ad lead costs you, so I can't say what that spend would buy.",
             ["cost_per_lead"],
         )
-    _need(p.extra_monthly_minor / 100, text, "an amount of ad money")
+    _need(p.extra_monthly_minor / per_whole(w.currency), text, "an amount of ad money")
     dist = w.ds.drivers["cost_per_lead"].distribution
     assert dist is not None
     plan.extra_leads += p.extra_monthly_minor / float(dist.params["value"]) / WEEKS_PER_MONTH
@@ -402,7 +403,7 @@ def _hire(p: HireAsk, plan: Plan, w: World, text: str | None) -> None:
             ["monthly_costs"],
         )
     for h in p.people:
-        _need(h.monthly_cost_minor / 100, text, "what a hire costs")
+        _need(h.monthly_cost_minor / per_whole(w.currency), text, "what a hire costs")
         _need(h.count, text, "a number of hires")
     start = min(h.start_month for h in p.people)
     plan.from_month = start
@@ -454,7 +455,7 @@ def _hire_rules(text: str, ctx: dict[str, Any]) -> dict[str, Any] | None:
             {
                 "role": role,
                 "count": min(count, 50),
-                "monthly_cost_minor": legacy._minor(cost.group(1), cost.group(2)) if cost else 0,
+                "monthly_cost_minor": legacy._minor(cost.group(1), cost.group(2), ctx["currency"]) if cost else 0,
                 "start_month": min(start or 1, 36),
             }
         ]
@@ -472,7 +473,7 @@ def _cost(p: CostAsk, plan: Plan, w: World, text: str | None) -> None:
         raise Cannot(
             "There are no costs in the books yet, so I can't say what a change in costs would do.", ["monthly_costs"]
         )
-    _need(p.change_monthly_minor / 100, text, "a change in costs")
+    _need(p.change_monthly_minor / per_whole(w.currency), text, "a change in costs")
     plan.extra_cost += p.change_monthly_minor
     way = "more" if p.change_monthly_minor > 0 else "less"
     plan.ran.append(f"costs {_money(abs(p.change_monthly_minor), w.currency)} a month {way}")
@@ -490,7 +491,7 @@ def _cost_rules(text: str, ctx: dict[str, Any]) -> dict[str, Any] | None:
         return {"change_monthly_minor": -cut}
     m = _COST_UP.search(text.lower())
     if m and "%" not in text[m.end() : m.end() + 2]:
-        return {"change_monthly_minor": legacy._minor(m.group(1), m.group(2))}
+        return {"change_monthly_minor": legacy._minor(m.group(1), m.group(2), ctx["currency"])}
     return None
 
 
@@ -540,7 +541,7 @@ def _cash(p: CashAsk, plan: Plan, w: World, text: str | None) -> None:
         names = ", ".join(cards._label(k).lower() for k in lacking)
         raise Cannot(f"Cash can't be worked out yet: nothing on record for {names}.", lacking)
     if p.injection_minor:
-        _need(p.injection_minor / 100, text, "an amount of money coming in")
+        _need(p.injection_minor / per_whole(w.currency), text, "an amount of money coming in")
         plan.cash_injection += p.injection_minor
         plan.ran.append(f"{_money(p.injection_minor, w.currency)} put into the business")
     if p.survive or not p.injection_minor:
@@ -663,15 +664,15 @@ _MONTHS = re.compile(r"(\d+)\s*months?")
 _BY_MONTH = re.compile(r"\bby (?:the end of )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)")
 
 
-def read_by_rules(text: str, today: date, campaigns: list[str]) -> dict[str, Any]:
+def read_by_rules(text: str, today: date, campaigns: list[str], currency: str = "") -> dict[str, Any]:
     """The plain reader: fixed rules, no model. It reads the common ways of asking and nothing else; whatever it
     doesn't recognise is left out, and a question with nothing recognised comes back as "can't simulate that"."""
-    context = {"text": text, "today": today.isoformat(), "campaigns": campaigns}
+    context = {"text": text, "today": today.isoformat(), "campaigns": campaigns, "currency": currency}
     flat = cast(
         dict[str, Any],
         converse._offline_ask(ModelRequest(task="strategy.engine.ask", system="", messages=[], context=context)),
     )
-    ctx = {"flat": flat, "today": today.isoformat(), "campaigns": campaigns}
+    ctx = {"flat": flat, "today": today.isoformat(), "campaigns": campaigns, "currency": currency}
     said_months = bool(_MONTHS.search(text.lower()) or _BY_MONTH.search(text.lower()))
     out: dict[str, Any] = {"months": flat["months"] if said_months else 0, "about": ""}
     for w in whatifs():

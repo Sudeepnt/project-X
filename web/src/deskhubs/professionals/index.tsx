@@ -1,8 +1,8 @@
 /** For our staff: check the licence of whoever asks to take expert cases, and what a lawyer said per country. */
 import { BadgeCheck } from "lucide-react";
 import { useState } from "react";
-import { DataTable, HubPage, LoadedList, Section, useParam } from "@/components/kit";
-import { Badge, Button, EmptyState, Segmented } from "@/components/ui";
+import { DataTable, FormSheet, HubPage, LoadedList, Section, useParam } from "@/components/kit";
+import { Badge, Button, EmptyState, Field, Segmented, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatDate, sentence } from "@/lib/format";
@@ -54,6 +54,7 @@ function People() {
     invalidate: ["/api/v1/desk"],
     success: "Checked. They can take cases now.",
   });
+  const [stopping, setStopping] = useState<Professional | null>(null);
   return (
     <Section
       title="Professionals"
@@ -128,33 +129,72 @@ function People() {
               {
                 header: "",
                 align: "right" as const,
-                cell: (p) =>
-                  p.status === "pending" ? (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      loading={verify.isPending && busy === p.id}
-                      disabled={verify.isPending}
-                      onClick={async () => {
-                        const sure = await ask({
-                          title: `Is ${p.name}'s licence real and valid?`,
-                          body: `Say yes only if the body that gives licences in ${countryName(p.country)} confirms ${p.licence_no}, under this name. They can read clients' cases from then on.`,
-                          confirmLabel: "Yes, I checked it",
-                        });
-                        if (sure) {
-                          setBusy(p.id);
-                          verify.mutate(p.id);
-                        }
-                      }}
-                    >
-                      Mark checked
-                    </Button>
-                  ) : null,
+                cell: (p) => (
+                  <span className="inline-flex flex-wrap justify-end gap-2">
+                    {p.status === "suspended" ? null : (
+                      <Button size="sm" variant="ghost" onClick={() => setStopping(p)}>
+                        {p.status === "pending" ? "Turn down" : "Stop"}
+                      </Button>
+                    )}
+                    {p.status === "verified" ? null : (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        loading={verify.isPending && busy === p.id}
+                        disabled={verify.isPending}
+                        onClick={async () => {
+                          const sure = await ask({
+                            title: `Is ${p.name}'s licence real and valid?`,
+                            body: `Say yes only if the body that gives licences in ${countryName(p.country)} confirms ${p.licence_no}, under this name. They can read clients' cases from then on.`,
+                            confirmLabel: "Yes, I checked it",
+                          });
+                          if (sure) {
+                            setBusy(p.id);
+                            verify.mutate(p.id);
+                          }
+                        }}
+                      >
+                        Mark checked
+                      </Button>
+                    )}
+                  </span>
+                ),
               },
             ]}
           />
         )}
       </LoadedList>
+      {stopping ? <StopSheet key={stopping.id} p={stopping} onClose={() => setStopping(null)} /> : null}
     </Section>
+  );
+}
+
+function StopSheet({ p, onClose }: { p: Professional; onClose: () => void }) {
+  const [reason, setReason] = useState("");
+  const isNew = p.status === "pending";
+  const stop = useAction(() => api.post(`${LIST}/${p.id}/stop`, { reason: reason.trim() }), {
+    invalidate: ["/api/v1/desk"],
+    success: isNew ? "Turned down. We told them why." : "Stopped. We told them why.",
+    onSuccess: onClose,
+  });
+  return (
+    <FormSheet
+      open
+      onClose={onClose}
+      title={isNew ? `Turn down ${p.name}` : `Stop ${p.name}`}
+      subtitle={
+        isNew
+          ? "They can't see any case. You can still mark them checked later."
+          : "They stop seeing every case at once. What they had taken goes back to the queue for someone else."
+      }
+      submit={isNew ? "Turn down" : "Stop them"}
+      pending={stop.isPending}
+      disabled={reason.trim().length < 3}
+      onSubmit={() => stop.mutate()}
+    >
+      <Field label="Why" hint="We email them this, word for word.">
+        {(id) => <Textarea id={id} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />}
+      </Field>
+    </FormSheet>
   );
 }

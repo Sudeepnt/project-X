@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from projectx.kernel.money import per_whole
 from projectx.modules.strategy.engine.drivers import DriverSet
 from projectx.modules.strategy.engine.history import History
 from projectx.modules.strategy.engine.montecarlo import WEEKS_PER_MONTH, Spec
@@ -38,7 +39,7 @@ CHANNEL_NAMES = {"x": "X (Twitter)", "tiktok": "TikTok", "linkedin": "LinkedIn",
 
 
 def _money(minor: float, currency: str) -> str:
-    return f"{currency} {minor / 100:,.0f}"
+    return f"{currency} {minor / per_whole(currency):,.0f}"
 
 
 @dataclass(frozen=True)

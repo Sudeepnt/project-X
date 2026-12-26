@@ -413,6 +413,13 @@ async def put_assignment(body: AssignIn, auth: AuthDep, services: ServicesDep) -
     return {"business_id": str(body.business_id), "operator_id": str(body.operator_id), "role": body.role}
 
 
+@bench_router.delete("/assignments/{business_id}/{role}", status_code=204)
+async def remove_assignment(business_id: uuid.UUID, role: str, auth: AuthDep, services: ServicesDep) -> None:
+    _staff(auth)
+    async with services.db.session() as session:
+        await bench.unassign(session, business_id, role)
+
+
 class AdjustIn(BaseModel):
     amount_minor: int  # positive: a credit to the business (we pay for our own mistakes); negative: a correction
     note: str = Field(min_length=3, max_length=300)

@@ -24,6 +24,7 @@ from typing import Any, cast
 from pydantic import BaseModel, Field, ValidationError
 
 from projectx.kernel.errors import ValidationFailed
+from projectx.kernel.money import per_whole
 from projectx.kernel.time import today_in
 from projectx.modules.strategy import ask as legacy
 from projectx.modules.strategy.engine import campaigns as camp
@@ -262,7 +263,7 @@ _NEW_CAMPAIGN = re.compile(
 )
 
 
-def _campaign_changes(text: str, names: list[str]) -> list[dict[str, Any]]:
+def _campaign_changes(text: str, names: list[str], currency: str) -> list[dict[str, Any]]:
     """Changes to the campaigns or channels the business has, read from the words just before each one's name. A new
     campaign is passed on by its name too, so that the answer can say there is nothing measured for it."""
     low = text.lower()
@@ -302,7 +303,7 @@ def _campaign_changes(text: str, names: list[str]) -> list[dict[str, Any]]:
             elif re.search(r"\bhalf as\b", after):
                 scale = 0.5
             if money := _SPEND_INTO.search(before):
-                spend, scale = legacy._minor(money.group(1), money.group(2)), 1.0
+                spend, scale = legacy._minor(money.group(1), money.group(2), currency), 1.0
             if scale != 1.0 or spend:
                 out.append({"name": name, "scale": max(scale, 0.0), "extra_spend_monthly_minor": spend})
             break
@@ -312,15 +313,16 @@ def _campaign_changes(text: str, names: list[str]) -> list[dict[str, Any]]:
 @offline_generator("strategy.engine.ask")
 def _offline_ask(req: ModelRequest) -> dict[str, Any]:
     old = cast(dict[str, Any], legacy._offline(req))
+    currency = str(req.context.get("currency") or "")
     q, s = old["question"], old["question"]["scenario"]
     funnel = _funnel_goals(str(req.context.get("text", "")), q["months"])
     more = _more_leads_pct(str(req.context.get("text", "")))
-    changes = _campaign_changes(str(req.context.get("text", "")), list(req.context.get("campaigns") or []))
+    changes = _campaign_changes(str(req.context.get("text", "")), list(req.context.get("campaigns") or []), currency)
     counted = {g["target"] for g in funnel}
     money_goals = [  # the plain reader takes "reach 600" for money; a number followed by people is a count instead
         {"kind": g["kind"], "target": g["target_minor"], "by_month": g["by_month"], "label": g["label"]}
         for g in q["goals"]
-        if g["target_minor"] / 100 not in counted
+        if g["target_minor"] / per_whole(currency) not in counted
     ]
     return {
         "understood": old["understood"],
@@ -355,7 +357,7 @@ def _offline_explain(req: ModelRequest) -> dict[str, Any]:
 
 
 _SYSTEM = """You turn a founder's what-if question into settings for a business simulation. Today is {today}. The
-business's currency is {currency}; amounts are in minor units (1 {currency} = 100). "Lakh" is 100,000 and "crore" is
+business's currency is {currency}; amounts are in minor units (1 {currency} = {whole}). "Lakh" is 100,000 and "crore" is
 10,000,000 in major units. "by March" means the number of months from now until the end of that month.
 Only set what the question changes; leave everything else at zero. Do not invent numbers the person did not give.
 Goals: revenue_total, monthly_revenue, mrr, profit_total, deals_won (a count), cash_floor (never below an amount),
@@ -387,14 +389,17 @@ async def ask(services: Services, business_id: uuid.UUID, user_id: uuid.UUID | N
                 ModelRequest(
                     task="strategy.engine.ask",
                     system=_SYSTEM.format(
-                        today=today.isoformat(), currency=currency, sources=", ".join(names) or "none yet"
+                        today=today.isoformat(),
+                        currency=currency,
+                        whole=per_whole(currency),
+                        sources=", ".join(names) or "none yet",
                     ),
                     messages=[ChatMessage("user", text[:2000])],
                     output_schema=Draft,
                     max_tokens=1200,
                     rung="small",
                     max_rung="mid",
-                    context={"text": text, "today": today.isoformat(), "campaigns": names},
+                    context={"text": text, "today": today.isoformat(), "campaigns": names, "currency": currency},
                 ),
             )
         ).parsed_as(Draft)

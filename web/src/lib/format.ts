@@ -4,7 +4,25 @@ const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumF
 export const formatNumber = (n: number | null | undefined): string => (n == null ? "—" : nf.format(Math.round(n)));
 export const formatCompact = (n: number | null | undefined): string => (n == null ? "—" : compact.format(n));
 
-const EXP: Record<string, number> = { JPY: 0, KRW: 0, VND: 0, BHD: 3, KWD: 3, OMR: 3, JOD: 3 };
+/** Decimals of the currencies that don't have two. The server keeps the same list (kernel/money.py). */
+const ZERO = ["CLP", "ISK", "JPY", "KRW", "PYG", "UGX", "VND", "XAF", "XOF"];
+const THREE = ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"];
+export const decimalsOf = (currency: string): number =>
+  ZERO.includes(currency) ? 0 : THREE.includes(currency) ? 3 : 2;
+
+/** "1,250.50" typed by a person into the smallest unit the server keeps (paise, cents). Null when it isn't a number. */
+export function toMinor(text: string, currency = "USD"): number | null {
+  const clean = text.replace(/[,\s]/g, "");
+  if (!clean || !/^\d*\.?\d*$/.test(clean)) return null;
+  const n = Number(clean);
+  return Number.isFinite(n) ? Math.round(n * 10 ** decimalsOf(currency)) : null;
+}
+export function fromMinor(minor: number | null | undefined, currency = "USD"): string {
+  if (minor == null) return "";
+  const exp = decimalsOf(currency);
+  const value = minor / 10 ** exp;
+  return value % 1 === 0 ? String(value) : value.toFixed(exp);
+}
 
 export function formatMoney(
   minor: number | null | undefined,
@@ -12,7 +30,7 @@ export function formatMoney(
   options?: { compact?: boolean },
 ): string {
   if (minor == null) return "—";
-  const exp = EXP[currency] ?? 2;
+  const exp = decimalsOf(currency);
   const value = minor / 10 ** exp;
   return new Intl.NumberFormat(undefined, {
     style: "currency",

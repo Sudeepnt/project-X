@@ -36,6 +36,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.finance import books
 from projectx.modules.finance.models import Bill, FinanceSettings, Invoice
@@ -709,7 +710,7 @@ async def propose_close(services: Services, business_id: uuid.UUID, period: str)
                 action_type=CLOSE.key,
                 title=f"Close {period}",
                 summary=f"Every bank line is matched and the books agree with the bank. Net "
-                f"{row.report['profit_and_loss']['net_minor'] / 100:,.2f}.",
+                f"{format_money(row.report['profit_and_loss']['net_minor'], business.currency)}.",
                 payload={"period": period, "close_id": str(row.id)},
                 subject=("month_close", row.id),
                 requested_by="pack:finance.books",

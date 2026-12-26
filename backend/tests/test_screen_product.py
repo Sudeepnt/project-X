@@ -62,7 +62,7 @@ async def test_the_minute_check_reaches_every_business_and_stopped_addresses_lea
         jobs = (await s.execute(select(Job).where(Job.kind == "product.check_monitors", Job.business_id == bid))).all()
         assert len(jobs) == 1
     await Worker(services).run_until_idle()
-    assert seen == ["https://orders.example.com/"]
+    assert seen.count("https://orders.example.com/") == 1  # other businesses' addresses are checked too
     await r.check_due(services, bid, utcnow() + timedelta(minutes=2))
     row = (await founder.get(b(business, "/product/monitors"))).json()["items"][0]
     assert row["status"] == "down" and row["last_error"] == "HTTP 503" and row["uptime_30d"] == 0.0

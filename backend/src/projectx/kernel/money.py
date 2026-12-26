@@ -38,6 +38,31 @@ _SYMBOLS: dict[str, str] = {
 }
 
 
+# What "about 50 US dollars" is in round numbers, for a first limit an owner then sets themselves. A currency that is
+# not here is close enough to the dollar for a first limit.
+_ROUND_FIFTY: dict[str, int] = {
+    **dict.fromkeys(("AED", "ILS", "MYR", "PEN", "PLN", "QAR", "RON", "SAR"), 200),
+    **dict.fromkeys(("BRL", "GEL"), 250),
+    **dict.fromkeys(("BWP", "CNY", "DKK", "HKD", "MOP", "NOK", "SEK"), 500),
+    **dict.fromkeys(("CZK", "MXN", "ZAR", "GHS"), 1_000),
+    **dict.fromkeys(("THB", "TRY", "TWD", "UAH", "UYU"), 2_000),
+    **dict.fromkeys(("DOP", "EGP", "PHP"), 2_500),
+    **dict.fromkeys(("BDT", "INR", "ISK", "JPY", "KES", "NPR", "RSD", "RUB"), 5_000),
+    **dict.fromkeys(("LKR", "PKR"), 15_000),
+    **dict.fromkeys(("CLP", "KZT", "NGN", "XAF", "XOF", "HUF"), 30_000),
+    **dict.fromkeys(("ARS", "KRW", "MMK"), 50_000),
+    **dict.fromkeys(("COP", "KHR", "TZS", "UGX"), 200_000),
+    **dict.fromkeys(("IDR", "LAK", "LBP", "UZS"), 500_000),
+    **dict.fromkeys(("VND", "IRR"), 1_000_000),
+    **dict.fromkeys(("BHD", "JOD", "KWD", "OMR"), 20),
+}
+
+
+def round_fifty_minor(currency: str) -> int:
+    """A first money limit of about 50 US dollars, as a round number in the business's own currency."""
+    return int(_ROUND_FIFTY.get(currency.upper(), 50) * 10 ** exponent(currency))
+
+
 def exponent(currency: str) -> int:
     return _EXPONENTS.get(currency.upper(), 2)
 

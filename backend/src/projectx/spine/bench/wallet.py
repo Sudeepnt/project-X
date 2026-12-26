@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.settings import Settings
 from projectx.spine.bench.models import Wallet, WalletEntry
 from projectx.spine.ledger.events import EventData, register_event
@@ -191,7 +192,7 @@ async def credit_topup(
         session,
         business_id,
         kind="wallet.topped_up",
-        title=f"Wallet topped up: {amount / 100:,.2f} {wallet.currency}",
+        title=f"Wallet topped up: {format_money(amount, wallet.currency)}",
         body="Project X people can take the work you send them.",
         link="/settings?tab=wallet",
     )

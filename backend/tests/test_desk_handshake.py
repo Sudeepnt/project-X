@@ -256,3 +256,37 @@ async def test_the_review_fee_is_confirmed_first_and_charged_once_on_sign_off(
     async with services.db.tenant(bid) as s:
         rows = list((await s.execute(select(PlatformCharge))).scalars())
     assert [(c.kind, c.amount_minor, c.currency, c.status) for c in rows] == [("desk_review", 500, "USD", "due")]
+
+
+async def test_our_staff_can_stop_a_professional_and_their_cases_find_someone_else(
+    services: Services, app: Any, founder: Any
+) -> None:
+    from tests.test_human_help import _staff
+
+    staff = await _staff(app, services)
+    business, _ = await _setup(services, founder, country="KE")
+    sent = await founder.post(b(business, "/desk/requests"), json={"tier": 1, "kind": "legal", "title": "Secret lease"})
+    rid = sent.json()["id"]
+    pro = await _professional(app, services, "legal", country="KE")
+
+    # Told that a case waits, once and without a word of what it is about.
+    async with services.db.session() as s:
+        assert await desk.tell_new_cases(s, services.settings, utcnow()) >= 1
+        assert await desk.tell_new_cases(s, services.settings, utcnow()) == 0
+    case = f"/api/v1/desk/cases/{business['id']}/{rid}"
+    assert (await pro.post(f"{case}/accept", json={})).status_code == 200
+
+    path = f"/api/v1/desk/professionals/{pro.profile['id']}/stop"
+    assert (await pro.post(path, json={"reason": "Not me"})).status_code == 403
+    stopped = await staff.post(path, json={"reason": "The bar has no such number."})
+    assert stopped.status_code == 200 and stopped.json()["status"] == "suspended", stopped.text
+    assert (await staff.post(path, json={"reason": "Again please"})).status_code == 409
+    assert (await pro.get(case)).status_code == 403
+    view = (await founder.get(b(business, f"/desk/requests/{rid}"))).json()
+    assert view["status"] == "open" and view["professional"] is None
+    async with services.db.session() as s:
+        assert (await s.get(DeskQueueItem, uuid.UUID(rid))).status == "open"  # type: ignore[union-attr]
+    await Worker(services).run_until_idle()
+    mails = [m for m in services.sent_emails if pro.profile["name"] in m["text"]]  # type: ignore[attr-defined]
+    assert {"A new case you could take", "You can't take cases for now"} <= {m["subject"] for m in mails}
+    assert "The bar has no such number." in str(mails) and "lease" not in str(mails)

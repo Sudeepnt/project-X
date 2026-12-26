@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, Field, ValidationError
 
 from projectx.kernel.errors import ValidationFailed
+from projectx.kernel.money import per_whole
 from projectx.kernel.time import today_in
 from projectx.modules.strategy import simulation as sim
 from projectx.modules.strategy.models import SimulationRun
@@ -40,7 +41,7 @@ class Draft(BaseModel):
 
 
 _SYSTEM = """You turn a founder's what-if question into settings for a business simulation. Today is {today}. The
-business's currency is {currency}; amounts are in minor units (1 {currency} = 100). "Lakh" is 100,000 and "crore" is
+business's currency is {currency}; amounts are in minor units (1 {currency} = {whole}). "Lakh" is 100,000 and "crore" is
 10,000,000 in major units. "by March" means the number of months from now until the end of that month.
 Only set what the question changes; leave everything else at its default. Goals: revenue_total (total revenue over
 the months), monthly_revenue (in one month), mrr (recurring revenue in one month), cash_floor (never below an amount).
@@ -58,13 +59,13 @@ async def ask(services: Services, business_id: uuid.UUID, user_id: uuid.UUID | N
                 business_id,
                 ModelRequest(
                     task="strategy.simulation.ask",
-                    system=_SYSTEM.format(today=today.isoformat(), currency=currency),
+                    system=_SYSTEM.format(today=today.isoformat(), currency=currency, whole=per_whole(currency)),
                     messages=[ChatMessage("user", text[:2000])],
                     output_schema=Draft,
                     max_tokens=1200,
                     rung="small",
                     max_rung="mid",
-                    context={"text": text, "today": today.isoformat()},
+                    context={"text": text, "today": today.isoformat(), "currency": currency},
                 ),
             )
         ).parsed_as(Draft)
@@ -137,8 +138,8 @@ _AMOUNT = r"(?:rs\.?|inr|\$|₹|usd)?\s*([\d][\d,]*(?:\.\d+)?)\s*(k|thousand|lak
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 
-def _minor(number: str, unit: str | None) -> int:
-    return round(float(number.replace(",", "")) * _UNITS.get((unit or "").lower(), 1) * 100)
+def _minor(number: str, unit: str | None, currency: str) -> int:
+    return round(float(number.replace(",", "")) * _UNITS.get((unit or "").lower(), 1) * per_whole(currency))
 
 
 def _months_until(word: str, today: date) -> int | None:
@@ -154,6 +155,7 @@ def _months_until(word: str, today: date) -> int | None:
 def _offline(req: ModelRequest) -> dict[str, Any]:
     text = str(req.context.get("text", "")).lower()
     today = date.fromisoformat(str(req.context.get("today")))
+    currency = str(req.context.get("currency") or "")
     scenario: dict[str, Any] = {"hires": []}
     goals: list[dict[str, Any]] = []
     months = 12
@@ -169,18 +171,18 @@ def _offline(req: ModelRequest) -> dict[str, Any]:
             m.group(1)
         )
         cost = re.search(r"at " + _AMOUNT, text)
-        monthly = _minor(cost.group(1), cost.group(2)) if cost else 5_000_000
+        monthly = _minor(cost.group(1), cost.group(2), currency) if cost else 5_000_000
         sales = "sales" in m.group(2)
         scenario["hires"] = [
             {"monthly_cost_minor": monthly, "start_month": 1, "adds_deals_per_month": 1.0 if sales else 0.0}
         ] * min(count, 50)
     if m := re.search(r"(?:spend|put) " + _AMOUNT + r"[^.]*?(?:marketing|ads|advertising)", text):
-        scenario["marketing_monthly_minor"] = _minor(m.group(1), m.group(2))
+        scenario["marketing_monthly_minor"] = _minor(m.group(1), m.group(2), currency)
     if m := re.search(r"cut costs? (?:by )?" + _AMOUNT, text):
-        scenario["cost_cut_monthly_minor"] = _minor(m.group(1), m.group(2))
+        scenario["cost_cut_monthly_minor"] = _minor(m.group(1), m.group(2), currency)
     m = re.search(r"(?:raise|raised|loan|invest\w*) (?:of )?" + _AMOUNT, text)
     if m and "price" not in text[max(0, m.start() - 5) : m.end() + 10]:
-        scenario["cash_injection_minor"] = _minor(m.group(1), m.group(2))
+        scenario["cash_injection_minor"] = _minor(m.group(1), m.group(2), currency)
     if m := re.search(r"(?:hit|reach|make|get to)\s+" + _AMOUNT + r"\s*(?:in )?(?:revenue|sales)?", text):
         near = text[m.start() : m.end() + 25]  # only the goal's own words decide its kind, not the rest of the question
         kind = (
@@ -191,7 +193,12 @@ def _offline(req: ModelRequest) -> dict[str, Any]:
             else "revenue_total"
         )
         goals.append(
-            {"kind": kind, "target_minor": _minor(m.group(1), m.group(2)), "by_month": months, "label": "Revenue goal"}
+            {
+                "kind": kind,
+                "target_minor": _minor(m.group(1), m.group(2), currency),
+                "by_month": months,
+                "label": "Revenue goal",
+            }
         )
     changed = any(v for k, v in scenario.items() if k != "hires") or scenario["hires"]
     return {

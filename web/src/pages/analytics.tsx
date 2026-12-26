@@ -21,7 +21,7 @@ import {
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatCompact, formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
-import { gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
+import { gpath, useAction, useApi, useBid, useCurrency } from "@/lib/queries";
 import { LoadError, Loading } from "./system";
 
 interface Overview {
@@ -84,11 +84,6 @@ interface ReportRow {
   period_start: string;
   period_end: string;
   headline: string;
-}
-
-function useCurrency(bid: string) {
-  const { data } = useMe();
-  return data?.businesses.find((b) => b.id === bid)?.currency ?? "USD";
 }
 
 function Trends({ data, currency }: { data: Overview; currency: string }) {

@@ -141,7 +141,7 @@ function Chosen({ bid, d, owner }: { bid: string; d: ChosenNumbers; owner: boole
 }
 
 function Six({ bid, d, owner }: { bid: string; d: OpenNumbers; owner: boolean }) {
-  const [slug, setSlug] = useState(d.slug);
+  const [slug, setSlug] = useState(d.slug ?? "");
   const n = d.preview;
   const clean = slug
     .toLowerCase()

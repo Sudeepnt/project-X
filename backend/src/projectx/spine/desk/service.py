@@ -27,9 +27,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from html import escape
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
@@ -347,6 +348,105 @@ async def require_sign_off(session: AsyncSession, business: Business, decision: 
 # ---------------------------------------------------------------- the professional's side
 
 
+# ---------------------------------------------------------------- telling professionals
+
+
+async def tell(session: AsyncSession, settings: Any, p: Professional, subject: str, text: str) -> None:
+    """An email to a professional: that something waits for them, never what it is about. The case stays behind
+    their sign-in."""
+    from projectx.spine.identity.models import User
+    from projectx.spine.lifecycle import queue_email
+
+    user = await session.get(User, p.user_id)
+    if user is None:
+        return
+    link = f"{settings.web_url}/desk/cases"
+    html = "".join(f"<p>{escape(part)}</p>" for part in (f"Hello {p.name},", text))
+    await queue_email(
+        session,
+        to=user.email,
+        subject=subject,
+        text=f"Hello {p.name},\n\n{text}\n\n{link}\n",
+        html=f'{html}<p><a href="{escape(link)}">Open your cases</a></p>',
+    )
+
+
+async def tell_new_cases(session: AsyncSession, settings: Any, now: datetime) -> int:
+    """Cases nobody has taken yet: a checked professional of that kind and country hears of them once a day at most."""
+    people = await session.scalars(
+        select(Professional)
+        .where(
+            Professional.status == "verified",
+            or_(Professional.told_at.is_(None), Professional.told_at < now - timedelta(days=1)),
+            select(DeskQueueItem.request_id)
+            .where(
+                DeskQueueItem.status == "open",
+                DeskQueueItem.kind == Professional.kind,
+                DeskQueueItem.country == Professional.country,
+                DeskQueueItem.created_at > func.coalesce(Professional.told_at, now - timedelta(days=7)),
+            )
+            .exists(),
+        )
+        .limit(200)
+        .with_for_update(skip_locked=True)
+    )
+    told = 0
+    for p in people:
+        p.told_at = now
+        await tell(session, settings, p, "A new case you could take", "A business asked for someone like you.")
+        told += 1
+    return told
+
+
+async def stop(services: Services, professional_id: uuid.UUID, reason: str) -> Professional:
+    """Our staff turn a licence down, or stop someone who was checked before. They see no case from then on, and what
+    they had taken goes back to the queue for someone else."""
+    async with services.db.session() as glob:
+        p = await glob.get(Professional, professional_id, with_for_update=True)
+        if p is None:
+            raise NotFound("Professional not found")
+        if p.status == "suspended":
+            raise Conflict("They are stopped already")
+        new, p.status = p.status == "pending", "suspended"
+        items = await glob.scalars(
+            select(DeskQueueItem)
+            .where(DeskQueueItem.status == "taken", DeskQueueItem.professional_id == p.id)
+            .with_for_update()
+        )
+        back = []
+        for item in items:
+            back.append((item.business_id, item.request_id))
+            item.status, item.professional_id, item.respond_by = "open", None, None
+        what = "We could not confirm your licence" if new else "You can't take cases for now"
+        await tell(glob, services.settings, p, what, f"{what}: {reason.strip()}")
+        await glob.flush()
+        glob.expunge(p)
+    for business_id, request_id in back:
+        async with services.db.tenant(business_id) as session:
+            r = await session.get(DeskRequest, request_id, with_for_update=True)
+            if r is None or r.status not in ("accepted", "quoted"):
+                continue
+            _reopen(r, f"{p.name} no longer takes cases here")
+            await _event(session, r, "lapsed", Actor.system("desk"))
+            await notify(
+                session,
+                business_id,
+                kind="desk.lapsed",
+                level="warning",
+                title=f"Back in the queue: {r.title}",
+                body=f"{p.name} no longer takes cases here, so another professional can take it. Notes are kept.",
+                link=f"/desk/{r.id}",
+            )
+    return p
+
+
+def _reopen(r: DeskRequest, note: str) -> None:
+    r.status, r.professional_id, r.professional_name, r.parent_id = "open", None, None, None
+    r.accepted_at = r.respond_by = None
+    r.quote_minor = r.quote_currency = r.quote_note = None
+    r.work_log = [*r.work_log, {"at": utcnow().isoformat(), "by": "desk", "note": note}]
+
+
 async def professional_for(session: AsyncSession, user_id: uuid.UUID, *, verified: bool = True) -> Professional:
     p = await session.scalar(select(Professional).where(Professional.user_id == user_id))
     if p is None:
@@ -463,11 +563,14 @@ async def decide_quote(
             _start(r, p)
             if item is not None:
                 item.respond_by = r.respond_by
+            await tell(glob, services.settings, p, "Your fee was accepted", "You can start now.")
             await _event(session, r, "quote_accepted", Actor.user(user_id))
             await notify(
                 session, r.business_id, kind="desk.accepted", title=f"Started: {r.title}", body=_accepted_body(r, p)
             )
         else:
+            if p is not None:
+                await tell(glob, services.settings, p, "Your fee was not accepted", "The case went back to the queue.")
             r.status, r.professional_id, r.professional_name = "open", None, None
             r.quote_minor = r.quote_currency = r.quote_note = None
             if item is not None:
@@ -626,6 +729,7 @@ async def answer(
         item = await glob.get(DeskQueueItem, r.id, with_for_update=True)
         if p is not None and p.status == "verified":
             _start(r, p)
+            await tell(glob, services.settings, p, "Your question was answered", "A case is back with you.")
         else:
             r.status, r.professional_id, r.professional_name = "open", None, None
             r.accepted_at = r.respond_by = None
@@ -984,13 +1088,7 @@ async def sweep(services: Services, now: datetime) -> dict[str, int]:
             r = await session.get(DeskRequest, request_id, with_for_update=True)
             if r is None or r.status != "accepted":
                 continue
-            r.status, r.professional_id, r.professional_name = "open", None, None
-            r.accepted_at = r.respond_by = None
-            r.parent_id = None
-            r.work_log = [
-                *r.work_log,
-                {"at": now.isoformat(), "by": "desk", "note": f"{name} missed the promised time"},
-            ]
+            _reopen(r, f"{name} missed the promised time")
             await _event(session, r, "lapsed", Actor.system("desk"))
             await notify(
                 session,
@@ -1027,3 +1125,5 @@ async def sweep(services: Services, now: datetime) -> dict[str, int]:
 @periodic("spine.desk.sweep", every=timedelta(minutes=15))
 async def _sweep(services: Services, now: datetime) -> None:
     await sweep(services, now)
+    async with services.db.session() as glob:
+        await tell_new_cases(glob, services.settings, now)

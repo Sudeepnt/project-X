@@ -17,13 +17,13 @@ from typing import Any, Literal
 
 import numpy as np
 
+from projectx.kernel.money import per_whole
 from projectx.modules.strategy.engine.drivers import REACH, DriverSet
 from projectx.modules.strategy.engine.montecarlo import COUNT_KINDS, FUNNEL, LEVERS, Outcome, Spec
 
 Level = Literal["high", "medium", "low", "none"]
 FLOOR_LOW_WEEKS = 8
 FLOOR_MEDIUM_WEEKS = 26
-MINOR_PER_MAJOR = 100
 
 KIND_WORDS = {
     "revenue_total": "total revenue",
@@ -38,7 +38,7 @@ KIND_WORDS = {
 
 
 def money(minor: float, currency: str) -> str:
-    major = minor / MINOR_PER_MAJOR
+    major = minor / per_whole(currency)
     sign = "-" if major < 0 else ""
     return f"{sign}{currency} {abs(major):,.0f}"
 

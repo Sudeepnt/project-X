@@ -34,6 +34,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from projectx.kernel.money import format_money
 from projectx.modules.strategy.engine.history import FUNNEL_STAGES, RETAINER_KINDS, History
 
 Kind = Literal["beta", "gamma_poisson", "lognormal", "empirical", "normal", "fixed"]
@@ -555,7 +556,8 @@ def extract(
             "minor_per_lead",
             Distribution("fixed", {"value": spent / ad_leads}) if ad_leads else None,
             cpl_q,
-            f"{sum(a.leads for a in spend)} leads from ads for {sum(a.spend_minor for a in spend):,} spent."
+            f"{sum(a.leads for a in spend)} leads from ads for "
+            f"{format_money(sum(a.spend_minor for a in spend), h.currency)} spent."
             if ad_leads
             else "No ad leads recorded yet.",
             in_tree=False,

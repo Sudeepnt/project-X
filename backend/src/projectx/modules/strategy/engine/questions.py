@@ -33,6 +33,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound, RateLimited, ValidationFailed
+from projectx.kernel.money import per_whole
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.strategy.engine import campaigns as camp
@@ -112,7 +113,7 @@ def fenced(text: str, campaigns: list[str]) -> str:
 
 _READ = """You read one question about a small business and fill in a form. A simulation, not you, then works out
 the answer: never answer the question, and never put a figure in the form that the person did not give.
-Today is {today}. The business's currency is {currency}; amounts are in minor units (1 {currency} = 100). "Lakh" is
+Today is {today}. The business's currency is {currency}; amounts are in minor units (1 {currency} = {whole}). "Lakh" is
 100,000 and "crore" is 10,000,000 in major units. "By March" means the number of months from now to the end of March.
 Fill in only the parts the question is about and leave every other part empty. A needed number the person did not
 give stays 0. If no part fits, leave them all empty and say in `about` what the question is about.
@@ -133,6 +134,7 @@ def _offline_read(req: ModelRequest) -> dict[str, Any]:
         str(req.context.get("text", "")),
         date.fromisoformat(str(req.context.get("today"))),
         list(req.context.get("campaigns") or []),
+        str(req.context.get("currency") or ""),
     )
 
 
@@ -169,6 +171,7 @@ async def _read(services: Services, business_id: uuid.UUID, text: str, world: Wo
                 system=_READ.format(
                     today=world.today.isoformat(),
                     currency=world.currency,
+                    whole=per_whole(world.currency),
                     parts="\n".join(f"- {w.key}: {w.hint}" for w in whatifs.whatifs()),
                 ),
                 messages=[ChatMessage("user", fenced(text, names))],
@@ -176,7 +179,12 @@ async def _read(services: Services, business_id: uuid.UUID, text: str, world: Wo
                 max_tokens=500,
                 rung="small",
                 max_rung="small",
-                context={"text": text, "today": world.today.isoformat(), "campaigns": names},
+                context={
+                    "text": text,
+                    "today": world.today.isoformat(),
+                    "campaigns": names,
+                    "currency": world.currency,
+                },
             ),
         )
         built_in = result.provider == "offline" or (
@@ -186,7 +194,7 @@ async def _read(services: Services, business_id: uuid.UUID, text: str, world: Wo
     except (GatewayError, ValidationError, TypeError) as exc:
         # no model answered, or the business has used its AI allowance for the day: the rules still can
         log.info("whatif.read_by_rules", reason=type(exc).__name__)
-        return form.model_validate(whatifs.read_by_rules(text, world.today, names)), "rules"
+        return form.model_validate(whatifs.read_by_rules(text, world.today, names, world.currency)), "rules"
 
 
 async def _word(services: Services, business_id: uuid.UUID, lines: list[str]) -> str:

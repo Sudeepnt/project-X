@@ -30,6 +30,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import is_valid_timezone, utcnow, zone
 from projectx.modules.network.models import Partner
 from projectx.modules.network.village_models import (
@@ -684,7 +685,9 @@ async def send_offer(
     async with services.db.tenant(d.peer_business_id) as session:
         theirs = await _peer_row(session, d.ref)
         await _set_offer_status(session, theirs.id, superseded)
-    summary = f"Offer: {form['price_minor'] / 100:,.2f} {form['currency']} for {form['scope'][:200]} ({start} to {end})"
+    summary = (
+        f"Offer: {format_money(form['price_minor'], form['currency'])} for {form['scope'][:200]} ({start} to {end})"
+    )
     await _deliver(services, business, d, kind="offer", body=summary, offer=form, by_agent=by_agent)
     return form
 
@@ -733,8 +736,9 @@ async def accept_offer(
                     action_type=SIGN.key,
                     title=f"Sign with {row.peer_name}: {row.title}"[:200],
                     summary=(
-                        f"{'Pay' if row.role == 'buyer' else 'Receive'} {offer['price_minor'] / 100:,.2f} "
-                        f"{offer['currency']} for {offer['scope'][:300]}, {offer['start']} to {offer['end']}."
+                        f"{'Pay' if row.role == 'buyer' else 'Receive'} "
+                        f"{format_money(offer['price_minor'], offer['currency'])} "
+                        f"for {offer['scope'][:300]}, {offer['start']} to {offer['end']}."
                     ),
                     payload={"ref": str(d.ref)},
                     subject=("village_deal", row.id),

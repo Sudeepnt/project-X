@@ -6,7 +6,7 @@ import { Badge, Button, Field, Input, Skeleton, Textarea } from "@/components/ui
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney, timeAgo } from "@/lib/format";
+import { formatDate, formatMoney, timeAgo, toMinor } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { Panel } from "./panel";
 import type { Deal, Offer } from "./types";
@@ -54,7 +54,7 @@ function OfferForm({ currency, busy, onSend }: { currency: string; busy: boolean
   const [end, setEnd] = useState(inDays(17));
   const send = (e: FormEvent) => {
     e.preventDefault();
-    onSend({ price_minor: Math.round(Number(price) * 100), currency, scope, deliverables: listOf(gets), start, end });
+    onSend({ price_minor: toMinor(price, currency) ?? 0, currency, scope, deliverables: listOf(gets), start, end });
   };
   return (
     <form onSubmit={send} className="space-y-3">

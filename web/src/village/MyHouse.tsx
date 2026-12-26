@@ -1,7 +1,9 @@
 /** Your own house: the card others see, being checked, being listed, and what your agent may agree to. */
+
 import { type FormEvent, useEffect, useState } from "react";
 import { Badge, Button, Field, Input, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
+import { fromMinor, toMinor } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import type { Business } from "@/lib/types";
 import { Heading } from "./panel";
@@ -94,7 +96,7 @@ function Limits({ bid }: { bid: string }) {
   const [f, setF] = useState({ topics: "", floor: "", ceiling: "", days: "", never: "", outreach: "5" });
   useEffect(() => {
     if (!data) return;
-    const major = (n: number | null) => (n == null ? "" : String(n / 100));
+    const major = (n: number | null) => fromMinor(n, data.currency);
     setF({
       topics: text(data.topics),
       floor: major(data.sell_floor_minor),
@@ -105,7 +107,7 @@ function Limits({ bid }: { bid: string }) {
     });
   }, [data]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const minor = (v: string) => (v === "" ? null : Math.round(Number(v) * 100));
+  const minor = (v: string) => toMinor(v, data?.currency);
   const save = useAction(
     () =>
       api.put(path, {

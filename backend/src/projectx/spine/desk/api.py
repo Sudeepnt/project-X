@@ -423,4 +423,17 @@ async def verify(professional_id: uuid.UUID, auth: AuthDep, services: ServicesDe
         if p is None:
             raise NotFound("Professional not found")
         p.status, p.verified_by = "verified", auth.user.id
+        await desk.tell(session, services.settings, p, "Your licence is checked", "You can take cases now.")
         return desk.professional_view(p)
+
+
+class StopIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=1000, description="They read this")
+
+
+@pro_router.post("/professionals/{professional_id}/stop")
+async def stop(professional_id: uuid.UUID, body: StopIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """Staff only: turn a licence down, or stop someone who was checked before."""
+    if not auth.user.is_staff:
+        raise Forbidden("Staff only")
+    return desk.professional_view(await desk.stop(services, professional_id, body.reason))

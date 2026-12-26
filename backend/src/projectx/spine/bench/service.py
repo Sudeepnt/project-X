@@ -1018,6 +1018,14 @@ async def assign(session: AsyncSession, business_id: uuid.UUID, operator_id: uui
     )
 
 
+async def unassign(session: AsyncSession, business_id: uuid.UUID, role: str) -> None:
+    """Take whoever holds this place off the business. They stop seeing it at once; work they had taken goes back."""
+    held = await session.get(OperatorAssignment, (business_id, role), with_for_update=True)
+    if held is None:
+        raise NotFound("Nobody has this place")
+    await session.delete(held)
+
+
 async def scorecard(session: AsyncSession, since: datetime) -> list[dict[str, Any]]:
     """Per operator: how much they finished, how fast, how often they handed work back, and how often what they
     approved was reversed later (accuracy). Read from queue numbers only, never a business's records."""

@@ -22,8 +22,8 @@ import {
 import { ask } from "@/components/ui/confirm";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
-import { gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
+import { decimalsOf, formatDate, formatMoney, formatNumber, formatPercent, sentence, toMinor } from "@/lib/format";
+import { gpath, useAction, useApi, useBid, useCurrency, useMe } from "@/lib/queries";
 import type { Forecast, Goal, Restriction } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
@@ -331,9 +331,7 @@ function BudgetPlanner({
                     </span>
                   </td>
                   <td className="py-1 text-right">
-                    {lv.cost_per_extra_minor
-                      ? formatMoney(Math.round(lv.cost_per_extra_minor / 100) * 100, currency)
-                      : "—"}
+                    {lv.cost_per_extra_minor ? wholeMoney(lv.cost_per_extra_minor, currency) : "—"}
                   </td>
                 </tr>
               ))}
@@ -343,7 +341,7 @@ function BudgetPlanner({
             Highlighted: the most we'd spend before each extra result costs more than twice the first ones. Click a row
             to use it.
             {plan.channels[0]?.cost_per_result_minor
-              ? ` Best value: ${plan.channels[0].channel === "meta" ? "Meta" : plan.channels[0].channel === "google" ? "Google" : "LinkedIn"} at about ${formatMoney(Math.round(plan.channels[0].cost_per_result_minor / 100) * 100, currency)} per result.`
+              ? ` Best value: ${plan.channels[0].channel === "meta" ? "Meta" : plan.channels[0].channel === "google" ? "Google" : "LinkedIn"} at about ${wholeMoney(plan.channels[0].cost_per_result_minor, currency)} per result.`
               : ""}
           </p>
         </div>
@@ -622,8 +620,15 @@ const PARAM_FIELDS: Record<
   negative_sentiment_spike: { key: "rate", label: "Share (0.2 = 20%)", kind: "rate" },
 };
 
+/** An estimate, so no cents. */
+const wholeMoney = (minor: number, currency: string) => {
+  const one = 10 ** decimalsOf(currency);
+  return formatMoney(Math.round(minor / one) * one, currency);
+};
+
 function AddRestriction({ bid, goalId, kinds }: { bid: string; goalId: string; kinds: Record<string, string> }) {
   const [open, setOpen] = useState(false);
+  const currency = useCurrency(bid);
   const [kind, setKind] = useState("max_posts_per_day");
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
@@ -636,7 +641,7 @@ function AddRestriction({ bid, goalId, kinds }: { bid: string; goalId: string; k
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean);
-      else if (field?.kind === "money") v = Math.round(Number(value) * 100);
+      else if (field?.kind === "money") v = toMinor(value, currency);
       else if (field?.kind === "number" || field?.kind === "rate") v = Number(value);
       else if (field?.kind === "bool") v = true;
       return api.post(gpath(bid, "/restrictions"), {

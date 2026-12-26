@@ -27,8 +27,8 @@ import {
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo } from "@/lib/format";
-import { gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
+import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo, toMinor } from "@/lib/format";
+import { gpath, useAction, useApi, useBid, useCurrency } from "@/lib/queries";
 import { stageLabel } from "@/lib/stages";
 import type { Contact, Funnel } from "@/lib/types";
 import { LoadError, Loading } from "./system";
@@ -92,11 +92,6 @@ interface ContactDetail extends Contact {
   deals: Deal[];
   payments: Payment[];
   enrollments: { sequence_name?: string; status: string; step?: number }[];
-}
-
-function useCurrency(bid: string) {
-  const { data } = useMe();
-  return data?.businesses.find((b) => b.id === bid)?.currency ?? "USD";
 }
 
 function describe(t: TimelineEntry): string {
@@ -655,7 +650,7 @@ function Deals({ bid }: { bid: string }) {
       api.post(gpath(bid, "/deals"), {
         pipeline_id: pipeline?.id,
         title: nd.title,
-        value_minor: Math.round(Number(nd.value || 0) * 100),
+        value_minor: toMinor(nd.value, currency) ?? 0,
         currency,
       }),
     {
@@ -845,7 +840,7 @@ function Payments({ bid }: { bid: string }) {
   const add = useAction(
     () =>
       api.post(gpath(bid, "/payments"), {
-        amount_minor: Math.round(Number(f.amount) * 100),
+        amount_minor: toMinor(f.amount, currency) ?? 0,
         currency,
         email: f.email || null,
         kind: f.kind,

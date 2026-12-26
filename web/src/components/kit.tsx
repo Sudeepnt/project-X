@@ -4,6 +4,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import { fromMinor, toMinor } from "@/lib/format";
 import { LoadError, Loading } from "@/pages/system";
 import { Button, Card, CardHeader, EmptyState, Input, PageHeader, Sheet } from "./ui";
 
@@ -396,20 +397,7 @@ export function FormSheet({
   );
 }
 
-const DECIMALS: Record<string, number> = { JPY: 0, KRW: 0, VND: 0, BHD: 3, KWD: 3, OMR: 3, JOD: 3 };
-/** "1,250.50" typed by a person into the smallest unit the server keeps (paise, cents). Null when it isn't a number. */
-export function toMinor(text: string, currency = "USD"): number | null {
-  const clean = text.replace(/[,\s]/g, "");
-  if (!clean || !/^\d*\.?\d*$/.test(clean)) return null;
-  const n = Number(clean);
-  return Number.isFinite(n) ? Math.round(n * 10 ** (DECIMALS[currency] ?? 2)) : null;
-}
-export function fromMinor(minor: number | null | undefined, currency = "USD"): string {
-  if (minor == null) return "";
-  const exp = DECIMALS[currency] ?? 2;
-  const value = minor / 10 ** exp;
-  return value % 1 === 0 ? String(value) : value.toFixed(exp);
-}
+export { fromMinor, toMinor };
 
 /** An amount of money typed the way people write it; gives the server's smallest unit. */
 export function MoneyInput({

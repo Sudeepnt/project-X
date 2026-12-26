@@ -15,19 +15,19 @@ export function PeopleSheet({ c, open, onClose }: { c: Client; open: boolean; on
   useEffect(() => {
     if (open) setPick(now);
   }, [open]);
-  const changed = (["primary", "backup"] as const).filter((r) => pick[r] && pick[r] !== now[r]);
+  const changed = (["primary", "backup"] as const).filter((r) => pick[r] !== now[r]);
   const same = !!pick.primary && pick.primary === pick.backup;
   // Each place is saved on its own and nobody may hold both, so the one being freed goes first.
   if (pick.primary === now.backup) changed.reverse();
   const swap = changed.length === 2 && pick.primary === now.backup && pick.backup === now.primary;
-  const wrong = same
-    ? "Choose two different people"
-    : swap
-      ? "Two people can't trade places in one go. Put someone else in one of the places first."
-      : null;
+  const wrong = same ? "Choose two different people" : null;
   const save = useAction(
     async () => {
+      // Someone taken off, or two people trading places: the old place is emptied before anyone new sits in it.
       for (const role of changed)
+        if (!pick[role] || (swap && role === "backup"))
+          await api.delete(`/api/v1/bench/assignments/${c.business_id}/${role}`);
+      for (const role of changed.filter((x) => pick[x]))
         await api.put("/api/v1/bench/assignments", {
           business_id: c.business_id,
           operator_id: pick[role],
@@ -40,7 +40,7 @@ export function PeopleSheet({ c, open, onClose }: { c: Client; open: boolean; on
     <Field label={label} hint={hint} error={role === "backup" ? wrong : null}>
       {(id) => (
         <Select id={id} value={pick[role]} onChange={(e) => setPick({ ...pick, [role]: e.target.value })}>
-          {now[role] ? null : <option value="">Nobody yet</option>}
+          <option value="">Nobody</option>
           {people
             .filter((p) => p.status === "active" || p.operator_id === now[role])
             .map((p) => (
