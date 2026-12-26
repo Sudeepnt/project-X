@@ -42,6 +42,7 @@ async def kit_reference(auth: AuthDep) -> dict[str, Any]:
         "schema": kit.Manifest.model_json_schema(),
         "guide": kit.__doc__,
         "modules": sorted(m.key for m in modules() if m.key not in kit.FORBIDDEN_MODULES),
+        "departments": [{"key": m.key, "title": m.title} for m in modules() if m.key not in kit.FORBIDDEN_MODULES],
         "loops": sorted(LOOPS),
         "events": {k: {"description": e.description, "fields": sorted(kit._fields(e))} for k, e in EVENTS.items()},
         "actions": {
@@ -89,14 +90,19 @@ async def partner_me(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
         listings = (await session.execute(select(mp.PackListing).where(mp.PackListing.partner_id == p.id))).scalars()
         out = []
         for lst in listings:
-            versions = (
-                await session.execute(
-                    select(mp.PackVersion)
-                    .where(mp.PackVersion.listing_id == lst.id)
-                    .order_by(mp.PackVersion.version.desc())
-                )
-            ).scalars()
-            out.append({**mp.listing_view(lst, p.name), "versions": [_version_view(v) for v in versions]})
+            versions = list(
+                (
+                    await session.execute(
+                        select(mp.PackVersion)
+                        .where(mp.PackVersion.listing_id == lst.id)
+                        .order_by(mp.PackVersion.version.desc())
+                    )
+                ).scalars()
+            )
+            newest = versions[0].manifest if versions else {}  # what the partner goes on writing from
+            out.append(
+                {**mp.listing_view(lst, p.name), "versions": [_version_view(v) for v in versions], "manifest": newest}
+            )
         return {"partner": _partner_view(p), "listings": out}
 
 
@@ -108,6 +114,7 @@ def _version_view(v: mp.PackVersion) -> dict[str, Any]:
         "ok": bool(v.report.get("ok")),
         "problems": v.report.get("problems", []),
         "review_note": v.review_note,
+        "price_minor": v.price_minor,
     }
 
 
@@ -135,15 +142,27 @@ async def review_queue(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     async with services.db.session() as session:
         rows = (
             await session.execute(
-                select(mp.PackVersion, mp.PackListing)
+                select(mp.PackVersion, mp.PackListing, mp.PackPartner.name)
                 .join(mp.PackListing, mp.PackListing.id == mp.PackVersion.listing_id)
+                .join(mp.PackPartner, mp.PackPartner.id == mp.PackListing.partner_id)
                 .where(mp.PackVersion.status == "in_review")
                 .order_by(mp.PackVersion.updated_at)
             )
         ).all()
         return {
             "items": [
-                {**_version_view(v), "key": lst.key, "title": lst.title, "manifest": v.manifest} for v, lst in rows
+                {
+                    **mp.listing_view(lst, partner),  # price, country, who uses it now
+                    **_version_view(v),
+                    "key": lst.key,
+                    "title": str(v.manifest.get("title") or lst.title),  # the version's own words, not what is on offer
+                    "description": str(v.manifest.get("description") or ""),
+                    "module": str(v.manifest.get("module") or lst.module),
+                    "country": v.manifest.get("country") or None,
+                    "manifest": v.manifest,
+                    **mp.reach(kit.Manifest.model_validate(v.manifest)),  # only a clean manifest gets this far
+                }
+                for v, lst, partner in rows
             ]
         }
 
@@ -184,6 +203,7 @@ async def listing(listing_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -
             **mp.listing_view(lst, partner.name if partner else None),
             "playbook": m.playbook,
             "graded_by": m.graded_by,
+            **mp.reach(m),
             "proposes": sorted({t.propose.action for t in m.triggers}),
             "reacts_to": sorted({t.event for t in m.triggers}),
             "compliance_rules": [r.title for r in m.compliance_rules],
@@ -199,10 +219,13 @@ class InstallIn(BaseModel):
     confirm_cost: bool = False
 
 
-def _install_view(row: mp.PackInstall) -> dict[str, Any]:
+def _install_view(row: mp.PackInstall, listing: mp.PackListing | None = None) -> dict[str, Any]:
     return {
         "id": str(row.id),
         "listing_id": str(row.listing_id),
+        "title": listing.title if listing else None,
+        "available": listing is not None and listing.status == "live",
+        "installed_at": row.created_at.isoformat() if row.created_at else None,
         "version": row.version,
         "status": row.status,
         "price_minor": row.price_minor,
@@ -230,8 +253,13 @@ async def install(body: InstallIn, ctx: OwnerDep) -> dict[str, Any]:
 
 @business_router.get("/installs")
 async def installs(ctx: BusinessDep) -> dict[str, Any]:
-    rows = (await ctx.session.execute(select(mp.PackInstall).order_by(mp.PackInstall.created_at))).scalars()
-    return {"items": [_install_view(r) for r in rows]}
+    rows = list((await ctx.session.execute(select(mp.PackInstall).order_by(mp.PackInstall.created_at))).scalars())
+    async with ctx.services.db.session() as session:  # listings belong to no business
+        found = await session.execute(
+            select(mp.PackListing).where(mp.PackListing.id.in_([r.listing_id for r in rows] or [uuid.UUID(int=0)]))
+        )
+        listings = {x.id: x for x in found.scalars()}
+    return {"items": [_install_view(r, listings.get(r.listing_id)) for r in rows]}
 
 
 @business_router.delete("/installs/{install_id}", status_code=204)

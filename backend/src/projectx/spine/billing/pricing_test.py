@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, Integer, String, select
+from sqlalchemy import ForeignKey, Index, Integer, String, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -89,8 +89,10 @@ async def start(
         clean.append({"name": name, "price_usd_month": price, "product_id": (a.get("product_id") or None)})
     if len(set(_arm_names(clean))) != len(clean):
         raise ValidationFailed("Arm names must differ")
-    if clean[0]["price_usd_month"] != plan_for(plan_key).price_usd_month:
+    today = await current_price(session, plan_key)
+    if clean[0]["price_usd_month"] != today["price_usd_month"]:
         raise ValidationFailed("The first arm is the current price")
+    clean[0]["product_id"] = clean[0]["product_id"] or today["product_id"]  # an earlier winner's price stays charged
     if min_per_arm < 20:
         raise ValidationFailed("Wait for at least 20 visitors per price")
     if await session.scalar(
@@ -141,6 +143,40 @@ async def price_seen(session: AsyncSession, business_id: uuid.UUID, plan_key: st
     else:
         arm = next((a for a in t.arms if a["name"] == seen.arm), t.arms[0])
     return {**base, "price_usd_month": arm["price_usd_month"], "product_id": arm["product_id"], "test": str(t.id)}
+
+
+async def current_price(session: AsyncSession, plan_key: str) -> dict[str, Any]:
+    """What a new business pays for this plan today: an earlier test's applied winner, or the plan's own price."""
+    winner = await _applied_winner(session, plan_key)
+    if winner is not None:
+        return {"price_usd_month": winner["price_usd_month"], "product_id": winner["product_id"]}
+    return {"price_usd_month": plan_for(plan_key).price_usd_month, "product_id": None}
+
+
+async def plans(session: AsyncSession) -> list[dict[str, Any]]:
+    """For staff: every paid plan with today's price and how many businesses pay for it now (they keep their price)."""
+    from projectx.spine.billing.models import Subscription
+    from projectx.spine.tenancy.models import Business
+
+    paying = {
+        str(plan): int(n)
+        for plan, n in await session.execute(
+            select(Subscription.plan, func.count())
+            .join(Business, Business.id == Subscription.business_id)
+            .where(Subscription.status.in_(("active", "past_due")), Business.practice_mode.is_(False))
+            .group_by(Subscription.plan)
+        )
+    }
+    return [
+        {
+            "key": key,
+            "name": plan_for(key).name,
+            "price_usd_month": (await current_price(session, key))["price_usd_month"],
+            "paying_now": paying.get(key, 0),
+        }
+        for key in PLAN_ORDER
+        if key != "free"
+    ]
 
 
 async def _applied_winner(session: AsyncSession, plan_key: str) -> dict[str, Any] | None:
@@ -289,6 +325,9 @@ async def evaluate(session: AsyncSession, test_id: uuid.UUID) -> dict[str, Any]:
     return {
         "test_id": str(t.id),
         "plan": t.plan_key,
+        "started_at": t.created_at.isoformat(),
+        "concluded_at": t.concluded_at.isoformat() if t.concluded_at else None,
+        "needed_per_price": t.min_per_arm,
         "status": t.status,
         "arms": arms_out,
         "ready": ready,

@@ -3,8 +3,8 @@
 The business: what needs a person, who it goes to (the founder, someone on the team, or a Project X person, once or
 always), finishing it, the standing rules, the wallet and its top-ups, and human minutes per month.
 Project X operators: their queue across the businesses they look after, claiming, the item's packet, approving,
-rejecting, finishing by hand, handing back. Staff: operators, who looks after which business, the scorecard, and
-wallet credits when we got something wrong.
+rejecting, finishing by hand, handing back, and the businesses they look after at a glance. Staff: operators, who
+looks after which business, the scorecard, and wallet credits when we got something wrong.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import uuid
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -21,8 +21,8 @@ from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDe
 from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine import sops
+from projectx.spine.bench import clients, wallet
 from projectx.spine.bench import service as bench
-from projectx.spine.bench import wallet
 from projectx.spine.bench.models import HelpItem, HelpRule, Operator, OperatorAssignment
 from projectx.spine.identity.models import User
 
@@ -269,6 +269,30 @@ async def operator_done(
     return await bench.operator_done(
         services, await _operator(services, auth), business_id, item_id, note=body.note, learned=body.learned
     )
+
+
+# ---------------------------------------------------------------- the businesses we look after
+
+
+@bench_router.get("/clients")
+async def client_list(
+    auth: AuthDep,
+    services: ServicesDep,
+    search: str = "",
+    show: str = "all",
+    cursor: str | None = None,
+    limit: int | None = Query(default=None, ge=1, le=200),
+) -> dict[str, Any]:
+    """The businesses this person looks after (staff: every one), with what waits and who is on it.
+    `show`: all, waiting (work waits for us) or nobody (no named person)."""
+    async with services.db.session() as session:
+        return await clients.listing(session, auth.user, search=search, show=show, cursor=cursor, limit=limit)
+
+
+@bench_router.get("/clients/{business_id}")
+async def client(business_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """One business at a glance: kinds, counts and days only. 404 for a business this person doesn't look after."""
+    return await clients.one(services, auth.user, business_id)
 
 
 # ---------------------------------------------------------------- module specialists

@@ -86,6 +86,7 @@ class PackVersion(IdMixin, TimestampMixin, Base):
     review_note: Mapped[str] = mapped_column(Text, default="")
     reviewed_by: Mapped[uuid.UUID | None]
     reviewed_at: Mapped[datetime | None]
+    price_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # what it asks once approved
 
 
 class PackInstall(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -161,7 +162,8 @@ async def partner_of(session: AsyncSession, user_id: uuid.UUID) -> PackPartner:
 async def save_version(
     session: AsyncSession, partner: PackPartner, manifest: dict[str, Any], *, price_minor: int = 0
 ) -> tuple[PackListing, PackVersion]:
-    """Create the listing on the first save; each save after an approved version starts a new draft version."""
+    """Create the listing on the first save; each save after an approved version starts a new draft version. What
+    businesses see of a skill on offer (its name, words and price) changes only when we approve the new version."""
     report = kit.check(manifest, partner_slug=partner.slug)
     key = str(manifest.get("key", ""))
     listing = await session.scalar(select(PackListing).where(PackListing.key == key).with_for_update())
@@ -180,25 +182,36 @@ async def save_version(
         )
         session.add(listing)
         await session.flush()
-    listing.title = str(manifest.get("title", listing.title))[:200]
-    listing.description = str(manifest.get("description", ""))[:4000]
-    listing.module = str(manifest.get("module", listing.module))[:30]
-    listing.country = manifest.get("country") or None
-    listing.price_minor = price_minor
+    if listing.live_version is None:
+        _show(listing, manifest, price_minor)
     latest = await session.scalar(
         select(PackVersion).where(PackVersion.listing_id == listing.id).order_by(PackVersion.version.desc()).limit(1)
     )
     if latest is not None and latest.status in ("draft", "rejected"):
         latest.manifest, latest.report, latest.status, latest.review_note = manifest, report, "draft", ""
+        latest.price_minor = price_minor
         return listing, latest
     if latest is not None and latest.status == "in_review":
         raise Conflict("A version is waiting for review; wait for the answer before changing it")
     v = PackVersion(
-        listing_id=listing.id, version=(latest.version + 1) if latest else 1, manifest=manifest, report=report
+        listing_id=listing.id,
+        version=(latest.version + 1) if latest else 1,
+        manifest=manifest,
+        report=report,
+        price_minor=price_minor,
     )
     session.add(v)
     await session.flush()
     return listing, v
+
+
+def _show(listing: PackListing, manifest: dict[str, Any], price_minor: int) -> None:
+    """Put a version's own words and price on the listing."""
+    listing.title = str(manifest.get("title", listing.title))[:200]
+    listing.description = str(manifest.get("description", ""))[:4000]
+    listing.module = str(manifest.get("module", listing.module))[:30]
+    listing.country = manifest.get("country") or None
+    listing.price_minor = price_minor
 
 
 async def submit(session: AsyncSession, partner: PackPartner, listing_id: uuid.UUID) -> PackVersion:
@@ -237,6 +250,7 @@ async def review(
         utcnow(),
     )
     if approve:
+        _show(listing, v.manifest, v.price_minor)
         listing.status, listing.live_version = "live", v.version
     return v
 
@@ -282,6 +296,35 @@ async def live_manifest(session: AsyncSession, listing_id: uuid.UUID, version: i
     if v is None or v.status != "approved":
         raise NotFound("That version isn't approved")
     return kit.Manifest.model_validate(v.manifest)
+
+
+def reach(m: kit.Manifest) -> dict[str, Any]:
+    """What a pack may see and what it may ask to do, in words, for the person deciding whether to install it."""
+    from projectx.spine.ledger.events import _REGISTRY as EVENTS
+    from projectx.spine.policy.actions import get_action
+
+    actions = {t.propose.action: get_action(t.propose.action) for t in m.triggers}
+    return {
+        "may_see": [
+            {
+                "key": key,
+                "what": EVENTS[key].description if key in EVENTS else key,
+                "details": sorted(kit._fields(EVENTS.get(key))),
+            }
+            for key in sorted({t.event for t in m.triggers})
+        ],
+        "may_do": [
+            {
+                "key": key,
+                "title": a.title if a else key,
+                "description": a.description if a else "",
+                "most": a.max_level.slug if a else "never",
+                "moves_money": bool(a and a.moves_money),
+                "can_be_undone": bool(a and a.reversible),
+            }
+            for key, a in sorted(actions.items())
+        ],
+    }
 
 
 # ---------------------------------------------------------------- installs
@@ -339,14 +382,22 @@ async def install(
             added.append(rkey)
         found.rules = added
         await session.flush()
-        if price > 0:
+        period = utcnow().strftime("%Y-%m")
+        paid = await session.scalar(  # removed and added again in the same month: that month is charged only once
+            select(PlatformCharge.id).where(
+                PlatformCharge.kind == "marketplace",
+                PlatformCharge.ref_id == found.id,
+                PlatformCharge.period == period,
+            )
+        )
+        if price > 0 and paid is None:
             session.add(
                 PlatformCharge(
                     business_id=business.id,
                     kind="marketplace",
                     ref_type="pack_install",
                     ref_id=found.id,
-                    period=utcnow().strftime("%Y-%m"),
+                    period=period,
                     amount_minor=price,
                     currency="USD",
                     note=f"Pack {key}",

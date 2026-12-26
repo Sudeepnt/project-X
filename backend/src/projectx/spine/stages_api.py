@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from fastapi import APIRouter
@@ -11,6 +12,7 @@ from projectx.api.deps import AuthDep, ServicesDep
 from projectx.kernel.errors import Forbidden, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine import platform_numbers, stages
+from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/platform", tags=["platform (staff)"])
 
@@ -36,6 +38,13 @@ async def set_fact(key: str, body: FactIn, auth: AuthDep, services: ServicesDep)
     if key not in stages.FACTS:
         raise ValidationFailed(f"Known facts: {', '.join(stages.FACTS)}")
     async with services.db.session() as session:
+        if key == "company_zero":  # the gates read this business's records: a wrong id would break every reading
+            try:
+                found = await session.get(Business, uuid.UUID(body.value))
+            except ValueError:
+                found = None
+            if found is None or found.status != "active":
+                raise ValidationFailed("Pick a business that is on the platform", extra={"field": "value"})
         row = await session.get(stages.PlatformFact, key)
         if row is None:
             session.add(stages.PlatformFact(key=key, value=body.value, set_by=auth.user.id, set_at=utcnow()))

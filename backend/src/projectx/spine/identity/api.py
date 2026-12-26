@@ -104,7 +104,7 @@ async def _me_payload(session: SessionDep, user: User, csrf: str) -> dict[str, A
     professional = await session.scalar(select(Professional.status).where(Professional.user_id == user.id))
     return {
         # `desk`: a Project X person, who has the operations side of the village as well as (or instead of) a business.
-        # `professional`: an outside expert who joined (their licence may still be unchecked); they see only their cases.
+        # `professional`: an outside expert who joined (their licence may be unchecked); they see only their cases.
         "user": {
             **user_view(user),
             "desk": user.is_staff or operator is not None,

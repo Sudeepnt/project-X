@@ -68,6 +68,17 @@ async def _business_by_slug(services: Services, slug: str) -> Business:
     return business
 
 
+async def _own_site(services: Services, business: Business) -> str | None:
+    """The website made here, when it is live."""
+    from projectx.modules.product.website import Site, site_url
+
+    async with services.db.tenant(business.id) as session:
+        site = await session.scalar(
+            select(Site).where(Site.published.is_not(None)).order_by(Site.published_at.desc()).limit(1)
+        )
+        return site_url(business, site, services.settings.sites_url) if site is not None else None
+
+
 async def _brand(session: Any, business_id: uuid.UUID) -> dict[str, Any]:
     book = await session.scalar(
         select(BrandBook)
@@ -427,7 +438,8 @@ async def referral(business_slug: str, code: str, request: Request) -> Response:
     destination = (
         (business.settings or {}).get("gtm", {}).get("referral_destination")
         or business.website
-        or f"{services.settings.base_url}/p/{business.slug}"
+        or await _own_site(services, business)
+        or f"{services.settings.web_url}/business/{business.slug}"  # its public card, which every business has
     )
     separator = "&" if "?" in destination else "?"
     response = RedirectResponse(f"{destination}{separator}{urlencode({'ref': code[:16]})}", status_code=302)

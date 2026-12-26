@@ -66,7 +66,7 @@ async def tests(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
         ids = list(
             (await session.execute(select(pt.PlanPriceTest.id).order_by(pt.PlanPriceTest.created_at.desc()))).scalars()
         )
-        return {"items": [await pt.evaluate(session, i) for i in ids]}
+        return {"items": [await pt.evaluate(session, i) for i in ids], "plans": await pt.plans(session)}
 
 
 @staff_router.get("/{test_id}")

@@ -175,7 +175,7 @@ function CopyButton({ text }: { text: string }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
-          toast.success("Copied. Paste it to the other business.");
+          toast.success(`Copied. Whoever gets it can check it is real at ${window.location.origin}/check-permission`);
         } catch {
           toast.error("Your browser didn't let us copy it.");
         }

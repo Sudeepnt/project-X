@@ -43,6 +43,17 @@ async def build_set(body: SetIn, auth: AuthDep, services: ServicesDep) -> dict[s
     return own_models.set_view(await own_models.build_set(services, body.task, auth.user.id, utcnow()))
 
 
+@router.get("/training-sets")
+async def training_sets(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """The sets built so far, newest first: a model is registered against the one it was taught from."""
+    _staff(auth)
+    async with services.db.session() as session:
+        rows = await session.scalars(
+            select(own_models.TrainingSet).order_by(own_models.TrainingSet.created_at.desc()).limit(200)
+        )
+        return {"items": [{**own_models.set_view(s), "built_at": s.created_at.isoformat()} for s in rows]}
+
+
 @router.get("")
 async def list_models(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     _staff(auth)
@@ -50,7 +61,11 @@ async def list_models(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
         rows = (
             await session.execute(select(own_models.TaskModel).order_by(own_models.TaskModel.created_at.desc()))
         ).scalars()
-        return {"items": [own_models.view(m) for m in rows]}
+        return {
+            "items": [own_models.view(m) for m in rows],
+            "pass_rate_needed": services.settings.own_model_pass_rate,
+            "providers": services.gateway.provider_names(),  # where a model can be hosted for this server to reach it
+        }
 
 
 class ModelIn(BaseModel):
