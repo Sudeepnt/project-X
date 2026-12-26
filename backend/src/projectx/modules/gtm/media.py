@@ -29,10 +29,11 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
-from projectx.kernel.time import utcnow
+from projectx.kernel.time import utcnow, zone
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
+from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
@@ -189,14 +190,18 @@ async def record_episode(session: AsyncSession, business: Business, episode_id: 
 
 
 async def propose_publish(session: AsyncSession, business: Business, e: Episode) -> uuid.UUID:
-    if e.status != "recorded" or not e.audio_url:
+    if e.status not in ("recorded", "pulled") or not e.audio_url:  # one taken off the feed can go back on
         raise ValidationFailed("Record the episode (with its audio address) first")
+    card = await session.get(Decision, e.decision_id) if e.decision_id else None
+    if card is not None and card.status in ("pending", "approved", "executing"):
+        return card.id  # already asked: one card, not two
     res = await decisions.propose(
         session,
         business.id,
         decisions.Proposal(
             action_type=PUBLISH_EPISODE.key,
             title=f"Publish episode {e.number}: {e.title}",
+            summary=e.notes or "",
             payload={"episode_id": str(e.id)},
             preview={"notes": e.notes},
             why_now="It's recorded and the notes are ready.",
@@ -210,6 +215,22 @@ async def propose_publish(session: AsyncSession, business: Business, e: Episode)
     return res.decision_id  # type: ignore[return-value]
 
 
+async def put_out(session: AsyncSession, business_id: uuid.UUID, e: Episode) -> None:
+    e.status, e.published_at = "published", utcnow()
+    await _emit(session, business_id, "gtm.podcast.published", "episode", e.id, "published")
+
+
+async def take_off(session: AsyncSession, episode_id: uuid.UUID) -> Episode:
+    """A person takes an episode off the feed. Nobody has to agree to showing less; it can go out again later."""
+    e = await session.get(Episode, episode_id, with_for_update=True)
+    if e is None:
+        raise NotFound("Episode not found")
+    if e.status not in ("published", "pulled"):
+        raise Conflict("This episode isn't out")
+    e.status = "pulled"
+    return e
+
+
 @executor(PUBLISH_EPISODE.key)
 async def _publish(ctx: ExecutionContext) -> ExecutionResult:
     async with ctx.services.db.tenant(ctx.business_id) as session:
@@ -218,8 +239,7 @@ async def _publish(ctx: ExecutionContext) -> ExecutionResult:
             raise NotFound("Episode not found")
         if e.status == "published":
             return ExecutionResult(data={"episode_id": str(e.id), "already": True})
-        e.status, e.published_at = "published", utcnow()
-        await _emit(session, ctx.business_id, "gtm.podcast.published", "episode", e.id, "published")
+        await put_out(session, ctx.business_id, e)
         return ExecutionResult(
             data={"episode_id": str(e.id)},
             undo_payload={"episode_id": str(e.id)},
@@ -280,25 +300,68 @@ async def feed(services: Services, slug: str) -> str:
 # ---------------------------------------------------------------- events and webinars
 
 
+def when_words(ev: MarketingEvent, timezone: str) -> str:
+    """The event's time on the business's own clock, named, since people sign up from anywhere."""
+    return f"{ev.starts_at.astimezone(zone(timezone)):%d %b %Y at %H:%M} ({timezone.replace('_', ' ')} time)"
+
+
+def where_words(ev: MarketingEvent) -> str:
+    if not ev.join_url:
+        return ""
+    return f"Where: {ev.join_url}" if ev.kind == "in_person" else f"Join here: {ev.join_url}"
+
+
+async def taking_sign_ups(session: AsyncSession, ev: MarketingEvent) -> str:
+    """open | full | over: what a person who opens the sign-up page is told."""
+    if ev.status != "open" or ev.starts_at < utcnow():
+        return "over"
+    if ev.capacity is not None:
+        taken = await session.scalar(
+            select(func.count()).select_from(Registration).where(Registration.event_id == ev.id)
+        )
+        if (taken or 0) >= ev.capacity:
+            return "full"
+    return "open"
+
+
+async def public_event(services: Services, slug: str, event_slug: str) -> dict[str, Any]:
+    """What the sign-up page shows. The link to join is only in the email people get after signing up."""
+    async with services.db.session() as session:
+        business = await session.scalar(select(Business).where(Business.slug == slug))
+    if business is None:
+        raise NotFound("Not found")
+    async with services.db.tenant(business.id) as session:
+        ev = await session.scalar(select(MarketingEvent).where(MarketingEvent.slug == event_slug))
+        if ev is None:
+            raise NotFound("Not found")
+        return {
+            "from": business.name,
+            "title": ev.title,
+            "kind": ev.kind,
+            "starts_at": ev.starts_at.isoformat(),
+            "timezone": business.timezone,
+            "place": ev.join_url if ev.kind == "in_person" else "",
+            "state": await taking_sign_ups(session, ev),
+        }
+
+
 async def register(
     services: Services, slug: str, event_slug: str, *, name: str, email: str, consent: bool
 ) -> dict[str, Any]:
     if not consent:
         raise ValidationFailed("Please agree to hear from us about this event")
     async with services.db.session() as session:
-        bid = await session.scalar(select(Business.id).where(Business.slug == slug))
-    if bid is None:
+        business = await session.scalar(select(Business).where(Business.slug == slug))
+    if business is None:
         raise NotFound("Not found")
+    bid = business.id
     async with services.db.tenant(bid) as session:
         ev = await session.scalar(select(MarketingEvent).where(MarketingEvent.slug == event_slug))
-        if ev is None or ev.status != "open" or ev.starts_at < utcnow():
+        state = await taking_sign_ups(session, ev) if ev is not None else "over"
+        if ev is None or state == "over":
             raise NotFound("This event isn't taking sign-ups")
-        if ev.capacity is not None:
-            taken = await session.scalar(
-                select(func.count()).select_from(Registration).where(Registration.event_id == ev.id)
-            )
-            if (taken or 0) >= ev.capacity:
-                raise Conflict("This event is full")
+        if state == "full":
+            raise Conflict("This event is full")
         email = email.strip().lower()
         contact = await session.scalar(select(Contact).where(Contact.email == email))
         if contact is None:
@@ -312,8 +375,8 @@ async def register(
             session.add(Registration(business_id=bid, event_id=ev.id, contact_id=contact.id))
             await session.flush()
             await _emit(session, bid, "gtm.event.registered", "marketing_event", ev.id, "registered")
-            text = f"You're registered for {ev.title} on {ev.starts_at:%d %b %Y at %H:%M} UTC.\n" + (
-                f"Join here: {ev.join_url}\n" if ev.join_url else ""
+            text = f"You're registered for {ev.title} on {when_words(ev, business.timezone)}.\n" + (
+                f"{where}\n" if (where := where_words(ev)) else ""
             )
             await queue_email(
                 session,
@@ -328,6 +391,7 @@ async def register(
 
 async def remind(session: AsyncSession, business_id: uuid.UUID, now: datetime) -> int:
     n = 0
+    timezone = await session.scalar(select(Business.timezone).where(Business.id == business_id)) or "UTC"
     soon = (
         await session.execute(
             select(MarketingEvent)
@@ -345,8 +409,8 @@ async def remind(session: AsyncSession, business_id: uuid.UUID, now: datetime) -
         for r in regs:
             c = await session.get(Contact, r.contact_id)
             if c and c.email and not c.erased_at:
-                text = f"Reminder: {ev.title} starts {ev.starts_at:%d %b at %H:%M} UTC." + (
-                    f"\nJoin: {ev.join_url}" if ev.join_url else ""
+                text = f"Reminder: {ev.title} starts {when_words(ev, timezone)}." + (
+                    f"\n{where}" if (where := where_words(ev)) else ""
                 )
                 await queue_email(
                     session,
@@ -372,6 +436,7 @@ async def mark_attendance(
     if ev is None:
         raise NotFound("Event not found")
     came = {e.strip().lower() for e in attended_emails}
+    fresh = bool(recording_url) and recording_url != ev.recording_url  # saving twice never emails twice
     ev.status, ev.recording_url = "done", recording_url or ev.recording_url
     counts = {"attended": 0, "missed": 0}
     for r in (
@@ -382,7 +447,7 @@ async def mark_attendance(
         counts["attended" if r.attended else "missed"] += 1
         if c and r.attended and c.stage == "lead":
             c.stage = "mql"  # they showed up: warmer than a lead
-        if c and not r.attended and ev.recording_url and c.email and not c.erased_at:
+        if c and not r.attended and fresh and c.email and not c.erased_at:
             text = f"Sorry we missed you at {ev.title}. Here's the recording: {ev.recording_url}"
             await queue_email(
                 session, to=c.email, subject=f"The recording: {ev.title}", text=text, html=text, business_id=business_id
@@ -455,7 +520,7 @@ async def audit(session: AsyncSession, business: Business) -> VisibilityAudit:
     add(
         "description_set",
         bool(business.description and len(business.description) >= 50),
-        "Describe the business in at least 50 characters (used for llms.txt and structured data).",
+        "Describe your business in at least 50 characters, so assistants know what you do.",
     )
     score = round(100 * sum(c["ok"] for c in checks) / len(checks))
     row = VisibilityAudit(business_id=business.id, score=score, checks=checks)

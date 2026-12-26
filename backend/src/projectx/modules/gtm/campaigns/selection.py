@@ -117,5 +117,7 @@ def recommend(ctx: SelectionContext) -> dict[str, Any]:
     return {
         "main": main.view() if main else None,
         "supporting": [r.view() for r in supporting],
-        "others": [r.view() for r in ranked if r not in supporting and r is not main][:12],
+        "others": [r.view() for r in ranked if r not in supporting and r is not main],
+        # Made for another goal: never suggested, always startable by a person who wants one.
+        "more": [_score(p, ctx).view() for p in playbooks() if p.key not in {r.playbook.key for r in ranked}],
     }

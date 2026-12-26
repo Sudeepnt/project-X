@@ -107,19 +107,19 @@ POWERS: dict[str, Power] = {
         Power(
             "content",
             "Content studio",
-            "Plans, writes and checks content for every channel from one core idea.",
+            "Plans, writes and checks posts for every place you post, from one idea.",
             (
                 "Plans a week of content for each active campaign",
-                "Writes a native version per platform",
-                "Checks brand, claims and duplicates before anything is proposed",
-                "Imports from your RSS feeds",
+                "Writes a version for each place it goes",
+                "Checks your brand, any claims and repeats before you see it",
+                "Brings in stories from your blog or news feed",
             ),
             settings=(
                 Setting(
                     "ai_label",
-                    "AI disclosure",
+                    "Saying a post was made with AI",
                     "choice",
-                    "How AI-made content is labelled",
+                    "The platform's own label, words in the post, or nothing",
                     choices=("platform", "text", "off"),
                 ),
             ),
@@ -141,7 +141,7 @@ POWERS: dict[str, Power] = {
             "Publishes approved posts at the best hours and reads them back to confirm.",
             (
                 "Schedules posts at your posting hours",
-                "Publishes through each platform's API",
+                "Posts to each of your accounts",
                 "Verifies every post went live",
                 "Collects reach and engagement",
             ),
@@ -159,24 +159,29 @@ POWERS: dict[str, Power] = {
         ),
         Power(
             "crm",
-            "CRM and pipeline",
-            "Every contact and deal in one funnel, scored and moved by what they do; the business-development desk.",
+            "Customers and deals",
+            "Every contact and deal in one place, moved along by what people do.",
             (
-                "Scores leads and marks them ready for sales",
-                "Keeps pipelines for customers, advertisers and partners",
+                "Gives new people points and says when they look ready to buy",
+                "Keeps separate lists of deals for customers, advertisers and partners",
                 "Runs your automations when contacts change stage",
             ),
             settings=(
-                Setting("mql_threshold", "Score to be sales-ready", "int", "0 to 100", 0, 100),
+                Setting("mql_threshold", "Points before someone counts as ready to buy", "int", "0 to 100", 0, 100),
                 Setting(
-                    "score_half_life_days", "Days for a score to halve", "int", "How fast old activity fades", 1, 365
+                    "score_half_life_days",
+                    "Days until old activity counts half",
+                    "int",
+                    "How fast old activity fades",
+                    1,
+                    365,
                 ),
             ),
             needs=(
                 Need(
                     "app",
                     ("hubspot", "salesforce", "pipedrive", "zoho_crm"),
-                    "An existing CRM",
+                    "The customer list you already keep elsewhere",
                     required=False,
                     why="Lets the AI read contacts and deals you keep there.",
                 ),
@@ -186,10 +191,10 @@ POWERS: dict[str, Power] = {
         ),
         Power(
             "sequences",
-            "Email and WhatsApp sequences",
-            "Welcome, nurture, onboarding and win-back messages, sent only with consent.",
+            "Email and WhatsApp follow-ups",
+            "Welcomes new people, keeps in touch and wins back quiet ones, only with their consent.",
             (
-                "Enrols contacts when they reach a stage",
+                "Starts when someone reaches a stage, such as a new lead",
                 "Sends each step at the right time",
                 "Stops on reply, unsubscribe or purchase",
             ),
@@ -199,7 +204,7 @@ POWERS: dict[str, Power] = {
         Power(
             "newsletter",
             "Newsletter",
-            "Builds an issue from your approved content and sends it to opted-in subscribers.",
+            "Builds an issue from your approved content and sends it to people who signed up for it.",
             ("Collects the week's best content", "Sends after your approval", "Archives every issue"),
             settings=(
                 Setting("newsletter.send_hour", "Send hour", "int", "Local hour, 0 to 23", 0, 23),
@@ -235,15 +240,15 @@ POWERS: dict[str, Power] = {
             "community",
             "Community",
             "Runs your Discord: welcomes members and tracks who is active.",
-            ("Welcomes new members", "Tracks activity", "Brings community members into the CRM"),
+            ("Welcomes new members", "Tracks activity", "Adds members to your contacts"),
             needs=(Need("channel", ("discord",), "A Discord server"),),
             endpoints=("/gtm/discord",),
         ),
         Power(
             "growth",
             "Growth pages and links",
-            "Landing pages, tracked links, referrals and an optional public dashboard.",
-            ("Publishes landing pages", "Tracks every link", "Runs referral rewards"),
+            "Sign-up pages, short links that count clicks, referrals and an optional public page of your numbers.",
+            ("Publishes sign-up pages", "Tracks every link", "Runs referral rewards"),
             settings=(
                 Setting("public_dashboard.enabled", "Show a public dashboard", "bool"),
                 Setting("require_consent_cookies", "Ask for cookie consent", "bool"),
@@ -270,14 +275,14 @@ POWERS: dict[str, Power] = {
         Power(
             "learning",
             "Experiments and learning",
-            "Tests hooks, formats and times against each other and keeps what works.",
+            "Tests openings, formats and times against each other and keeps what works.",
             ("Runs experiments", "Picks winners with enough evidence", "Feeds what it learns into planning"),
             endpoints=("/gtm/experiments",),
         ),
         Power(
             "compliance",
             "Consent and privacy",
-            "Consent records, unsubscribes and data requests. Always on.",
+            "Keeps track of who said yes, who left and who asked about their data.",
             ("Records consent with evidence", "Honours unsubscribes at once", "Handles access and deletion requests"),
             can_turn_off=False,
             endpoints=("/gtm/compliance",),

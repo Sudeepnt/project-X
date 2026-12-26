@@ -22,6 +22,7 @@ import {
   TabsTrigger,
 } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
+import { categoryWord } from "@/hubs/reputation/words";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -338,12 +339,12 @@ function ActiveCampaigns({ bid, items }: { bid: string; items: Campaign[] }) {
 
 export function Campaigns() {
   const bid = useBid();
-  const search = useSearch({ strict: false }) as { tab?: string };
+  const search = useSearch({ strict: false }) as { tab?: string; start?: string };
   const navigate = useNavigate();
   const tab = search.tab ?? "active";
   const campaigns = useApi<{ items: Campaign[] }>(gpath(bid, "/campaigns"));
   const goals = useApi<{ items: Goal[]; active: Goal | null }>(gpath(bid, "/goals"));
-  const recs = useApi<{ main: Ranked | null; supporting: Ranked[]; others: Ranked[] }>(
+  const recs = useApi<{ main: Ranked | null; supporting: Ranked[]; others: Ranked[]; more?: Ranked[] }>(
     gpath(bid, "/campaigns/recommendations"),
   );
   const [category, setCategory] = useState("all");
@@ -357,8 +358,16 @@ export function Campaigns() {
       ...(recs.data.main ? [{ ...recs.data.main, tag: "Best fit" }] : []),
       ...recs.data.supporting.map((r) => ({ ...r, tag: "Pairs well" })),
       ...recs.data.others.map((r) => ({ ...r, tag: "" })),
+      ...(recs.data.more ?? []).map((r) => ({ ...r, tag: "" })),
     ];
   }, [recs.data]);
+  // A link can name the campaign to start: "?tab=library&start=<key>".
+  const named = all.find((r) => r.playbook.key === search.start && !r.blocked && !runningKeys.has(r.playbook.key));
+  const chosen = starting ?? named?.playbook ?? null;
+  const close = () => {
+    setStarting(null);
+    if (search.start) navigate({ to: ".", search: { tab } as never, replace: true });
+  };
   const categories = ["all", ...new Set(all.map((r) => r.playbook.category))];
   const shown = all.filter((r) => category === "all" || r.playbook.category === category);
 
@@ -390,11 +399,11 @@ export function Campaigns() {
                 type="button"
                 onClick={() => setCategory(c)}
                 className={cn(
-                  "rounded-full px-3 py-1 text-[13px] font-medium capitalize",
+                  "rounded-full px-3 py-1 text-[13px] font-medium",
                   category === c ? "bg-text text-[var(--bg)]" : "bg-fill-2 text-text-2 hover:bg-fill",
                 )}
               >
-                {c}
+                {c === "all" ? "All" : categoryWord(c)}
               </button>
             ))}
           </div>
@@ -417,7 +426,7 @@ export function Campaigns() {
           )}
         </TabsContent>
       </Tabs>
-      <StartDialog bid={bid} playbook={starting} onClose={() => setStarting(null)} goals={goals.data?.items ?? []} />
+      <StartDialog bid={bid} playbook={chosen} onClose={close} goals={goals.data?.items ?? []} />
     </div>
   );
 }

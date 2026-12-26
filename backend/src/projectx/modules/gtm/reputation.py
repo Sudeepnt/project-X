@@ -16,6 +16,7 @@ watch"; graded by coverage earned, review score, enquiries from coverage).
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from datetime import date, datetime, timedelta
@@ -28,10 +29,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.words import count
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
+from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.registry import periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
@@ -198,6 +201,13 @@ def _usually(per_day: float) -> str:
     return "almost none on a usual day" if per_day < 0.5 else f"about {round(per_day)} on a usual day"
 
 
+def _said(signals: dict[str, int]) -> str:
+    """ "3 unhappy reviews and 1 unhappy message in the last day." """
+    names = {"reviews": "unhappy review", "tickets": "unhappy support question", "mentions": "unhappy message"}
+    parts = [count(n, names[k]) for k, n in signals.items() if n and k in names]
+    return f"{' and '.join([', '.join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)} in the last day."
+
+
 async def _emit(
     session: AsyncSession,
     business_id: uuid.UUID,
@@ -260,6 +270,7 @@ async def pitch_story(session: AsyncSession, business: Business, story: Story, *
             decisions.Proposal(
                 action_type=SEND_PITCH.key,
                 title=f"Pitch “{story.headline[:80]}” to {j.name} ({j.outlet})",
+                summary=body,  # the words that go out, so nobody says yes to an email they can't see
                 payload={"pitch_id": str(p.id)},
                 preview={"body": body},
                 why_now="The story matches their beat.",
@@ -364,22 +375,26 @@ async def speaking_daily(session: AsyncSession, business: Business, today: date)
             title=f"Talk proposal for {t.event} is due {t.cfp_deadline:%d %b}",
             body=bios(business)["short"],
             link="/gtm/speaking",
+            subject=("talk", t.id),
         )
         t.reminded = True
         n += 1
     return n
 
 
-async def talk_status(session: AsyncSession, business: Business, talk_id: uuid.UUID, status: str) -> Talk:
+async def talk_status(
+    session: AsyncSession, business: Business, talk_id: uuid.UUID, status: str, event_date: date | None = None
+) -> Talk:
     from projectx.kernel.time import zone
     from projectx.spine.calendar.service import add_reminder
 
     t = await session.get(Talk, talk_id, with_for_update=True)
     if t is None:
         raise NotFound("Talk not found")
-    t.status = status
+    before, t.status, t.event_date = t.status, status, event_date or t.event_date
     if status == "accepted":
-        await _emit(session, business.id, "gtm.talk.accepted", "talk", t.id, "accepted")
+        if before != "accepted":
+            await _emit(session, business.id, "gtm.talk.accepted", "talk", t.id, "accepted")
         if t.event_date and t.event_date >= today_in(business.timezone):
             await add_reminder(
                 session,
@@ -402,18 +417,68 @@ async def talk_status(session: AsyncSession, business: Business, talk_id: uuid.U
 
 
 def draft_reply(business: Business, r: Review) -> str:
-    who = r.author.split()[0] if r.author else "there"
+    who = r.author.split()[0] if r.author else ""  # many sites don't show a name
     if r.rating >= 4:
-        return f"Thank you, {who}! We're glad it worked for you. — {business.name}"
+        return f"Thank you{who and f', {who}'}! We're glad it worked for you. — {business.name}"
     if r.rating == 3:
         return (
-            f"Thanks for the honest review, {who}. We'd love to hear what would have made it better: "
+            f"Thanks for the honest review{who and f', {who}'}. We'd love to hear what would have made it better: "
             f"please write to us. — {business.name}"
         )
     return (
-        f"{who}, we're sorry this wasn't good enough. We'd like to put it right: "
+        f"{f'{who}, we' if who else 'We'}'re sorry this wasn't good enough. We'd like to put it right: "
         f"please write to us so we can look into it properly. — {business.name}"
     )
+
+
+async def propose_reply(session: AsyncSession, business: Business, r: Review, text: str | None = None) -> None:
+    """Put a public answer to a review on a card: the drafted one, or the founder's own words."""
+    text = text or draft_reply(business, r)
+    said = r.text or f"{count(r.rating, 'star')}, without any words."
+    res = await decisions.propose(
+        session,
+        business.id,
+        decisions.Proposal(
+            action_type=REPLY_REVIEW.key,
+            title=f"Reply to a {r.rating}-star review on {r.platform}",
+            summary=r.text[:300],
+            payload={"review_id": str(r.id), "text": text},
+            preview={"incoming": said, "reply": text},
+            why_now="Replies show other customers someone is listening.",
+            if_no="The review stays unanswered.",
+            subject=("review", r.id),
+            requested_by="pack:gtm.reviews",
+            priority=20 if r.rating <= 2 else 60,
+        ),
+    )
+    r.decision_id = res.decision_id
+
+
+async def answer_review(session: AsyncSession, business: Business, review_id: uuid.UUID, text: str | None) -> Review:
+    """Ask again for a review whose answer was turned down, with the founder's words or a fresh draft."""
+    r = await session.get(Review, review_id, with_for_update=True)
+    if r is None:
+        raise NotFound("Review not found")
+    if r.reply or r.replied_at:
+        raise Conflict("This review already has an answer")
+    card = await session.get(Decision, r.decision_id) if r.decision_id else None
+    if card is not None and card.status in ("pending", "approved", "executing"):
+        raise Conflict("An answer to this review is already waiting for a yes, or on its way")
+    await propose_reply(session, business, r, text)
+    return r
+
+
+async def answer_pasted(session: AsyncSession, business_id: uuid.UUID, review_id: uuid.UUID) -> Review:
+    """Where we can't post for them, a person pastes the approved answer and says so."""
+    r = await session.get(Review, review_id, with_for_update=True)
+    if r is None:
+        raise NotFound("Review not found")
+    if not r.reply:
+        raise Conflict("There is no approved answer to paste yet")
+    if r.replied_at is None:
+        r.replied_at = utcnow()
+        await _emit(session, business_id, "gtm.review.replied", "review", r.id, "pasted", r.rating)
+    return r
 
 
 async def add_review(session: AsyncSession, business: Business, **fields: Any) -> tuple[Review, bool]:
@@ -421,6 +486,11 @@ async def add_review(session: AsyncSession, business: Business, **fields: Any) -
 
     if not 1 <= int(fields["rating"]) <= 5:
         raise ValidationFailed("Ratings are 1 to 5")
+    if not fields.get("external_id"):  # typed in by hand: the same words twice are the same review
+        said = [str(fields.get(k) or "") for k in ("author", "rating", "text")]
+        if not said[2]:  # a rating without words is told apart by its day
+            said.append(f"{fields.get('reviewed_at') or utcnow():%Y-%m-%d}")
+        fields["external_id"] = "typed:" + hashlib.sha256("|".join(said).encode()).hexdigest()[:40]
     found = await session.scalar(
         select(Review).where(Review.platform == fields["platform"], Review.external_id == fields["external_id"])
     )
@@ -430,24 +500,7 @@ async def add_review(session: AsyncSession, business: Business, **fields: Any) -
     session.add(r)
     await session.flush()
     await _emit(session, business.id, "gtm.review.received", "review", r.id, r.platform, r.rating)
-    text = draft_reply(business, r)
-    res = await decisions.propose(
-        session,
-        business.id,
-        decisions.Proposal(
-            action_type=REPLY_REVIEW.key,
-            title=f"Reply to a {r.rating}-star review on {r.platform}",
-            summary=r.text[:300],
-            payload={"review_id": str(r.id), "text": text},
-            preview={"reply": text},
-            why_now="Replies show other customers someone is listening.",
-            if_no="The review stays unanswered.",
-            subject=("review", r.id),
-            requested_by="pack:gtm.reviews",
-            priority=20 if r.rating <= 2 else 60,
-        ),
-    )
-    r.decision_id = res.decision_id
+    await propose_reply(session, business, r)
     if r.rating <= 2:
         await notify(
             session,
@@ -457,6 +510,7 @@ async def add_review(session: AsyncSession, business: Business, **fields: Any) -
             title=f"A {r.rating}-star review on {r.platform}",
             body=r.text[:300],
             link="/gtm/reviews",
+            subject=("review", r.id),
         )
     return r, True
 
@@ -478,31 +532,45 @@ async def _reply_review(ctx: ExecutionContext) -> ExecutionResult:
         if poster is not None:
             await poster(ctx.services, ctx.business_id, r, text)
             posted = True
-        r.reply, r.replied_at = text, utcnow()
-        await _emit(
-            session, ctx.business_id, "gtm.review.replied", "review", r.id, "posted" if posted else "copy", r.rating
-        )
+        r.reply = text
+        if posted:  # otherwise it is on the review site only once someone pastes it (answer_pasted)
+            r.replied_at = utcnow()
+            await _emit(session, ctx.business_id, "gtm.review.replied", "review", r.id, "posted", r.rating)
         return ExecutionResult(
             data={"review_id": str(r.id), "posted": posted},
             summary="Reply posted." if posted else f"Reply ready to paste on {r.platform} (no connection yet).",
         )
 
 
+async def why_not_ask(session: AsyncSession, business: Business, contact: Contact | None) -> str | None:
+    """Why this customer can't be asked for a review now, in plain words; None when they can."""
+    if not _settings(business).get("review_link"):
+        return "Add the link to your review page first."
+    if contact is None or contact.erased_at:
+        return "This customer is no longer in your records."
+    if not contact.email:
+        return "There is no email address for this customer."
+    recent = await session.scalar(
+        select(ReviewAsk.id).where(
+            ReviewAsk.contact_id == contact.id, ReviewAsk.created_at > utcnow() - timedelta(days=90)
+        )
+    )
+    return "They were asked in the last three months. Nobody is asked more often than that." if recent else None
+
+
+def ask_words(business: Business, contact: Contact) -> str:
+    link = _settings(business).get("review_link")
+    return (
+        f"Hello {contact.name or ''},\n\nThank you for working with {business.name}. If you have a minute, a short "
+        f"review would help others find us: {link}\n\nThank you!\n"
+    )
+
+
 async def ask_for_review(
     session: AsyncSession, business: Business, contact_id: uuid.UUID, reason: str
 ) -> ReviewAsk | None:
-    link = _settings(business).get("review_link")
-    if not link:
-        return None
     contact = await session.get(Contact, contact_id)
-    if contact is None or not contact.email or contact.erased_at:
-        return None
-    recent = await session.scalar(
-        select(ReviewAsk.id).where(
-            ReviewAsk.contact_id == contact_id, ReviewAsk.created_at > utcnow() - timedelta(days=90)
-        )
-    )
-    if recent:
+    if contact is None or await why_not_ask(session, business, contact):
         return None
     ask = ReviewAsk(business_id=business.id, contact_id=contact_id, reason=reason)
     session.add(ask)
@@ -513,6 +581,7 @@ async def ask_for_review(
         decisions.Proposal(
             action_type=ASK_FOR_REVIEW.key,
             title=f"Ask {contact.name or contact.email} for a review",
+            summary=ask_words(business, contact),
             payload={"ask_id": str(ask.id)},
             why_now=f"They just finished: {reason}.",
             if_no="No review is asked for.",
@@ -538,10 +607,7 @@ async def _ask(ctx: ExecutionContext) -> ExecutionResult:
         link = _settings(business).get("review_link")
         if contact is None or not contact.email or contact.erased_at or not link:
             raise NotFound("Nobody to ask")
-        text = (
-            f"Hello {contact.name or ''},\n\nThank you for working with {business.name}. If you have a minute, a short "
-            f"review would help others find us: {link}\n\nThank you!\n"
-        )
+        text = ask_words(business, contact)
         await queue_email(
             session,
             to=contact.email,
@@ -606,7 +672,9 @@ async def watch_crisis(services: Services, business_id: uuid.UUID, now: datetime
     async with services.db.tenant(business_id) as session:
         if await session.scalar(select(Crisis.id).where(Crisis.status == "open")):
             return None
-        today = await _unhappy(session, now - timedelta(days=1), now)
+        # What a person already called over is not a new spike: count only what came after it.
+        over = await session.scalar(select(func.max(Crisis.resolved_at)))
+        today = await _unhappy(session, max(now - timedelta(days=1), over or now - timedelta(days=1)), now)
         before = await _unhappy(session, now - timedelta(days=29), now - timedelta(days=1))
         total = sum(today.values())
         baseline = sum(before.values()) / 28
@@ -626,16 +694,17 @@ async def watch_crisis(services: Services, business_id: uuid.UUID, now: datetime
             source=("crisis", str(c.id)),
             occurred_at=now,
         )
+        accounts = list((await session.execute(select(ChannelAccount))).scalars())
         await notify(
             session,
             business_id,
             kind="gtm.crisis",
             level="warning",
             title="Complaints are spiking",
-            body=f"{today}. Scheduled posts are paused until you say otherwise.",
+            body=_said(today) + (" Scheduled posts are held until you say otherwise." if accounts else ""),
             link="/gtm/crisis",
+            subject=("crisis", c.id),
         )
-        accounts = list((await session.execute(select(ChannelAccount))).scalars())
         for a in accounts:
             if (a.settings or {}).get("paused"):
                 continue

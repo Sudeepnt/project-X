@@ -70,7 +70,8 @@ async def _business_by_slug(services: Services, slug: str) -> Business:
 
 async def _own_site(services: Services, business: Business) -> str | None:
     """The website made here, when it is live."""
-    from projectx.modules.product.website import Site, site_url
+    from projectx.modules.product.models import Site
+    from projectx.modules.product.website import site_url
 
     async with services.db.tenant(business.id) as session:
         site = await session.scalar(

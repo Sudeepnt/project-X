@@ -58,7 +58,7 @@ playbooks:
     name: Influencer and creator
     category: awareness
     goals: [awareness, demand]
-    choose_when: You need trust and reach in a niche fast
+    choose_when: You need a small, special group to trust you fast
     when: {}
     strategies: [Small creators, Affiliate codes, Gifted collaborations, Paying to reuse customers' content]
     runs: ai_human
@@ -121,7 +121,7 @@ playbooks:
     name: Thought leadership and build in public
     category: awareness
     goals: [awareness, demand]
-    choose_when: Trust-heavy offer, founder-led
+    choose_when: People must trust you before they buy
     when: {}
     strategies: [Founder posts on LinkedIn and X, Public dashboard, Weekly lessons]
     runs: ai_human
@@ -138,7 +138,7 @@ playbooks:
     name: Lead magnet
     category: leads
     goals: [demand]
-    choose_when: Traffic, but no contacts captured
+    choose_when: People visit, but you don't learn who they are
     when: {min_followers: 300}
     strategies: [Free guide, template or tool, Landing page, Nurture]
     runs: ai
@@ -187,7 +187,7 @@ playbooks:
     name: Webinar or live session
     category: leads
     goals: [demand, sales]
-    choose_when: A complex offer, or education
+    choose_when: What you sell takes some explaining
     when: {}
     strategies: [Register, Reminders, Live, Replay, Offer]
     runs: ai_human
@@ -203,7 +203,7 @@ playbooks:
     name: Contest or giveaway
     category: leads
     goals: [demand]
-    choose_when: You need fast list growth
+    choose_when: You want many new people on your list fast
     when: {business_models: [media, creator, ecommerce]}
     strategies: [Entry needs an email and a share, Bonus entries for referrals, Prize from a partner]
     runs: ai
@@ -219,7 +219,7 @@ playbooks:
     name: Paid lead ads
     category: leads
     goals: [demand, sales]
-    choose_when: You have budget and need volume fast
+    choose_when: You have money for ads and need many people fast
     when: {needs_budget: true}
     strategies: [Meta lead forms, Google ads on buying-intent keywords, Audiences that look like your best customers]
     runs: ai
@@ -237,7 +237,7 @@ playbooks:
     name: Cold outreach
     category: leads
     goals: [demand, sales, partnerships]
-    choose_when: Selling to businesses, with named targets
+    choose_when: You sell to businesses and know which ones you want
     when: {b2b: true}
     strategies: [Target list, Enrich contacts, Three to five personal messages, Value first]
     runs: ai
@@ -269,7 +269,7 @@ playbooks:
     name: Nurture to convert
     category: sales
     goals: [sales]
-    choose_when: Many leads, few buyers
+    choose_when: Many are interested, few buy
     when: {min_leads: 50}
     strategies: [Email and WhatsApp sequences, Case studies, Content that answers objections, Call booking]
     runs: ai
@@ -285,7 +285,7 @@ playbooks:
     name: Offer or promotion
     category: sales
     goals: [sales]
-    choose_when: You need a revenue spike, or it's a seasonal moment
+    choose_when: You need more sales soon, or the season is right
     when: {}
     strategies: [Limited-time offers, Bundles, Holiday calendar]
     runs: ai
@@ -317,7 +317,7 @@ playbooks:
     name: Targeted sales to key accounts
     category: sales
     goals: [sales, partnerships]
-    choose_when: A few high-value buyers, like Bought's advertisers
+    choose_when: You sell to a few buyers who each spend a lot
     when: {b2b: true}
     strategies: [Target list, Personal pitch plus media kit, Meeting booking, Proposal]
     runs: ai_human
@@ -447,7 +447,7 @@ playbooks:
     name: Retention and win-back
     category: customer_success
     goals: [retention]
-    choose_when: Churn rising, or users inactive
+    choose_when: Customers are leaving or have gone quiet
     when: {min_customers: 10}
     strategies: [Re-engagement messages, Usage tips, Comeback offers]
     runs: ai
@@ -478,7 +478,7 @@ playbooks:
     name: Renewal
     category: customer_success
     goals: [retention]
-    choose_when: Retainers or subscriptions coming due
+    choose_when: Yearly or monthly customers are about to renew
     when: {min_customers: 1}
     strategies: [Reminders, Annual discount, What you got this year recap]
     runs: ai
@@ -509,7 +509,7 @@ playbooks:
     name: Reviews and testimonials
     category: customer_success
     goals: [reputation, retention]
-    choose_when: You need social proof
+    choose_when: People want to hear from others before they buy
     when: {min_customers: 5}
     strategies: [Ask right after a win, Show them everywhere, Never fake or paid]
     runs: ai

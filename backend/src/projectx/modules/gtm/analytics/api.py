@@ -121,12 +121,33 @@ class PublicDashboardIn(BaseModel):
     metrics: list[str] = Field(default_factory=lambda: ["revenue", "subscribers", "leads", "customers"])
 
 
-PUBLIC_METRICS = {"revenue", "subscribers", "leads", "customers", "churn", "compute_cost", "posts"}
+PUBLIC_CHOICES = {
+    "revenue": "Revenue, last 30 days",
+    "subscribers": "New subscribers, 30 days",
+    "leads": "New leads, 30 days",
+    "customers": "Customers",
+    "churn": "Customer churn, 30 days",
+    "compute_cost": "AI cost, 30 days",
+    "posts": "Posts published, 30 days",
+}
+
+
+@router.get("/public-dashboard")
+async def get_public_dashboard(ctx: BusinessDep) -> dict[str, Any]:
+    """Whether the page is public, what it shows, and what each number would say today."""
+    saved = gtm_settings(ctx.business)["public_dashboard"]
+    today = {n["key"]: n["value"] for n in await _public_numbers(ctx.services, ctx.business, list(PUBLIC_CHOICES))}
+    return {
+        "enabled": bool(saved.get("enabled")),
+        "metrics": list(saved.get("metrics", [])),
+        "choices": [{"key": k, "label": label, "value": today.get(k)} for k, label in PUBLIC_CHOICES.items()],
+        "url": f"{ctx.services.settings.base_url}/public/{ctx.business.slug}/dashboard",
+    }
 
 
 @router.put("/public-dashboard")
 async def set_public_dashboard(body: PublicDashboardIn, ctx: AdminDep) -> dict[str, Any]:
-    chosen = [m for m in body.metrics if m in PUBLIC_METRICS]
+    chosen = [m for m in body.metrics if m in PUBLIC_CHOICES]
     update_gtm_settings(ctx.business, {"public_dashboard": {"enabled": body.enabled, "metrics": chosen}})
     return {
         "enabled": body.enabled,
@@ -141,15 +162,15 @@ async def _public_numbers(services: Services, business: Business, chosen: list[s
         spend = await compute_spend(session, business.id, utcnow() - timedelta(days=30))
         series = await daily_series(session, business, 30)
     values = {
-        "revenue": ("Revenue, last 30 days", n["revenue"]["display"]),
-        "subscribers": ("New subscribers, 30 days", f"{n['new_subscribers_30d']:,}"),
-        "leads": ("New leads, 30 days", f"{n['new_leads_30d']:,}"),
-        "customers": ("Customers", f"{n['customers']:,}"),
-        "churn": ("Customer churn, 30 days", f"{n['churn']['rate'] * 100:.1f}%"),
-        "compute_cost": ("AI cost, 30 days", Money(round(spend["micro_usd"] / 10_000), "USD").format()),
-        "posts": ("Posts published, 30 days", f"{sum(d['posts'] for d in series):,}"),
+        "revenue": n["revenue"]["display"],
+        "subscribers": f"{n['new_subscribers_30d']:,}",
+        "leads": f"{n['new_leads_30d']:,}",
+        "customers": f"{n['customers']:,}",
+        "churn": f"{n['churn']['rate'] * 100:.1f}%",
+        "compute_cost": Money(round(spend["micro_usd"] / 10_000), "USD").format(),
+        "posts": f"{sum(d['posts'] for d in series):,}",
     }
-    return [{"key": k, "label": values[k][0], "value": values[k][1]} for k in chosen if k in values]
+    return [{"key": k, "label": PUBLIC_CHOICES[k], "value": values[k]} for k in chosen if k in values]
 
 
 @public_router.get("/public/{business_slug}/dashboard")
