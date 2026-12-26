@@ -1,15 +1,17 @@
 # RESUME HERE: the handoff for every session, local or cloud
 
-Updated 2026-12-18. This file is the single place that says where the work stands and what comes next. Read it first,
+Updated 2026-12-26. This file is the single place that says where the work stands and what comes next. Read it first,
 then check it against `git log` and the code. At the end of every session, update it (state, next steps, what the
 owner must be told) and add the day's entry to the status log in `docs/PLAN.md`. `docs/STATUS.md` holds the
 14-component table with evidence; update it when a component changes.
 
 ## The owner's rules (they have been explicit about each)
 
-1. **Screens only where the owner asks for them.** The rule was "backend only". On 2026-12-23 the owner asked for the
-   3D village and for other parts of Project X that had no screen, with two faces: one for clients, one for our own
-   employees (the BPO side). Those live in `web/`. Don't add other screens unasked.
+1. **Everything has a screen, and it works.** On 2026-12-25 the owner asked for every part of Project X to have its
+   screen, for clients and for our own employees (the BPO side), and for the client side to stay "just a cockpit, most
+   of the rest hidden". This replaces the older "backend only" line, which `CLAUDE.md` still carries. A new feature
+   comes with its screen: a folder, see `docs/FUTURE.md`. Build so that what the next five years bring is an addition,
+   not a rewrite.
 2. **Work without stopping to ask** mid-task. Pick the sensible default, write it under "Decided by default" below, and
    go on. Only a decision that truly belongs to the owner waits, listed under "Waiting on the owner".
 3. **Never commit red.** Tests with every change, small focused commits, push to `main`. In a cloud session, if a push
@@ -81,13 +83,28 @@ leaves an SOP, template, test or code; no new pack until the last one runs clean
 autonomous": humans gate money and clients. **The one number:** human minutes per business per month
 (`/help/minutes`).
 
-## Where it stands (2026-12-18)
+## Where it stands (2026-12-26)
 
-`main` has mandate step D (the ontology), the open-list items below it and a live smoke run on top of `506c801`;
-migrations `0001` to `0066`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0071`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-26 **Everything has a screen.** Four faces, all in `web/`:
+  - *Client* (`/b/<id>/today`): a cockpit with an ask box, four numbers, what waits for a yes and what the simulation
+    thinks; every other area sits behind "Everything" and search. Areas are folders in `web/src/hubs/`: sales, your
+    name out there, website, product, work, people, money, books, legal, office, calendar, plan and progress, what-if,
+    business map, AI team, experts, tools and extras, ask; older pages are in `legacy.ts`.
+  - *Our employees* (`/desk`): the round, how work is done, team, businesses, ask the simulation, licences, prices,
+    health, the company, our models, partners' skills (`web/src/deskhubs/`).
+  - *Outside experts* (`/desk/cases`): join, cases, sign; staff check, turn down or stop them; mail at each step.
+  - *People without an account* (`web/src/publicpages/`): a quote, a contract to sign, a paid page, an event, the
+    data room, a policy, a card, permission to act, selling a skill.
+- 2026-12-26 **The living website** (`docs/LIVE-SITE.md`): a client's site remembers a visitor who agrees, puts what
+  they looked at first, says welcome back, and asks them to take the service; one visitor in ten sees the plain site so
+  the gain is measured. A client makes the first site by saying what they do and what they sell.
+- 2026-12-26 **The simulation gives its opinion by itself** every day, and checks later whether it was right. Anyone in
+  the business, or our employee looking after it, can ask in plain words. What the records can't say, the person can
+  guess ("10% more leads") and see where that leads.
 - 2026-12-24 More screens on both sides. Clients: **Tools** (`/b/<id>/tools`): the 294 connectable apps, connect by
   one click, a key, an MCP address or an API description, how far the AI may go in each, disconnect. Employees: the
   desk now has three parts: **Round** (the 3D map), **How work is done** (`/desk/how`: a specialist's steps per kind
@@ -175,6 +192,13 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+- Partners who sell a skill are owed 70%, but nothing pays them out yet, and they are not told when we answer them.
+- Not tried for real, because it needs accounts or a server: payments, real posting, a real AI model, a client's own
+  web address, installing on a phone, WhatsApp. Everything was walked through with practice accounts in a browser.
+- The living website speaks English only. Review sites have no way in, so an answer to a review is pasted by hand.
+- `CLAUDE.md` still says "backend only"; it is the owner's file, so it was left. Rule 1 above is the current one.
+- Small gaps in screens: a contract, trademark or right can't be edited or deleted once saved; a talk's link or an
+  event can't be removed; there is no way to delete a website; a calendar event's words can't be changed.
 - Step D is built: every object of a business, its links, actions, owner and rules, and trace, in one graph; the cash
   loop is one path from client to payment. Two bugs found on the way are fixed (job margins without milestone
   revenue; connected-app writes the worker could not carry out). Cloud sessions now get their database.
@@ -208,9 +232,6 @@ books. All 38 steps pass. Add a step for each new flow.
   (`users.is_staff`): there is deliberately no screen that grants that.
 - One-click connecting of a tool (Slack, Notion, HubSpot and the rest) needs the platform's own sign-in app with each
   provider (`PX_OAUTH_CLIENT_IDS`). Until then the Tools screen offers "use your own app" with the return address.
-- Screens still missing on the client side: the sales helpers (what is slipping, win rate, price guide, proposals;
-  the deals board itself is under Audience), projects and tickets, hiring and people, contracts, the website builder,
-  calendar and reminders, the assistant chat.
 - Campaign what-ifs: "what if we stop the Instagram campaign / double the newsletter campaign / put 20,000 more a
   month into it?" now gets an answer from the business's own records, next to carrying on as now ("new contacts about
   17 instead of 224"). A campaign that hasn't run gets no made-up number.
@@ -233,6 +254,12 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**Screens (2026-12-26):** what people are paid (numbers, payroll and job offers waiting for a yes) is for the owner and
+admins; an action says so with `pay=True` · someone who may only look reads whose yes a card needs instead of seeing
+buttons · a tab names its department or least role in `meta.ts` and is left out for those it is not for · a business's
+first money limit is about 50 USD in round numbers of its own currency, four times that a day · living website: memory
+is off until the owner approves it and the visitor agrees; 10% of visitors are the comparison group · a professional
+who is turned down or stopped gets our reason word for word by email.
 **Ontology (step D):** a client and a person are the same `contacts` row: "client" is the contact as a buyer (what the
 cash loop, quotes, subscriptions and customer success link to), "person" the contact as a human (leads, people at a
 client, messages, meetings, tickets, outreach) · an expense is a bill or a team member's claim · a rule is what the
@@ -317,7 +344,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0067 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0072 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).
@@ -337,4 +364,4 @@ otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test 
 - The ledger holds one lock per business from a transaction's first entry until it commits, so two jobs of one
   business can deadlock when they also lock other rows in another order; the worker retries the loser 3 s later. In a
   test, approve one decision and run the worker before approving the next, or the retry isn't due when it stops.
-- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (or the model the session runs on).
+- Commit trailer: whatever the session gives.

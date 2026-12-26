@@ -1,7 +1,7 @@
 # Project X: development status by component
 
-As of 2026-12-18. Backend only (the founder builds the UI elsewhere). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 653 backend tests, 66 migrations, 83 packs in 9
+As of 2026-12-26. Backend and screens (clients, our employees, outside experts, people without an account). Every row below is built, tested and pushed to
+`main`; "Open" lists what code alone cannot settle. The numbers: 887 backend and 45 web tests, 71 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 
@@ -10,7 +10,7 @@ and the remaining work is something only real customers, a lawyer, a provider or
 
 | # | Component / workstream | Development status |
 |---|---|---|
-| 1 | Founder Cockpit (Dashboard) | Built (API only). Needs the world: your UI, WhatsApp and push keys |
+| 1 | Founder Cockpit (Dashboard) | Built, with its screens. Needs the world: WhatsApp and push keys |
 | 2 | The Brain (Intelligence, Memory & Learning) | Built. Needs the world: real ledgers to train and test on |
 | 3 | Simulation Engine | Built, 8 of 8 steps. Needs the world: a year of real history to prove calibration |
 | 4 | Business Twin & Ontology | Built |
@@ -30,8 +30,8 @@ and the remaining work is something only real customers, a lawyer, a provider or
 
 **1. Founder Cockpit.** `/cockpit` (the three numbers, the department briefings, the decisions waiting),
 `spine/brain/steer.py` (revenue, profit, churn and the inputs that cause them), the public dashboard, approvals from
-the founder's pocket by WhatsApp and web push, the founder's morning brief, and now `/ceo/agenda`. Screens are not
-built here by design. Open: WhatsApp and push need their platform keys in settings (without them the app and email
+the founder's pocket by WhatsApp and web push, the founder's morning brief, and now `/ceo/agenda`. The screen is
+`/b/<id>/today`: one page, everything else behind it. Open: WhatsApp and push need their platform keys in settings (without them the app and email
 work).
 
 **2. The Brain.** All five parts of blueprint §7: the business as code (the driver tree), rehearsal before action

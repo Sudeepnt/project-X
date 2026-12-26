@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-26 — Screens for everything, the living website and the simulation's own opinions (see the handoff for the
+  map). Areas, desk pages and public pages are folders the app finds by itself; `docs/FUTURE.md` says where each
+  likely change goes. Walked through in a real browser as a founder (laptop and phone), a brand-new client, a viewer,
+  an editor, a member limited to marketing, an operator, staff, an outside expert, and a website visitor who comes
+  back a day later. Fixed on the way, among others: editors and viewers could open the payroll approval and an editor
+  could approve it; amounts were a hundred times off in currencies without cents; a new client's public pages crashed;
+  a new client could not reach their home. Now also: ask the simulation anything by putting your own guess on it, staff
+  can turn down or stop a professional and take an operator off a business, and an expert gets mail when something
+  waits. Migrations to 0071.
+
 - 2026-12-24 — Screens: Tools for clients (`web/src/pages/tools.tsx` on `spine/apps`), and for employees a frame
   around the desk with How work is done and Team (`web/src/pages/desk-pages.tsx` on `bench/sops`, `bench/operators`).
   Backend: `PUT /bench/operators` takes an email in place of a user id; `GET /bench/operators` also gives each

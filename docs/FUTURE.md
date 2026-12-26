@@ -18,7 +18,8 @@ there is a sign it is needed. The aim: anything on this list arriving is an addi
 | "Forget me" and "send me my data" | `spine/erasure.py` lists every table that points at a person; a test fails if one is missed | One line |
 | A law limits how long records may be kept | `spine/retention.py` is the one list; a test fails if a growing table is not in it | Change the days |
 | The main secret leaks | A key per use; old ones still open what they signed | `PX_SECRET_KEYS_OLD` |
-| Clients ask to let an accountant into the money only | Members can be limited to departments, closed by default | Nothing |
+| Clients ask to let an accountant into the money only | Members can be limited to departments, closed by default; a tab that reads another department says so (`area`, `minRole` in `meta.ts`) | Nothing |
+| More things only the owner should see | An action marked `pay=True` is seen and answered by the owner and admins only | One word on the action |
 | Pricing changes, or one client gets a special deal | One function says what a business has (`entitlements`) | Terms on that business |
 | Ten times the clients | Work is one small job per business; clean-ups run in batches; the record is checked from a mark | More workers |
 | A big table must change while people work | Migrations give up in seconds instead of blocking; a test refuses risky ones | Nothing |
