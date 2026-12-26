@@ -142,7 +142,7 @@ rippling|Rippling|hr|rest|https://api.rippling.com/platform/api;bearer|Employees
 bamboohr|BambooHR|hr|rest|https://api.bamboohr.com/api/gateway.php/{subdomain}/v1;basic|Employees and time off
 personio|Personio|hr|rest|https://api.personio.de/v2;bearer|Employees, absences, attendance
 hibob|HiBob|hr|rest|https://api.hibob.com/v1;basic_user|People and time off
-workday|Workday|hr|bridge||HR records (SOAP and tenant-specific)
+workday|Workday|hr|bridge||HR records
 adp|ADP|hr|bridge||Payroll and HR (partner programme required)
 justworks|Justworks|hr|bridge||Payroll and benefits
 razorpayx_payroll|RazorpayX Payroll|hr|bridge||Payroll in India

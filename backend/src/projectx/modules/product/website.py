@@ -215,6 +215,8 @@ def free_pages(business: Business, brand: dict[str, Any]) -> list[dict[str, Any]
     under = str(pos.get("statement") or about)
     if under.startswith(headline) and headline[-1:] in ".!?":  # the same sentence twice reads like a mistake
         under = under[len(headline) :].strip()
+    elif under.startswith(f"{headline} is "):  # under its own name, a business says "we"
+        under = "We are " + under[len(f"{headline} is ") :]
     home: list[dict[str, Any]] = [
         {
             "type": "hero",

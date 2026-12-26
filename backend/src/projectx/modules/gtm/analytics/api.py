@@ -126,7 +126,7 @@ PUBLIC_CHOICES = {
     "subscribers": "New subscribers, 30 days",
     "leads": "New leads, 30 days",
     "customers": "Customers",
-    "churn": "Customer churn, 30 days",
+    "churn": "Customers who left, 30 days",
     "compute_cost": "AI cost, 30 days",
     "posts": "Posts published, 30 days",
 }

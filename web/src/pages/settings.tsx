@@ -246,8 +246,8 @@ function BusinessTab({ bid }: { bid: string }) {
       <Card className="p-5">
         <h2 className="text-[16px] font-semibold">Payments</h2>
         <p className="mt-1 mb-4 text-[13px] text-muted">
-          Connect your payment provider so sales land in the CRM and credit the campaign that earned them. Paste the
-          webhook signing secret; we'll give you the URL to add on their side.
+          Connect the company that takes your payments, so each sale shows here and counts for the campaign that earned
+          it. Paste the signing secret from their site; we give you an address to add there.
         </p>
         <div className="grid gap-3 sm:grid-cols-[160px_1fr_auto] sm:items-end">
           <Field label="Provider">
@@ -1001,7 +1001,13 @@ function ComplianceTab({ bid }: { bid: string }) {
                   {sentence(r.source)} · {formatDateTime(r.requested_at)}
                   {r.confirmation_code ? ` · code ${r.confirmation_code}` : ""}
                 </span>
-                <StatusBadge status={r.status} />
+                {r.status === "not_found" ? (
+                  <Badge>Nobody with that email</Badge>
+                ) : r.status === "completed" ? (
+                  <Badge tone="good">Done</Badge>
+                ) : (
+                  <StatusBadge status={r.status} />
+                )}
                 {typeof r.result?.download_url === "string" ? (
                   <a href={r.result.download_url} className="text-accent" aria-label="Download export">
                     <Download className="size-4" />

@@ -635,7 +635,7 @@ PACKS: dict[str, Pack] = {
         Pack(
             "success.health",
             "ops",
-            "Health score and churn alerts",
+            "Warnings when a customer may leave",
             "customer_to_renewal",
             (
                 "Score customers daily: unpaid invoices, tickets, satisfaction, holds, failed payments, usage, silence",
