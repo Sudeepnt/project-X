@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.strategy.models import DemandCheck
+from projectx.spine.brain.words import count
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.service import notify
@@ -94,6 +95,17 @@ async def start(
     return c
 
 
+async def change(session: AsyncSession, c: DemandCheck, *, page_id: uuid.UUID | None, stop: bool) -> None:
+    if c.status != "running":
+        raise ValidationFailed(f"This check is {c.status}")
+    if page_id is not None:
+        if await _page(session, page_id) is None:
+            raise ValidationFailed("That landing page doesn't exist")
+        c.landing_page_id = page_id
+    if stop:
+        c.status = "stopped"
+
+
 async def log_conversation(session: AsyncSession, c: DemandCheck, *, who: str, outcome: str, note: str) -> None:
     if outcome not in OUTCOMES:
         raise ValidationFailed(f"Outcome is one of: {', '.join(OUTCOMES)}")
@@ -122,18 +134,19 @@ async def evaluate(session: AsyncSession, business: Business, c: DemandCheck) ->
             data=data,
         )
         verdict = (
-            "People want it: build it."
+            "Both targets are met: build it."
             if c.status == "passed"
-            else ("Not enough demand by the deadline. Change the promise or the audience before building.")
+            else ("The time is up. Change the promise or the audience before building.")
         )
         await notify(
             session,
             business.id,
             kind="strategy.demand",
             level="success" if c.status == "passed" else "warning",
-            title=f"Demand check {c.status}: {c.idea[:120]}",
-            body=f"{p['signups']} sign-ups and {p['conversations']} good conversations. {verdict}",
-            link=f"/strategy/demand/{c.id}",
+            title=f"{'People want it' if c.status == 'passed' else 'Not enough interest'}: {c.idea[:120]}",
+            body=f"{count(p['signups'], 'sign-up', 'sign-ups')} and "
+            f"{count(p['conversations'], 'good conversation', 'good conversations')}. {verdict}",
+            link=f"/strategy/{c.id}",
         )
     return p
 

@@ -94,6 +94,8 @@ async def _baseline(weeks: _Weeks, module: str, at: datetime) -> float | None:
 
 
 async def _weeks_to_recover(weeks: _Weeks, module: str, at: datetime, now: datetime, *, clean: bool) -> int | None:
+    if at + timedelta(weeks=1) > now:
+        return None  # no whole week has passed since, so there is nothing to read yet
     base = await _baseline(weeks, module, at)
     if base is None:
         return None

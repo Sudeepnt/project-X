@@ -90,7 +90,7 @@ async def test_board_pack_is_built_once_and_sent_on_a_yes(
     await _approve(founder, business, p.json()["decision_id"])
     await Worker(services).run_until_idle()
     mails = [m for m in services.sent_emails[before:] if m["to"] == "chair@board.example"]  # type: ignore[attr-defined]
-    assert len(mails) == 1 and "board pack 2026-Q3" in mails[0]["subject"]
+    assert len(mails) == 1 and "board report for July to September 2026" in mails[0]["subject"]
     assert (await founder.get(st(business, "/board-packs"))).json()["items"][0]["status"] == "sent"
 
 

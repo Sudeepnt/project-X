@@ -18,8 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in
+from projectx.modules.strategy import measures
 from projectx.modules.strategy.models import Objective, Review
 from projectx.services import Services
+from projectx.spine.brain.words import count
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.modules import modules
@@ -76,7 +78,7 @@ def find_risks(n: dict[str, dict[str, Any]]) -> list[Risk]:
                 "runway",
                 "high" if months < 3 else "medium",
                 "finance",
-                f"Cash lasts about {months} months at this burn.",
+                f"Cash lasts about {months} months at what you spend now.",
             )
         )
     cash, payroll = fin.get("cash_minor"), people.get("monthly_payroll_minor", 0)
@@ -86,7 +88,7 @@ def find_risks(n: dict[str, dict[str, Any]]) -> list[Risk]:
                 "payroll_cover",
                 "high",
                 "finance",
-                f"Cash ({format_money(cash, cur)}) is below one month of payroll ({format_money(payroll, cur)}).",
+                "Cash is less than one month of pay.",  # no amounts: what the team is paid is for admins
             )
         )
     overdue = fin.get("receivables_overdue_minor", 0)
@@ -96,21 +98,29 @@ def find_risks(n: dict[str, dict[str, Any]]) -> list[Risk]:
         )
     if ops.get("tickets_past_sla"):
         risks.append(
-            Risk("sla", "medium", "ops", f"{ops['tickets_past_sla']} customer(s) waiting past the reply deadline.")
+            Risk(
+                "sla",
+                "medium",
+                "ops",
+                f"{count(int(ops['tickets_past_sla']), 'customer has', 'customers have')} waited longer for a reply "
+                "than you promise.",
+            )
         )
     if ops.get("overdue_tasks"):
-        risks.append(Risk("delivery", "medium", "ops", f"{ops['overdue_tasks']} delivery task(s) are late."))
+        late = count(int(ops["overdue_tasks"]), "job step is", "job steps are")
+        risks.append(Risk("delivery", "medium", "ops", f"{late} past the promised date."))
     if legal.get("unsigned_contracts"):
-        risks.append(Risk("unsigned", "low", "legal", f"{legal['unsigned_contracts']} contract(s) are still unsigned."))
+        unsigned = count(int(legal["unsigned_contracts"]), "contract is", "contracts are")
+        risks.append(Risk("unsigned", "low", "legal", f"{unsigned} still not signed."))
     if legal.get("open_access_tasks", 0) >= 5:
-        risks.append(Risk("access", "medium", "legal", f"{legal['open_access_tasks']} account changes are waiting."))
+        risks.append(
+            Risk("access", "medium", "legal", f"{legal['open_access_tasks']} account changes are waiting to be made.")
+        )
     return risks
 
 
 def metric_value(n: dict[str, dict[str, Any]], metric: str) -> float | None:
-    module, _, key = metric.partition(".")
-    value = n.get(module, {}).get(key)
-    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None
+    return measures.value(n, metric)
 
 
 def objective_state(o: Objective, value: float | None, today: date) -> tuple[str, float | None]:
@@ -141,6 +151,30 @@ async def overview(session: AsyncSession, business: Business) -> dict[str, Any]:
         "risks": [r.__dict__ for r in find_risks(n)],
         "objectives": objectives,
     }
+
+
+async def targets(session: AsyncSession, business: Business) -> list[dict[str, Any]]:
+    """Every target that was not dropped, with where it stands now: the ones still running first (soonest date
+    first), then the ones that were reached or missed, newest first."""
+    n = await company_numbers(session, business.id)
+    today = today_in(business.timezone)
+    rows = list((await session.execute(select(Objective).where(Objective.status != "dropped"))).scalars())
+    running = sorted((o for o in rows if o.status == "active"), key=lambda o: (o.due_date, o.created_at))
+    over = sorted((o for o in rows if o.status != "active"), key=lambda o: (o.due_date, o.created_at), reverse=True)
+    out = []
+    for o in [*running, *over]:
+        value = metric_value(n, o.metric)
+        now, progress = objective_state(o, value, today)
+        # What was decided on a Monday stays decided: a target reached in May is not un-reached in June.
+        out.append(
+            {
+                **objective_view(o),
+                "value": value,
+                "progress": progress if o.status == "active" else None,
+                "would_be": now if o.status == "active" else o.status,
+            }
+        )
+    return out
 
 
 async def weekly(services: Services, business_id: uuid.UUID) -> None:
@@ -192,7 +226,8 @@ async def weekly(services: Services, business_id: uuid.UUID) -> None:
         summary = (
             "No risks this week."
             if not risks
-            else f"{len(risks)} risk(s), {len(new)} new. Most urgent: {sorted(risks, key=_rank)[0].message}"
+            else f"{count(len(risks), 'risk', 'risks')}, {len(new)} new. "
+            f"Most urgent: {sorted(risks, key=_rank)[0].message}"
         )
         session.add(
             Review(
@@ -212,7 +247,7 @@ async def weekly(services: Services, business_id: uuid.UUID) -> None:
                 level="warning" if any(r.severity == "high" for r in new) else "info",
                 title=f"Weekly review: {summary}"[:200],
                 body="\n".join(r.message for r in sorted(risks, key=_rank)),
-                link="/strategy",
+                link=f"/strategy/{week}",
             )
 
 
@@ -221,10 +256,14 @@ def _rank(r: Risk) -> int:
 
 
 def objective_view(o: Objective) -> dict[str, Any]:
+    m = measures.describe(o.metric)
     return {
         "id": str(o.id),
         "title": o.title,
         "metric": o.metric,
+        "label": m.label,
+        "unit": m.unit,
+        "module": o.metric.split(".")[0],
         "target": o.target,
         "direction": o.direction,
         "due_date": o.due_date.isoformat(),

@@ -8,6 +8,7 @@ found risk starts from its rule, and the score is likelihood x impact.
 - A found risk that is still true stays open and has its last-seen date moved on; one that is no longer true closes by
   itself, with the reason "no longer detected".
 - A risk the founder accepts stays quiet until its review date (90 days by default), then comes back as open.
+- A risk someone wrote down comes back on its review date too, and the business is told.
 - A closed found risk that returns is reopened, not duplicated.
 """
 
@@ -24,6 +25,7 @@ from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.modules.strategy.models import RiskEntry
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.notifications.service import notify
 
 AGENT = Actor.agent("strategy")
 STATUSES = ("open", "mitigating", "accepted", "closed")
@@ -130,7 +132,43 @@ async def sync(session: AsyncSession, business_id: uuid.UUID, found: list[Any], 
             row.status, row.closed_at, row.closed_reason = "closed", today, "no longer detected"
             counts["closed"] += 1
             await _record(session, business_id, row, AGENT)
+    written = select(RiskEntry).where(
+        RiskEntry.business_id == business_id,
+        RiskEntry.source == "manual",
+        RiskEntry.status == "accepted",
+        RiskEntry.review_by <= today,
+    )
+    for row in (await session.execute(written.with_for_update())).scalars():
+        row.status, row.review_by = "open", None
+        counts["reopened"] += 1
+        await _record(session, business_id, row, AGENT)
+        await notify(
+            session,
+            business_id,
+            kind="strategy.risk_back",
+            level="warning" if row.severity == "high" else "info",
+            title=f"Time to look again: {row.title}"[:200],
+            body="You chose to live with this until today. Is that still right?",
+            link=f"/strategy/{row.id}",
+        )
     return counts
+
+
+async def _check_owner(session: AsyncSession, business_id: uuid.UUID, user_id: uuid.UUID | None) -> uuid.UUID | None:
+    from projectx.spine.tenancy.models import Membership
+
+    if user_id is not None and await session.get(Membership, (user_id, business_id)) is None:
+        raise ValidationFailed("Pick someone who works in this business", extra={"field": "owner_user_id"})
+    return user_id
+
+
+def _check_module(module: str) -> str:
+    from projectx.spine.brain.words import NAMES
+    from projectx.spine.modules import modules
+
+    if module and module not in NAMES and module not in {m.key for m in modules()}:
+        raise ValidationFailed("There is no department by that name", extra={"field": "module"})
+    return module
 
 
 def _check_scale(name: str, value: int) -> int:
@@ -157,12 +195,12 @@ async def add(
         key=f"manual:{uuid.uuid4().hex[:12]}",
         title=title.strip()[:300],
         source="manual",
-        module=module[:30],
+        module=_check_module(module),
         severity="medium",
         likelihood=_check_scale("likelihood", likelihood),
         impact=_check_scale("impact", impact),
         mitigation=mitigation[:1000],
-        owner_user_id=owner_user_id,
+        owner_user_id=await _check_owner(session, business_id, owner_user_id),
         first_seen=today,
         last_seen=today,
     )
@@ -194,14 +232,22 @@ async def update(
     today: date,
     changes: dict[str, Any],
 ) -> RiskEntry:
+    # An empty score or status means "leave it"; an empty owner or plan means "nobody", "nothing".
+    changes = {k: v for k, v in changes.items() if v is not None or k in ("owner_user_id", "mitigation")}
+    if r.source == "found" and ("title" in changes or "module" in changes):
+        raise ValidationFailed("This one was found by the system, which keeps its words up to date")
+    if "title" in changes:
+        r.title = str(changes["title"]).strip()[:300]
+    if "module" in changes:
+        r.module = _check_module(str(changes["module"]))
     if "likelihood" in changes:
         r.likelihood = _check_scale("likelihood", changes["likelihood"])
     if "impact" in changes:
         r.impact = _check_scale("impact", changes["impact"])
     if "mitigation" in changes:
-        r.mitigation = str(changes["mitigation"])[:1000]
+        r.mitigation = str(changes["mitigation"] or "")[:1000]
     if "owner_user_id" in changes:
-        r.owner_user_id = changes["owner_user_id"]
+        r.owner_user_id = await _check_owner(session, business_id, changes["owner_user_id"])
     if "likelihood" in changes or "impact" in changes:
         r.severity = severity_for(r)
     status = changes.get("status")

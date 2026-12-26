@@ -35,7 +35,7 @@ export function Decisions() {
   return (
     <div>
       <PageHeader
-        title="Decisions"
+        title="Waiting for you"
         subtitle="Everything the system wants to do that needs your yes. Nothing public, costly or irreversible happens without it."
         actions={
           <Segmented

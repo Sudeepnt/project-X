@@ -15,6 +15,7 @@ from projectx.kernel.time import today_in, utcnow
 from projectx.spine.brain import coach, detector, forecasts
 from projectx.spine.brain.models import Forecast, Signal
 from projectx.spine.brain.scorecard import scorecard
+from projectx.spine.brain.words import department
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job, periodic
 from projectx.spine.policy.models import PolicySettings
@@ -61,6 +62,7 @@ async def conditions(ctx: BusinessDep) -> dict[str, Any]:
             {
                 "key": s.key,
                 "module": s.module,
+                "label": detector.LABELS.get(s.key, s.key.replace("_", " ").capitalize()),
                 "status": s.status,
                 "recent": s.recent,
                 "usual": s.usual,
@@ -81,7 +83,7 @@ async def check_now(ctx: OwnerDep) -> dict[str, Any]:
 async def mark_reviewed(module: str, ctx: OwnerDep) -> dict[str, Any]:
     """You've looked at what changed: autonomy in this department can climb again."""
     if not await detector.reviewed(ctx.services, ctx.business_id, module, ctx.user.id):
-        raise NotFound(f"{module} isn't in careful mode")
+        raise NotFound(f"{department(module)} isn't in careful mode")
     return {"module": module, "careful": False}
 
 
@@ -92,7 +94,11 @@ async def list_forecasts(ctx: BusinessDep, status: str | None = None) -> dict[st
         stmt = stmt.where(Forecast.status == status)
     rows = list((await ctx.session.execute(stmt)).scalars())
     every = list((await ctx.session.execute(select(Forecast))).scalars())
-    return {"items": [forecasts.forecast_view(f) for f in rows], "track_record": forecasts.calibration(every)}
+    return {
+        "currency": ctx.business.currency,
+        "items": [forecasts.forecast_view(f) for f in rows],
+        "track_record": forecasts.calibration(every),
+    }
 
 
 @router.post("/forecasts/check")

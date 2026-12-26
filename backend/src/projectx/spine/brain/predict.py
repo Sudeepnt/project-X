@@ -153,14 +153,15 @@ async def predict(services: Services, business_id: uuid.UUID, now: datetime) -> 
         series = await monthly_revenue(session, business_id, now)
         currency = await session.scalar(select(Business.currency).where(Business.id == business_id))
     if len(series) < LOOKBACK + 1:
-        return {"ready": False, "why": f"Needs {LOOKBACK + 1} months of collected revenue; there are {len(series)}."}
+        why = f"It needs {LOOKBACK + 1} full months of income, and so far there are {len(series)}."
+        return {"ready": False, "why": why}
     pool = await shared_pool(services, now)
     shape = tuple(growth(series)[-LOOKBACK:])
     got = forecast(series[-1], shape, pool, business_id)
     if got is None:
         return {
             "ready": False,
-            "why": f"Not enough businesses like this one share their history yet (needs {MIN_BUSINESSES}).",
+            "why": f"It needs at least {MIN_BUSINESSES} businesses like yours that share their numbers.",
         }
     return {
         "ready": True,

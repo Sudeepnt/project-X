@@ -23,6 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
@@ -251,7 +252,8 @@ async def propose_change(
         business.id,
         decisions.Proposal(
             action_type=CHANGE_PRICE.key,
-            title=f"Change “{line}” from {int(book[line]) / 100:,.2f} to {new_minor / 100:,.2f}",
+            title=f"Change the price of “{line}” from {format_money(int(book[line]), business.currency)} "
+            f"to {format_money(new_minor, business.currency)}",
             payload={"line": line, "new_minor": int(new_minor)},
             why_now=why,
             if_no="The price stays as it is.",
@@ -337,16 +339,26 @@ def quarter_bounds(period: str) -> tuple[date, date]:
     return start, end
 
 
-async def build_pack(session: AsyncSession, business: Business, period: str) -> BoardPack:
+def quarter_name(period: str) -> str:
+    """ "2026-Q4" as a person says it: October to December 2026."""
+    start, end = quarter_bounds(period)
+    return f"{start:%B} to {end:%B %Y}"
+
+
+def board_emails(business: Business) -> list[str]:
+    return [str(e) for e in ((business.settings or {}).get("strategy") or {}).get("board_emails") or []]
+
+
+async def _sections(session: AsyncSession, business: Business, period: str) -> list[dict[str, str]]:
+    """The seven parts of a pack, read from the records as they stand now."""
     from projectx.modules.finance.planning import CashForecast, ManagementReport
     from projectx.modules.gtm.sales import scorecard
     from projectx.modules.strategy.models import Objective
-    from projectx.modules.strategy.service import company_numbers, find_risks, objective_state
+    from projectx.modules.strategy.risks import register
+    from projectx.modules.strategy.service import company_numbers, find_risks, metric_value, objective_state
     from projectx.spine.brain import steer
     from projectx.spine.decisions.models import Decision
 
-    if await session.scalar(select(BoardPack.id).where(BoardPack.period == period)):
-        raise Conflict("This quarter's pack already exists")
     start, end = quarter_bounds(period)
     numbers = await company_numbers(session, business.id)
     reports = list(
@@ -383,22 +395,36 @@ async def build_pack(session: AsyncSession, business: Business, period: str) -> 
         ).scalars()
     )
     card = await scorecard(session)
+    # The register first (what people wrote down and scored), then what the rules see today and nobody has listed yet.
+    listed = [r for r in await register(session) if r.status != "accepted"]
+    keys = {r.key for r in listed}
+    risk_lines = [r.title for r in listed] + [r.message for r in find_risks(numbers) if r.key not in keys]
 
     def money(minor: Any) -> str:
-        return f"{int(minor or 0) / 100:,.2f} {business.currency}"
+        return format_money(int(minor or 0), business.currency)
 
     flat: dict[str, Any] = {}
     for part in numbers.values():
         if isinstance(part, dict):
             flat.update(part)
     tn = steer.three_numbers(flat)
-    churn = f"{tn['churn_rate']:.1%}" if isinstance(tn["churn_rate"], int | float) else "n/a"
-    three = [
-        f"- Revenue this month: {money(tn['revenue_minor']) if tn['revenue_minor'] is not None else 'n/a'}",
-        f"- Profit this month: {money(tn['profit_minor']) if tn['profit_minor'] is not None else 'n/a'}",
-        f"- Churn (30 days): {churn}",
+    churn = f"{_percent(tn['churn_rate'])}" if isinstance(tn["churn_rate"], int | float) else "not known yet"
+    unknown = "not known yet"
+    three = [  # these are always today's: the quarter's own figures are under "Month by month"
+        f"As things stand on {today.day} {today:%B %Y}:",
+        f"- Income this month: {money(tn['revenue_minor']) if tn['revenue_minor'] is not None else unknown}",
+        f"- Profit this month: {money(tn['profit_minor']) if tn['profit_minor'] is not None else unknown}",
+        f"- Customers lost in the last 30 days: {churn}",
     ]
-    sections = [
+    state = {"active": "on the way", "met": "reached", "missed": "missed"}
+    sales = [f"- Deals won: {card['win_rate']:.0%} of those that closed" if card["win_rate"] is not None else ""]
+    if card["days_lead_to_deal"] is not None:
+        sales.append(f"- Typical time from lead to deal: {card['days_lead_to_deal']:.0f} days")
+    if card["loss_reasons"]:
+        sales.append(
+            "- Why deals were lost: " + ", ".join(f"{k} ({v})" for k, v in list(card["loss_reasons"].items())[:3])
+        )
+    return [
         {"title": "The three numbers", "text": "\n".join(three)},
         {
             "title": "Forecast against actual",
@@ -414,30 +440,39 @@ async def build_pack(session: AsyncSession, business: Business, period: str) -> 
                 f"- {r.period}: income {money(_pl(r).get('total_income_minor'))}, net {money(_pl(r).get('net_minor'))}"
                 for r in reports
             )
-            or "No months closed in this quarter yet.",
+            or "No month of this quarter has a report yet.",
         },
         {
-            "title": "Objectives",
-            "text": "\n".join(f"- {o.title}: {objective_state(o, o.last_value, today)[0]}" for o in objectives)
-            or "No active objectives.",
+            "title": "What we aim for",
+            "text": "\n".join(
+                f"- {o.title}: "
+                + state.get(objective_state(o, metric_value(numbers, o.metric), today)[0], "on the way")
+                + f" (by {o.due_date.day} {o.due_date:%b %Y})"
+                for o in objectives
+            )
+            or "No targets are running.",
         },
         {
             "title": "Top risks",
-            "text": "\n".join(f"- {r.message}" for r in find_risks(numbers)[:5]) or "Nothing stands out.",
+            "text": "\n".join(f"- {line}" for line in risk_lines[:5]) or "Nothing stands out.",
         },
         {
             "title": "Sales",
-            "text": f"Win rate {card['win_rate'] if card['win_rate'] is not None else 'n/a'}; median days lead to deal "
-            f"{card['days_lead_to_deal'] if card['days_lead_to_deal'] is not None else 'n/a'}; loss reasons "
-            + (", ".join(f"{k} ({v})" for k, v in list(card["loss_reasons"].items())[:3]) or "none logged")
-            + ".",
+            "text": "\n".join(s for s in sales if s) or "No deals have closed yet.",
         },
         {
             "title": "Decisions waiting",
             "text": "\n".join(f"- {d.title}" for d in pending) or "Nothing waiting.",
         },
     ]
-    pack = BoardPack(business_id=business.id, period=period, sections=sections)
+
+
+async def build_pack(session: AsyncSession, business: Business, period: str) -> BoardPack:
+    if quarter_bounds(period)[0] > today_in(business.timezone):
+        raise ValidationFailed("That quarter hasn't started yet", extra={"field": "period"})
+    if await session.scalar(select(BoardPack.id).where(BoardPack.period == period)):
+        raise Conflict("This quarter's pack already exists")
+    pack = BoardPack(business_id=business.id, period=period, sections=await _sections(session, business, period))
     session.add(pack)
     await session.flush()
     await append(
@@ -448,25 +483,70 @@ async def build_pack(session: AsyncSession, business: Business, period: str) -> 
         subject=("board_pack", pack.id),
         data={"ref_id": str(pack.id), "status": "built"},
     )
-    board = list(((business.settings or {}).get("strategy") or {}).get("board_emails") or [])
-    if board:
-        res = await decisions.propose(
-            session,
-            business.id,
-            decisions.Proposal(
-                action_type=SEND_BOARD_PACK.key,
-                title=f"Send the {period} board pack to {len(board)} board member{'s' if len(board) != 1 else ''}",
-                payload={"pack_id": str(pack.id)},
-                preview={"text": render(business, pack)[:4000]},
-                why_now="The quarter has ended.",
-                if_no="The board doesn't get the pack.",
-                subject=("board_pack", pack.id),
-                requested_by="pack:strategy.board",
-                priority=30,
-            ),
-        )
-        pack.decision_id = res.decision_id
+    if board_emails(business):
+        await ask_to_send(session, business, pack)
     return pack
+
+
+async def is_waiting(session: AsyncSession, pack: BoardPack) -> bool:
+    """Is a card to send this pack waiting for a yes right now?"""
+    from projectx.spine.decisions.models import Decision
+
+    if pack.decision_id is None:
+        return False
+    return await session.scalar(select(Decision.status).where(Decision.id == pack.decision_id)) == "pending"
+
+
+async def ask_to_send(session: AsyncSession, business: Business, pack: BoardPack) -> BoardPack:
+    """Make the card that sends a pack: when it is built, or later for one built before the board was known or whose
+    card was turned down."""
+    board = board_emails(business)
+    if pack.status == "sent":
+        raise Conflict("This pack has been sent")
+    if not board:
+        raise ValidationFailed("Say who gets it first: add at least one address")
+    if await is_waiting(session, pack):
+        raise Conflict("Sending this pack is already waiting for a yes")
+    ended = quarter_bounds(pack.period)[1] < today_in(business.timezone)
+    res = await decisions.propose(
+        session,
+        business.id,
+        decisions.Proposal(
+            action_type=SEND_BOARD_PACK.key,
+            title=f"Email the board report for {quarter_name(pack.period)} to {_people(len(board))}",
+            payload={"pack_id": str(pack.id)},
+            preview={"text": render(business, pack)[:4000]},
+            why_now="Those three months are over."
+            if ended
+            else "The three months are still running: this is it so far.",
+            if_no="Nobody gets the report.",
+            subject=("board_pack", pack.id),
+            requested_by="pack:strategy.board",
+            priority=30,
+        ),
+    )
+    pack.decision_id = res.decision_id
+    return pack
+
+
+async def refresh_pack(session: AsyncSession, business: Business, pack: BoardPack) -> BoardPack:
+    """Read the records again for a pack that has not gone out. Never while its card waits: what the founder says
+    yes to is what is sent."""
+    if pack.status == "sent":
+        raise Conflict("This pack has been sent, so it stays as it was")
+    if await is_waiting(session, pack):
+        raise Conflict("Sending this pack is waiting for a yes. Answer that card first.")
+    pack.sections = await _sections(session, business, pack.period)
+    return pack
+
+
+def _percent(share: float) -> str:
+    """0% and 4%, but 2.5% when the half matters."""
+    return f"{share:.1%}".replace(".0%", "%")
+
+
+def _people(n: int) -> str:
+    return "one person" if n == 1 else f"{n} people"
 
 
 def _pl(report: Any) -> dict[str, Any]:
@@ -474,7 +554,7 @@ def _pl(report: Any) -> dict[str, Any]:
 
 
 def render(business: Business, pack: BoardPack) -> str:
-    out = [f"# {business.name}: board pack {pack.period}", ""]
+    out = [f"# {business.name}: board report for {quarter_name(pack.period)}", ""]
     for s in pack.sections:
         out += [f"## {s['title']}", "", s["text"], ""]
     return "\n".join(out).strip() + "\n"
@@ -489,13 +569,13 @@ async def _send_pack(ctx: ExecutionContext) -> ExecutionResult:
             raise NotFound("Board pack not found")
         if pack.status == "sent":
             return ExecutionResult(data={"pack_id": str(pack.id), "already": True})
-        board = list(((business.settings or {}).get("strategy") or {}).get("board_emails") or [])
+        board = board_emails(business)
         text = render(business, pack)
         for to in board:
             await queue_email(
                 session,
                 to=str(to),
-                subject=f"{business.name} board pack {pack.period}",
+                subject=f"{business.name}: board report for {quarter_name(pack.period)}",
                 text=text,
                 html="<pre>" + text.replace("&", "&amp;").replace("<", "&lt;") + "</pre>",
                 business_id=business.id,

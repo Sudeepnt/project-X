@@ -88,26 +88,29 @@ async def build(session: AsyncSession, business_id: uuid.UUID, plan_price_usd: f
 
 
 async def hold(session: AsyncSession, business_id: uuid.UUID, plan_price_usd: float, now: datetime) -> WeeklyReview:
-    """Write this week's review (again, if it already exists) and tell the founder."""
+    """Write this week's review (again, if it already exists) and tell the founder the first time."""
+    from projectx.spine.brain.words import count
     from projectx.spine.notifications.service import notify
 
     body = await build(session, business_id, plan_price_usd, now)
     row = await session.scalar(
         select(WeeklyReview).where(WeeklyReview.business_id == business_id, WeeklyReview.week == body["week"])
     )
+    first = row is None
     if row is None:
         row = WeeklyReview(business_id=business_id, week=body["week"], body=body)
         session.add(row)
     else:
         row.body = body
     await session.flush()
-    n = body["incidents"]["count"]
-    await notify(
-        session,
-        business_id,
-        kind="brain.weekly_review",
-        title=f"Weekly review {body['week']}",
-        body=f"{n} incident{'s' if n != 1 else ''} this week; the scorecard and costliest work are inside.",
-        link=f"/brain/reviews/{body['week']}",
-    )
+    if first:  # told once a week: writing it again is the reader's own doing
+        await notify(
+            session,
+            business_id,
+            kind="brain.weekly_review",
+            title="Your weekly review is ready",
+            body=f"{count(body['incidents']['count'], 'mistake', 'mistakes')} this week. The numbers and how each part "
+            "of the business did are inside.",
+            link=f"/strategy/{body['week']}",
+        )
     return row

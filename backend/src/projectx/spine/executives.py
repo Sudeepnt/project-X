@@ -31,6 +31,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel.time import today_in, utcnow
 from projectx.services import Services
+from projectx.spine.brain.words import department
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.modules import modules
@@ -116,7 +117,7 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                 "module": r.module,
                 "base": SEVERITY[r.severity],
                 "title": r.message,
-                "why": f"Raised by the risk register ({r.severity}).",
+                "why": f"Found by the checks that run across the business. How bad: {r.severity}.",
                 "source": "risk",
             }
         )
@@ -131,8 +132,9 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                         "module": module.key,
                         "base": SEVERITY[item.level],
                         "title": item.title,
-                        "why": item.body or f"The {module.title} briefing marks this as {item.level}.",
+                        "why": item.body or f"{department(module.key)} says this needs attention.",
                         "source": "briefing",
+                        "link": item.link,
                     }
                 )
     pending = (await session.execute(select(Decision).where(Decision.status == "pending"))).scalars().all()
@@ -154,14 +156,28 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                     "decision_ids": [str(d.id) for d in sorted(ds, key=lambda d: d.created_at)[:10]],
                 }
             )
-    for i in (await session.execute(select(Incident).where(Incident.status == "open"))).scalars():
+    # The same mistake made again is one thing to fix, not several lines: the worst, then the first, speaks for them.
+    mistakes: dict[tuple[str, str], list[Incident]] = {}
+    for i in (
+        await session.execute(
+            select(Incident)
+            .where(Incident.status == "open")
+            .order_by(Incident.severity.desc(), Incident.occurred_at, Incident.id)
+        )
+    ).scalars():
+        mistakes.setdefault((i.module, i.title), []).append(i)
+    for same in mistakes.values():
+        i = same[0]
         out.append(
             {
                 "key": f"incident:{i.id}",
                 "module": i.module,
                 "base": 100.0 * float(i.severity),
                 "title": i.title,
-                "why": "An open mistake in the incident register: it stays against the score until it is closed.",
+                "why": "A mistake nobody has closed yet: say what caused it and what was fixed."
+                if len(same) == 1
+                else f"This went wrong {len(same)} times and nobody has closed it yet: say what caused it and what "
+                "was fixed.",
                 "source": "incident",
             }
         )
@@ -174,8 +190,8 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                     "key": f"objective:{o.id}",
                     "module": o.metric.split(".")[0],
                     "base": 70.0,
-                    "title": f"The objective '{o.title}' was missed.",
-                    "why": "Its due date passed with the target not reached.",
+                    "title": f"A target was missed: {o.title}",
+                    "why": "Its date passed before it was reached. Set a new date, or drop it.",
                     "source": "objective",
                 }
             )
@@ -186,8 +202,8 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                 "key": f"changed:{mod}",
                 "module": mod,
                 "base": 80.0,
-                "title": f"Conditions have changed in {mod}; it is running one level lower until you review it.",
-                "why": f"The change detector declared it on {str(since)[:10]}.",
+                "title": f"Something changed in {department(mod)}. The AI asks first there until you have looked.",
+                "why": f"Its numbers have been outside their usual range since {str(since)[:10]}.",
                 "source": "change",
             }
         )
@@ -244,6 +260,7 @@ async def agenda(session: AsyncSession, business: Business, now: datetime | None
                 "score": round(_score(s, weeks), 1),
                 "needs_founder": s["source"] == "decisions" or SEVERITY["high"] <= s["base"],
                 "decision_ids": s.get("decision_ids", []),
+                "link": s.get("link"),  # where the department itself would send you, inside the business
                 "carried_weeks": weeks,
             }
         )
@@ -306,7 +323,7 @@ async def executive_report(
         ).scalars():
             levels[str(state.level)] = levels.get(str(state.level), 0) + 1
     pending = (await session.execute(select(Decision).where(Decision.status == "pending"))).scalars().all()
-    mine = [d for d in pending if _module_of(d.action_type) == module_key]
+    mine = [d for d in pending if _owner_of(d.action_type) == module_key]
     oldest_days = max(((now - d.created_at).days for d in mine), default=0)
     incidents = (
         await session.scalar(
@@ -326,16 +343,19 @@ async def executive_report(
     status = "blocked" if changed or critical else "needs_attention" if attention else "on_track"
     why: list[str] = []
     if changed:
-        why.append("Conditions changed and the detector has lowered its autonomy.")
+        why.append("Something changed here, so the AI asks first until you have looked.")
     why += [r.message for r in risks]
     why += [str(b["title"]) for b in briefing if b["level"] in ("critical", "warning")]
     if oldest_days >= STALE_DECISION_DAYS:
         why.append(f"A decision has waited {oldest_days} days.")
     if incidents:
-        why.append(f"{incidents} open mistake{'s' * (incidents != 1)} in the incident register.")
+        why.append(
+            "1 mistake nobody has closed yet." if incidents == 1 else f"{incidents} mistakes nobody has closed yet."
+        )
     return {
         "module": module_key,
         "title": module.title,
+        "name": department(module_key),  # what a founder calls it
         "executive": role(module_key),
         "status": status,
         "why": why,
@@ -348,6 +368,77 @@ async def executive_report(
         "risks": [{"key": r.key, "severity": r.severity, "message": r.message} for r in risks],
         "conditions_changed": changed,
     }
+
+
+DONE = ("executed", "done")
+RECENT_SHOWN = 12
+
+
+def _owner_of(action_type: str) -> str:
+    """The department whose lead answers for this action: its skill's, which is not always the first word of its key
+    ("admin." and "success." work belongs to Legal and admin, and to Operations)."""
+    from projectx.spine.packs.registry import PACKS
+    from projectx.spine.policy.actions import get_action
+
+    action = get_action(action_type)
+    pack = PACKS.get(action.pack) if action is not None and action.pack else None
+    return pack.module if pack is not None else action.module if action is not None else _module_of(action_type)
+
+
+async def work_done(session: AsyncSession, since: datetime) -> dict[str, dict[str, int]]:
+    """Per department, how its work turned out: done, done after a person changed it, turned down, undone, failed.
+    Counted from the decision cards, so a count is something that happened, never something claimed."""
+    from projectx.spine.decisions.models import DECISION_KINDS, Decision
+
+    rows = await session.execute(
+        select(Decision.action_type, Decision.status, Decision.edited, func.count())
+        .where(Decision.created_at >= since, Decision.kind.in_(DECISION_KINDS), Decision.kind != "promotion")
+        .group_by(Decision.action_type, Decision.status, Decision.edited)
+    )
+    out: dict[str, dict[str, int]] = {}
+    for action_type, status, edited, n in rows.tuples():
+        row = out.setdefault(
+            _owner_of(action_type), {"done": 0, "changed": 0, "turned_down": 0, "undone": 0, "failed": 0}
+        )
+        if status in DONE:
+            row["done"] += n
+            row["changed"] += n if edited else 0
+        elif status in ("undone", "failed"):
+            row[status] += n
+        elif status == "rejected":
+            row["turned_down"] += n
+    return out
+
+
+async def recent_work(session: AsyncSession, module_key: str, limit: int = RECENT_SHOWN) -> list[dict[str, Any]]:
+    """The last things this department carried out, was stopped from doing, or got wrong."""
+    from projectx.spine.decisions.models import DECISION_KINDS, Decision
+    from projectx.spine.policy.actions import all_actions
+
+    mine = [a.key for a in all_actions() if _owner_of(a.key) == module_key]
+    when = func.coalesce(Decision.executed_at, Decision.decided_at, Decision.updated_at)
+    rows = await session.execute(
+        select(Decision, when)
+        .where(
+            Decision.action_type.in_(mine),
+            Decision.kind.in_(DECISION_KINDS),
+            Decision.kind != "promotion",
+            Decision.status.in_((*DONE, "rejected", "undone", "failed")),
+        )
+        .order_by(when.desc())
+        .limit(limit)
+    )
+    return [
+        {
+            "decision_id": str(d.id),
+            "title": d.title,
+            "status": d.status,
+            "changed": d.edited,
+            "alone": d.kind == "auto",
+            "at": at.isoformat(),
+        }
+        for d, at in rows.tuples()
+    ]
 
 
 async def all_reports(session: AsyncSession, business: Business, now: datetime | None = None) -> list[dict[str, Any]]:

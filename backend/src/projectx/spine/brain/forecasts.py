@@ -144,7 +144,10 @@ async def check_due(services: Services, business_id: uuid.UUID, now: datetime) -
             actual = await read_metric(session, business_id, f.metric)
             f.checked_at = now
             if actual is None or f.baseline is None:
-                f.status, f.note = "unmeasurable", f"{f.metric} wasn't reported when the time was up."
+                f.status, f.note = (
+                    "unmeasurable",
+                    f"“{measure_of(f.metric).label}” wasn't reported when the time was up.",
+                )
                 continue
             f.actual = actual
             f.error_pct = round((actual - f.expected) / abs(f.expected) * 100, 1) if f.expected else None
@@ -215,13 +218,23 @@ def calibration(rows: list[Forecast]) -> dict[str, Any]:
     }
 
 
+def measure_of(metric: str) -> Any:
+    """The number's name in plain words and what it is counted in."""
+    from projectx.modules.strategy import measures
+
+    return measures.describe(metric if "." in metric else f"gtm.{metric}")
+
+
 def forecast_view(f: Forecast) -> dict[str, Any]:
+    m = measure_of(f.metric)
     return {
         "id": str(f.id),
         "decision_id": str(f.decision_id),
         "action_type": f.action_type,
         "module": f.module,
         "metric": f.metric,
+        "label": m.label,
+        "unit": m.unit,
         "baseline": f.baseline,
         "expected": None if math.isnan(f.expected) else f.expected,
         "confidence": f.confidence,

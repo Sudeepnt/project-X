@@ -27,6 +27,7 @@ from sqlalchemy import select
 
 from projectx.kernel.time import today_in, utcnow
 from projectx.spine.brain.models import Forecast, Signal
+from projectx.spine.brain.words import department
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.service import notify
@@ -43,6 +44,14 @@ MIN_USUAL_WEEKS = 6
 P_SHIFT = 0.005  # chance of a count this far out if nothing had changed
 Z_SHIFT = 3.0
 ACTOR = Actor.system("change-detector")
+LABELS = {  # what each signal is called, wherever a person reads it
+    "leads": "New enquiries a week",
+    "deals_won": "Deals won a week",
+    "payment_days": "Days to get paid",
+    "weekly_costs": "Costs a week",
+    "email_clicks": "Share of emails clicked (%)",
+    "forecast_misses": "Recent forecasts that missed (of 5)",
+}
 
 
 @dataclass(frozen=True)
@@ -125,7 +134,7 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
         count_reading(
             "leads",
             "gtm",
-            "New enquiries a week",
+            LABELS["leads"],
             [x.arrived for x in h.leads if x.arrived < today],
             today,
             h.started_on,
@@ -133,7 +142,7 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
         count_reading(
             "deals_won",
             "gtm",
-            "Deals won a week",
+            LABELS["deals_won"],
             [d.closed for d in h.deals if d.won and d.closed and d.closed < today],
             today,
             h.started_on,
@@ -148,7 +157,7 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
         spread_reading(
             "payment_days",
             "finance",
-            "Days to get paid",
+            LABELS["payment_days"],
             [v for d, v in paid if d >= cut],
             [v for d, v in paid if d < cut],
         )
@@ -160,9 +169,9 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
         if 0 <= i < weeks:
             costs[i] += v
     out.append(
-        spread_reading("weekly_costs", "finance", "Costs a week", costs[:RECENT_WEEKS], costs[RECENT_WEEKS:])
+        spread_reading("weekly_costs", "finance", LABELS["weekly_costs"], costs[:RECENT_WEEKS], costs[RECENT_WEEKS:])
         if any(costs)
-        else Reading("weekly_costs", "finance", "Costs a week", "thin")
+        else Reading("weekly_costs", "finance", LABELS["weekly_costs"], "thin")
     )
     sent = [e for e in h.emails if since <= e.sent < today]
     new, old = [e for e in sent if e.sent >= cut], [e for e in sent if e.sent < cut]
@@ -176,7 +185,7 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
             Reading(
                 "email_clicks",
                 "gtm",
-                "Share of emails clicked (%)",
+                LABELS["email_clicks"],
                 "shifted" if abs(z) > Z_SHIFT else "normal",
                 round(a * 100, 2),
                 round(b * 100, 2),
@@ -184,21 +193,21 @@ def readings(h: History, today: date, recent_forecasts: Sequence[str]) -> list[R
             )
         )
     else:
-        out.append(Reading("email_clicks", "gtm", "Share of emails clicked (%)", "thin"))
+        out.append(Reading("email_clicks", "gtm", LABELS["email_clicks"], "thin"))
     if len(recent_forecasts) >= 5:
         misses = sum(1 for s in recent_forecasts[:5] if s == "miss")
         out.append(
             Reading(
                 "forecast_misses",
                 "strategy",
-                "Recent forecasts that missed (of 5)",
+                LABELS["forecast_misses"],
                 "shifted" if misses >= 4 else "normal",
                 float(misses),
                 1.5,
             )
         )
     else:
-        out.append(Reading("forecast_misses", "strategy", "Recent forecasts that missed (of 5)", "thin"))
+        out.append(Reading("forecast_misses", "strategy", LABELS["forecast_misses"], "thin"))
     return out
 
 
@@ -253,10 +262,10 @@ async def check(services: Services, business_id: uuid.UUID) -> dict[str, Any]:
                 business_id,
                 kind="brain.conditions_changed",
                 level="warning",
-                title=f"Things changed in {module.upper() if module == 'gtm' else module.title()}",
+                title=f"Things changed in {department(module)}",
                 body=" ".join(r.sentence() for r in shifts) + " Until you've looked, actions there "
                 "wait for your OK one step sooner than before.",
-                link="/brain/conditions",
+                link="/strategy?tab=score",
             )
             await enqueue(
                 session,

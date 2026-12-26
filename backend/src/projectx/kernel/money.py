@@ -83,8 +83,9 @@ class Money:
     def format(self) -> str:
         symbol = _SYMBOLS.get(self.currency)
         exp = exponent(self.currency)
-        text = f"{self.major:,.{exp}f}"
-        return f"{symbol}{text}" if symbol else f"{text} {self.currency}"
+        text = f"{abs(self.major):,.{exp}f}"
+        sign = "-" if self.minor < 0 else ""
+        return f"{sign}{symbol}{text}" if symbol else f"{sign}{text} {self.currency}"
 
 
 def micro_usd_to_usd(micro: int) -> Decimal:

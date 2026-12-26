@@ -448,7 +448,7 @@ async def test_the_coach_writes_the_week_from_the_records(
     week = (await founder.get(b(business, "/brain/coach"))).json()
     assert any("You turned down 2 cards, mostly as too salesy." in line for line in week["lines"]), week
     assert any("lesson" in m for m in week["meaning"])
-    assert "Best-run department this week: gtm" in week["body"]
+    assert "Best run this week: Marketing and sales" in week["body"]
 
 
 # ---------------------------------------------------------------- the practice company

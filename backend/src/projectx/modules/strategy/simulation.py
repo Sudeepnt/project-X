@@ -42,6 +42,9 @@ MAX_MONTHS = 36
 # ---------------------------------------------------------------- what the business looks like today
 
 
+PAYROLL = "Payroll a month"
+
+
 @dataclass
 class Assumption:
     name: str
@@ -201,7 +204,7 @@ async def calibrate(session: AsyncSession, business: Business) -> Baseline:
         months.append(max(other, 0))
     other_mean = sum(months) // 3
     other_sd = int(math.sqrt(sum((m - other_mean) ** 2 for m in months) / 3))
-    a.append(Assumption("Payroll a month", payroll, "your data: People"))
+    a.append(Assumption(PAYROLL, payroll, "your data: People"))
     a.append(Assumption("Software a month", software, "your data: Admin assets"))
     a.append(Assumption("Other costs a month", other_mean, "your data: the books, last 3 months"))
     cash = (await books.balances(session)).get(books.CASH, 0)
