@@ -85,7 +85,8 @@ const index = createRoute({
   path: "/",
   beforeLoad: ({ context }) => {
     const first = context.me.businesses[0];
-    if (!first) throw redirect({ to: context.me.user?.desk ? "/desk" : "/onboarding" });
+    const { user } = context.me;
+    if (!first) throw redirect({ to: user?.desk ? "/desk" : user?.professional ? "/desk/cases" : "/onboarding" });
     const last = localStorage.getItem("px-business");
     const bid = context.me.businesses.some((b) => b.id === last) ? (last as string) : first.id;
     throw redirect({ to: "/b/$bid/today", params: { bid } });
@@ -96,8 +97,10 @@ const deskPages = () => import("@/pages/desk-pages");
 const desk = createRoute({
   getParentRoute: () => authed,
   path: "/desk",
-  beforeLoad: ({ context }) => {
-    if (!context.me.user?.desk) throw redirect({ to: "/" });
+  beforeLoad: ({ context, location }) => {
+    // Someone from outside gets only the pages meant for them; the server checks every answer by itself too.
+    const page = location.pathname.split("/")[2];
+    if (!context.me.user?.desk && !DESK_PAGES.some((d) => d.outside && d.id === page)) throw redirect({ to: "/" });
   },
   component: page(deskPages, "DeskShell"),
 });

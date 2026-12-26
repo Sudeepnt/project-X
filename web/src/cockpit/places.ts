@@ -245,6 +245,7 @@ const MOVED: Moved[] = [
   { from: "activation", to: ["ai-team", "decisions"], tab: ["agreement", "practice", "shadow"] },
   { from: "reminders", to: ["calendar", "today"], tab: ["reminders"], kind: "reminder" },
   { from: "calendar", to: ["calendar", "today"] },
+  { from: "network/a2a", to: ["experts"], tab: ["messages"], kind: "a2a_task" },
   { from: "network", to: ["village"], department: "network" },
   { from: "desk", to: ["experts", "help"], kind: "expert_request" },
   { from: "onboarding/import", to: ["extras", "business", "settings"], tab: ["import", "history", "records"] },

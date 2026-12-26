@@ -49,6 +49,8 @@ async def structures(auth: AuthDep, session: SessionDep) -> dict[str, Any]:
     rows = (await session.execute(select(oq.DeskCountryStructure).order_by(oq.DeskCountryStructure.country))).scalars()
     return {
         "default_structure": oq.DEFAULT_FEE_MODEL,
+        # every country with a professional or a case, so the ones no lawyer has answered for stand out
+        "countries": (await oq.desk(session))["countries"],
         "items": [
             {
                 "country": r.country,

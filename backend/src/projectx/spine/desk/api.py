@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import Select, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.api.deps import AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import utcnow
 from projectx.spine.desk import service as desk
 from projectx.spine.desk.models import KINDS, DeskRequest, PlatformCharge, Professional
@@ -20,6 +22,21 @@ from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/desk", tags=["desk"])
 pro_router = APIRouter(prefix="/api/v1/desk", tags=["desk: professionals"])
+
+
+async def _newest_first(
+    session: AsyncSession, stmt: Select[Any], model: Any, limit: int | None, cursor: str | None
+) -> tuple[list[Any], str | None]:
+    """One page of rows, newest first, and where the next page starts (None on the last one)."""
+    size = clamp_limit(limit)
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(or_(model.created_at < ts, (model.created_at == ts) & (model.id < last_id)))
+    stmt = stmt.order_by(model.created_at.desc(), model.id.desc()).limit(size + 1)
+    rows = list((await session.execute(stmt)).scalars())
+    more = len(rows) > size
+    rows = rows[:size]
+    return rows, encode_cursor(rows[-1].created_at, rows[-1].id) if more else None
 
 
 # ---------------------------------------------------------------- the business
@@ -65,11 +82,15 @@ async def send_to_desk(body: RequestIn, ctx: EditorDep) -> dict[str, Any]:
 
 
 @router.get("/requests")
-async def list_requests(ctx: BusinessDep, status: str | None = None) -> dict[str, Any]:
-    stmt = select(DeskRequest).order_by(DeskRequest.created_at.desc()).limit(100)
+async def list_requests(
+    ctx: BusinessDep, status: str | None = None, limit: int | None = None, cursor: str | None = None
+) -> dict[str, Any]:
+    """Newest first. `status` may name several, with commas between them."""
+    stmt = select(DeskRequest)
     if status:
-        stmt = stmt.where(DeskRequest.status == status)
-    return {"items": [desk.request_view(r) for r in (await ctx.session.execute(stmt)).scalars()]}
+        stmt = stmt.where(DeskRequest.status.in_(status.split(",")))
+    rows, more = await _newest_first(ctx.session, stmt, DeskRequest, limit, cursor)
+    return {"items": [desk.request_view(r) for r in rows], "next_cursor": more}
 
 
 async def _own(ctx: BusinessDep, request_id: uuid.UUID) -> DeskRequest:
@@ -108,6 +129,19 @@ async def decide_quote(request_id: uuid.UUID, body: QuoteIn, ctx: OwnerDep) -> d
     return desk.request_view(r)
 
 
+class AnswerIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    documents: list[dict[str, Any]] = Field(default_factory=list, max_length=30)
+
+
+@router.post("/requests/{request_id}/answer")
+async def answer(request_id: uuid.UUID, body: AnswerIn, ctx: EditorDep) -> dict[str, Any]:
+    """The professional handed it back asking for more: give them that, and it goes back to the same person."""
+    r = await _own(ctx, request_id)
+    await desk.answer(ctx.services, ctx.session, r, text=body.text, documents=body.documents, user_id=ctx.user.id)
+    return desk.request_view(r)
+
+
 @router.post("/requests/{request_id}/end")
 async def end_engagement(request_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
     r = await _own(ctx, request_id)
@@ -116,11 +150,9 @@ async def end_engagement(request_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]
 
 
 @router.get("/charges")
-async def charges(ctx: BusinessDep) -> dict[str, Any]:
+async def charges(ctx: BusinessDep, limit: int | None = None, cursor: str | None = None) -> dict[str, Any]:
     """The platform's own fees for desk work (separate from what professionals bill you)."""
-    rows = (
-        await ctx.session.execute(select(PlatformCharge).order_by(PlatformCharge.created_at.desc()).limit(200))
-    ).scalars()
+    rows, more = await _newest_first(ctx.session, select(PlatformCharge), PlatformCharge, limit, cursor)
     return {
         "items": [
             {
@@ -134,7 +166,8 @@ async def charges(ctx: BusinessDep) -> dict[str, Any]:
                 "created_at": c.created_at.isoformat(),
             }
             for c in rows
-        ]
+        ],
+        "next_cursor": more,
     }
 
 
@@ -161,6 +194,7 @@ async def get_settings(ctx: BusinessDep) -> dict[str, Any]:
         **desk.desk_settings(ctx.business),
         "suggested": desk.ACTION_KIND,
         "kinds": list(KINDS),
+        "kind_modules": {k: list(m) for k, m in desk.KIND_MODULES.items()},  # which departments each kind looks after
         "platform_fee_usd_cents": {
             "review": desk.fee_cents(s, 1),
             "managed": desk.fee_cents(s, 2),
@@ -235,11 +269,20 @@ async def _pro(services: ServicesDep, auth: AuthDep) -> Professional:
 
 
 @pro_router.get("/cases")
-async def my_cases(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
-    """Cases this professional holds, across businesses, soonest promised answer first."""
-    async with services.db.session() as session:
-        p = await desk.professional_for(session, auth.user.id)
-        return {"items": await desk.my_cases(session, p)}
+async def my_cases(
+    auth: AuthDep,
+    services: ServicesDep,
+    state: Literal["open", "finished"] = "open",
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """Cases this professional holds, across businesses, soonest promised answer first; or the ones that are over,
+    newest first."""
+    p = await _pro(services, auth)
+    if state == "open":
+        return {"items": await desk.my_cases(services, p), "next_cursor": None}
+    items, more = await desk.my_finished_cases(services, p, limit=limit, cursor=cursor)
+    return {"items": items, "next_cursor": more}
 
 
 class AcceptIn(BaseModel):
@@ -302,8 +345,7 @@ async def pro_end(
 
 @pro_router.get("/cases/{business_id}/{request_id}")
 async def case(business_id: uuid.UUID, request_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
-    r = await desk.mine(services, await _pro(services, auth), business_id, request_id)
-    return desk.request_view(r, for_professional=True)
+    return await desk.case_view(services, await _pro(services, auth), business_id, request_id)
 
 
 class WorkIn(BaseModel):
@@ -347,6 +389,28 @@ async def hand_back(
 
 
 # ---------------------------------------------------------------- staff
+
+
+@pro_router.get("/professionals")
+async def professionals(
+    auth: AuthDep,
+    services: ServicesDep,
+    status: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+) -> dict[str, Any]:
+    """Staff only: who asked to join the desk, newest first, so their licence can be checked."""
+    if not auth.user.is_staff:
+        raise Forbidden("Staff only")
+    async with services.db.session() as session:
+        stmt = select(Professional)
+        if status:
+            stmt = stmt.where(Professional.status.in_(status.split(",")))
+        rows, more = await _newest_first(session, stmt, Professional, limit, cursor)
+        return {
+            "items": [{**desk.professional_view(p), "applied_at": p.created_at.isoformat()} for p in rows],
+            "next_cursor": more,
+        }
 
 
 @pro_router.post("/professionals/{professional_id}/verify")

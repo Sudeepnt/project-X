@@ -63,6 +63,8 @@ export interface DeskMeta {
   order?: number;
   /** Only our staff see it (not every operator). */
   staffOnly?: boolean;
+  /** For people from outside who work through the desk: anyone signed in may open it, and join there. */
+  outside?: boolean;
   /** The kinds of record this page can open, as for a hub. */
   opens?: string[];
 }

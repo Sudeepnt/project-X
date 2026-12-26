@@ -166,9 +166,9 @@ async def verify(services: Services, token: str) -> dict[str, Any]:
         claims = orjson.loads(_unb64(c64))
         kid = uuid.UUID(header["kid"])
     except (ValueError, KeyError, orjson.JSONDecodeError):
-        raise ValidationFailed("That isn't a mandate") from None
+        raise ValidationFailed("That isn't a signed permission") from None
     if header.get("alg") != "EdDSA" or header.get("typ") != TYP:
-        raise ValidationFailed("That isn't a mandate")
+        raise ValidationFailed("That isn't a signed permission")
     async with services.db.session() as session:
         key = await session.get(AgentKey, kid)
     if key is None or key.revoked_at is not None:
@@ -178,18 +178,18 @@ async def verify(services: Services, token: str) -> dict[str, Any]:
     except InvalidSignature:
         raise ValidationFailed("The signature doesn't match") from None
     if int(claims.get("exp", 0)) < int(utcnow().timestamp()):
-        raise ValidationFailed("This mandate has expired")
+        raise ValidationFailed("This permission has expired")
     async with services.db.tenant(key.business_id) as session:
         row = await session.get(SignedMandate, uuid.UUID(claims["jti"]))
     if row is None or row.revoked_at is not None:
-        raise ValidationFailed("This mandate was withdrawn")
+        raise ValidationFailed("This permission was withdrawn")
     return dict(claims)
 
 
 async def revoke(session: AsyncSession, business_id: uuid.UUID, mandate_id: uuid.UUID, user_id: uuid.UUID) -> None:
     row = await session.get(SignedMandate, mandate_id, with_for_update=True)
     if row is None:
-        raise NotFound("Mandate not found")
+        raise NotFound("Permission not found")
     if row.revoked_at is None:
         row.revoked_at = utcnow()
         await append(
@@ -305,5 +305,6 @@ def view(m: SignedMandate) -> dict[str, Any]:
         "token": m.token,
         "decision_id": str(m.decision_id) if m.decision_id else None,
         "expires_at": m.expires_at.isoformat(),
+        "created_at": m.created_at.isoformat() if m.created_at else None,
         "revoked": m.revoked_at is not None,
     }

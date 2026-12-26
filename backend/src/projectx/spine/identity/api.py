@@ -97,12 +97,19 @@ def _clear_cookies(response: Response, settings: Settings) -> None:
 
 async def _me_payload(session: SessionDep, user: User, csrf: str) -> dict[str, Any]:
     from projectx.spine.bench.models import Operator
+    from projectx.spine.desk.models import Professional
 
     businesses = await list_businesses(session, user.id)
     operator = await session.scalar(select(Operator.id).where(Operator.user_id == user.id, Operator.status == "active"))
+    professional = await session.scalar(select(Professional.status).where(Professional.user_id == user.id))
     return {
-        # `desk`: a Project X person, who has the operations side of the village as well as (or instead of) a business
-        "user": {**user_view(user), "desk": user.is_staff or operator is not None},
+        # `desk`: a Project X person, who has the operations side of the village as well as (or instead of) a business.
+        # `professional`: an outside expert who joined (their licence may still be unchecked); they see only their cases.
+        "user": {
+            **user_view(user),
+            "desk": user.is_staff or operator is not None,
+            "professional": professional is not None,
+        },
         "businesses": [business_view(b, m.role, m.areas) for b, m in businesses],
         "csrf_token": csrf,
     }

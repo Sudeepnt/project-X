@@ -9,14 +9,16 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep, ServicesDep
 from projectx.kernel.errors import NotFound
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.modules.network import a2a
 from projectx.modules.network.village import mandate_of
 from projectx.spine import mandates
 from projectx.spine.decisions.service import Proposal, propose
+from projectx.spine.tenancy.models import Business
 
 public_router = APIRouter(tags=["A2A (public)"])
 router = APIRouter(prefix="/api/v1/b/{business_id}/network", tags=["network: A2A and mandates"])
@@ -58,13 +60,19 @@ class VerifyIn(BaseModel):
 
 @verify_router.post("/verify")
 async def verify(body: VerifyIn, services: ServicesDep) -> dict[str, Any]:
-    return {"valid": True, "claims": await mandates.verify(services, body.token)}
+    """The claims, and whose they are: a real permission says little to a person who can't see who signed it."""
+    claims = await mandates.verify(services, body.token)
+    async with services.db.session() as session:
+        signer = await session.get(Business, uuid.UUID(str(claims["iss"]).rsplit("/", 1)[-1]))
+    return {"valid": True, "business": signer.name if signer else None, "claims": claims}
 
 
 @router.get("/a2a/inbox")
 async def inbox(ctx: BusinessDep) -> dict[str, Any]:
     rows = await ctx.session.execute(select(a2a.A2ATask).order_by(a2a.A2ATask.updated_at.desc()).limit(100))
-    return {"items": [a2a.inbox_view(t) for t in rows.scalars()]}
+    tasks = list(rows.scalars())
+    asked = await a2a.latest_decisions(ctx.session, "a2a_task", [t.id for t in tasks])
+    return {"items": [{**a2a.inbox_view(t), "last_decision": asked.get(str(t.id))} for t in tasks]}
 
 
 class ReplyIn(BaseModel):
@@ -137,7 +145,9 @@ async def outbound(body: OutboundIn, ctx: EditorDep) -> dict[str, Any]:
 @router.get("/a2a/outbound")
 async def outbound_list(ctx: BusinessDep) -> dict[str, Any]:
     rows = await ctx.session.execute(select(a2a.A2AOutbound).order_by(a2a.A2AOutbound.updated_at.desc()).limit(100))
-    return {"items": [a2a.outbound_view(o) for o in rows.scalars()]}
+    sent = list(rows.scalars())
+    asked = await a2a.latest_decisions(ctx.session, "a2a_outbound", [o.id for o in sent])
+    return {"items": [{**a2a.outbound_view(o), "last_decision": asked.get(str(o.id))} for o in sent]}
 
 
 @router.post("/a2a/outbound/{outbound_id}/refresh")
@@ -157,11 +167,25 @@ async def sign_intent(body: IntentIn, ctx: OwnerDep) -> dict[str, Any]:
 
 
 @router.get("/mandates")
-async def list_mandates(ctx: BusinessDep) -> dict[str, Any]:
-    rows = await ctx.session.execute(
-        select(mandates.SignedMandate).order_by(mandates.SignedMandate.created_at.desc()).limit(100)
-    )
-    return {"items": [mandates.view(m) for m in rows.scalars()]}
+async def list_mandates(
+    ctx: BusinessDep, kind: str | None = None, limit: int | None = None, cursor: str | None = None
+) -> dict[str, Any]:
+    """Newest first. Every approved payment signs one, so the list grows with the business."""
+    m = mandates.SignedMandate
+    size = clamp_limit(limit)
+    stmt = select(m).order_by(m.created_at.desc(), m.id.desc()).limit(size + 1)
+    if kind:
+        stmt = stmt.where(m.kind == kind)
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(or_(m.created_at < ts, (m.created_at == ts) & (m.id < last_id)))
+    rows = list((await ctx.session.execute(stmt)).scalars())
+    more = len(rows) > size
+    rows = rows[:size]
+    return {
+        "items": [mandates.view(x) for x in rows],
+        "next_cursor": encode_cursor(rows[-1].created_at, rows[-1].id) if more else None,
+    }
 
 
 @router.post("/mandates/{mandate_id}/revoke", status_code=204)

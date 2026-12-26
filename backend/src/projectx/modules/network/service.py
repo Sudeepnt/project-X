@@ -25,6 +25,7 @@ from projectx.kernel.ids import token_urlsafe
 from projectx.kernel.time import today_in, utcnow, zone
 from projectx.modules.network.models import HandshakeInvite, HandshakeLink, HandshakeMeeting, Partner
 from projectx.services import Services
+from projectx.spine.bus import BusContext, on
 from projectx.spine.calendar import service as cal
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
@@ -76,6 +77,7 @@ for _k, _d, _s in (
     ("network.meeting.proposed", "A linked business proposed a meeting", MeetingChanged),
     ("network.meeting.booked", "A meeting with a linked business was booked", MeetingChanged),
     ("network.meeting.cancelled", "A meeting with a linked business was cancelled", MeetingChanged),
+    ("network.meeting.declined", "A meeting a linked business proposed was turned down", MeetingChanged),
 ):
     register_event(_k, _d, _s)
 
@@ -191,8 +193,8 @@ async def _peer_allows(services: Services, asker: uuid.UUID, peer: uuid.UUID, sc
                 kind="network.denied",
                 level="warning",
                 title=f"{asker_name} asked for your {scope} but you haven't shared it",
-                body="Nothing was shared. You can grant it, or revoke the link.",
-                link="/network",
+                body="Nothing was shared. To share it, connect to them again with a new code.",
+                link="/experts?tab=businesses",
             )
         return False
 
@@ -368,6 +370,49 @@ async def _cancel(ctx: ExecutionContext) -> dict[str, Any]:
                 data={"meeting_ref": str(ref), "status": "cancelled", "role": row.role},
             )
     return {"cancelled": str(ref)}
+
+
+async def _turned_down(ctx: BusContext) -> dict[str, Any] | None:
+    """The invited business said no, or nobody answered in time: neither side is left waiting, and the asker hears."""
+    from projectx.spine.decisions.models import Decision
+
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        d = await session.get(Decision, uuid.UUID(ctx.data["decision_id"]))
+        if d is None:
+            return None
+        ref, asker = uuid.UUID(d.payload["meeting_ref"]), uuid.UUID(d.payload["peer_business_id"])
+    for side in (ctx.business_id, asker):
+        async with ctx.services.db.tenant(side) as session:
+            row = await session.scalar(select(HandshakeMeeting).where(HandshakeMeeting.ref == ref).with_for_update())
+            if row is None or row.status != "proposed":
+                continue
+            row.status = "declined"
+            await append(
+                session,
+                business_id=side,
+                type="network.meeting.declined",
+                actor=AGENT,
+                data={"meeting_ref": str(ref), "status": "declined", "role": row.role},
+            )
+            if side == asker:
+                link = await session.get(HandshakeLink, row.link_id)
+                await notify(
+                    session,
+                    asker,
+                    kind="network.meeting",
+                    title=f"{link.peer_name if link else 'They'} can't make “{row.title}”"[:200],
+                    body="Nothing was put on your calendar. You can ask for another time.",
+                    link="/experts?tab=businesses",
+                )
+    return {"declined": str(ref)}
+
+
+def _is_meeting(data: dict[str, Any]) -> bool:
+    return data.get("action_type") == ACCEPT.key
+
+
+on("spine.decision.rejected", "network.decline_meeting", when=_is_meeting)(_turned_down)
+on("spine.decision.expired", "network.expire_meeting", when=_is_meeting)(_turned_down)
 
 
 # ---------------------------------------------------------------- staying in touch

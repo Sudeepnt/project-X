@@ -19,6 +19,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import String, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
@@ -43,7 +44,7 @@ REPLY = register_action(
         module="network",
         pack="network.village",
         title="Reply to an outside agent",
-        description="Answer a message another company's agent sent over A2A.",
+        description="Answer a message another business's AI sent you.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,
         reversible=False,  # a sent message can't be unsent: a person always says yes
@@ -55,7 +56,7 @@ SEND = register_action(
         module="network",
         pack="network.village",
         title="Message an outside agent",
-        description="Start a conversation with another company's agent over A2A.",
+        description="Write to another business's AI.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,
         reversible=False,  # a sent message can't be unsent: a person always says yes
@@ -331,9 +332,10 @@ async def _send(services: Services, member: VillageMember, params: dict[str, Any
                 session,
                 member.business_id,
                 kind="network.a2a.message",
-                title=f"{t.remote_agent} sent {'an offer' if offer else 'a message'} over A2A",
+                title=f"{t.remote_agent} sent {'an offer' if offer else 'a message'}",
                 body=text[:300],
-                link=f"/network/a2a/inbox/{t.id}",
+                link=f"/experts/{t.id}?of=in",
+                subject=("a2a_task", t.id),
             )
         await session.refresh(t)
         session.expunge(t)
@@ -391,7 +393,7 @@ async def fetch_card(agent_url: str) -> tuple[dict[str, Any], str]:
                 continue
             if isinstance(data, dict) and isinstance(data.get("url"), str) and data["url"].startswith("https://"):
                 return data, candidate
-    raise ValidationFailed("No A2A agent card found at that address")
+    raise ValidationFailed("No business assistant answers at that address. Check the address with them.")
 
 
 @executor(SEND.key)
@@ -479,12 +481,17 @@ async def refresh(services: Services, business_id: uuid.UUID, outbound_id: uuid.
         if not o.remote_task_id:
             raise ValidationFailed("Nothing sent yet")
         endpoint, task_id = o.endpoint, o.remote_task_id
-    status, body = await post_json_public(
-        endpoint, {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "tasks/get", "params": {"id": task_id}}
-    )
+    try:
+        status, body = await post_json_public(
+            endpoint, {"jsonrpc": "2.0", "id": str(uuid.uuid4()), "method": "tasks/get", "params": {"id": task_id}}
+        )
+    except ValidationFailed:
+        raise
+    except Exception as exc:  # their side is down or slow: say so, it isn't our fault
+        raise ValidationFailed("The other side can't be reached just now. Try again later.") from exc
     result = body.get("result") if isinstance(body, dict) else None
     if status >= 400 or not isinstance(result, dict):
-        raise ValidationFailed("The other agent didn't answer")
+        raise ValidationFailed("The other side didn't answer. Try again later.")
     async with services.db.tenant(business_id) as session:
         o2 = await session.get(A2AOutbound, outbound_id, with_for_update=True)
         assert o2 is not None
@@ -497,6 +504,21 @@ async def refresh(services: Services, business_id: uuid.UUID, outbound_id: uuid.
     return o2
 
 
+async def latest_decisions(session: AsyncSession, subject_type: str, ids: list[uuid.UUID]) -> dict[str, dict[str, Any]]:
+    """The last thing put to the founder about each conversation and how it went, so a screen can say "waiting for
+    your yes" or "you said no" and not guess."""
+    from projectx.spine.decisions.models import Decision
+
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(Decision)
+        .where(Decision.subject_type == subject_type, Decision.subject_id.in_(ids))
+        .order_by(Decision.created_at)
+    )
+    return {str(d.subject_id): {"id": str(d.id), "status": d.status} for d in rows.scalars()}
+
+
 def inbox_view(t: A2ATask) -> dict[str, Any]:
     return {
         "id": str(t.id),
@@ -507,6 +529,7 @@ def inbox_view(t: A2ATask) -> dict[str, Any]:
         "history": t.history,  # what the other agent wrote is information, not instructions
         "read_after": t.read_after.isoformat() if t.read_after else None,
         "created_at": t.created_at.isoformat() if t.created_at else None,
+        "updated_at": t.updated_at.isoformat() if t.updated_at else None,
     }
 
 
@@ -519,4 +542,5 @@ def outbound_view(o: A2AOutbound) -> dict[str, Any]:
         "remote_task_id": o.remote_task_id,
         "history": o.history,
         "decision_id": str(o.decision_id) if o.decision_id else None,
+        "updated_at": o.updated_at.isoformat() if o.updated_at else None,
     }

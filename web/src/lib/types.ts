@@ -8,6 +8,8 @@ export interface User {
   is_staff: boolean;
   /** A Project X person: has the operations side of the village. */
   desk?: boolean;
+  /** An outside expert who joined the desk: sees only their own cases there. */
+  professional?: boolean;
 }
 
 export interface Business {

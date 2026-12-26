@@ -103,19 +103,27 @@ async def meet(link_id: uuid.UUID, body: MeetIn, ctx: EditorDep) -> dict[str, An
 
 @router.get("/handshake/meetings")
 async def meetings(ctx: BusinessDep) -> dict[str, Any]:
+    """Newest first, with who each one is with. One the other side asked for carries the decision that answers it."""
     rows = (
-        await ctx.session.execute(select(HandshakeMeeting).order_by(HandshakeMeeting.starts_at.desc()).limit(100))
-    ).scalars()
+        await ctx.session.execute(
+            select(HandshakeMeeting, HandshakeLink.peer_name)
+            .outerjoin(HandshakeLink, HandshakeLink.id == HandshakeMeeting.link_id)
+            .order_by(HandshakeMeeting.starts_at.desc())
+            .limit(100)
+        )
+    ).tuples()
     return {
         "items": [
             {
                 "ref": str(m.ref),
                 "role": m.role,
                 "title": m.title,
+                "with": peer_name,
                 "starts_at": m.starts_at.isoformat(),
                 "ends_at": m.ends_at.isoformat(),
                 "status": m.status,
+                "decision_id": str(m.decision_id) if m.decision_id else None,
             }
-            for m in rows
+            for m, peer_name in rows
         ]
     }

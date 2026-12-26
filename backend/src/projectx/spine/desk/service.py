@@ -29,10 +29,12 @@ import uuid
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import utcnow
 from projectx.spine.desk.models import KINDS, TIERS, DeskQueueItem, DeskRequest, PlatformCharge, Professional
 from projectx.spine.jobs.registry import periodic
@@ -357,11 +359,12 @@ async def professional_for(session: AsyncSession, user_id: uuid.UUID, *, verifie
 async def queue(session: AsyncSession, p: Professional) -> list[dict[str, Any]]:
     rows = (
         await session.execute(
-            select(DeskQueueItem)
+            select(DeskQueueItem, Business.currency)
+            .join(Business, Business.id == DeskQueueItem.business_id)
             .where(DeskQueueItem.status == "open", DeskQueueItem.kind == p.kind, DeskQueueItem.country == p.country)
             .order_by(DeskQueueItem.created_at)
         )
-    ).scalars()
+    ).tuples()
     return [
         {
             "request_id": str(q.request_id),
@@ -370,8 +373,9 @@ async def queue(session: AsyncSession, p: Professional) -> list[dict[str, Any]]:
             "tier": q.tier,
             "tier_name": TIERS[q.tier],
             "waiting_since": q.created_at.isoformat(),
+            "currency": currency,  # what a quote for it is written in
         }
-        for q in rows
+        for q, currency in rows
     ]
 
 
@@ -413,7 +417,7 @@ async def accept(
                 kind="desk.quoted",
                 level="warning",
                 title=f"{p.name} quotes for “{r.title}”",
-                body=f"Their fee: {(quote_minor or 0) / 100:,.2f} {r.quote_currency or ''}, billed by them. "
+                body=f"Their fee: {format_money(quote_minor or 0, r.quote_currency or 'USD')}, billed by them. "
                 "Nothing starts until you accept the quote.",
                 link=f"/desk/{r.id}",
             )
@@ -594,6 +598,43 @@ async def hand_back(
     return r
 
 
+async def answer(
+    services: Services,
+    session: AsyncSession,
+    r: DeskRequest,
+    *,
+    text: str,
+    documents: list[dict[str, Any]],
+    user_id: uuid.UUID,
+) -> None:
+    """The founder gives what a handed-back case was missing. It returns to the same professional and their clock
+    starts again; if they have left the desk since, it goes to the open queue with the answer in the case file."""
+    if r.status != "returned":
+        raise Conflict("Only a request that was handed back to you can be answered")
+    now = utcnow()
+    r.packet = {
+        **r.packet,
+        "documents": [*(r.packet.get("documents") or []), *documents][:60],
+        "answers": [
+            *(r.packet.get("answers") or []),
+            {"at": now.isoformat(), "asked": r.returned_reason or "", "text": text},
+        ],
+    }
+    r.returned_reason = None
+    async with services.db.session() as glob:
+        p = await glob.get(Professional, r.professional_id) if r.professional_id else None
+        item = await glob.get(DeskQueueItem, r.id, with_for_update=True)
+        if p is not None and p.status == "verified":
+            _start(r, p)
+        else:
+            r.status, r.professional_id, r.professional_name = "open", None, None
+            r.accepted_at = r.respond_by = None
+        if item is not None:
+            item.status = "taken" if r.professional_id else "open"
+            item.professional_id, item.respond_by = r.professional_id, r.respond_by
+    await _event(session, r, "answered", Actor.user(user_id))
+
+
 async def _close_queue(services: Services, request_id: uuid.UUID) -> None:
     async with services.db.session() as session:
         item = await session.get(DeskQueueItem, request_id, with_for_update=True)
@@ -630,6 +671,7 @@ def request_view(r: DeskRequest, *, for_professional: bool = False) -> dict[str,
         "status": r.status,
         "packet": r.packet,
         "decision_id": str(r.decision_id) if r.decision_id else None,
+        "created_at": r.created_at.isoformat() if r.created_at else None,
         "professional": r.professional_name,
         "accepted_at": r.accepted_at.isoformat() if r.accepted_at else None,
         "respond_by": r.respond_by.isoformat() if r.respond_by else None,
@@ -640,6 +682,7 @@ def request_view(r: DeskRequest, *, for_professional: bool = False) -> dict[str,
         "signer_licence": r.signer_licence,
         "returned_reason": r.returned_reason,
         "rating": r.rating,
+        "rating_comment": r.rating_comment,
         "pack": r.pack,
         "parent_id": str(r.parent_id) if r.parent_id else None,
         "quote": (
@@ -652,6 +695,7 @@ def request_view(r: DeskRequest, *, for_professional: bool = False) -> dict[str,
     }
     if for_professional:
         out.pop("rating")
+        out.pop("rating_comment")
     return out
 
 
@@ -679,7 +723,7 @@ async def end_engagement(services: Services, session: AsyncSession, r: DeskReque
         raise Conflict("Only an active managed engagement can be ended")
     r.status, r.closed_at = "ended", utcnow()
     await _event(session, r, "ended", actor)
-    await notify(session, r.business_id, kind="desk.ended", title=f"Engagement ended: {r.title}")
+    await notify(session, r.business_id, kind="desk.ended", title=f"Ended: {r.title}", link=f"/desk/{r.id}")
     await _close_queue(services, r.id)
 
 
@@ -761,14 +805,21 @@ async def propose_as_professional(
         return {"status": out.status, "decision_id": str(out.decision_id) if out.decision_id else None}
 
 
-async def my_cases(session: AsyncSession, p: Professional) -> list[dict[str, Any]]:
-    rows = (
-        await session.execute(
-            select(DeskQueueItem)
-            .where(DeskQueueItem.professional_id == p.id, DeskQueueItem.status == "taken")
-            .order_by(DeskQueueItem.respond_by.nulls_last(), DeskQueueItem.created_at)
-        )
-    ).scalars()
+async def _case_rows(services: Services, p: Professional, items: list[DeskQueueItem]) -> list[dict[str, Any]]:
+    """The lines of a professional's own list. Each title is read inside its business, and only when the case is
+    still theirs."""
+    held: dict[uuid.UUID, tuple[str, str]] = {}
+    for business_id in {q.business_id for q in items}:
+        async with services.db.tenant(business_id) as session:
+            ids = [q.request_id for q in items if q.business_id == business_id]
+            for rid, title, status in (
+                await session.execute(
+                    select(DeskRequest.id, DeskRequest.title, DeskRequest.status).where(
+                        DeskRequest.id.in_(ids), DeskRequest.professional_id == p.id
+                    )
+                )
+            ).tuples():
+                held[rid] = (title, status)
     return [
         {
             "request_id": str(q.request_id),
@@ -777,8 +828,76 @@ async def my_cases(session: AsyncSession, p: Professional) -> list[dict[str, Any
             "tier": q.tier,
             "tier_name": TIERS[q.tier],
             "respond_by": q.respond_by.isoformat() if q.respond_by else None,
+            "title": held[q.request_id][0],
+            "status": held[q.request_id][1],
         }
-        for q in rows
+        for q in items
+        if q.request_id in held
+    ]
+
+
+async def my_cases(services: Services, p: Professional) -> list[dict[str, Any]]:
+    async with services.db.session() as session:
+        rows = (
+            await session.execute(
+                select(DeskQueueItem)
+                .where(DeskQueueItem.professional_id == p.id, DeskQueueItem.status == "taken")
+                .order_by(DeskQueueItem.respond_by.nulls_last(), DeskQueueItem.created_at)
+            )
+        ).scalars()
+        items = list(rows)
+        session.expunge_all()
+    return await _case_rows(services, p, items)
+
+
+async def my_finished_cases(
+    services: Services, p: Professional, *, limit: int | None, cursor: str | None
+) -> tuple[list[dict[str, Any]], str | None]:
+    """The cases this professional worked that are over: signed, handed back, ended or withdrawn. Newest first."""
+    size = clamp_limit(limit)
+    q = DeskQueueItem
+    stmt = select(q).where(q.professional_id == p.id, q.status == "closed")
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(or_(q.created_at < ts, (q.created_at == ts) & (q.request_id < last_id)))
+    async with services.db.session() as session:
+        stmt = stmt.order_by(q.created_at.desc(), q.request_id.desc()).limit(size + 1)
+        items = list((await session.execute(stmt)).scalars())
+        session.expunge_all()
+    more = len(items) > size
+    items = items[:size]
+    return await _case_rows(services, p, items), (
+        encode_cursor(items[-1].created_at, items[-1].request_id) if more else None
+    )
+
+
+async def case_view(
+    services: Services, p: Professional, business_id: uuid.UUID, request_id: uuid.UUID
+) -> dict[str, Any]:
+    """One case for the professional who holds it, with the money it is counted in and what they may put forward."""
+    async with services.db.tenant(business_id) as session:
+        r = await mine(services, p, business_id, request_id, session)
+        business = await session.get(Business, business_id)
+        return {
+            **request_view(r, for_professional=True),
+            "business_id": str(business_id),
+            "currency": business.currency if business else None,
+            "may_propose": may_propose(p, r),
+        }
+
+
+def may_propose(p: Professional, r: DeskRequest) -> list[dict[str, Any]]:
+    """What they can put to the founder from an ongoing case, by name. Only work a person then carries out: the
+    other actions run by themselves on the business's own records, which a professional is never shown."""
+    from projectx.spine.policy.actions import all_actions
+    from projectx.spine.policy.levels import Level
+
+    if r.tier not in (2, 3) or r.status != "accepted":
+        return []
+    return [
+        {"action_type": a.key, "title": a.title, "description": a.description}
+        for a in all_actions()
+        if a.module in KIND_MODULES.get(p.kind, ()) and a.max_level == Level.DRAFT
     ]
 
 
