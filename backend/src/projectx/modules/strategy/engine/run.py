@@ -117,17 +117,20 @@ def analyze(
 COMPARED = (("leads", "new contacts"), ("new_subscribers", "new subscribers"), ("new_leads", "new leads"))
 
 
-def compare(ds: DriverSet, start: Start, spec: Spec, history: History | None = None) -> dict[str, Any] | None:
+def compare(
+    ds: DriverSet, start: Start, spec: Spec, history: History | None = None, start_after: Start | None = None
+) -> dict[str, Any] | None:
     """A question that changes something, next to carrying on as now: the same futures (the same seed and draws), so
-    the difference is the change and not chance. None for a question that changes nothing, or when either can't run."""
-    if spec.levers == Levers():
+    the difference is the change and not chance. None for a question that changes nothing, or when either can't run.
+    `start_after` is for a change to where the business stands today (a customer who leaves), not to a driver."""
+    if spec.levers == Levers() and start_after is None:
         return None
     plain = spec.model_copy(update={"levers": Levers(), "assumptions": []})
     if history is not None:
         spec, _ = shaped(spec, history, ds.as_of)
         plain, _ = shaped(plain, history, ds.as_of)
     seed = spec.effective_seed()
-    after = simulate(ds, start, spec)
+    after = simulate(ds, start_after or start, spec)
     before = simulate(ds, start, plain.model_copy(update={"seed": seed}))
     if after.status != "ok" or before.status != "ok":
         return None
@@ -275,6 +278,8 @@ def cheapest_change(ds: DriverSet, start: Start, goal: Goal | None) -> dict[str,
         "driver": best["driver"],
         "label": best["label"],
         "nudge": best["signed"],
+        "metric": metric,  # "odds": the goal's chance after the move; "revenue": the lift in typical revenue
+        "result": best["result"],
         "text": f"The smallest single move: {verb.lower()} {best['label'].lower()} by {best['step']:.0%}; it {reach}. "
         "What that costs you in effort is yours to judge.",
     }

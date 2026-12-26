@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import re
 import uuid
+from collections.abc import Callable
 from typing import Any, cast
 
 from pydantic import BaseModel, Field, ValidationError
@@ -28,7 +29,7 @@ from projectx.modules.strategy import ask as legacy
 from projectx.modules.strategy.engine import campaigns as camp
 from projectx.modules.strategy.engine import run as engine_run
 from projectx.modules.strategy.engine.drivers import DriverSet
-from projectx.modules.strategy.engine.montecarlo import WEEKS_PER_MONTH, Goal, Levers, Spec
+from projectx.modules.strategy.engine.montecarlo import WEEKS_PER_MONTH, Goal, Levers, Spec, Start
 from projectx.modules.strategy.models import SimulationRun
 from projectx.services import Services
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
@@ -414,15 +415,22 @@ async def run(
     asked: str = "",
     understood: str = "",
     reword: bool = False,
+    start_change: Callable[[Start], Start] | None = None,
+    loaded: engine_run.Loaded | None = None,
 ) -> dict[str, Any]:
-    async with services.db.tenant(business_id) as session:
-        business = await session.get(Business, business_id)
-        assert business is not None
-        loaded = await engine_run.load(session, business)
+    """`start_change` is for a question about where the business stands today (its biggest customer leaving): the
+    futures begin from the changed position, and are set beside the futures from today's. `loaded` is the business's
+    numbers when the caller has just read them, so they are not read twice."""
+    if loaded is None:
+        async with services.db.tenant(business_id) as session:
+            business = await session.get(Business, business_id)
+            assert business is not None
+            loaded = await engine_run.load(session, business)
+    after = start_change(loaded.start) if start_change else None
     out = await asyncio.to_thread(
-        engine_run.analyze, loaded.ds, loaded.start, spec, flagged=loaded.flagged, history=loaded.history
+        engine_run.analyze, loaded.ds, after or loaded.start, spec, flagged=loaded.flagged, history=loaded.history
     )
-    compared = await asyncio.to_thread(engine_run.compare, loaded.ds, loaded.start, spec, loaded.history)
+    compared = await asyncio.to_thread(engine_run.compare, loaded.ds, loaded.start, spec, loaded.history, after)
     if compared is not None and out["result"]["status"] == "ok":
         out["compared"] = compared
         out["card"]["lines"].insert(1, compared["text"])

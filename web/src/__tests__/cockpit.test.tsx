@@ -1,11 +1,8 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
 import { Wallet } from "lucide-react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { readable } from "@/cockpit/AskBox";
-import { answerFromTurn, isWhatIf } from "@/cockpit/ask";
+import { answerFromQuestion, answerFromTurn, isWhatIf } from "@/cockpit/ask";
 import { target } from "@/cockpit/go";
-import { Opinions, opinionsFrom } from "@/cockpit/Opinions";
 import { MAX_PINS, togglePin } from "@/cockpit/pins";
 import {
   areasOfDepartment,
@@ -206,76 +203,6 @@ describe("pins", () => {
   });
 });
 
-describe("the simulation's opinion", () => {
-  const defaults = {
-    goal_odds: {
-      status: "ok",
-      card: {
-        headline: "Over the next 2 months…",
-        goals: [{ text: "130 new subscribers: 79% chance of reaching 127 by month 2." }],
-        confidence: { level: "medium", firm_up: ["Record invoices paid on time."] },
-      },
-    },
-    forecast: { result: { status: "needs_data" }, card: { headline: "There isn't enough on record to run this yet." } },
-    cheapest_change: { status: "ok", text: "The smallest single move: raise new leads a week by 5%." },
-  };
-  it("reads what the engine answers today", () => {
-    const [one, ...rest] = opinionsFrom(defaults);
-    expect(rest).toEqual([]);
-    expect(one).toMatchObject({
-      say: "130 new subscribers: 79% chance of reaching 127 by month 2.",
-      more: "The smallest single move: raise new leads a week by 5%.",
-      trust: "medium",
-      firmUp: "Record invoices paid on time.",
-    });
-  });
-  it("reads a stored list of opinions, the shape automatic opinions will have", () => {
-    const out = opinionsFrom({
-      items: [{ id: "o1", sentence: "Cash is safe for three months.", confidence: "high" }, {}],
-    });
-    expect(out).toEqual([
-      { key: "o1", say: "Cash is safe for three months.", more: undefined, trust: "high", firmUp: undefined },
-    ]);
-  });
-  it("has nothing to say when there is no data, or a shape it does not know", () => {
-    expect(opinionsFrom(undefined)).toEqual([]);
-    expect(opinionsFrom("nonsense")).toEqual([]);
-    expect(opinionsFrom({ goal_odds: { status: "needs_data", card: { headline: "Not enough." } } })).toEqual([]);
-    expect(opinionsFrom({ something_new: 1 })).toEqual([]);
-  });
-
-  afterEach(() => vi.unstubAllGlobals());
-  it("shows nothing at all on the cockpit when the server has no opinion", async () => {
-    const fetched = vi.fn(
-      async () => new Response(JSON.stringify({ goal_odds: { status: "needs_data" } }), { status: 200 }),
-    );
-    vi.stubGlobal("fetch", fetched);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { container } = render(
-      <QueryClientProvider client={client}>
-        <Opinions bid="b1" />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(fetched).toHaveBeenCalled());
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(container).toBeEmptyDOMElement();
-  });
-  it("shows nothing when the call fails", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ detail: "Not found" }), { status: 404 })),
-    );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { container } = render(
-      <QueryClientProvider client={client}>
-        <Opinions bid="b1" />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
 describe("the ask box", () => {
   it("knows a what-if from anything else", () => {
     for (const q of [
@@ -283,6 +210,8 @@ describe("the ask box", () => {
       "what happens if we raise prices",
       "Can we reach 100 leads?",
       "Should we hire a designer?",
+      "Simulate a slow summer",
+      "Run a simulation on hiring two people",
     ])
       expect(isWhatIf(q)).toBe(true);
     for (const q of ["Remind me to call the bank", "What's on my agenda today?", "Find the supply agreement"])
@@ -308,6 +237,27 @@ describe("the ask box", () => {
     // A status this screen has never heard of is still shown, in the server's words.
     const later = answerFromTurn("b1", { id: "t3", text: "x", status: "a_status_from_2031", reply: "Working on it." });
     expect(later.reply).toBe("Working on it.");
+  });
+
+  it("shows a what-if as the engine answered it, and says what is missing when it could not", () => {
+    const done = answerFromQuestion("b1", {
+      id: "q1",
+      text: "What if leads grow?",
+      status: "answered",
+      answer: { headline: "About 6 in 10.", lines: ["One."], compared: { text: "Up from 5 in 10." }, trust: "medium" },
+    });
+    expect(done).toMatchObject({ outcome: "done", reply: "About 6 in 10.", trust: "medium" });
+    expect(done.lines).toEqual(["Up from 5 in 10.", "One."]);
+    const cannot = answerFromQuestion("b1", {
+      id: "q2",
+      text: "What if?",
+      status: "cannot",
+      reply: "Followers aren't measured.",
+      missing: ["Record followers."],
+    });
+    expect(cannot).toMatchObject({ outcome: "unsure", reply: "Followers aren't measured.", trust: undefined });
+    expect(cannot.lines).toEqual(["Record followers."]);
+    expect(answerFromQuestion("b1", { id: "q3", text: "x", status: "queued" }).reply).toMatch(/still working/);
   });
 
   it("lays a long list-like answer out as a list, and leaves short ones alone", () => {

@@ -9,6 +9,9 @@ never guessed.
 Every call below is under `/api/v1/b/{business_id}/strategy`, signed in as someone in the business. None of them
 changes the business. `/engine/run` and `/engine/ask` store the run they did so it can be listed later.
 
+Two things sit on top of the engine and are described further down: the opinions it gives by itself, and asking
+it anything in plain words as two steps (`/engine/questions`), which is what the screens use.
+
 ## Try it locally
 
 In a cloud session the start hook has already set up Postgres and the backend packages (`infra/scripts/cloud-start.sh`;
@@ -108,7 +111,122 @@ Instagram campaign".
   after. The card's second line says it in words ("Compared with carrying on as now… new contacts about 17 instead of
   224").
 
+## Opinions it gives by itself
+
+The simulation does not wait to be asked. A schedule queues one small job per active business (once per local
+day; the schedule never does a business's work itself), and a new or changed goal, or a campaign that starts or
+stops, queues a look a couple of minutes later. Each look (`engine/opinions.py`):
+
+1. Sets every opinion whose date has passed beside what really happened and marks it `held`, `missed` or
+   `cannot_tell`, with one sentence saying why.
+2. Takes a fingerprint of the business's numbers (counts and sums of what the engine reads, the active goal,
+   the engine's version). If it is the same as at the last look, it stops there: nothing is run. After seven days
+   it looks again anyway, because a deadline has come closer.
+3. Otherwise runs the standing questions and keeps **at most three opinions**, one per slot: the goal's chance as
+   things are, the smallest single change that would get there, one campaign worth a look (one that could stop
+   without hurting the goal, or the one the goal leans on), the next three months, whether the cash lasts, or,
+   with nothing to go on, one line saying what to record. Never a figure it could not work out.
+
+No model is called anywhere in this path, so an automatic look costs no AI money whether or not anything changed.
+The sentences are written by code from the engine's numbers.
+
+Each opinion carries: what it says (an estimate with its chance in tenths, "about a 6 in 10 chance", never a
+certainty and never advice from a professional), why, how far to trust it and the reason, what it is based on,
+what would make it surer, the guesses it rests on, one thing to do, what set the look off (`daily`, `goal`,
+`campaign`, `asked`), the date it will be checked and, later, how it held up. A new opinion replaces the old one
+in its slot only when it really says something different (a chance that moved a point or two is the same
+opinion); the old one is kept as history and is still checked on its date.
+
+An opinion never acts. Its one thing to do is a link: open a screen (the goal), or try a what-if. Whatever a
+person then decides on that screen goes through the usual decision cards. A new warning (the goal very unlikely,
+the cash likely to run out) also sends the owner a notification.
+
+| Call | What it answers |
+|---|---|
+| `GET /engine/opinions` | The opinions that stand today, when the numbers were last looked at, what set the last look off, and the track record (`track.checked`, `track.held`) |
+| `GET /engine/opinions/earlier` | Opinions that were replaced, newest first, each with how it held up (`cursor`, `limit`) |
+| `POST /engine/opinions/look` | Queue a fresh look now (editor or above). It still stops early when nothing changed |
+
+## Ask anything, in two steps
+
+Asking does not wait on a long request. One function is the front door for every surface
+(`spine/whatif.py`: the What if page, the cockpit, the employee desk, and later a chat channel or voice):
+
+1. `POST /engine/questions` `{"text": "What if I hire two people at 40,000 a month each from March?"}` stores the
+   question with status `queued`, queues a job and answers at once (202) with the question's `id`.
+2. `GET /engine/questions/{id}` returns the question as it stands. While the job works it is `queued` or
+   `running`; then it is one of:
+   - `answered`: `answer` holds the engine's result (`headline`, `lines`, `compared` with the same futures as
+     things are now, `trust`, the guesses in `assumed`, what could not be worked out in `unavailable`), and
+     `understood` is one line written by code, "What I ran: ...", so a misreading is plain to see;
+   - `needs_more`: one thing the person has to say ("What would each person cost a month?");
+   - `cannot`: it can't be simulated, with a plain `reply` and, in `missing`, what would have to be on record;
+   - `failed`: something broke; ask again.
+
+`GET /engine/questions` lists questions and answers, newest first (`cursor`, `limit`). Every question is kept,
+also the ones that did not run. `GET /engine/what-ifs` lists what can be asked, with a question to try for each.
+A button can ask without words: `{"what": {"campaign": {"changes": [{"source": "campaign:...", "scale": 0}]}}}`
+is checked against the same form and run with no model at all.
+
+What a model does, and nothing else: it reads the question into a form (one optional part per what-if), and it
+may reword the finished answer. The question reaches it as data between markers the text cannot close; the
+instructions never contain it. Code then:
+
+- refuses any figure in the form that is not in the person's own words (a hire with no pay is asked back, not
+  given a made-up salary);
+- only changes what has been measured, and says what to record otherwise;
+- runs the engine and writes the answer; a reworded sentence is thrown away if it holds a figure, a number word
+  or a promise the engine's own words lack, and the screens draw their figures from the engine's answer anyway.
+
+Both calls go through the AI gateway on the small model with a small limit, are counted against the business's
+own usage and daily cap, and identical questions reuse the first reading. With no model, or when the business has
+used its AI allowance for the day, the built-in reader with fixed rules is used instead (`reader` says which:
+`model`, `rules`, `exact` for a button, `cache` when the same words about the same numbers were already
+answered that day and nothing was run again). A business gets 300 questions a day, of which at most 40 from our
+own people.
+
+E-mail addresses and phone numbers are taken out of a question before it is stored or read. No ledger event
+carries the words: events hold ids, who asked as what (`member`, `operator`, `staff`), the outcome and the
+what-ifs used.
+
+### What can be asked: a registry each department adds to
+
+`engine/whatifs.py` holds the things that can be simulated. Each entry names the department that owns the
+numbers, the fields a question fills in, and the code that turns those fields into the engine's settings or says
+why it can't. Today: a target to check; more or fewer leads; a campaign or channel stopped, halved, doubled or
+funded (also "the ads" in general); more ad money; a price change; hiring (count, cost each, the month they
+start); a change in costs; the biggest repeating customer leaving; whether the cash lasts, or money put in;
+fewer customers cancelling; a nudge to any one measured number.
+
+A department adds its own by calling `register(WhatIf(...))` from its module: the form the model fills in, the
+built-in reader, the ideas on screen and the "what I ran" line all follow from the registry. A question that
+names no target is checked against the active goal when the change can move it.
+
+Not simulated, and said so plainly: followers, reach, ratings, tax, and anything else no entry covers. A customer
+leaving is the largest retainer or subscription ending; one-time work is not tied to a customer in the records
+the engine reads, and the answer says that.
+
+### Our own people
+
+Someone on our team may ask about a client business: an operator only for a business they are the named person
+or the backup for, staff for any active business. Anyone else is told the business isn't there (404).
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/bench/what-if/businesses` | The businesses this person may ask about (`search`, `limit`) |
+| `GET /api/v1/bench/what-if/{business_id}` | That business's current opinions and what can be asked |
+| `POST /api/v1/bench/what-if/{business_id}/questions` | Ask; stored with who asked |
+| `GET /api/v1/bench/what-if/{business_id}/questions`, `.../{id}` | What our people asked about it, and one answer |
+
+Our people see only what was asked from the desk, never the business's own questions. The business sees every
+question our people asked, with who asked it. Inside a business, owners and admins see everyone's questions;
+other members see their own and the desk's.
+
 ## Older endpoints
+
+`POST /engine/ask` is the one-step way of asking (the whole answer in one request). It still works and is what
+older callers use; new screens use `/engine/questions`.
+
 
 `POST /simulate`, `POST /simulate/ask` and `GET /simulate/baseline` are the first version (`strategy/simulation.py`).
 They are kept until the owner says to retire them; new work uses `/engine/...`.

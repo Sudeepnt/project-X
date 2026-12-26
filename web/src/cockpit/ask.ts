@@ -3,8 +3,10 @@
  * a what-if goes to the simulation, everything else to the assistant. The day the server has one front
  * door for plain words, `sendAsk` becomes that one call and nothing else on screen changes.
  */
+import { areaPath } from "@/hubs/registry";
 import { api } from "@/lib/api";
 import { bpath } from "@/lib/queries";
+import { askAndWait, type Question } from "@/sim";
 import { placesIn } from "./places";
 
 export interface AskLink {
@@ -38,18 +40,11 @@ export interface Turn {
 interface TurnAnswer extends Omit<Turn, "id" | "text"> {
   turn_id: string;
 }
-interface Run {
-  id?: string;
-  status?: string;
-  reply?: string;
-  card?: { headline?: string; lines?: string[]; confidence?: { level?: string } };
-}
-
 /** The recent conversation with the assistant. */
 export const turnsPath = (bid: string, limit = 6) => bpath(bid, `/assistant/turns?limit=${limit}`);
 
 const WHAT_IF =
-  /^\s*(what if|what happens if|what would happen|what are (the|our|my) (odds|chances)|how likely|can we (reach|hit|get|make)|could we (reach|hit|get|make)|will we (reach|hit|make)|should (we|i) )/i;
+  /^\s*(what if|what happens if|what would happen|what are (the|our|my) (odds|chances)|how likely|can we (reach|hit|get|make)|could we (reach|hit|get|make)|will we (reach|hit|make)|should (we|i) |simulate |run (a |the |another )?simulation)/i;
 export const isWhatIf = (text: string) => WHAT_IF.test(text);
 
 function placeLinks(bid: string, text: string): AskLink[] {
@@ -78,36 +73,38 @@ export function answerFromTurn(bid: string, t: Turn): AskAnswer {
   };
 }
 
-function answerFromRun(bid: string, text: string, run: Run): AskAnswer {
-  const card = run.card;
-  const links: AskLink[] = [{ label: "See the working in What if", to: `/b/${bid}/what-if` }, ...placeLinks(bid, text)];
-  if (!card?.headline)
-    return {
-      id: run.id ?? `run-${Date.now()}`,
-      asked: text,
-      reply: run.reply ?? "The simulation could not read that. Say what would change, or which target to check.",
-      outcome: "unsure",
-      lines: [],
-      links,
-    };
+/** A what-if's answer: the engine's numbers, or plainly what it needs to know or what is missing. */
+export function answerFromQuestion(bid: string, q: Question): AskAnswer {
+  const done = q.status === "answered" && !!q.answer?.headline;
+  const waiting = q.status === "queued" || q.status === "running";
   return {
-    id: run.id ?? `run-${Date.now()}`,
-    asked: text,
-    reply: card.headline,
-    outcome: "done",
-    lines: (card.lines ?? []).filter((l) => l !== card.headline && !l.startsWith("How far to trust")).slice(0, 4),
-    trust: card.confidence?.level,
-    links,
+    id: q.id,
+    asked: q.text,
+    reply: done
+      ? ((q.answer?.summary || q.answer?.headline) as string)
+      : waiting
+        ? "It is still working this out. The answer will be under What if, in Asked before."
+        : q.reply || "The simulation could not read that. Say what would change, or which target to check.",
+    outcome: done ? "done" : "unsure",
+    lines: (done ? [q.answer?.compared?.text, ...(q.answer?.lines ?? [])] : (q.missing ?? []))
+      .filter((l): l is string => !!l)
+      .slice(0, 4),
+    trust: done ? q.answer?.trust : undefined,
+    links: [
+      {
+        label: "See the working in What if",
+        to: areaPath(bid, "what-if", done ? undefined : waiting ? "history" : undefined),
+      },
+      ...placeLinks(bid, q.text),
+    ],
+    at: q.asked_at,
   };
 }
 
 /** Send one sentence and get one answer. Errors are thrown with the server's own plain sentence. */
 export async function sendAsk(bid: string, text: string): Promise<AskAnswer> {
   const said = text.trim();
-  if (isWhatIf(said)) {
-    const run = await api.post<Run>(bpath(bid, "/strategy/engine/ask"), { text: said });
-    return answerFromRun(bid, said, run);
-  }
+  if (isWhatIf(said)) return answerFromQuestion(bid, await askAndWait(bid, said));
   const t = await api.post<TurnAnswer>(bpath(bid, "/assistant/messages"), { text: said });
   return answerFromTurn(bid, { ...t, id: t.turn_id, text: said });
 }
