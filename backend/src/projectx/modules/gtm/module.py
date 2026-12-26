@@ -62,6 +62,7 @@ from projectx.modules.gtm.publishing_api import router as publishing_router  # n
 from projectx.modules.gtm.reputation_api import public_router as reputation_public_router  # noqa: E402
 from projectx.modules.gtm.reputation_api import router as reputation_router  # noqa: E402
 from projectx.modules.gtm.sales_api import router as sales_router  # noqa: E402
+from projectx.modules.gtm.sales_screen_api import router as sales_screen_router  # noqa: E402
 from projectx.modules.gtm.strategy_api import router as strategy_router  # noqa: E402
 
 
@@ -96,15 +97,16 @@ MODULE = register_module(
             experiments_router,
             reputation_router,
             sales_router,
+            sales_screen_router,
             economics_router,
         ],
         public_routers=[
+            compliance_public_router,  # first: /p/<business>/media-kit would otherwise be read as a sign-up page
             growth_public_router,
             payments_public_router,
             publishing_public_router,
             analytics_public_router,
             inbox_public_router,
-            compliance_public_router,
             discord_public_router,
             reputation_public_router,
         ],

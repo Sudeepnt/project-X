@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, File, Form, UploadFile, status
@@ -16,6 +16,7 @@ from sqlalchemy import cast as sa_cast
 from projectx.api.deps import BusinessDep, EditorDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
+from projectx.kernel.time import zone
 from projectx.modules.gtm.crm.deals import (
     PIPELINE_TEMPLATES,
     create_deal,
@@ -455,6 +456,9 @@ async def funnel(ctx: BusinessDep) -> dict[str, Any]:
 # ------------------------------------------------------------------ deals
 
 
+DealType = Literal["one_time", "retainer", "subscription", "sponsorship", "renewal", "upsell"]
+
+
 class PipelineIn(BaseModel):
     key: Literal["sales", "advertisers", "partners"]
 
@@ -466,7 +470,7 @@ class DealIn(BaseModel):
     value_minor: int = Field(default=0, ge=0)
     currency: str | None = Field(default=None, min_length=3, max_length=3)
     stage_key: str | None = None
-    deal_type: Literal["one_time", "retainer", "subscription", "sponsorship", "renewal", "upsell"] = "one_time"
+    deal_type: DealType = "one_time"
     expected_close: date | None = None
     campaign_id: uuid.UUID | None = None
 
@@ -479,6 +483,9 @@ class DealPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=10_000)
     next_action: str | None = Field(default=None, max_length=300)
     expected_close: date | None = None
+    next_action_at: datetime | None = None
+    contact_id: uuid.UUID | None = None
+    deal_type: DealType | None = None
 
 
 @router.get("/pipelines")
@@ -530,6 +537,8 @@ async def new_deal(body: DealIn, ctx: EditorDep) -> dict[str, Any]:
     if pipeline is None:
         raise NotFound("Pipeline not found")
     contact = await ctx.session.get(Contact, body.contact_id) if body.contact_id else None
+    if body.contact_id and (contact is None or contact.erased_at is not None):
+        raise ValidationFailed("That person isn't in your contacts any more. Pick one from the list.")
     deal = await create_deal(
         ctx.session,
         business_id=ctx.business_id,
@@ -549,17 +558,36 @@ async def new_deal(body: DealIn, ctx: EditorDep) -> dict[str, Any]:
 
 @router.patch("/deals/{deal_id}")
 async def update_deal(deal_id: uuid.UUID, body: DealPatch, ctx: EditorDep) -> dict[str, Any]:
-    deal = await ctx.session.get(Deal, deal_id)
+    """Change a deal. A field that is left out stays; an empty one (null) is cleared, where a deal can do without it."""
+    from projectx.modules.gtm.sales import check_deal
+
+    deal = await ctx.session.get(Deal, deal_id, with_for_update=True)
     if deal is None:
         raise NotFound("Deal not found")
-    for key in ("title", "value_minor", "notes", "next_action", "expected_close"):
+    sent = body.model_fields_set
+    for key in ("title", "value_minor", "deal_type"):
         value = getattr(body, key)
         if value is not None:
             setattr(deal, key, value)
+    for key in ("notes", "next_action", "expected_close"):
+        if key in sent:
+            setattr(deal, key, getattr(body, key) or None)
+    if "next_action_at" in sent:
+        at = body.next_action_at
+        deal.next_action_at = at.replace(tzinfo=zone(ctx.business.timezone)) if at and at.tzinfo is None else at
+    elif "next_action" in sent:
+        deal.next_action_at = None  # the old date belonged to the old step
+    if "contact_id" in sent:
+        who = await ctx.session.get(Contact, body.contact_id) if body.contact_id else None
+        if body.contact_id and (who is None or who.erased_at is not None):
+            raise ValidationFailed("That person isn't in your contacts any more. Pick one from the list.")
+        deal.contact_id = who.id if who else None
     if body.stage_key and body.stage_key != deal.stage_key:
         await move_deal(
             ctx.session, deal, stage_key=body.stage_key, actor=Actor.user(ctx.user.id), lost_reason=body.lost_reason
         )
+    await ctx.session.flush()
+    await check_deal(ctx.session, ctx.business, deal)
     return deal_view(deal)
 
 

@@ -32,24 +32,26 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Index, Integer, String, Text, func, select
+from sqlalchemy import Index, Integer, String, Text, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow, zone
 from projectx.services import Services
 from projectx.spine import safe_fetch
 from projectx.spine.bus import BusContext, on
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
+from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.cash_loop import tie
-from projectx.spine.twin.models import Contact, Deal
+from projectx.spine.twin.models import Contact, Deal, Pipeline
 
 AGENT = Actor.agent("gtm.sales")
 FREEMAIL = frozenset(
@@ -237,7 +239,7 @@ async def research(services: Services, business_id: uuid.UUID, contact_id: uuid.
             raise NotFound("Contact not found")
         facts: list[dict[str, str]] = []
         if contact.job_title:
-            facts.append({"fact": f"{contact.name or 'They'} work as {contact.job_title}", "source": "contact record"})
+            facts.append({"fact": f"Works as {contact.job_title}", "source": "contact record"})
         domain = contact.email.split("@")[-1].lower() if contact.email and "@" in contact.email else None
         website = f"https://{domain}" if domain and domain not in FREEMAIL else None
         company = contact.company
@@ -248,7 +250,8 @@ async def research(services: Services, business_id: uuid.UUID, contact_id: uuid.
                 .where(Contact.company == company, Contact.id != contact.id, Contact.erased_at.is_(None))
             )
             if others:
-                facts.append({"fact": f"We know {others} other people at {company}", "source": "contacts"})
+                known = "1 other person" if others == 1 else f"{others} other people"
+                facts.append({"fact": f"We know {known} at {company}", "source": "contacts"})
         deals = list((await session.execute(select(Deal).where(Deal.contact_id == contact.id))).scalars())
         for d in deals[:5]:
             facts.append({"fact": f"Deal “{d.title}” is {d.status}", "source": "pipeline"})
@@ -279,6 +282,7 @@ async def research(services: Services, business_id: uuid.UUID, contact_id: uuid.
         row.company, row.website, row.facts, row.fit_score, row.fit_reasons = company, website, facts, score, reasons
         await session.flush()
         await _emit(session, business_id, "gtm.lead.researched", "contact", contact_id, "done", score)
+        await session.refresh(row)  # the database stamps updated_at: read it before the session closes
         return row
 
 
@@ -306,12 +310,21 @@ async def can_reach(session: AsyncSession, contact: Contact) -> str | None:
 
 
 async def draft_outreach(session: AsyncSession, business: Business, contact_id: uuid.UUID) -> Outreach:
-    contact = await session.get(Contact, contact_id)
+    contact = await session.get(Contact, contact_id, with_for_update=True)
     if contact is None:
         raise NotFound("Contact not found")
     why_not = await can_reach(session, contact)
     if why_not:
         raise ValidationFailed(why_not)
+    waiting = await session.scalar(
+        select(Outreach)
+        .join(Decision, Decision.id == Outreach.decision_id)
+        .where(Outreach.contact_id == contact_id, Outreach.status == "draft", Decision.status == "pending")
+        .order_by(Outreach.created_at.desc())
+        .limit(1)
+    )
+    if waiting is not None:  # one first email per person: the draft that waits is the answer, not a second one
+        return waiting
     card = await session.scalar(select(LeadResearch).where(LeadResearch.contact_id == contact_id))
     first = (contact.name or "").split()[0] if contact.name else "there"
     hook = ""
@@ -393,16 +406,14 @@ async def _send_outreach(ctx: ExecutionContext) -> ExecutionResult:
 # ---------------------------------------------------------------- meeting prep and notes
 
 
-async def prepare(session: AsyncSession, business: Business, event_id: uuid.UUID) -> MeetingPrep | None:
+async def build_brief(session: AsyncSession, event_id: uuid.UUID) -> tuple[uuid.UUID, dict[str, Any]] | None:
+    """Who they are and where things stand, as of now. Reads only. None when there is no meeting with a contact."""
     from projectx.modules.finance.models import Invoice
     from projectx.modules.ops.models import Ticket
     from projectx.spine.calendar.models import CalendarEvent
-    from projectx.spine.notifications.service import notify
 
     ev = await session.get(CalendarEvent, event_id)
     if ev is None or ev.contact_id is None or ev.status != "scheduled":
-        return None
-    if await session.scalar(select(MeetingPrep.id).where(MeetingPrep.event_id == ev.id)):
         return None
     contact = await session.get(Contact, ev.contact_id)
     if contact is None or contact.erased_at:
@@ -429,7 +440,8 @@ async def prepare(session: AsyncSession, business: Business, event_id: uuid.UUID
             )
         ).scalars()
     )
-    brief = {
+    labels = await stage_labels(session)
+    return contact.id, {
         "meeting": ev.title,
         "starts_at": ev.starts_at.isoformat(),
         "who": {
@@ -442,7 +454,9 @@ async def prepare(session: AsyncSession, business: Business, event_id: uuid.UUID
         "open_deals": [
             {
                 "title": d.title,
+                "id": str(d.id),
                 "stage": d.stage_key,
+                "stage_label": labels.get((d.pipeline_id, d.stage_key), d.stage_key),
                 "value_minor": d.value_minor,
                 "currency": d.currency,
                 "next": d.next_action,
@@ -453,12 +467,27 @@ async def prepare(session: AsyncSession, business: Business, event_id: uuid.UUID
         "open_tickets": int(tickets or 0),
         "last_notes": [{"at": n.created_at.isoformat(), "text": n.text[:500], "actions": n.actions} for n in notes],
     }
-    prep = MeetingPrep(business_id=business.id, event_id=ev.id, contact_id=contact.id, brief=brief)
+
+
+async def prepare(session: AsyncSession, business: Business, event_id: uuid.UUID) -> MeetingPrep | None:
+    from projectx.spine.notifications.service import notify
+
+    if await session.scalar(select(MeetingPrep.id).where(MeetingPrep.event_id == event_id)):
+        return None
+    built = await build_brief(session, event_id)
+    if built is None:
+        return None
+    contact_id, brief = built
+    prep = MeetingPrep(business_id=business.id, event_id=event_id, contact_id=contact_id, brief=brief)
     session.add(prep)
     await session.flush()
-    await _emit(session, business.id, "gtm.meeting.prepared", "calendar_event", ev.id, "ready")
+    await _emit(session, business.id, "gtm.meeting.prepared", "calendar_event", event_id, "ready")
     await notify(
-        session, business.id, kind="gtm.meeting_brief", title=f"Brief ready: {ev.title}", link=f"/gtm/meetings/{ev.id}"
+        session,
+        business.id,
+        kind="gtm.meeting_brief",
+        title=f"Brief ready: {brief['meeting']}"[:200],
+        link=f"/sales/{event_id}",
     )
     return prep
 
@@ -495,10 +524,19 @@ async def take_notes(
     from projectx.spine.calendar.models import CalendarEvent
     from projectx.spine.calendar.service import add_reminder
 
-    if event_id and not contact_id:
+    # A note tied to nothing that exists could never be found again: say so instead of keeping it loose.
+    if event_id:
         ev = await session.get(CalendarEvent, event_id)
-        contact_id = ev.contact_id if ev else None
+        if ev is None:
+            raise NotFound("That meeting isn't in your calendar any more")
+        contact_id = contact_id or ev.contact_id
     deal = await session.get(Deal, deal_id, with_for_update=True) if deal_id else None
+    if deal_id and deal is None:
+        raise NotFound("Deal not found")
+    if contact_id and await session.get(Contact, contact_id) is None:
+        raise NotFound("Contact not found")
+    if deal is not None and contact_id is None:
+        contact_id = deal.contact_id
     if deal is None and contact_id:
         deal = await session.scalar(
             select(Deal)
@@ -534,6 +572,7 @@ async def take_notes(
         )
     if deal is not None and actions:
         deal.next_action, deal.next_action_at = actions[0], due
+        await check_deal(session, business, deal)
     await _emit(session, business.id, "gtm.meeting.noted", "meeting_note", note.id, "noted", len(actions))
     return note
 
@@ -541,21 +580,55 @@ async def take_notes(
 # ---------------------------------------------------------------- pipeline hygiene
 
 
+async def stage_labels(session: AsyncSession) -> dict[tuple[uuid.UUID, str], str]:
+    """What each stage of each board is called on screen."""
+    boards = (await session.execute(select(Pipeline))).scalars()
+    return {(p.id, s["key"]): str(s.get("label") or s["key"]) for p in boards for s in p.stages}
+
+
+def deal_issues(business: Business, d: Deal, labels: dict[tuple[uuid.UUID, str], str]) -> dict[str, str]:
+    """What is wrong with one deal right now: kind → a sentence to show. Nothing for a closed deal."""
+    if d.status != "open":
+        return {}
+    stale_days = int(_settings(business).get("stale_days", 21))
+    now, out = utcnow(), {}
+    if d.stage_entered_at and d.stage_entered_at < now - timedelta(days=stale_days):
+        stage = labels.get((d.pipeline_id, d.stage_key), d.stage_key)
+        out["stale"] = f"In “{stage}” for {(now - d.stage_entered_at).days} days"
+    if not d.next_action or (d.next_action_at and d.next_action_at < now - timedelta(days=1)):
+        out["no_next_step"] = "No next step" if not d.next_action else "The next step is overdue"
+    if d.expected_close and d.expected_close < today_in(business.timezone):
+        out["close_passed"] = f"Expected to close on {d.expected_close.day} {d.expected_close:%b}"
+    if d.value_minor <= 0:
+        out["no_value"] = "No value set"
+    return out
+
+
+async def check_deal(session: AsyncSession, business: Business, deal: Deal) -> None:
+    """Look at one deal again right after a person changed it, so the list of problems is never behind what they
+    just fixed. Says nothing to anyone: they are looking at it."""
+    found = deal_issues(business, deal, await stage_labels(session))
+    rows = await session.execute(select(HygieneIssue).where(HygieneIssue.deal_id == deal.id).with_for_update())
+    known = {i.kind: i for i in rows.scalars()}
+    for kind, detail in found.items():
+        if kind in known:
+            known[kind].status, known[kind].detail, known[kind].fixed_at = "open", detail, None
+        else:
+            session.add(HygieneIssue(business_id=business.id, deal_id=deal.id, kind=kind, detail=detail))
+    for kind, issue in known.items():
+        if kind not in found and issue.status == "open":
+            issue.status, issue.fixed_at = "fixed", utcnow()
+    await session.flush()
+
+
 async def check_pipeline(session: AsyncSession, business: Business) -> dict[str, int]:
     from projectx.spine.notifications.service import notify
 
-    stale_days = int(_settings(business).get("stale_days", 21))
-    now, today = utcnow(), today_in(business.timezone)
+    now, labels = utcnow(), await stage_labels(session)
     found: dict[tuple[uuid.UUID, str], str] = {}
     for d in (await session.execute(select(Deal).where(Deal.status == "open"))).scalars():
-        if d.stage_entered_at and d.stage_entered_at < now - timedelta(days=stale_days):
-            found[(d.id, "stale")] = f"In “{d.stage_key}” for {(now - d.stage_entered_at).days} days"
-        if not d.next_action or (d.next_action_at and d.next_action_at < now - timedelta(days=1)):
-            found[(d.id, "no_next_step")] = "No next step" if not d.next_action else "The next step is overdue"
-        if d.expected_close and d.expected_close < today:
-            found[(d.id, "close_passed")] = f"Expected to close on {d.expected_close:%d %b}"
-        if d.value_minor <= 0:
-            found[(d.id, "no_value")] = "No value set"
+        for kind, detail in deal_issues(business, d, labels).items():
+            found[(d.id, kind)] = detail
     existing = {
         (i.deal_id, i.kind): i for i in (await session.execute(select(HygieneIssue).with_for_update())).scalars()
     }
@@ -582,7 +655,7 @@ async def check_pipeline(session: AsyncSession, business: Business) -> dict[str,
             kind="gtm.pipeline",
             title=f"{new} deal{'s' if new != 1 else ''} need a look",
             body="Stuck, missing a next step, past their close date or without a value.",
-            link="/gtm/pipeline",
+            link="/sales",
         )
     await append(
         session,
@@ -657,7 +730,7 @@ async def write_proposal(
         {"title": "What we'll do", "text": "\n".join(f"- {x['quantity']} x {x['description']}" for x in priced)},
         {
             "title": "Price",
-            "text": f"{quote.total_minor / 100:,.2f} {quote.currency} including tax"
+            "text": f"{format_money(quote.total_minor, quote.currency)} including tax"
             + (f" ({discount_bp / 100:g}% discount applied)" if discount_bp else ""),
         },
         {"title": "Terms", "text": f"Valid until {quote.valid_until:%d %b %Y}. Accept online from the quote link."},
@@ -672,10 +745,34 @@ async def write_proposal(
     session.add(prop)
     if deal.value_minor <= 0:
         deal.value_minor = quote.subtotal_minor
+        await check_deal(session, business, deal)
     await session.flush()
     await tie(session, deal.id)
     await _emit(session, business.id, "gtm.proposal.created", "deal", deal.id, "written")
     return prop
+
+
+@on("finance.quote.sent", "gtm.proposal_sent")
+async def on_quote_sent(ctx: BusContext) -> dict[str, Any] | None:
+    """A proposal's quote reached the customer: the deal moves on to the board's "proposal" stage by itself. Never
+    backwards, never a closed deal, and only on a board that has such a stage."""
+    from projectx.modules.gtm.crm.deals import move_deal
+
+    async with ctx.services.db.tenant(ctx.business_id) as session:
+        prop = await session.scalar(
+            select(SalesProposal).where(SalesProposal.quote_id == uuid.UUID(ctx.data["quote_id"])).limit(1)
+        )
+        deal = await session.get(Deal, prop.deal_id, with_for_update=True) if prop else None
+        board = await session.get(Pipeline, deal.pipeline_id) if deal else None
+        if deal is None or board is None or deal.status != "open":
+            return None
+        keys = [s["key"] for s in board.stages]
+        if "proposal" not in keys or deal.stage_key not in keys:
+            return None
+        if keys.index(deal.stage_key) >= keys.index("proposal"):
+            return None
+        await move_deal(session, deal, stage_key="proposal", actor=AGENT)
+        return {"moved": True}
 
 
 async def price_guide(session: AsyncSession, deal_type: str | None = None) -> dict[str, Any]:
@@ -683,10 +780,21 @@ async def price_guide(session: AsyncSession, deal_type: str | None = None) -> di
     q = select(Deal.value_minor, Deal.status).where(Deal.status.in_(("won", "lost")), Deal.updated_at >= since)
     if deal_type:
         q = q.where(Deal.deal_type == deal_type)
+    # Prices in different currencies can't be put side by side: only deals in the business's own.
+    own = await session.scalar(select(Business.currency).join(Deal, Deal.business_id == Business.id).limit(1))
+    if own:
+        q = q.where(Deal.currency == own)
     rows = [(int(v), s) for v, s in (await session.execute(q)).all() if v and v > 0]
     won = sorted(v for v, s in rows if s == "won")
     if not rows:
-        return {"deals": 0, "won": 0, "bands": [], "note": "No closed deals with a value in the last year yet."}
+        return {
+            "deals": 0,
+            "won": 0,
+            "median_won_minor": None,
+            "won_range_minor": None,
+            "bands": [],
+            "note": "No closed deals with a value in the last year yet.",
+        }
     values = sorted(v for v, _ in rows)
     cuts = statistics.quantiles(values, n=4) if len(values) >= 4 else [values[0], values[len(values) // 2], values[-1]]
     edges = [0, *[int(c) for c in cuts], max(values) + 1]
@@ -714,10 +822,10 @@ async def price_guide(session: AsyncSession, deal_type: str | None = None) -> di
 async def scorecard(session: AsyncSession) -> dict[str, Any]:
     """Win rate, days from lead to deal and loss reasons (the blueprint's grading for this module)."""
     since = utcnow() - timedelta(days=90)
+    # By the day it closed, so editing an old deal's notes doesn't bring it back into the count.
+    ended = func.coalesce(case((Deal.status == "won", Deal.won_at), else_=Deal.lost_at), Deal.updated_at)
     closed = list(
-        (
-            await session.execute(select(Deal).where(Deal.status.in_(("won", "lost")), Deal.updated_at >= since))
-        ).scalars()
+        (await session.execute(select(Deal).where(Deal.status.in_(("won", "lost")), ended >= since))).scalars()
     )
     won = [d for d in closed if d.status == "won"]
     days = []
@@ -750,6 +858,37 @@ async def add_partner(session: AsyncSession, business: Business, **fields: Any) 
     session.add(p)
     await session.flush()
     return p
+
+
+def partner_source(p: Partner) -> str:
+    return f"partner:{p.code}"
+
+
+async def sent_by_partner(session: AsyncSession, partner_id: uuid.UUID, contact_id: uuid.UUID, *, on_: bool) -> Partner:
+    """Say that a partner sent this person (or take it back). Their deals won from then on earn the partner's share;
+    where the person came from before is kept, so taking it back restores it."""
+    partner = await session.get(Partner, partner_id)
+    if partner is None:
+        raise NotFound("Partner not found")
+    contact = await session.get(Contact, contact_id, with_for_update=True)
+    if contact is None or contact.erased_at:
+        raise NotFound("Contact not found")
+    now = contact.source or ""
+    extra = dict(contact.attributes or {})
+    if on_:
+        if now == partner_source(partner):
+            return partner
+        if now.startswith("partner:"):
+            raise Conflict("Another partner already sent this person. Take that back first.")
+        contact.attributes = {**extra, "source_before_partner": contact.source}
+        contact.source = partner_source(partner)
+    else:
+        if now != partner_source(partner):
+            raise Conflict("This person isn't marked as sent by this partner.")
+        contact.source = extra.pop("source_before_partner", None) or "manual"
+        contact.attributes = extra
+    await session.flush()
+    return partner
 
 
 @on("gtm.deal.changed", "gtm.partner_commission", when=lambda d: d.get("status") == "won")

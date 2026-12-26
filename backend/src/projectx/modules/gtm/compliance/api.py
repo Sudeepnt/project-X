@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from html import escape
 from pathlib import Path
 from typing import Any, Literal
 
@@ -147,7 +148,7 @@ async def deletion_status(code: str) -> HTMLResponse:
     return HTMLResponse(
         f"<!doctype html><title>Deletion request</title><main style='font-family:system-ui;"
         f"max-width:560px;margin:15vh auto'><h1>Deletion request received</h1><p>Reference "
-        f"{code[:40]}. Personal data linked to this account has been erased.</p></main>"
+        f"{escape(code[:40])}. Personal data linked to this account has been erased.</p></main>"
     )
 
 
@@ -244,7 +245,10 @@ async def public_media_kit(business_slug: str, request: Request) -> Response:
             select(Business).where(Business.slug == business_slug, Business.status == "active")
         )
     if business is None or not gtm_settings(business).get("media_kit_public"):
-        return HTMLResponse("<h1>Not found</h1>", status_code=404)
+        # This address is asked before the sign-up pages: a page the business named "media-kit" still opens.
+        from projectx.modules.gtm.growth.public import landing_page
+
+        return await landing_page(business_slug, "media-kit", request)
     data = await media_kit_data(services, business)
     return templates.TemplateResponse(
         request, "public/media_kit.html", {"business": business, "kit": data, "primary": "#0071e3"}

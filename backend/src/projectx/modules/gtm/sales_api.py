@@ -12,8 +12,10 @@ from sqlalchemy import select
 from projectx.api.deps import BusinessDep, EditorDep
 from projectx.kernel.errors import NotFound
 from projectx.modules.gtm import sales
+from projectx.modules.gtm import sales_views as views
 from projectx.spine.ledger.service import Actor
 from projectx.spine.tenancy.models import Business
+from projectx.spine.twin.models import Deal
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm/sales", tags=["gtm: sales"])
 
@@ -55,17 +57,22 @@ async def get_research(contact_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any
 @router.post("/outreach/{contact_id}", status_code=201)
 async def outreach(contact_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     o = await sales.draft_outreach(ctx.session, await _business(ctx), contact_id)
-    return {"id": str(o.id), "subject": o.subject, "body": o.body, "decision_id": str(o.decision_id)}
+    (view,) = await views.outreach_rows(ctx.session, [o])
+    return view
 
 
 @router.get("/meetings/{event_id}/brief")
-async def brief(event_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+async def brief(event_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    """As things stand now, not as they stood when the meeting was booked. A meeting that was called off (or whose
+    person is gone) still shows the brief that was kept. Reading writes nothing, so any member may."""
+    built = await sales.build_brief(ctx.session, event_id)
+    if built is not None:
+        contact_id, brief = built
+        return {**brief, "contact_id": str(contact_id)}
     prep = await ctx.session.scalar(select(sales.MeetingPrep).where(sales.MeetingPrep.event_id == event_id))
     if prep is None:
-        prep = await sales.prepare(ctx.session, await _business(ctx), event_id)
-    if prep is None:
         raise NotFound("No meeting with a contact here")
-    return prep.brief
+    return {**prep.brief, "contact_id": str(prep.contact_id)}
 
 
 class NotesIn(BaseModel):
@@ -96,8 +103,30 @@ async def check(ctx: EditorDep) -> dict[str, int]:
 
 @router.get("/pipeline/issues")
 async def issues(ctx: BusinessDep) -> dict[str, Any]:
-    rows = (await ctx.session.execute(select(sales.HygieneIssue).where(sales.HygieneIssue.status == "open"))).scalars()
-    return {"items": [{"deal_id": str(i.deal_id), "kind": i.kind, "detail": i.detail} for i in rows]}
+    """The open problems, as of the last check (a deal a person changes is looked at again at once), each with the
+    deal it is about."""
+    found = (
+        await ctx.session.execute(
+            select(sales.HygieneIssue, Deal)
+            .join(Deal, Deal.id == sales.HygieneIssue.deal_id)
+            .where(sales.HygieneIssue.status == "open", Deal.status == "open")
+            .order_by(Deal.value_minor.desc(), Deal.id, sales.HygieneIssue.kind)
+        )
+    ).all()
+    deals = {d.id: d for _, d in found}
+    rows = {v["id"]: v for v in await views.deal_rows(ctx.session, list(deals.values()), issues=False)}
+    return {
+        "items": [
+            {
+                "deal_id": str(i.deal_id),
+                "kind": i.kind,
+                "detail": i.detail,
+                "since": i.created_at.isoformat(),
+                "deal": rows[str(i.deal_id)],
+            }
+            for i, _ in found
+        ]
+    }
 
 
 class LineIn(BaseModel):
@@ -123,7 +152,8 @@ async def proposal(deal_id: uuid.UUID, body: ProposalIn, ctx: EditorDep) -> dict
         owner=ctx.role == "owner",
         valid_days=body.valid_days,
     )
-    return {"id": str(p.id), "quote_id": str(p.quote_id), "sections": p.sections}
+    (view,) = await views.proposal_rows(ctx.session, [p])
+    return view
 
 
 @router.get("/price-guide")
@@ -146,22 +176,10 @@ class PartnerIn(BaseModel):
 @router.post("/partners", status_code=201)
 async def add_partner(body: PartnerIn, ctx: EditorDep) -> dict[str, Any]:
     p = await sales.add_partner(ctx.session, await _business(ctx), **body.model_dump())
-    return {"id": str(p.id), "code": p.code, "source": f"partner:{p.code}"}
+    return {"id": str(p.id), "code": p.code, "source": sales.partner_source(p)}
 
 
 @router.get("/partners")
 async def partners(ctx: BusinessDep) -> dict[str, Any]:
     rows = list((await ctx.session.execute(select(sales.Partner).order_by(sales.Partner.name))).scalars())
-    return {
-        "items": [
-            {
-                "id": str(p.id),
-                "name": p.name,
-                "kind": p.kind,
-                "code": p.code,
-                "commission_bp": p.commission_bp,
-                **await sales.partner_stats(ctx.session, p),
-            }
-            for p in rows
-        ]
-    }
+    return {"items": [await views.partner_row(ctx.session, p, ctx.business.currency) for p in rows]}
