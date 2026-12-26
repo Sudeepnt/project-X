@@ -69,6 +69,16 @@ export interface Listing {
 export interface Mine {
   partner: { id: string; name: string; slug: string; share_bp: number; status: string };
   listings: Listing[];
+  earnings: { currency: string; owed_minor: number; months: Month[] };
+}
+
+export interface Month {
+  /** "2026-12" */
+  period: string;
+  amount_minor: number;
+  owed_minor: number;
+  businesses: number;
+  paid_at: string | null;
 }
 
 export interface Kit {

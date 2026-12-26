@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DataTable, Facts, FormSheet, Loaded, Section } from "@/components/kit";
 import { Button, EmptyState, Field, Input, Select, Sheet, Textarea } from "@/components/ui";
+import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { gpath, useAction, useApi } from "@/lib/queries";
@@ -109,13 +110,19 @@ export function Talks({ bid }: { bid: string }) {
         title={one?.event ?? ""}
         subtitle="Keep this up to date and we take care of the reminders."
       >
-        {one ? <TalkDetails bid={bid} t={one} /> : null}
+        {one ? <TalkDetails bid={bid} t={one} onGone={() => setOpen(null)} /> : null}
       </Sheet>
     </>
   );
 }
 
-function TalkDetails({ bid, t }: { bid: string; t: Talk }) {
+function TalkDetails({ bid, t, onGone }: { bid: string; t: Talk; onGone?: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const remove = useAction(() => api.delete(gpath(bid, `/speaking/talks/${t.id}`)), {
+    invalidate: touched(bid),
+    success: "Talk removed",
+    onSuccess: onGone,
+  });
   const [status, setStatus] = useState(t.status);
   const [day, setDay] = useState(t.event_date ?? "");
   useEffect(() => {
@@ -164,7 +171,23 @@ function TalkDetails({ bid, t }: { bid: string; t: Talk }) {
       <Field label="Day of the talk" hint="Once they say yes, we put this day on your calendar.">
         {(id) => <Input id={id} type="date" value={day} onChange={(e) => setDay(e.target.value)} />}
       </Field>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="ghost"
+          className="me-auto"
+          loading={remove.isPending}
+          onClick={async () =>
+            (await ask({
+              title: `Remove ${t.event}?`,
+              body: "It goes off this list and its reminders stop.",
+              confirmLabel: "Remove it",
+              destructive: true,
+            })) && remove.mutate()
+          }
+        >
+          Remove
+        </Button>
+        <Button onClick={() => setEditing(true)}>Change the details</Button>
         <Button
           variant="primary"
           loading={change.isPending}
@@ -174,6 +197,7 @@ function TalkDetails({ bid, t }: { bid: string; t: Talk }) {
           Save
         </Button>
       </div>
+      <TalkForm bid={bid} open={editing} talk={t} onClose={() => setEditing(false)} />
     </div>
   );
 }
@@ -203,20 +227,39 @@ export function TalkPage({ bid, id }: { bid: string; id: string }) {
   );
 }
 
-function TalkForm({ bid, open, onClose }: { bid: string; open: boolean; onClose: () => void }) {
+function TalkForm({
+  bid,
+  open,
+  talk,
+  onClose,
+}: {
+  bid: string;
+  open: boolean;
+  /** The one to change; left out, a new one is added. */
+  talk?: Talk;
+  onClose: () => void;
+}) {
   const [f, setF] = useState({ event: "", url: "", due: "", day: "" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: filled once, when the form opens
   useEffect(() => {
-    if (open) setF({ event: "", url: "", due: "", day: "" });
+    if (open)
+      setF({
+        event: talk?.event ?? "",
+        url: talk?.url ?? "",
+        due: talk?.cfp_deadline ?? "",
+        day: talk?.event_date ?? "",
+      });
   }, [open]);
+  const path = gpath(bid, "/speaking/talks");
   const add = useAction(
     () =>
-      api.post(gpath(bid, "/speaking/talks"), {
+      (talk ? api.patch : api.post)(talk ? `${path}/${talk.id}` : path, {
         event: f.event.trim(),
         url: webAddress(f.url),
         cfp_deadline: f.due || null,
         event_date: f.day || null,
       }),
-    { invalidate: touched(bid), success: "Talk added", onSuccess: onClose },
+    { invalidate: touched(bid), success: talk ? "Saved" : "Talk added", onSuccess: onClose },
   );
   const badUrl = f.url.trim() !== "" && !looksWeb(webAddress(f.url));
   const wrongOrder = !!f.due && !!f.day && f.due > f.day;
@@ -224,9 +267,9 @@ function TalkForm({ bid, open, onClose }: { bid: string; open: boolean; onClose:
     <FormSheet
       open={open}
       onClose={onClose}
-      title="Add a talk"
-      subtitle="An event you would like to speak at."
-      submit="Add talk"
+      title={talk ? "Change the details" : "Add a talk"}
+      subtitle={talk ? undefined : "An event you would like to speak at."}
+      submit={talk ? "Save changes" : "Add talk"}
       pending={add.isPending}
       disabled={f.event.trim().length < 2 || badUrl || wrongOrder}
       onSubmit={() => add.mutate()}

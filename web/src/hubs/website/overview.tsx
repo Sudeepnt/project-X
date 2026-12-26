@@ -2,10 +2,12 @@
 import { Sparkles } from "lucide-react";
 import { Facts, Section, useTab } from "@/components/kit";
 import { Badge, Button, Card, EmptyState, Select } from "@/components/ui";
+import { ask } from "@/components/ui/confirm";
+import { api } from "@/lib/api";
 import { formatDate, formatNumber, timeAgo } from "@/lib/format";
 import { useNavigate } from "@/lib/nav";
-import { gpath, useApi } from "@/lib/queries";
-import { publicAddress, useLivePatch, usePublish } from "./data";
+import { gpath, useAction, useApi, useMe } from "@/lib/queries";
+import { publicAddress, sitesPath, useLivePatch, usePublish } from "./data";
 import { FirstSite } from "./first-site";
 import { contactLink, sitePath } from "./links";
 import { More } from "./more-ways";
@@ -36,7 +38,57 @@ export function SiteTab({
       <More bid={bid} site={site} ways={ways} />
       <LatestMessages bid={bid} />
       <SearchCard bid={bid} site={site} />
+      <Closing bid={bid} site={site} />
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ off the internet, or gone */
+
+function Closing({ bid, site }: { bid: string; site: Site }) {
+  const navigate = useNavigate();
+  const owner = useMe().data?.businesses.find((b) => b.id === bid)?.role === "owner";
+  const live = site.status === "published";
+  const path = `${sitesPath(bid)}/${site.id}`;
+  const down = useAction(() => api.post(`${path}/take-down`), {
+    invalidate: [sitesPath(bid)],
+    success: "Your website is off the internet. It is kept here as a draft.",
+  });
+  const remove = useAction(() => api.delete(path), {
+    invalidate: [sitesPath(bid)],
+    success: "Website deleted",
+    onSuccess: () => navigate({ to: sitePath(bid) as string }),
+  });
+  if (!owner) return null;
+  return (
+    <p className="mt-2 text-[13px] text-muted">
+      {live ? "Need to close it for a while? " : "Not using this one? "}
+      <Button
+        size="sm"
+        variant="plain"
+        loading={down.isPending || remove.isPending}
+        onClick={async () => {
+          const yes = await ask(
+            live
+              ? {
+                  title: "Take your website off the internet?",
+                  body: "Visitors see that there is nothing here, from now. Everything is kept, and you can publish it again.",
+                  confirmLabel: "Take it off",
+                  destructive: true,
+                }
+              : {
+                  title: `Delete ${site.name}?`,
+                  body: "Its pages, its look and what it remembers of its visitors are deleted for good. People who wrote to you stay in your contacts.",
+                  confirmLabel: "Delete it",
+                  destructive: true,
+                },
+          );
+          if (yes) (live ? down : remove).mutate();
+        }}
+      >
+        {live ? "Take it off the internet" : "Delete this website"}
+      </Button>
+    </p>
   );
 }
 

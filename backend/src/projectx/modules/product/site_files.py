@@ -40,7 +40,7 @@ def sitemap(base: str, pages: list[Any], published_at: str | None) -> str:
     )
 
 
-def llms_txt(base: str, name: str, description: str, pages: list[Any], address: str | None) -> str:
+def llms_txt(base: str, name: str, description: str, pages: list[Any], settings: dict[str, Any]) -> str:
     lines = [f"# {name}", ""]
     if description.strip():
         lines += [f"> {' '.join(description.split())[:500]}", ""]
@@ -59,18 +59,20 @@ def llms_txt(base: str, name: str, description: str, pages: list[Any], address: 
     lines += ["", "## Contact"]
     if contact is not None:
         lines.append(f"- Write to us: {page_url(base, 'contact')}")
-    if address:
-        lines.append(f"- Address: {' '.join(str(address).split())[:300]}")
+    for key, label in (("email", "Email"), ("phone", "Phone"), ("address", "Address")):
+        if settings.get(key):
+            lines.append(f"- {label}: {' '.join(str(settings[key]).split())[:300]}")
     return "\n".join(lines) + "\n"
 
 
-def json_ld(base: str, name: str, description: str, pages: list[Any], address: str | None) -> str:
+def json_ld(base: str, name: str, description: str, pages: list[Any], settings: dict[str, Any]) -> str:
     """Structured data for the business and its offers, safe to print inside a page."""
     data: dict[str, Any] = {"@context": "https://schema.org", "@type": "Organization", "name": name, "url": base}
     if description.strip():
         data["description"] = " ".join(description.split())[:500]
-    if address:
-        data["address"] = " ".join(str(address).split())[:300]
+    for ours, theirs in (("address", "address"), ("email", "email"), ("phone", "telephone")):
+        if settings.get(ours):
+            data[theirs] = " ".join(str(settings[ours]).split())[:300]
     offers = offers_in(pages)
     if offers:
         data["makesOffer"] = [

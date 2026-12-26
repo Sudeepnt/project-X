@@ -22,6 +22,7 @@ import re
 import secrets
 import uuid
 from datetime import datetime, timedelta
+from html import escape
 from typing import Any
 
 import structlog
@@ -32,6 +33,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.jobs.registry import periodic
@@ -101,6 +103,25 @@ class PackInstall(IdMixin, TenantMixin, TimestampMixin, Base):
     rules: Mapped[list[Any]] = mapped_column(default=list)  # compliance rule keys this install added
     rating: Mapped[int | None] = mapped_column(Integer)
     proposed: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PackEarning(IdMixin, TimestampMixin, Base):
+    """What a partner is owed for one install in one month: their share of its price. Names no business: a partner
+    never learns who uses their pack. Kept, like any record of money."""
+
+    __tablename__ = "pack_earnings"
+    __table_args__ = (
+        Index("uq_pack_earnings", "install_id", "period", unique=True),
+        Index("ix_pack_earnings_partner", "partner_id", "paid_at"),
+    )
+
+    partner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pack_partners.id", ondelete="CASCADE"))
+    listing_id: Mapped[uuid.UUID]
+    install_id: Mapped[uuid.UUID]
+    period: Mapped[str] = mapped_column(String(7))  # "2026-12"
+    amount_minor: Mapped[int] = mapped_column(BigInteger)  # USD cents, like every pack price
+    paid_at: Mapped[datetime | None]
+    paid_reference: Mapped[str] = mapped_column(String(200), default="", server_default="")
 
 
 class PartnerSignal(IdMixin, TenantMixin, TimestampMixin, Base):
@@ -236,7 +257,7 @@ async def submit(session: AsyncSession, partner: PackPartner, listing_id: uuid.U
 
 
 async def review(
-    session: AsyncSession, version_id: uuid.UUID, *, approve: bool, note: str, staff_id: uuid.UUID
+    session: AsyncSession, settings: Any, version_id: uuid.UUID, *, approve: bool, note: str, staff_id: uuid.UUID
 ) -> PackVersion:
     v = await session.get(PackVersion, version_id, with_for_update=True)
     if v is None or v.status != "in_review":
@@ -252,7 +273,137 @@ async def review(
     if approve:
         _show(listing, v.manifest, v.price_minor)
         listing.status, listing.live_version = "live", v.version
+    p = await session.get(PackPartner, listing.partner_id)
+    if p is not None:
+        title = str(v.manifest.get("title") or listing.title)
+        said = f" We wrote: {note.strip()}" if note.strip() else ""
+        await tell(
+            session,
+            settings,
+            p,
+            f"“{title}” is on offer" if approve else f"“{title}” needs a change",
+            (
+                f"We read “{title}”, and businesses can add it now."
+                if approve
+                else f"We read “{title}” and it can't go on offer yet."
+            )
+            + said,
+        )
     return v
+
+
+async def earn(session: AsyncSession, install: PackInstall, period: str) -> None:
+    """The partner's share of a month that was just charged."""
+    listing = await session.get(PackListing, install.listing_id)
+    partner = await session.get(PackPartner, listing.partner_id) if listing else None
+    if listing is None or partner is None:
+        return
+    session.add(
+        PackEarning(
+            partner_id=partner.id,
+            listing_id=listing.id,
+            install_id=install.id,
+            period=period,
+            amount_minor=install.price_minor * partner.share_bp // 10_000,
+        )
+    )
+
+
+async def earnings(session: AsyncSession, partner_id: uuid.UUID) -> dict[str, Any]:
+    """Month by month, newest first, and what is still owed."""
+    rows = await session.execute(
+        select(
+            PackEarning.period,
+            func.sum(PackEarning.amount_minor),
+            func.count(),
+            func.coalesce(func.sum(PackEarning.amount_minor).filter(PackEarning.paid_at.is_(None)), 0),
+            func.max(PackEarning.paid_at),
+        )
+        .where(PackEarning.partner_id == partner_id)
+        .group_by(PackEarning.period)
+        .order_by(PackEarning.period.desc())
+    )
+    months = [
+        {
+            "period": period,
+            "amount_minor": int(total),
+            "businesses": int(n),
+            "owed_minor": int(owed),
+            "paid_at": paid_at.isoformat() if paid_at and not owed else None,
+        }
+        for period, total, n, owed, paid_at in rows.all()
+    ]
+    return {"currency": "USD", "owed_minor": sum(m["owed_minor"] for m in months), "months": months[:36]}
+
+
+async def owed(session: AsyncSession) -> list[dict[str, Any]]:
+    """Every partner we owe money, the largest first: for our staff, who pay by hand."""
+    total = func.sum(PackEarning.amount_minor)
+    rows = await session.execute(
+        select(PackPartner, total, func.min(PackEarning.period), func.max(PackEarning.period))
+        .join(PackEarning, PackEarning.partner_id == PackPartner.id)
+        .where(PackEarning.paid_at.is_(None))
+        .group_by(PackPartner.id)
+        .order_by(total.desc())
+    )
+    return [
+        {
+            "partner_id": str(p.id),
+            "name": p.name,
+            "email": p.email,
+            "owed_minor": int(amount),
+            "currency": "USD",
+            "from": first,
+            "through": last,
+        }
+        for p, amount, first, last in rows.all()
+    ]
+
+
+async def mark_paid(
+    session: AsyncSession, settings: Any, partner_id: uuid.UUID, *, through: str, amount_minor: int, reference: str
+) -> int:
+    """Staff paid a partner outside of here: close the months it covers. The amount typed must be the amount owed,
+    so a month added meanwhile is never closed by mistake."""
+    p = await session.get(PackPartner, partner_id, with_for_update=True)
+    if p is None:
+        raise NotFound("Partner not found")
+    rows = list(
+        await session.scalars(
+            select(PackEarning)
+            .where(PackEarning.partner_id == p.id, PackEarning.paid_at.is_(None), PackEarning.period <= through)
+            .with_for_update()
+        )
+    )
+    total = sum(r.amount_minor for r in rows)
+    if not rows or total != amount_minor:
+        raise Conflict("What we owe them has changed. Look at the amount again.")
+    now, month = utcnow(), datetime.strptime(through, "%Y-%m")
+    for r in rows:
+        r.paid_at, r.paid_reference = now, reference[:200]
+    await tell(
+        session,
+        settings,
+        p,
+        "We paid you",
+        f"We sent you {format_money(total, 'USD')} for your skills, up to {month:%B %Y}."
+        + (f" The reference is {reference}." if reference else ""),
+    )
+    return total
+
+
+async def tell(session: AsyncSession, settings: Any, p: PackPartner, subject: str, text: str) -> None:
+    from projectx.spine.lifecycle import queue_email
+
+    link = f"{settings.web_url}/sell-a-skill"
+    html = "".join(f"<p>{escape(part)}</p>" for part in (f"Hello {p.name},", text))
+    await queue_email(
+        session,
+        to=p.email,
+        subject=subject,
+        text=f"Hello {p.name},\n\n{text}\n\n{link}\n",
+        html=f'{html}<p><a href="{escape(link)}">Open your skills</a></p>',
+    )
 
 
 def listing_view(listing: PackListing, partner_name: str | None = None) -> dict[str, Any]:
@@ -403,6 +554,7 @@ async def install(
                     note=f"Pack {key}",
                 )
             )
+            await earn(session, found, period)
         await append(
             session,
             business_id=business.id,
@@ -591,6 +743,7 @@ async def monthly_charges(services: Services, now: datetime) -> None:
                             note="Monthly pack price",
                         )
                     )
+                    await earn(session, row, period)
 
 
 # ---------------------------------------------------------------- signals from partners' systems

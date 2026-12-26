@@ -1,8 +1,9 @@
 /** Trademarks, patents, designs, copyrights and domain names, with the day each must be renewed. */
 import { Plus, Stamp } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
 import { Badge, Button, EmptyState, Field, Input, Segmented, Select } from "@/components/ui";
+import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { legalPaths, Notice, Pill, useDone } from "./parts";
@@ -12,7 +13,7 @@ import { day, fromNow, IP_KINDS, ipKind, ipWord, today } from "./words";
 export function IpTab({ bid }: { bid: string }) {
   const list = useApi<{ items: IpAsset[] }>(bpath(bid, "/legal/ip"));
   const [open] = useParam("open");
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<IpAsset | "new" | null>(null);
   const [renewing, setRenewing] = useState<string | null>(null);
   const columns: Column<IpAsset>[] = [
     {
@@ -62,16 +63,23 @@ export function IpTab({ bid }: { bid: string }) {
     },
     {
       header: "",
-      cell: (a) =>
-        a.renewal_decision_id ? (
-          <Button size="sm" variant="primary" onClick={() => setRenewing(a.id)}>
-            Mark as renewed
+      align: "right" as const,
+      cell: (a) => (
+        <span className="inline-flex flex-wrap justify-end gap-2">
+          {a.renewal_decision_id ? (
+            <Button size="sm" variant="primary" onClick={() => setRenewing(a.id)}>
+              Mark as renewed
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" aria-label={`Change ${a.name}`} onClick={() => setEditing(a)}>
+            Change
           </Button>
-        ) : null,
+        </span>
+      ),
     },
   ];
   const add = (
-    <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
+    <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing("new")}>
       Add one
     </Button>
   );
@@ -105,7 +113,7 @@ export function IpTab({ bid }: { bid: string }) {
           )}
         </Loaded>
       </Section>
-      <AddIp bid={bid} open={adding} onClose={() => setAdding(false)} />
+      <IpForm bid={bid} who={editing} onClose={() => setEditing(null)} />
     </>
   );
 }
@@ -147,21 +155,44 @@ function Renewed({ bid, asset, onClose }: { bid: string; asset: IpAsset | undefi
   );
 }
 
-/* ------------------------------------------------------------------ add one */
+/* ------------------------------------------------------------------ add one, or change it */
 
 const BLANK = { kind: "trademark", name: "", number: "", jurisdiction: "", classes: "", status: "registered", due: "" };
 
-function AddIp({ bid, open, onClose }: { bid: string; open: boolean; onClose: () => void }) {
+function IpForm({ bid, who, onClose }: { bid: string; who: IpAsset | "new" | null; onClose: () => void }) {
+  const one = who && who !== "new" ? who : null;
   const [f, setF] = useState(BLANK);
+  useEffect(() => {
+    if (!who) return;
+    setF(
+      who === "new"
+        ? BLANK
+        : {
+            kind: who.kind,
+            name: who.name,
+            number: who.number,
+            jurisdiction: who.jurisdiction,
+            classes: (who.classes ?? []).join(", "),
+            status: who.status === "filed" ? "filed" : "registered",
+            due: who.renewal_due ?? "",
+          },
+    );
+  }, [who]);
   const set = (patch: Partial<typeof BLANK>) => setF((old) => ({ ...old, ...patch }));
   const classes = f.classes
     .split(/[,\s]+/)
     .map((c) => c.trim())
     .filter(Boolean);
   const tooMany = classes.length > 45;
+  const path = bpath(bid, "/legal/ip");
+  const remove = useAction(() => api.delete(`${path}/${one?.id}`), {
+    invalidate: legalPaths(bid),
+    success: "Taken off your list",
+    onSuccess: onClose,
+  });
   const save = useAction(
     () =>
-      api.post(bpath(bid, "/legal/ip"), {
+      (one ? api.patch : api.post)(one ? `${path}/${one.id}` : path, {
         kind: f.kind,
         name: f.name.trim(),
         number: f.number.trim(),
@@ -172,19 +203,16 @@ function AddIp({ bid, open, onClose }: { bid: string; open: boolean; onClose: ()
       }),
     {
       invalidate: legalPaths(bid),
-      success: "Added",
-      onSuccess: () => {
-        setF(BLANK);
-        onClose();
-      },
+      success: one ? "Saved" : "Added",
+      onSuccess: onClose,
     },
   );
   return (
     <FormSheet
-      open={open}
+      open={!!who}
       onClose={onClose}
-      title="Add a trademark, patent or domain"
-      submit="Add it"
+      title={one ? one.name : "Add a trademark, patent or domain"}
+      submit={one ? "Save changes" : "Add it"}
       pending={save.isPending}
       disabled={!f.name.trim() || tooMany}
       onSubmit={() => save.mutate()}
@@ -252,6 +280,23 @@ function AddIp({ bid, open, onClose }: { bid: string; open: boolean; onClose: ()
       >
         {(id) => <Input id={id} type="date" value={f.due} onChange={(e) => set({ due: e.target.value })} />}
       </Field>
+      {one ? (
+        <Button
+          size="sm"
+          variant="plain"
+          loading={remove.isPending}
+          onClick={async () =>
+            (await ask({
+              title: `Take ${one.name} off your list?`,
+              body: "Nothing is cancelled with the registry. You just stop being reminded here.",
+              confirmLabel: "Take it off",
+              destructive: true,
+            })) && remove.mutate()
+          }
+        >
+          Take it off the list
+        </Button>
+      ) : null}
     </FormSheet>
   );
 }

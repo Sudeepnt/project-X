@@ -67,6 +67,10 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-26 — The last small gaps: trademarks, licences, talks, journalists, events, calendar events and websites can
+  be corrected and removed (`tests/test_change_and_remove.py`); a website has its own contact details, colour and a
+  line per page for search engines; partners are emailed our answer, see what they earned, and staff record what was
+  paid (`pack_earnings`, 0072).
 - 2026-12-26 — Screens for everything, the living website and the simulation's own opinions (see the handoff for the
   map). Areas, desk pages and public pages are folders the app finds by itself; `docs/FUTURE.md` says where each
   likely change goes. Walked through in a real browser as a founder (laptop and phone), a brand-new client, a viewer,

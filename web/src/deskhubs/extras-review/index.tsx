@@ -4,6 +4,7 @@ import { DataTable, Loaded, Section, useParam } from "@/components/kit";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { formatNumber } from "@/lib/format";
 import { useApi } from "@/lib/queries";
+import { Payouts } from "./payouts";
 import { Review } from "./review";
 import type { Listing, Waiting } from "./types";
 import { countryName, MARKET, priceWord } from "./words";
@@ -82,6 +83,7 @@ export function Page() {
           )}
         </Loaded>
       </Section>
+      <Payouts />
     </div>
   );
 }

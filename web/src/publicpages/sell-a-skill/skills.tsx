@@ -11,7 +11,7 @@ import { MARKET, ME, priceWord, problemWord, statusWord } from "./words";
 export function SkillsTab({ mine, onOpen }: { mine: Mine; onOpen: (id: string) => void }) {
   const send = useAction((id: string) => api.post(`${MARKET}/listings/${id}/submit`), {
     invalidate: [ME],
-    success: "Sent. One of us will read it, and the answer shows here.",
+    success: "Sent. One of us will read it. The answer shows here, and we email you.",
   });
   const submit = async (l: Listing) => {
     const sure = await ask({

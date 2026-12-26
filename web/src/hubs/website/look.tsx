@@ -1,6 +1,6 @@
 /** Look: the theme, the name on the site and the logo. */
 import { useEffect, useState } from "react";
-import { Facts, FormSheet, Section } from "@/components/kit";
+import { FormSheet, Section } from "@/components/kit";
 import { Button, Field, Input, Textarea } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { gpath, useApi } from "@/lib/queries";
@@ -119,34 +119,92 @@ export function LookTab({ bid, site }: { bid: string; site: Site }) {
         </div>
       </Section>
 
-      <Section title="From your brand" subtitle="These come from your brand and cannot be changed here yet.">
-        <Facts
-          rows={[
-            [
-              "Main colour",
-              site.settings?.primary ? (
-                <span key="colour" className="inline-flex items-center gap-2">
-                  <span
-                    className="inline-block size-4 rounded-full ring-1 ring-hairline"
-                    style={{ background: site.settings.primary }}
-                    aria-hidden
-                  />
-                  {site.settings.primary}
-                </span>
-              ) : null,
-            ],
-            ["Address at the foot of each page", site.settings?.address || "None"],
-            ["Extra styling", site.custom_css ? "Written by AI for this website" : null],
-          ]}
-        />
-        <p className="mt-3 text-[13px] text-muted">
-          <Go to={brandPath(bid)}>Open your brand</Go>
-        </p>
-      </Section>
+      <Reach bid={bid} site={site} />
 
       <PickLogo bid={bid} site={site} open={pick} onClose={() => setPick(false)} />
       <PasteLogo bid={bid} site={site} open={paste} onClose={() => setPaste(false)} />
     </>
+  );
+}
+
+const PHONE = /^$|^[+0-9][0-9 ()./-]{4,38}$/;
+
+/** How people reach the business, at the foot of every page, and the colour of its buttons. */
+function Reach({ bid, site }: { bid: string; site: Site }) {
+  const was = {
+    email: site.settings?.email ?? "",
+    phone: site.settings?.phone ?? "",
+    address: site.settings?.address ?? "",
+    primary: site.settings?.primary ?? "",
+  };
+  const [f, setF] = useState(was);
+  const save = useSaveSite(bid, site.id);
+  const same = JSON.stringify(f) === JSON.stringify(was);
+  const set = (patch: Partial<typeof f>) => setF({ ...f, ...patch });
+  const colour = /^#[0-9a-f]{6}$/i.test(f.primary) ? f.primary : null;
+  return (
+    <Section
+      title="Contact details and colour"
+      subtitle="Shown at the foot of every page. Search engines and AI assistants read them too."
+    >
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!same) save.mutate({ details: { ...f, primary: colour } });
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Email">
+            {(id) => (
+              <Input
+                id={id}
+                type="email"
+                maxLength={200}
+                value={f.email}
+                onChange={(e) => set({ email: e.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Phone" error={PHONE.test(f.phone) ? null : "Digits, spaces and a plus only."}>
+            {(id) => (
+              <Input
+                id={id}
+                type="tel"
+                maxLength={40}
+                value={f.phone}
+                onChange={(e) => set({ phone: e.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+        <Field label="Address">
+          {(id) => (
+            <Input id={id} maxLength={300} value={f.address} onChange={(e) => set({ address: e.target.value })} />
+          )}
+        </Field>
+        <Field label="Main colour" hint="For buttons and links. It starts as the colour of your brand.">
+          {(id) => (
+            <Input
+              id={id}
+              type="color"
+              className="w-20 p-1"
+              value={colour ?? "#0071e3"}
+              onChange={(e) => set({ primary: e.target.value })}
+            />
+          )}
+        </Field>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Go to={brandPath(bid)}>Open your brand</Go>
+          <Button type="submit" loading={save.isPending} disabled={same || !PHONE.test(f.phone)}>
+            Save details
+          </Button>
+        </div>
+      </form>
+      {site.custom_css ? (
+        <p className="mt-3 text-[13px] text-muted">This website also has extra styling written by AI.</p>
+      ) : null}
+    </Section>
   );
 }
 

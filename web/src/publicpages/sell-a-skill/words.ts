@@ -127,3 +127,7 @@ export function problemWord(text: string): string {
   const plainText = plain(text);
   return plainText.charAt(0).toUpperCase() + plainText.slice(1) + (/[.!?]$/.test(plainText) ? "" : ".");
 }
+
+/** "2026-12" as "December 2026". */
+export const monthWord = (period: string): string =>
+  new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric" });

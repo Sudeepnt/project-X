@@ -57,3 +57,13 @@ export interface Waiting extends Listing {
     can_be_undone: boolean;
   }[];
 }
+
+export interface Owed {
+  partner_id: string;
+  name: string;
+  email: string;
+  owed_minor: number;
+  currency: string;
+  from: string;
+  through: string;
+}

@@ -156,6 +156,17 @@ async def edit_journalist(journalist_id: uuid.UUID, body: JournalistPatch, ctx: 
     return views.journalist_view(j)
 
 
+@router.delete("/press/journalists/{journalist_id}", status_code=204)
+async def remove_journalist(journalist_id: uuid.UUID, ctx: EditorDep) -> None:
+    j = await ctx.session.get(reputation.Journalist, journalist_id, with_for_update=True)
+    if j is None:
+        raise NotFound("Journalist not found")
+    pitched = select(reputation.Pitch.id).where(reputation.Pitch.journalist_id == j.id)
+    if await ctx.session.scalar(pitched.limit(1)):
+        raise Conflict("A story was offered to them, so they stay on your list. You can leave them alone instead.")
+    await ctx.session.delete(j)
+
+
 class StoryIn(BaseModel):
     headline: str = Field(min_length=5, max_length=300)
     angle: str = Field(min_length=10, max_length=4000)
@@ -253,6 +264,17 @@ async def add_talk(body: TalkIn, ctx: EditorDep) -> dict[str, Any]:
     ctx.session.add(t)
     await ctx.session.flush()
     return {"id": str(t.id)}
+
+
+@router.patch("/speaking/talks/{talk_id}")
+async def edit_talk(talk_id: uuid.UUID, body: TalkIn, ctx: EditorDep) -> dict[str, Any]:
+    t = await reputation.edit_talk(ctx.session, await _business(ctx), talk_id, **body.model_dump())
+    return views.talk_view(t)
+
+
+@router.delete("/speaking/talks/{talk_id}", status_code=204)
+async def remove_talk(talk_id: uuid.UUID, ctx: EditorDep) -> None:
+    await reputation.remove_talk(ctx.session, talk_id)
 
 
 class TalkStatusIn(BaseModel):
@@ -551,6 +573,18 @@ async def edit_event(event_id: uuid.UUID, body: EventPatch, ctx: EditorDep) -> d
         if value is not None or key == "capacity":
             setattr(ev, key, value)
     return await _event(ctx, ev)
+
+
+@router.delete("/events/{event_id}", status_code=204)
+async def remove_event(event_id: uuid.UUID, ctx: EditorDep) -> None:
+    """Only one nobody signed up for: people who did are owed a word from the business first."""
+    ev = await ctx.session.get(media.MarketingEvent, event_id, with_for_update=True)
+    if ev is None:
+        raise NotFound("Event not found")
+    signed = select(media.Registration.id).where(media.Registration.event_id == ev.id)
+    if await ctx.session.scalar(signed.limit(1)):
+        raise Conflict("People have signed up for this event, so it stays. Tell them about the change yourself.")
+    await ctx.session.delete(ev)
 
 
 class AttendanceIn(BaseModel):

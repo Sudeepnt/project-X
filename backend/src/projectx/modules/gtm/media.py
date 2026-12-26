@@ -490,7 +490,7 @@ async def audit(session: AsyncSession, business: Business) -> VisibilityAudit:
         titles = [str(p.get("title") or "") for p in pages]
         add("page_titles", all(3 <= len(t) <= 60 for t in titles), "Give every page a title of 3 to 60 characters.")
         add("unique_titles", len(set(titles)) == len(titles), "Make every page title different.")
-        descriptions = [str((p.get("meta") or {}).get("description") or "") for p in pages]
+        descriptions = [str(p.get("description") or "") for p in pages]
         add(
             "descriptions",
             all(50 <= len(d) <= 160 for d in descriptions),
@@ -511,7 +511,7 @@ async def audit(session: AsyncSession, business: Business) -> VisibilityAudit:
         )
         images = [i for p in pages for s in p.get("sections") or [] for i in (s.get("images") or [])]
         add("alt_text", all(isinstance(i, dict) and i.get("alt") for i in images), "Describe every image (alt text).")
-        contact = site.settings or {}
+        contact = site.published.get("settings") or {}
         add(
             "contact_details",
             bool(contact.get("email") or contact.get("phone")),

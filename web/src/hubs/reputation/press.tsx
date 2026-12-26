@@ -303,6 +303,11 @@ function JournalistForm({ bid, who, onClose }: { bid: string; who: Journalist | 
     success: one?.do_not_pitch ? "They can be offered stories again" : "They won't be offered stories",
     onSuccess: onClose,
   });
+  const remove = useAction(() => api.delete(`${path}/${one?.id}`), {
+    invalidate: touched(bid),
+    success: "Taken off your list",
+    onSuccess: onClose,
+  });
   const badMail = f.email.trim() !== "" && !looksMail(f.email);
   return (
     <FormSheet
@@ -363,6 +368,23 @@ function JournalistForm({ bid, who, onClose }: { bid: string; who: Journalist | 
             {one.do_not_pitch ? "Offer stories again" : "Leave them alone"}
           </Button>
         </div>
+      ) : null}
+      {one ? (
+        <Button
+          size="sm"
+          variant="plain"
+          loading={remove.isPending}
+          onClick={async () =>
+            (await ask({
+              title: `Take ${one.name} off your list?`,
+              body: "Their name and address are deleted here.",
+              confirmLabel: "Take them off",
+              destructive: true,
+            })) && remove.mutate()
+          }
+        >
+          Take them off the list
+        </Button>
       ) : null}
     </FormSheet>
   );

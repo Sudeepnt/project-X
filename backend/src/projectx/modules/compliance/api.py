@@ -137,6 +137,30 @@ async def add_licence(body: LicenceIn, ctx: EditorDep) -> dict[str, Any]:
     return {"id": str(lic.id), "name": lic.name, "expires_on": lic.expires_on.isoformat()}
 
 
+async def _licence(ctx: BusinessDep, licence_id: uuid.UUID) -> c.Licence:
+    lic = await ctx.session.get(c.Licence, licence_id, with_for_update=True)
+    if lic is None:
+        raise NotFound("That licence isn't on your list any more")
+    return lic
+
+
+@router.patch("/licences/{licence_id}")
+async def edit_licence(licence_id: uuid.UUID, body: LicenceIn, ctx: EditorDep) -> dict[str, Any]:
+    lic = await _licence(ctx, licence_id)
+    if body.expires_on != lic.expires_on or body.name != lic.name:
+        await c.drop_licence_items(ctx.session, ctx.business_id, lic.id, "The licence was changed.")
+    for key, value in body.model_dump().items():
+        setattr(lic, key, value)
+    return {"id": str(lic.id), "name": lic.name, "expires_on": lic.expires_on.isoformat()}
+
+
+@router.delete("/licences/{licence_id}", status_code=204)
+async def remove_licence(licence_id: uuid.UUID, ctx: EditorDep) -> None:
+    lic = await _licence(ctx, licence_id)
+    await c.drop_licence_items(ctx.session, ctx.business_id, lic.id, "The licence was taken off the list.")
+    await ctx.session.delete(lic)
+
+
 @router.get("/licences")
 async def licences(ctx: BusinessDep) -> dict[str, Any]:
     rows = (await ctx.session.execute(select(c.Licence).order_by(c.Licence.expires_on))).scalars()

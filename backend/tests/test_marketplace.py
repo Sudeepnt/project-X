@@ -18,6 +18,7 @@ from projectx.modules.compliance.service import ComplianceRule
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.desk.models import PlatformCharge
+from projectx.spine.jobs.models import Job
 from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.marketplace import kit
@@ -249,6 +250,22 @@ async def test_a_paid_country_pack_needs_the_cost_confirmed_and_adds_its_rules(
             (await s.execute(select(PlatformCharge.period).where(PlatformCharge.kind == "marketplace"))).scalars()
         )
         assert len(periods) == 2 and periods[-1] == "2099-01"
+
+    # The partner's 70% of both months is owed until staff say it was paid; the amount must be the one owed.
+    mine = (await partner.get(f"{M}/partners/me")).json()["earnings"]
+    assert mine["owed_minor"] == 1260 and [m["amount_minor"] for m in mine["months"]] == [630, 630]
+    assert business["name"] not in str(mine)
+    assert (await partner.get(f"{M}/payouts")).status_code == 403
+    due = next(x for x in (await staff.get(f"{M}/payouts")).json()["items"] if x["owed_minor"] == 1260)
+    pay = f"{M}/payouts/{due['partner_id']}/paid"
+    assert (await staff.post(pay, json={"through": "2099-01", "amount_minor": 900})).status_code == 409
+    done = await staff.post(pay, json={"through": due["through"], "amount_minor": 1260, "reference": "Bank 77"})
+    assert done.json() == {"paid_minor": 1260}
+    assert (await partner.get(f"{M}/partners/me")).json()["earnings"]["owed_minor"] == 0
+    async with services.db.session() as s:
+        mails = (await s.execute(select(Job.payload).where(Job.kind == "spine.send_email"))).scalars()
+        subjects = [str(m.get("subject")) for m in mails]
+    assert "We paid you" in subjects and "“Kenya tax calendar” is on offer" in subjects
     await founder.delete(f"{url}/{inst.json()['id']}")
     async with services.db.tenant(bid) as s:
         keys = set((await s.execute(select(ComplianceRule.key))).scalars())

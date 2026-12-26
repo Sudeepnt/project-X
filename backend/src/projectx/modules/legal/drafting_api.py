@@ -14,6 +14,7 @@ from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.modules.legal import drafting as d
 from projectx.modules.legal.service import TEMPLATE_NOTE
+from projectx.spine.decisions import service as decisions
 from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/legal", tags=["legal"])
@@ -165,6 +166,37 @@ async def add_ip(body: IpIn, ctx: EditorDep) -> dict[str, Any]:
     ctx.session.add(a)
     await ctx.session.flush()
     return {"id": str(a.id)}
+
+
+async def _ip(ctx: BusinessDep, ip_id: uuid.UUID) -> d.IpAsset:
+    a = await ctx.session.get(d.IpAsset, ip_id, with_for_update=True)
+    if a is None:
+        raise NotFound("That isn't on your list any more")
+    return a
+
+
+async def _drop_renewal(ctx: BusinessDep, a: d.IpAsset, reason: str) -> None:
+    """The task to renew it goes when its date changed or it left the list; the daily look makes a new one in time."""
+    if a.renewal_decision_id:
+        await decisions.cancel(ctx.session, ctx.business_id, a.renewal_decision_id, reason=reason)
+        a.renewal_decision_id = None
+
+
+@router.patch("/ip/{ip_id}")
+async def edit_ip(ip_id: uuid.UUID, body: IpIn, ctx: EditorDep) -> dict[str, Any]:
+    a = await _ip(ctx, ip_id)
+    if body.renewal_due != a.renewal_due:
+        await _drop_renewal(ctx, a, "Its renewal date was changed.")
+    for key, value in body.model_dump().items():
+        setattr(a, key, value)
+    return {"id": str(a.id)}
+
+
+@router.delete("/ip/{ip_id}", status_code=204)
+async def remove_ip(ip_id: uuid.UUID, ctx: EditorDep) -> None:
+    a = await _ip(ctx, ip_id)
+    await _drop_renewal(ctx, a, "It was taken off the list.")
+    await ctx.session.delete(a)
 
 
 @router.get("/ip")

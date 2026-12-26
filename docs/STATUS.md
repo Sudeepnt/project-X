@@ -1,7 +1,7 @@
 # Project X: development status by component
 
 As of 2026-12-26. Backend and screens (clients, our employees, outside experts, people without an account). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 887 backend and 45 web tests, 71 migrations, 83 packs in 9
+`main`; "Open" lists what code alone cannot settle. The numbers: 892 backend and 45 web tests, 72 migrations, 83 packs in 9
 departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
 294 connector entries.
 

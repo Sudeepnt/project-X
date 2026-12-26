@@ -103,7 +103,7 @@ async def partner_me(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
             out.append(
                 {**mp.listing_view(lst, p.name), "versions": [_version_view(v) for v in versions], "manifest": newest}
             )
-        return {"partner": _partner_view(p), "listings": out}
+        return {"partner": _partner_view(p), "listings": out, "earnings": await mp.earnings(session, p.id)}
 
 
 def _version_view(v: mp.PackVersion) -> dict[str, Any]:
@@ -176,8 +176,31 @@ class ReviewIn(BaseModel):
 async def review(version_id: uuid.UUID, body: ReviewIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     _staff(auth)
     async with services.db.session() as session:
-        v = await mp.review(session, version_id, approve=body.approve, note=body.note, staff_id=auth.user.id)
+        v = await mp.review(
+            session, services.settings, version_id, approve=body.approve, note=body.note, staff_id=auth.user.id
+        )
         return _version_view(v)
+
+
+@router.get("/payouts")
+async def payouts(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    _staff(auth)
+    async with services.db.session() as session:
+        return {"items": await mp.owed(session)}
+
+
+class PaidIn(BaseModel):
+    through: str = Field(pattern=r"^\d{4}-\d{2}$")
+    amount_minor: int = Field(gt=0)
+    reference: str = Field(default="", max_length=200)
+
+
+@router.post("/payouts/{partner_id}/paid")
+async def paid(partner_id: uuid.UUID, body: PaidIn, auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    _staff(auth)
+    async with services.db.session() as session:
+        total = await mp.mark_paid(session, services.settings, partner_id, **body.model_dump())
+        return {"paid_minor": total}
 
 
 # ---------------------------------------------------------------- catalog

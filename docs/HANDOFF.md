@@ -85,7 +85,7 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-26)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0071`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0072`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
@@ -192,13 +192,12 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
-- Partners who sell a skill are owed 70%, but nothing pays them out yet, and they are not told when we answer them.
+- Partners who sell a skill see what they earned, and we see what we owe them (desk, "Skills from partners"). The money
+  itself is sent by hand and then marked as paid; automatic payouts need a payments account that can pay people.
 - Not tried for real, because it needs accounts or a server: payments, real posting, a real AI model, a client's own
   web address, installing on a phone, WhatsApp. Everything was walked through with practice accounts in a browser.
 - The living website speaks English only. Review sites have no way in, so an answer to a review is pasted by hand.
 - `CLAUDE.md` still says "backend only"; it is the owner's file, so it was left. Rule 1 above is the current one.
-- Small gaps in screens: a contract, trademark or right can't be edited or deleted once saved; a talk's link or an
-  event can't be removed; there is no way to delete a website; a calendar event's words can't be changed.
 - Step D is built: every object of a business, its links, actions, owner and rules, and trace, in one graph; the cash
   loop is one path from client to payment. Two bugs found on the way are fixed (job margins without milestone
   revenue; connected-app writes the worker could not carry out). Cloud sessions now get their database.
@@ -259,7 +258,10 @@ admins; an action says so with `pay=True` · someone who may only look reads who
 buttons · a tab names its department or least role in `meta.ts` and is left out for those it is not for · a business's
 first money limit is about 50 USD in round numbers of its own currency, four times that a day · living website: memory
 is off until the owner approves it and the visitor agrees; 10% of visitors are the comparison group · a professional
-who is turned down or stopped gets our reason word for word by email.
+who is turned down or stopped gets our reason word for word by email. · a journalist who was offered a story
+and an event people signed up for can't be deleted · a website comes off the internet before it can be deleted, both by
+the owner only · a partner's share is earned the moment a month is charged, and staff mark it paid by typing nothing but
+the bank's reference.
 **Ontology (step D):** a client and a person are the same `contacts` row: "client" is the contact as a buyer (what the
 cash loop, quotes, subscriptions and customer success link to), "person" the contact as a human (leads, people at a
 client, messages, meetings, tickets, outreach) · an expense is a bill or a team member's claim · a rule is what the
@@ -344,7 +346,7 @@ hand, or on another port: `PX_PG_PORT=5434 bash infra/scripts/cloud-start.sh --f
     infra/scripts/check-backend.sh            # ruff, format check, mypy, pytest; extra args go to pytest
 
 **New migration:** `export PX_DATABASE_URL=$PX_TEST_DATABASE_URL; cd backend; uv run alembic upgrade head;
-uv run alembic revision --autogenerate --rev-id 0072 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
+uv run alembic revision --autogenerate --rev-id 0073 -m "..."; unset PX_DATABASE_URL`. Check it creates only what you
 expect, and for every new tenant table add the `enable_rls_statements` loop at the end of `upgrade()` (a test fails
 otherwise). A platform-wide table (no `business_id`) gets no RLS but needs test cleanup (see the autouse fixture in
 `tests/test_sops.py`).

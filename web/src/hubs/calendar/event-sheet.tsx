@@ -1,4 +1,4 @@
-/** One event: everything about it, the invitation that may be waiting, and the two things that can be done to it. */
+/** One event: everything about it, the invitation that may be waiting, and what can be done to it. */
 import { useState } from "react";
 import { Facts, Loaded } from "@/components/kit";
 import { Button, Field, Input, Sheet, Skeleton } from "@/components/ui";
@@ -6,6 +6,7 @@ import { ApiError, api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { bpath, gpath, useAction, useApi } from "@/lib/queries";
 import { recordPath } from "../registry";
+import { EditForm } from "./event-edit";
 import { hasPassed } from "./event-form";
 import { calendarPaths, decisionPath, FreeTimes, Go, Notice, Pill, useLater } from "./parts";
 import { dayOf, fullDay, localStamp, minutesBetween, otherZone, timeLabel, today, wall, zoneName } from "./time";
@@ -86,7 +87,7 @@ function EventBody({
   refetch: () => void;
   onBookAgain: (start: EventStart) => void;
 }) {
-  const [mode, setMode] = useState<"view" | "move" | "cancel">("view");
+  const [mode, setMode] = useState<"view" | "move" | "edit" | "cancel">("view");
   const later = useLater(refetch);
   const contact = useApi<ContactLite>(e.contact_id ? gpath(bid, `/contacts/${e.contact_id}`) : null);
   const contactLink = e.contact_id ? recordPath(bid, "contact", e.contact_id) : null;
@@ -207,12 +208,14 @@ function EventBody({
           <Button variant="primary" onClick={() => setMode("move")}>
             Move to another time
           </Button>
+          <Button onClick={() => setMode("edit")}>Change the details</Button>
           <Button onClick={() => setMode("cancel")}>Cancel this event</Button>
         </div>
       ) : null}
       {live && mode === "move" ? (
         <MoveForm bid={bid} zone={zone} e={e} minutes={minutes} onClose={() => setMode("view")} />
       ) : null}
+      {live && mode === "edit" ? <EditForm bid={bid} e={e} onClose={() => setMode("view")} /> : null}
       {live && mode === "cancel" ? (
         <Notice tone="warning">
           <p ref={intoView} className="font-medium">

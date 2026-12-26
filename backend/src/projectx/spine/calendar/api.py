@@ -85,6 +85,14 @@ class EventIn(BaseModel):
     allow_overlap: bool = False
 
 
+class EventEdit(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=5000)
+    location: str | None = Field(default=None, max_length=300)
+    kind: Literal["meeting", "focus", "other"] = "meeting"
+    attendees: list[AttendeeIn] = Field(default_factory=list, max_length=50)
+
+
 class RescheduleIn(BaseModel):
     starts_at: datetime
     ends_at: datetime | None = None
@@ -173,6 +181,22 @@ async def get_event(event_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     event = await ctx.session.get(CalendarEvent, event_id)
     if event is None:
         raise NotFound("Event not found")
+    return await _event(ctx, event)
+
+
+@router.patch("/calendar/events/{event_id}")
+async def edit_event(event_id: uuid.UUID, body: EventEdit, ctx: EditorDep) -> dict[str, Any]:
+    event, _ = await cal.edit_event(
+        ctx.session,
+        ctx.business,
+        event_id,
+        title=body.title,
+        description=body.description,
+        location=body.location,
+        kind=body.kind,
+        attendees=[a.model_dump() for a in body.attendees],
+        actor=Actor.user(ctx.user.id),
+    )
     return await _event(ctx, event)
 
 

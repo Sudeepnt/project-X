@@ -98,6 +98,7 @@ class ReminderChanged(EventData):
 
 register_event("spine.calendar.scheduled", "An event was put on the calendar", EventChanged)
 register_event("spine.calendar.rescheduled", "An event moved to a new time", EventChanged)
+register_event("spine.calendar.changed", "The words of an event, or who is coming, were changed", EventChanged)
 register_event("spine.calendar.cancelled", "An event was cancelled", EventChanged)
 register_event("spine.reminder.created", "A reminder was stored", ReminderChanged)
 register_event("spine.reminder.sent", "A reminder fired", ReminderChanged)
@@ -274,6 +275,45 @@ async def reschedule_event(
     return event, decision_id
 
 
+async def edit_event(
+    session: AsyncSession,
+    business: Business,
+    event_id: uuid.UUID,
+    *,
+    title: str,
+    description: str,
+    location: str | None,
+    kind: str,
+    attendees: list[dict[str, Any]],
+    actor: Actor,
+) -> tuple[CalendarEvent, uuid.UUID | None]:
+    """Everything but the time (that is `reschedule_event`). People on it hear of a change only after a yes."""
+    event = await _get_event(session, event_id, lock=True)
+    if event.status != "scheduled":
+        raise Conflict("This event was cancelled")
+    people = clean_attendees(attendees)
+    new: dict[str, Any] = {
+        "title": title.strip()[:200] or event.title,
+        "location": location or None,
+        "description": description,
+    }
+    new["attendees"] = people
+    told = {k: getattr(event, k) for k in new} != new  # what an invitation shows
+    if not told and kind == event.kind:
+        return event, None
+    for key, value in new.items():
+        setattr(event, key, value)
+    event.kind = kind
+    event.sequence += 1
+    await _record(session, business.id, "spine.calendar.changed", actor, event)
+    for r in await _event_reminders(session, event.id):
+        r.title = event.title
+    if not told:
+        return event, None
+    await _cancel_pending_invites(session, business.id, event.id)
+    return event, await _propose_invite(session, business, event, "REQUEST") if people else None
+
+
 async def cancel_event(
     session: AsyncSession, business: Business, event_id: uuid.UUID, *, actor: Actor
 ) -> tuple[CalendarEvent, uuid.UUID | None]:
@@ -386,7 +426,7 @@ async def _propose_invite(
     if method == "CANCEL":
         title, summary = f"Tell {who}{more} that “{event.title}” is cancelled", f"Was {when}."
     elif event.invite_sequence_sent is not None:
-        title, summary = f"Send the new time for “{event.title}” to {who}{more}", f"Now {when}."
+        title, summary = f"Send the change to “{event.title}” to {who}{more}", f"Now {when}."
     else:
         title, summary = f"Invite {who}{more} to “{event.title}”", f"{when}, {_minutes(event)} minutes."
     outcome = await decisions.propose(

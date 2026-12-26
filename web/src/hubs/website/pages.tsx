@@ -2,7 +2,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FormSheet } from "@/components/kit";
-import { Button, Card, EmptyState, Field, Input, Sheet } from "@/components/ui";
+import { Button, Card, EmptyState, Field, Input, Sheet, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { cn } from "@/lib/cn";
 import { draftPageUrl, usePublish, useSaveSite } from "./data";
@@ -253,6 +253,21 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
                 </Field>
               )}
             </div>
+            <Field
+              label="Shown under this page on a search"
+              hint={`One or two sentences, 50 to 160 letters (now ${(page.description ?? "").length}). Leave it empty and the page's first words are used.`}
+              className="mt-3"
+            >
+              {(id) => (
+                <Textarea
+                  id={id}
+                  maxLength={160}
+                  className="min-h-16"
+                  value={page.description ?? ""}
+                  onChange={(e) => setPage({ description: e.target.value.replace(/\n/g, " ") })}
+                />
+              )}
+            </Field>
             {draftUrl ? (
               <p className="mt-3 text-[13px] text-muted">
                 <Out href={draftUrl} className="text-[13px]">

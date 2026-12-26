@@ -382,6 +382,46 @@ async def speaking_daily(session: AsyncSession, business: Business, today: date)
     return n
 
 
+async def _talk_reminders(session: AsyncSession, talk_id: uuid.UUID) -> list[Any]:
+    from projectx.spine.calendar.models import Reminder
+
+    return list(await session.scalars(select(Reminder).where(Reminder.dedupe_key == f"talk:{talk_id}")))
+
+
+async def edit_talk(
+    session: AsyncSession,
+    business: Business,
+    talk_id: uuid.UUID,
+    *,
+    event: str,
+    url: str,
+    cfp_deadline: date | None,
+    event_date: date | None,
+) -> Talk:
+    t = await session.get(Talk, talk_id, with_for_update=True)
+    if t is None:
+        raise NotFound("Talk not found")
+    if cfp_deadline != t.cfp_deadline:
+        t.reminded = False
+    changed = (event, event_date) != (t.event, t.event_date)
+    t.event, t.url, t.cfp_deadline, t.event_date = event, url, cfp_deadline, event_date
+    if changed and t.status == "accepted":  # its place on the calendar moves with it
+        for r in await _talk_reminders(session, t.id):
+            await session.delete(r)
+        await session.flush()
+        await talk_status(session, business, t.id, t.status)
+    return t
+
+
+async def remove_talk(session: AsyncSession, talk_id: uuid.UUID) -> None:
+    t = await session.get(Talk, talk_id, with_for_update=True)
+    if t is None:
+        raise NotFound("Talk not found")
+    for r in await _talk_reminders(session, t.id):
+        await session.delete(r)
+    await session.delete(t)
+
+
 async def talk_status(
     session: AsyncSession, business: Business, talk_id: uuid.UUID, status: str, event_date: date | None = None
 ) -> Talk:

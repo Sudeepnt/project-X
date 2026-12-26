@@ -1,8 +1,9 @@
 /** Licences and registrations the business holds, each with the day it runs out. */
 import { BadgeCheck, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
 import { Badge, Button, EmptyState, Field, Input } from "@/components/ui";
+import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { sentence } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
@@ -27,7 +28,7 @@ function Runs({ l }: { l: Licence }) {
 export function LicencesTab({ bid }: { bid: string }) {
   const list = useApi<{ items: Licence[] }>(bpath(bid, "/compliance/licences"));
   const [open] = useParam("open");
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Licence | "new" | null>(null);
   const columns: Column<Licence>[] = [
     {
       header: "Licence",
@@ -46,9 +47,18 @@ export function LicencesTab({ bid }: { bid: string }) {
       wide: true,
       cell: (l) => (l.lead_days ? (l.lead_days === 1 ? "1 day before" : `${l.lead_days} days before`) : "—"),
     },
+    {
+      header: "",
+      align: "right" as const,
+      cell: (l) => (
+        <Button size="sm" variant="ghost" aria-label={`Change ${l.name}`} onClick={() => setEditing(l)}>
+          Change
+        </Button>
+      ),
+    },
   ];
   const add = (
-    <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setAdding(true)}>
+    <Button variant="primary" icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing("new")}>
       Add a licence
     </Button>
   );
@@ -90,21 +100,42 @@ export function LicencesTab({ bid }: { bid: string }) {
           )}
         </Loaded>
       </Section>
-      <AddLicence bid={bid} open={adding} onClose={() => setAdding(false)} />
+      <LicenceForm bid={bid} who={editing} onClose={() => setEditing(null)} />
     </>
   );
 }
 
 const BLANK = { name: "", number: "", authority: "", expires_on: "", lead: "30" };
 
-function AddLicence({ bid, open, onClose }: { bid: string; open: boolean; onClose: () => void }) {
+function LicenceForm({ bid, who, onClose }: { bid: string; who: Licence | "new" | null; onClose: () => void }) {
+  const one = who && who !== "new" ? who : null;
   const [f, setF] = useState(BLANK);
+  useEffect(() => {
+    if (!who) return;
+    setF(
+      who === "new"
+        ? BLANK
+        : {
+            name: who.name,
+            number: who.number,
+            authority: who.authority,
+            expires_on: who.expires_on,
+            lead: String(who.lead_days || 30),
+          },
+    );
+  }, [who]);
   const set = (patch: Partial<typeof BLANK>) => setF((old) => ({ ...old, ...patch }));
   const gone = !!f.expires_on && f.expires_on < today();
   const ready = f.name.trim().length >= 2 && !!f.expires_on && inRange(f.lead, 1, 180);
+  const path = bpath(bid, "/compliance/licences");
+  const remove = useAction(() => api.delete(`${path}/${one?.id}`), {
+    invalidate: legalPaths(bid),
+    success: "Taken off your list",
+    onSuccess: onClose,
+  });
   const save = useAction(
     () =>
-      api.post(bpath(bid, "/compliance/licences"), {
+      (one ? api.patch : api.post)(one ? `${path}/${one.id}` : path, {
         name: f.name.trim(),
         number: f.number.trim(),
         authority: f.authority.trim(),
@@ -113,20 +144,17 @@ function AddLicence({ bid, open, onClose }: { bid: string; open: boolean; onClos
       }),
     {
       invalidate: legalPaths(bid),
-      success: "Licence added. You will be reminded before it runs out.",
-      onSuccess: () => {
-        setF(BLANK);
-        onClose();
-      },
+      success: one ? "Saved" : "Licence added. You will be reminded before it runs out.",
+      onSuccess: onClose,
     },
   );
   return (
     <FormSheet
-      open={open}
+      open={!!who}
       onClose={onClose}
-      title="Add a licence"
-      subtitle="A licence, permit or registration that runs out on a date."
-      submit="Add licence"
+      title={one ? one.name : "Add a licence"}
+      subtitle={one ? undefined : "A licence, permit or registration that runs out on a date."}
+      submit={one ? "Save changes" : "Add licence"}
       pending={save.isPending}
       disabled={!ready}
       onSubmit={() => save.mutate()}
@@ -168,6 +196,23 @@ function AddLicence({ bid, open, onClose }: { bid: string; open: boolean; onClos
       >
         {(id) => <NumberInput id={id} min={1} max={180} value={f.lead} onChange={(v) => set({ lead: v })} />}
       </Field>
+      {one ? (
+        <Button
+          size="sm"
+          variant="plain"
+          loading={remove.isPending}
+          onClick={async () =>
+            (await ask({
+              title: `Take ${one.name} off your list?`,
+              body: "Use this when you no longer hold it. Its open reminder goes too.",
+              confirmLabel: "Take it off",
+              destructive: true,
+            })) && remove.mutate()
+          }
+        >
+          Take it off the list
+        </Button>
+      ) : null}
     </FormSheet>
   );
 }

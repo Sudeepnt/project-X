@@ -9,9 +9,35 @@ import { gpath, useAction, useApi } from "@/lib/queries";
 import { looksWeb, touched, webAddress } from "./data";
 import { type EventDraft, EventFields, emptyEvent, eventProblem, forBox, instant } from "./event-fields";
 import { personPath } from "./links";
-import { Back, CopyButton, Go, Note, Out, Pill, RecordHead } from "./parts";
+import { Back, CopyButton, Go, Note, Out, Pill, RecordHead, useGo } from "./parts";
 import type { EventDetail, Guest } from "./types";
 import { eventKind } from "./words";
+
+/** Only while nobody has signed up: after that people count on it. */
+function Remove({ bid, e }: { bid: string; e: EventDetail }) {
+  const go = useGo();
+  const remove = useAction(() => api.delete(gpath(bid, `/events/${e.id}`)), {
+    invalidate: touched(bid),
+    success: "Event removed",
+    onSuccess: () => go(`/b/${bid}/reputation?tab=shows`),
+  });
+  return (
+    <Button
+      variant="ghost"
+      loading={remove.isPending}
+      onClick={async () =>
+        (await ask({
+          title: `Remove ${e.title}?`,
+          body: "Its sign-up page closes. Nobody has signed up yet, so nobody needs telling.",
+          confirmLabel: "Remove it",
+          destructive: true,
+        })) && remove.mutate()
+      }
+    >
+      Remove
+    </Button>
+  );
+}
 
 export function EventPage({ bid, id }: { bid: string; id: string }) {
   const one = useApi<EventDetail>(gpath(bid, `/events/${id}`));
@@ -48,6 +74,7 @@ export function EventPage({ bid, id }: { bid: string; id: string }) {
                 }
                 actions={
                   <>
+                    {e.registered === 0 ? <Remove bid={bid} e={e} /> : null}
                     {open ? <Button onClick={() => setEditing(true)}>Change details</Button> : null}
                     {started ? (
                       <Button variant={open ? "primary" : "secondary"} onClick={() => setCounting(true)}>

@@ -1,6 +1,6 @@
 /** Can search engines and AI assistants read the site: a score, what is missing, and what they are served. */
 import { Check, CircleAlert } from "lucide-react";
-import { Section } from "@/components/kit";
+import { Section, useTab } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber, timeAgo } from "@/lib/format";
@@ -9,11 +9,19 @@ import { Out } from "./parts";
 import type { Site, Visibility } from "./types";
 import { checkWord } from "./words";
 
-/** Checks the website has no place to fix yet. Said plainly, so nobody goes looking for the box. */
-const NO_PLACE_YET = new Set(["descriptions", "contact_details"]);
+/** Where to put a check right: the tab with the box for it. */
+const WHERE: Record<string, "pages" | "look"> = {
+  descriptions: "pages",
+  page_titles: "pages",
+  unique_titles: "pages",
+  one_main_heading: "pages",
+  enough_words: "pages",
+  contact_details: "look",
+};
 
 export function SearchCard({ bid, site }: { bid: string; site: Site }) {
   const path = gpath(bid, "/visibility");
+  const [, setTab] = useTab(["site", "pages", "look"]);
   const { data } = useApi<Visibility>(path);
   const run = useAction(() => api.post<Visibility>(gpath(bid, "/visibility/audit")), {
     invalidate: [path],
@@ -51,8 +59,10 @@ export function SearchCard({ bid, site }: { bid: string; site: Site }) {
                   <span className="min-w-0">
                     <span className="font-medium">{checkWord(c.check)}: not yet. </span>
                     <span className="text-text-2">{c.fix}</span>
-                    {NO_PLACE_YET.has(c.check) ? (
-                      <span className="text-muted"> There is no place to set this on your website yet.</span>
+                    {WHERE[c.check] ? (
+                      <Button size="sm" variant="plain" onClick={() => setTab(WHERE[c.check] ?? "pages")}>
+                        Do it here
+                      </Button>
                     ) : null}
                   </span>
                 </li>

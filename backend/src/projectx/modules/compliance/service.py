@@ -203,6 +203,19 @@ async def plan(session: AsyncSession, business: Business, today: date) -> list[C
     return created
 
 
+async def drop_licence_items(session: AsyncSession, business_id: uuid.UUID, licence_id: uuid.UUID, reason: str) -> None:
+    """Renewals of a licence that are still open go with it (or with its old date). Finished ones are history."""
+    rows = await session.scalars(
+        select(ComplianceItem)
+        .where(ComplianceItem.rule_key == f"licence:{licence_id}", ComplianceItem.status != "filed")
+        .with_for_update()
+    )
+    for item in list(rows):
+        if item.decision_id:
+            await decisions.cancel(session, business_id, item.decision_id, reason=reason)
+        await session.delete(item)
+
+
 def _summary(item: ComplianceItem) -> str:
     starter = not item.rule_key.startswith(("custom:", "licence:"))
     return f"{item.authority}. {STARTER_NOTE if starter else ''}".strip()

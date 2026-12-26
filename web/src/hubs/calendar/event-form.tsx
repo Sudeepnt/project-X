@@ -230,37 +230,7 @@ function OpenForm({
       <fieldset className="space-y-2">
         <legend className="text-[13px] font-medium text-text-2">Who is coming</legend>
         <p className="text-[13px] text-muted">Nobody is emailed an invitation without your yes.</p>
-        {people.map((p, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own and are edited in place
-          <div key={i} className="flex items-center gap-2">
-            <Input
-              type="email"
-              required
-              maxLength={200}
-              aria-label={`Email of person ${i + 1}`}
-              placeholder="name@their-business.com"
-              className="min-w-0 flex-[3]"
-              value={p.email}
-              onChange={(e) => setPeople(people.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))}
-            />
-            <Input
-              maxLength={120}
-              aria-label={`Name of person ${i + 1}`}
-              placeholder="Their name"
-              className="min-w-0 flex-[2]"
-              value={p.name ?? ""}
-              onChange={(e) => setPeople(people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-            />
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Remove person ${i + 1}`}
-              onClick={() => setPeople(people.filter((_, j) => j !== i))}
-            >
-              <X className="size-4" aria-hidden />
-            </Button>
-          </div>
-        ))}
+        <PeopleRows people={people} onChange={setPeople} />
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
@@ -324,6 +294,45 @@ function OpenForm({
         <p className="text-[13px] text-muted">Pick none for the usual: a day before and 15 minutes before.</p>
       </div>
     </FormSheet>
+  );
+}
+
+/** Each person on an event, by email, with a way to take them off. */
+export function PeopleRows({ people, onChange }: { people: Person[]; onChange: (people: Person[]) => void }) {
+  return (
+    <>
+      {people.map((p, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no id of their own and are edited in place
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            type="email"
+            required
+            maxLength={200}
+            aria-label={`Email of person ${i + 1}`}
+            placeholder="name@their-business.com"
+            className="min-w-0 flex-[3]"
+            value={p.email}
+            onChange={(e) => onChange(people.map((x, j) => (j === i ? { ...x, email: e.target.value } : x)))}
+          />
+          <Input
+            maxLength={120}
+            aria-label={`Name of person ${i + 1}`}
+            placeholder="Their name"
+            className="min-w-0 flex-[2]"
+            value={p.name ?? ""}
+            onChange={(e) => onChange(people.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={`Remove person ${i + 1}`}
+            onClick={() => onChange(people.filter((_, j) => j !== i))}
+          >
+            <X className="size-4" aria-hidden />
+          </Button>
+        </div>
+      ))}
+    </>
   );
 }
 

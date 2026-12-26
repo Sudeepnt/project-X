@@ -8,6 +8,7 @@ import { BRAND } from "@/lib/brand";
 import { formatPercent } from "@/lib/format";
 import { Link, useNavigate } from "@/lib/nav";
 import { useAction, useApi } from "@/lib/queries";
+import { EarningsTab } from "./earnings";
 import { Editor } from "./editor";
 import { HowTab } from "./how";
 import { SkillsTab } from "./skills";
@@ -122,6 +123,7 @@ export function Page() {
         }
         tabs={[
           { id: "skills", label: "Your skills", render: () => <SkillsTab mine={mine} onOpen={setOpen} /> },
+          { id: "earnings", label: "Earnings", render: () => <EarningsTab mine={mine} /> },
           { id: "how", label: "How it works", render: () => <HowTab /> },
         ]}
       />

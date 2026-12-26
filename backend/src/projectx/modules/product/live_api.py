@@ -174,8 +174,8 @@ async def site_llms(business_slug: str, request: Request) -> Response:
     ctx, base = await _published(request, business_slug)
     pages = list(ctx.published.get("pages") or [])
     about = next((s.get("text") for s in (pages[0].get("sections") if pages else []) or [] if s.get("text")), "") or ""
-    address = (ctx.published.get("settings") or {}).get("address")
-    return PlainTextResponse(site_files.llms_txt(base, ctx.business_name, about, pages, address), headers=_MACHINE)
+    said = ctx.published.get("settings") or {}
+    return PlainTextResponse(site_files.llms_txt(base, ctx.business_name, about, pages, said), headers=_MACHINE)
 
 
 # ---------------------------------------------------------------- signed in: the switch, the settings, the words

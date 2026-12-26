@@ -15,6 +15,8 @@ export interface SectionData {
 export interface PageData {
   slug: string;
   title: string;
+  /** What a search engine shows under the page's name. Left out, its first words are used. */
+  description?: string;
   sections: SectionData[];
 }
 
@@ -44,7 +46,14 @@ export interface Site {
   version: number;
   pages: PageData[];
   custom_css?: string;
-  settings?: { logo?: string; address?: string; primary?: string; advanced?: { brief?: string; built_at?: string } };
+  settings?: {
+    logo?: string;
+    address?: string;
+    email?: string;
+    phone?: string;
+    primary?: string;
+    advanced?: { brief?: string; built_at?: string };
+  };
   published_at: string | null;
   preview_url: string | null;
   live_url: string | null;

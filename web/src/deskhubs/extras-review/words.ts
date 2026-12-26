@@ -55,3 +55,7 @@ const DEPARTMENT: Record<string, string> = {
   compliance: "Tax and compliance",
 };
 export const departmentWord = (key: string): string => DEPARTMENT[key] ?? sentence(key);
+
+/** "2026-12" as "December 2026". */
+export const monthWord = (period: string): string =>
+  new Date(`${period}-15T12:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric" });

@@ -66,7 +66,7 @@ register_action(
 class SiteChanged(EventData):
     site_id: str
     # created | edited | advanced_built | agency_requested | published | unpublished | live_words_published |
-    # live_words_unpublished | live_changed | visitors_forgotten
+    # live_words_unpublished | live_changed | visitors_forgotten | deleted
     change: str
     way: str
     version: int
@@ -153,6 +153,16 @@ class Page(BaseModel):
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,40}$")
     title: str = Field(min_length=1, max_length=80)
     sections: list[Section] = Field(max_length=20)
+    description: str = Field(default="", max_length=160)  # what a search engine shows under the page's name
+
+
+class Details(BaseModel):
+    """What every page shows about the business at its foot, and the site's main colour. Left out = not changed."""
+
+    email: str | None = Field(default=None, max_length=200, pattern=r"^$|^[^@\s<>\"]+@[^@\s<>\"]+\.[^@\s<>\"]+$")
+    phone: str | None = Field(default=None, max_length=40, pattern=r"^$|^[+0-9][0-9 ()./-]{4,38}$")
+    address: str | None = Field(default=None, max_length=300)
+    primary: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 def check_pages(pages: Any) -> list[dict[str, Any]]:
@@ -166,7 +176,11 @@ def check_pages(pages: Any) -> list[dict[str, Any]]:
         raise ValidationFailed("Each page needs its own slug")
     if len(checked) > 12:
         raise ValidationFailed("Up to 12 pages")
-    return [p.model_dump() for p in checked]
+    out = [p.model_dump() for p in checked]
+    for p in out:
+        if not p["description"]:  # nothing written: the first words of the page are used
+            del p["description"]
+    return out
 
 
 async def _brand(session: AsyncSession, business: Business) -> dict[str, Any]:
@@ -344,6 +358,7 @@ async def edit(
     name: str | None,
     logo_svg: str | None,
     user_id: uuid.UUID,
+    details: Details | None = None,
 ) -> Site:
     from projectx.spine.safe_design import clean_svg
 
@@ -360,6 +375,9 @@ async def edit(
             site.settings = {**site.settings, "logo": clean_svg(logo_svg)}
         except UnsafeDesign as exc:
             raise ValidationFailed(str(exc)) from exc
+    if details is not None:
+        said = {k: v.strip() for k, v in details.model_dump(exclude_none=True).items()}
+        site.settings = {**site.settings, **said}
     await _event(session, site, "edited", Actor.user(user_id))
     return site
 
@@ -659,6 +677,44 @@ async def _unpublish(ctx: ExecutionContext) -> dict[str, Any]:
     return {"restored": bool(site.published)}
 
 
+async def _retire_cards(session: AsyncSession, site: Site, reason: str) -> None:
+    """Cards about this site that still wait would publish something nobody is looking at any more."""
+    from projectx.spine.decisions import service as decisions
+    from projectx.spine.decisions.models import Decision
+
+    waiting = select(Decision.id).where(
+        Decision.subject_id == site.id, Decision.action_type == PUBLISH, Decision.status == "pending"
+    )
+    for decision_id in list(await session.scalars(waiting)):
+        await decisions.cancel(session, site.business_id, decision_id, reason=reason)
+
+
+async def take_down(session: AsyncSession, business: Business, site: Site, user_id: uuid.UUID) -> None:
+    from projectx.modules.product import live
+
+    if not site.published:
+        raise Conflict("This website isn't on the internet")
+    await _retire_cards(session, site, "The website was taken off the internet.")
+    site.published, site.status = None, "draft"
+    live.forget_ctx(business.slug)
+    await _event(session, site, "unpublished", Actor.user(user_id))
+
+
+async def remove(session: AsyncSession, business: Business, site: Site, user_id: uuid.UUID) -> None:
+    from projectx.spine.routing.models import RoutingKey
+
+    if site.published:
+        raise Conflict("Take the website off the internet first, then you can delete it")
+    await _retire_cards(session, site, "The website was deleted.")
+    for domain in list(await session.scalars(select(SiteDomain).where(SiteDomain.site_id == site.id))):
+        key = await session.get(RoutingKey, ("domain", domain.hostname))
+        if key is not None:
+            await session.delete(key)
+        DOMAIN_CACHE.pop(domain.hostname, None)
+    await _event(session, site, "deleted", Actor.user(user_id))
+    await session.delete(site)
+
+
 def site_url(business: Business, site: Site, base_url: str = "") -> str:
     return f"{base_url}/s/{business.slug}"
 
@@ -870,9 +926,11 @@ def render_context(
         "home": base or "/",
         "lang": lang,
         "has_headline": any(s.get("type") == "hero" for s in page["sections"]),
-        "description": first_text[:160],
+        "description": page.get("description") or first_text[:160],
         "address": settings.get("address"),
+        "email": settings.get("email"),
+        "phone": settings.get("phone"),
         "year": datetime.now().year,
         "canonical": page_url(public_base, page["slug"]) if public_base else "",
-        "json_ld": json_ld(public_base, site_name, about, pages, settings.get("address")) if public_base else "",
+        "json_ld": json_ld(public_base, site_name, about, pages, settings) if public_base else "",
     }

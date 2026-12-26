@@ -94,6 +94,7 @@ class EditIn(BaseModel):
     theme: str | None = None
     name: str | None = Field(default=None, max_length=200)
     logo_svg: str | None = Field(default=None, max_length=60_000)
+    details: web.Details | None = None
 
 
 @router.patch("/{site_id}")
@@ -107,6 +108,7 @@ async def edit_site(site_id: uuid.UUID, body: EditIn, ctx: EditorDep) -> dict[st
         name=body.name,
         logo_svg=body.logo_svg,
         user_id=ctx.user.id,
+        details=body.details,
     )
     return await _view(ctx, site)
 
@@ -154,6 +156,21 @@ async def publish(site_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     site = await web.get(ctx.session, site_id)
     outcome = await web.propose_publish(ctx.session, ctx.business, site, ctx.services.settings.sites_url)
     return {"status": outcome.status, "decision_id": str(outcome.decision_id) if outcome.decision_id else None}
+
+
+@router.post("/{site_id}/take-down")
+async def take_down(site_id: uuid.UUID, ctx: OwnerDep) -> dict[str, Any]:
+    """Off the internet at once, and kept as a draft. Putting it back asks again, like any publishing."""
+    site = await web.get(ctx.session, site_id, lock=True)
+    await web.take_down(ctx.session, ctx.business, site, ctx.user.id)
+    return await _view(ctx, site)
+
+
+@router.delete("/{site_id}", status_code=204)
+async def remove_site(site_id: uuid.UUID, ctx: OwnerDep) -> None:
+    """For good, with what it remembers of its visitors. Only once it is off the internet."""
+    site = await web.get(ctx.session, site_id, lock=True)
+    await web.remove(ctx.session, ctx.business, site, ctx.user.id)
 
 
 class DomainIn(BaseModel):
