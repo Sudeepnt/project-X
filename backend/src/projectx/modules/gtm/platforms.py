@@ -117,8 +117,8 @@ PLATFORMS: dict[str, Platform] = {
             "penalized",
             "review_required",
             None,
-            "Posting as yourself is self-serve; company pages need w_organization_social (Community Management API, "
-            "Development then Standard tier), a verified company website and domain, and a matching LinkedIn Page.",
+            "You can post as yourself straight away. Posting as a company page needs LinkedIn's approval, a company "
+            "website and domain LinkedIn has checked, and a LinkedIn page that matches.",
             "none",
             "Text, document carousels, founder posts",
         ),

@@ -1,6 +1,7 @@
-import { type ErrorComponentProps, Link } from "@tanstack/react-router";
+import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Button } from "@/components/ui";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, isAway } from "@/lib/api";
 
 export function NotFound() {
   return (
@@ -15,13 +16,53 @@ export function NotFound() {
   );
 }
 
+/** A page's own code has a new address after an update; a tab opened before it must load afresh to find it. */
+const isOldTab = (e: unknown) =>
+  e instanceof Error && /dynamically imported module|importing a module script|unable to preload/i.test(e.message);
+const RELOADED = "px-reloaded-at";
+
 export function RouteError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter();
+  const away = isAway(error);
+  const old = isOldTab(error);
+  useEffect(() => {
+    if (!away) return;
+    const timer = setInterval(() => void router.invalidate(), 4000);
+    return () => clearInterval(timer);
+  }, [away, router]);
+  useEffect(() => {
+    if (!old || Date.now() - Number(sessionStorage.getItem(RELOADED) ?? 0) < 60_000) return; // once, not in circles
+    sessionStorage.setItem(RELOADED, String(Date.now()));
+    window.location.reload();
+  }, [old]);
+  if (away)
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center" role="status">
+        <h1 className="text-[24px] font-bold tracking-[-0.03em]">
+          {navigator.onLine === false ? "You are offline." : "Back in a moment."}
+        </h1>
+        <p className="mt-2 max-w-md text-muted">
+          {navigator.onLine === false
+            ? "This page opens by itself when your connection is back."
+            : "We can't be reached right now. This page keeps trying and opens by itself."}
+        </p>
+      </div>
+    );
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
       <h1 className="text-[24px] font-bold tracking-[-0.03em]">Something went wrong.</h1>
-      <p className="mt-2 max-w-md text-muted">{errorMessage(error)}</p>
+      <p className="mt-2 max-w-md text-muted">
+        {old ? "We were updated while this page was open. Load it again." : errorMessage(error)}
+      </p>
       <div className="mt-6 flex gap-2">
-        <Button onClick={reset}>Try again</Button>
+        <Button
+          onClick={() => {
+            reset();
+            void router.invalidate();
+          }}
+        >
+          Try again
+        </Button>
         <Button variant="primary" onClick={() => window.location.assign("/")}>
           Go home
         </Button>

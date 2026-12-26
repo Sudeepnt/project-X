@@ -23,6 +23,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatNumber, formatPercent, sentence } from "@/lib/format";
 import { bpath, gpath, useAction, useApi, useBid } from "@/lib/queries";
+import { stageLabel } from "@/lib/stages";
 import type { Business } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
@@ -98,7 +99,7 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
             <div className="truncate text-[15px] font-semibold">{seq.name}</div>
             <div className="text-[12px] text-muted">
               {seq.trigger.type === "stage_entered"
-                ? `When someone becomes ${seq.trigger.stage?.toUpperCase() === "MQL" ? "an MQL" : `a ${seq.trigger.stage}`}`
+                ? `When someone reaches “${stageLabel(seq.trigger.stage ?? "")}”`
                 : sentence(seq.trigger.type)}{" "}
               · {seq.steps.length} {seq.channel === "whatsapp" ? "message" : "email"}
               {seq.steps.length === 1 ? "" : "s"}

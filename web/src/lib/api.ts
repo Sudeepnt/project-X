@@ -27,9 +27,31 @@ if (typeof window !== "undefined")
     window.addEventListener(e, () => (lastTouch = Date.now()), { passive: true, capture: true });
 const nobodyThere = () => document.visibilityState === "hidden" || Date.now() - lastTouch > 120_000;
 
+const read = (text: string): unknown => {
+  try {
+    return text ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Nobody answered. It passes by itself, so whoever shows this can try again without being asked. */
+const away = (status: number) =>
+  new ApiError(status, {
+    code: "away",
+    detail: navigator.onLine === false ? "You are offline." : "We can't be reached right now. Try again in a moment.",
+  });
+export const isAway = (e: unknown) => e instanceof ApiError && e.code === "away";
+
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
-export async function request<T>(method: Method, path: string, body?: unknown, init?: RequestInit, renewed = false): Promise<T> {
+export async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  init?: RequestInit,
+  renewed = false,
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -39,16 +61,23 @@ export async function request<T>(method: Method, path: string, body?: unknown, i
     const token = csrfToken();
     if (token) headers["X-CSRF-Token"] = token;
   }
-  const response = await fetch(path, {
+  const send = fetch(path, {
     method,
     credentials: "same-origin",
     headers,
     body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     ...init,
   });
+  const response = await send.catch((e: unknown) => {
+    if (e instanceof DOMException) throw e; // stopped on purpose
+    throw away(503);
+  });
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  const data = text ? (JSON.parse(text) as unknown) : undefined;
+  const data = read(text);
+  // Our own answers are always JSON. Anything else came from something standing in front of us: we are being updated,
+  // or the connection is not really on the internet.
+  if (data === undefined && (text || response.status >= 500)) throw away(response.status);
   if (!response.ok) {
     const problem = new ApiError(response.status, (data as Record<string, unknown>) ?? {});
     // Our page's own proof went out of date (the server was updated): ask who we are, which renews it, and try once more.

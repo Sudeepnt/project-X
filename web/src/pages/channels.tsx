@@ -63,7 +63,13 @@ const TOKEN_FIELDS: Record<
     ],
   },
   discord: {
-    credentials: [{ key: "webhook_url", label: "Webhook URL", hint: "Channel settings → Integrations → Webhooks." }],
+    credentials: [
+      {
+        key: "webhook_url",
+        label: "Address to post to",
+        hint: "In Discord: channel settings, Integrations, Webhooks, then Copy webhook URL.",
+      },
+    ],
     settings: [],
   },
 };
@@ -257,7 +263,7 @@ function PlatformCard({
             icon={<KeyRound className="size-3.5" />}
             onClick={onToken}
           >
-            {p.key === "discord" ? "Announcements webhook" : "Connect"}
+            {p.key === "discord" ? "For announcements" : "Connect"}
           </Button>
         ) : null}
         {p.key === "discord" ? (

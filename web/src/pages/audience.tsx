@@ -29,6 +29,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo } from "@/lib/format";
 import { gpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
+import { stageLabel } from "@/lib/stages";
 import type { Contact, Funnel } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
@@ -46,7 +47,6 @@ const STAGES = [
 ];
 const STATUSES = ["new", "contacted", "engaged", "no_response", "meeting_scheduled", "proposal_sent", "won", "lost"];
 const SIDE_STATES = ["disqualified", "recycled", "at_risk", "churned", "do_not_contact"];
-const stageLabel = (s: string) => (s === "mql" ? "MQL" : s === "sql" ? "SQL" : sentence(s));
 
 interface Deal {
   id: string;

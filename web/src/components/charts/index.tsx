@@ -3,8 +3,10 @@
  * one y-axis, 2px lines, recessive grid, crosshair + tooltip on hover, direct labels for few series,
  * colors only from the validated series tokens, text always in text tokens.
  */
+
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { stageLabel } from "@/lib/stages";
 
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = useRef<T>(null);
@@ -304,12 +306,10 @@ export function FunnelChart({
       {stages.map((s, i) => (
         <li key={s.stage}>
           <div className="flex items-center gap-3">
-            <span className="w-24 shrink-0 text-[13px] capitalize text-text-2">
-              {s.stage === "mql" ? "MQL" : s.stage === "sql" ? "SQL" : s.stage}
-            </span>
+            <span className="w-28 shrink-0 text-[13px] text-text-2">{stageLabel(s.stage)}</span>
             <div
               className="relative h-7 flex-1 overflow-hidden rounded-[7px] bg-fill-2"
-              title={`${s.count} now in ${s.stage}; ${s.reached} reached it`}
+              title={`${s.count} now at “${stageLabel(s.stage)}”; ${s.reached} reached it`}
             >
               <div
                 className="h-full rounded-[7px] transition-[width] duration-500"

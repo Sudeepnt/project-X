@@ -263,7 +263,7 @@ function BusinessTab({ bid }: { bid: string }) {
               </Select>
             )}
           </Field>
-          <Field label="Webhook signing secret">
+          <Field label="Signing secret">
             {(id) => (
               <Input
                 id={id}
