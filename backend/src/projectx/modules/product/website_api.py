@@ -71,6 +71,8 @@ async def list_sites(ctx: BusinessDep) -> dict[str, Any]:
     return {
         "items": [await _view(ctx, s) for s in rows],
         "ways": ways.job_view(ways.JOBS["website"], ways.style_of(ctx.business)),
+        # The looks a first website can start in, so a business with no site yet can still be shown the choice.
+        "themes": {key: theme["label"] for key, theme in web.THEMES.items()},
     }
 
 

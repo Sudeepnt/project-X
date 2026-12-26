@@ -21,11 +21,12 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
+import httpx
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, ExternalServiceError, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.modules.product.models import Site, SiteDomain
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
@@ -331,7 +332,7 @@ async def build_advanced(
     services: Services, business_id: uuid.UUID, site_id: uuid.UUID, brief: str, user_id: uuid.UUID
 ) -> Site:
     """The strongest model writes the pages and styling; everything is checked before it's saved as a draft."""
-    from projectx.spine.gateway.contracts import ChatMessage, ModelRequest
+    from projectx.spine.gateway.contracts import ComputeCapReached, GatewayError
 
     async with services.db.tenant(business_id) as session:
         site = await get(session, site_id)
@@ -339,7 +340,48 @@ async def build_advanced(
         assert business is not None
         brand = await _brand(session, business)
         current = site.pages
-    result = await services.gateway.run(
+    try:
+        result = await _advanced_run(services, business_id, business, brand, current, brief)
+    except ComputeCapReached as exc:
+        raise ExternalServiceError(
+            "Today's AI budget for your business is used up, so the pages were not written. Nothing was changed. "
+            "Try again tomorrow, or raise the daily budget."
+        ) from exc
+    except GatewayError as exc:
+        raise ExternalServiceError(
+            "The AI could not write your pages this time. Nothing was changed. Try again in a few minutes, or "
+            "say what you want in other words."
+        ) from exc
+    built = result.parsed_as(AdvancedSite)
+    try:
+        pages = check_pages([p.model_dump() for p in built.pages])
+    except ValidationFailed as exc:
+        raise ExternalServiceError(
+            "The AI wrote pages that don't fit a website here, so they were not saved. Nothing was changed. "
+            "Try again, or say what you want in other words."
+        ) from exc
+    try:
+        css = clean_css(built.css)
+    except UnsafeDesign as exc:
+        raise ValidationFailed(f"The AI's styling was refused: {exc}") from exc
+    async with services.db.tenant(business_id) as session:
+        site = await get(session, site_id, lock=True)
+        site.pages, site.custom_css, site.way = pages, css, "advanced"
+        site.settings = {
+            **site.settings,
+            "advanced": {"brief": brief[:4000], "model": result.model, "built_at": utcnow().isoformat()},
+        }
+        await _event(session, site, "advanced_built", Actor.user(user_id))
+        session.expunge(site)
+    return site
+
+
+async def _advanced_run(
+    services: Services, business_id: uuid.UUID, business: Business, brand: dict[str, Any], current: Any, brief: str
+) -> Any:
+    from projectx.spine.gateway.contracts import ChatMessage, ModelRequest
+
+    return await services.gateway.run(
         business_id,
         ModelRequest(
             task="product.site_advanced",
@@ -363,22 +405,6 @@ async def build_advanced(
             max_tokens=8000,
         ),
     )
-    built = result.parsed_as(AdvancedSite)
-    pages = check_pages([p.model_dump() for p in built.pages])
-    try:
-        css = clean_css(built.css)
-    except UnsafeDesign as exc:
-        raise ValidationFailed(f"The AI's styling was refused: {exc}") from exc
-    async with services.db.tenant(business_id) as session:
-        site = await get(session, site_id, lock=True)
-        site.pages, site.custom_css, site.way = pages, css, "advanced"
-        site.settings = {
-            **site.settings,
-            "advanced": {"brief": brief[:4000], "model": result.model, "built_at": utcnow().isoformat()},
-        }
-        await _event(session, site, "advanced_built", Actor.user(user_id))
-        session.expunge(site)
-    return site
 
 
 # ---------------------------------------------------------------- the agency way
@@ -640,14 +666,21 @@ def dns_records(domain: SiteDomain, target: str) -> list[dict[str, str]]:
     ]
 
 
-async def _dns(services: Services, name: str, kind: str) -> list[str]:
-    """Ask a public DNS-over-HTTPS resolver, so no DNS library or local resolver is needed."""
-    res = await services.http.get(
-        "https://cloudflare-dns.com/dns-query",
-        params={"name": name, "type": kind},
-        headers={"accept": "application/dns-json"},
-        timeout=10,
-    )
+COULD_NOT_CHECK = "We could not check right now. Try again in a few minutes."
+
+
+async def _dns(services: Services, name: str, kind: str) -> list[str] | None:
+    """Ask a public DNS-over-HTTPS resolver, so no DNS library or local resolver is needed. None when the
+    resolver itself cannot be reached: that says nothing about the domain's records."""
+    try:
+        res = await services.http.get(
+            "https://cloudflare-dns.com/dns-query",
+            params={"name": name, "type": kind},
+            headers={"accept": "application/dns-json"},
+            timeout=10,
+        )
+    except httpx.HTTPError:
+        return None
     if res.status_code >= 400:
         return []
     return [str(a.get("data", "")).strip('"').rstrip(".").lower() for a in res.json().get("Answer", []) or []]
@@ -661,7 +694,15 @@ async def verify_domain(services: Services, business_id: uuid.UUID, domain_id: u
         host, token, site_id = domain.hostname, domain.verify_token, domain.site_id
     target = services.settings.sites_cname_target.lower().rstrip(".")
     txt = await _dns(services, f"{VERIFY_PREFIX}.{host}", "TXT")
-    points = await _dns(services, host, "CNAME")
+    points = await _dns(services, host, "CNAME") if txt is not None else None
+    if txt is None or points is None:
+        # Nothing was learned, so nothing changes: a connected domain stays connected, a waiting one keeps waiting.
+        async with services.db.tenant(business_id) as session:
+            domain = await session.get(SiteDomain, domain_id, with_for_update=True)
+            assert domain is not None
+            domain.checked_at, domain.last_error = utcnow(), COULD_NOT_CHECK
+            session.expunge(domain)
+        return domain
     owned = token.lower() in txt
     pointed = target in points or not points  # flattened apex records answer A, which can't be compared here
     DOMAIN_CACHE.pop(host, None)  # serve (or stop serving) it at once, not after the cache expires
