@@ -97,7 +97,7 @@ async def _me_payload(session: SessionDep, user: User, csrf: str) -> dict[str, A
     return {
         # `desk`: a Project X person, who has the operations side of the village as well as (or instead of) a business
         "user": {**user_view(user), "desk": user.is_staff or operator is not None},
-        "businesses": [business_view(b, role) for b, role in businesses],
+        "businesses": [business_view(b, m.role, m.areas) for b, m in businesses],
         "csrf_token": csrf,
     }
 
@@ -252,7 +252,9 @@ async def accept_invite(body: AcceptInviteIn, auth: AuthDep, session: SessionDep
         role = "editor"
     existing = await session.get(Membership, (auth.user.id, business_id))
     if existing is None:
-        session.add(Membership(user_id=auth.user.id, business_id=business_id, role=role))
+        session.add(
+            Membership(user_id=auth.user.id, business_id=business_id, role=role, areas=row.payload.get("areas"))
+        )
         await set_tenant(session, business_id)
         await append(
             session,

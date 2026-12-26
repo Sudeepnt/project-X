@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 import orjson
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -188,14 +188,32 @@ class ChainReport:
     head_seq: int
     first_broken_seq: int | None = None
     problem: str | None = None
+    from_seq: int = 1
 
 
-async def verify_chain(session: AsyncSession, business_id: uuid.UUID, *, batch: int = 2000) -> ChainReport:
-    """Recompute every hash in order. Detects edits, deletions, insertions and reordering."""
+async def verify_chain(
+    session: AsyncSession, business_id: uuid.UUID, *, batch: int = 2000, from_start: bool = True
+) -> ChainReport:
+    """Recompute every hash in order. Detects edits, deletions, insertions and reordering.
+
+    ``from_start=False`` continues from the last event found right, so a daily check stays quick however long the
+    record grows; a change made before that point is found by the full check, which runs every week."""
     prev_hash: bytes | None = None
     expected_seq = 1
     checked = 0
     last_seq = 0
+    if not from_start:
+        mark = await session.get(LedgerHead, business_id)
+        if mark is not None and mark.checked_seq:
+            still = await session.scalar(
+                select(LedgerEvent.hash).where(
+                    LedgerEvent.business_id == business_id, LedgerEvent.seq == mark.checked_seq
+                )
+            )
+            if still != mark.checked_hash:
+                return ChainReport(False, 0, 0, mark.checked_seq, "an event found right earlier has changed")
+            prev_hash, last_seq, expected_seq = mark.checked_hash, mark.checked_seq, mark.checked_seq + 1
+    started = expected_seq
     while True:
         rows = (
             (
@@ -241,4 +259,10 @@ async def verify_chain(session: AsyncSession, business_id: uuid.UUID, *, batch: 
     head = await session.get(LedgerHead, business_id)
     if head is not None and head.last_seq != last_seq:
         return ChainReport(False, checked, last_seq, last_seq + 1, "head points past the last event")
-    return ChainReport(True, checked, last_seq)
+    if head is not None and last_seq:
+        await session.execute(
+            update(LedgerHead)
+            .where(LedgerHead.business_id == business_id)
+            .values(checked_seq=last_seq, checked_hash=prev_hash)
+        )
+    return ChainReport(True, checked, last_seq, from_seq=started)

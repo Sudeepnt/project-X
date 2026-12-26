@@ -66,6 +66,7 @@ async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
     async with ctx.services.db.tenant(business_id) as session:
         await ship_versions(session, business_id)  # a new pack version drops its actions one level
         await sweep(session, business_id, utcnow())  # mistakes in the records go into the incident register
+    await _check_record(ctx.services, business_id, from_start=False)
     for module in modules():
         if module.daily_cycle is None:
             continue
@@ -80,6 +81,16 @@ async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
     return {"modules": ran, "day": ctx.payload.get("day"), "cleared": await prune_business(ctx.services, business_id)}
 
 
+async def _check_record(services: Services, business_id: uuid.UUID, *, from_start: bool) -> None:
+    """The permanent record still adds up; if not, our own staff hear of it (spine/platform_health.py)."""
+    from projectx.spine.ledger.service import verify_chain
+    from projectx.spine.platform_health import record_chain
+
+    async with services.db.tenant(business_id) as session:
+        report = await verify_chain(session, business_id, from_start=from_start)
+    await record_chain(services, business_id, report.problem)
+
+
 @job("spine.weekly_cycle", max_attempts=4, timeout_s=3600, priority=70)
 async def weekly_cycle(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
@@ -88,11 +99,12 @@ async def weekly_cycle(ctx: JobContext) -> dict[str, Any] | None:
 
     async with ctx.services.db.tenant(business_id) as session:
         await ship_versions(session, business_id)  # a new pack version drops its actions one level
+    await _check_record(ctx.services, business_id, from_start=True)
     for module in modules():
         if module.weekly_cycle is not None:
             await module.weekly_cycle(ctx.services, business_id)
             ran.append(module.key)
-    from projectx.spine.billing.plans import plan_for
+    from projectx.spine.billing.plans import entitlements
     from projectx.spine.brain.review import hold
     from projectx.spine.incidents import sweep
 
@@ -100,7 +112,7 @@ async def weekly_cycle(ctx: JobContext) -> dict[str, Any] | None:
         business = await session.get(Business, business_id)
         if business is not None:
             await sweep(session, business_id, utcnow())
-            await hold(session, business_id, float(plan_for(business.plan).price_usd_month), utcnow())
+            await hold(session, business_id, float(entitlements(business).price_usd_month), utcnow())
     return {"modules": ran, "week": ctx.payload.get("week")}
 
 

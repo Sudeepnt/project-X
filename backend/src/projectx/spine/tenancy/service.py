@@ -107,21 +107,21 @@ async def get_membership(session: AsyncSession, user_id: uuid.UUID, business_id:
     return await session.get(Membership, (user_id, business_id))
 
 
-async def list_businesses(session: AsyncSession, user_id: uuid.UUID) -> list[tuple[Business, str]]:
+async def list_businesses(session: AsyncSession, user_id: uuid.UUID) -> list[tuple[Business, Membership]]:
     rows = await session.execute(
-        select(Business, Membership.role)
+        select(Business, Membership)
         .join(Membership, Membership.business_id == Business.id)
         .where(Membership.user_id == user_id, Business.status != "deleted")
         .order_by(Business.created_at)
     )
-    return [(b, role) for b, role in rows.all()]
+    return [(b, member) for b, member in rows.all()]
 
 
 def role_at_least(role: str, minimum: str) -> bool:
     return ROLE_RANK.get(role, -1) >= ROLE_RANK[minimum]
 
 
-def business_view(b: Business, role: str | None = None) -> dict[str, Any]:
+def business_view(b: Business, role: str | None = None, areas: list[str] | None = None) -> dict[str, Any]:
     view: dict[str, Any] = {
         "id": str(b.id),
         "name": b.name,
@@ -142,4 +142,5 @@ def business_view(b: Business, role: str | None = None) -> dict[str, Any]:
     }
     if role is not None:
         view["role"] = role
+        view["areas"] = areas  # None: the whole business
     return view

@@ -9,7 +9,7 @@ Scale adds a small management share of ad spend. Prices are starting points to t
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 from sqlalchemy import select
@@ -133,6 +133,24 @@ def plan_for(key: str) -> Plan:
     return PLANS.get(key, PLANS["free"])
 
 
+def entitlements(business: Business) -> Plan:
+    """What this business has: its plan, with anything agreed for it alone (``Business.terms``) on top. Every limit,
+    feature and price of a business is read through here, so a new way of charging is a change in one place.
+
+    Terms: ``{"price_usd_month": 79, "limits": {"seats": 40}, "features": ["ads"], "ad_spend_share_bps": 0}``."""
+    plan = plan_for(business.plan)
+    terms = business.terms
+    if not terms:
+        return plan
+    return replace(
+        plan,
+        price_usd_month=int(terms.get("price_usd_month", plan.price_usd_month)),
+        limits={**plan.limits, **(terms.get("limits") or {})},
+        features=plan.features | frozenset(terms.get("features") or ()),
+        ad_spend_share_bps=int(terms.get("ad_spend_share_bps", plan.ad_spend_share_bps)),
+    )
+
+
 def cheapest_plan_with(feature: str) -> Plan | None:
     for key in PLAN_ORDER:
         if feature in PLANS[key].features:
@@ -141,7 +159,7 @@ def cheapest_plan_with(feature: str) -> Plan | None:
 
 
 def require_feature(business: Business, feature: str) -> None:
-    plan = plan_for(business.plan)
+    plan = entitlements(business)
     if feature not in plan.features:
         upgrade = cheapest_plan_with(feature)
         hint = f" Upgrade to {upgrade.name} to use it." if upgrade else ""
@@ -198,14 +216,14 @@ async def used(session: AsyncSession, business_id: uuid.UUID, metric: str) -> in
 
 async def remaining(session: AsyncSession, business: Business, metric: str) -> int | None:
     """How many more the plan allows; None means unlimited."""
-    limit = plan_for(business.plan).limits.get(metric)
+    limit = entitlements(business).limits.get(metric)
     if limit is None:
         return None
     return max(limit - await used(session, business.id, metric), 0)
 
 
 async def check_quota(session: AsyncSession, business: Business, metric: str, amount: int = 1) -> None:
-    plan = plan_for(business.plan)
+    plan = entitlements(business)
     limit = plan.limits.get(metric)
     if limit is None:
         return
@@ -249,7 +267,7 @@ async def _nudge_if_crossed(
     business = await session.get(Business, business_id)
     if business is None:
         return
-    plan = plan_for(business.plan)
+    plan = entitlements(business)
     limit = plan.limits.get(metric)
     if not limit or not (before < limit * NUDGE_AT <= after):
         return

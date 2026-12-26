@@ -34,6 +34,12 @@ class LedgerEvent(Base):
         Index("ix_ledger_events_business_type_time", "business_id", "type", "occurred_at"),
         Index("ix_ledger_events_business_subject", "business_id", "subject_type", "subject_id"),
         Index("ix_ledger_events_subject_id", "business_id", "subject_id"),  # an object's trace, whatever it's called
+        Index(  # one task from its first step to its last
+            "ix_ledger_events_correlation",
+            "business_id",
+            "correlation_id",
+            postgresql_where=text("correlation_id IS NOT NULL"),
+        ),
         Index(
             "uq_ledger_events_idempotency",
             "business_id",
@@ -70,3 +76,6 @@ class LedgerHead(Base):
     business_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("businesses.id", ondelete="RESTRICT"), primary_key=True)
     last_seq: Mapped[int] = mapped_column(default=0)
     last_hash: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Everything up to here was checked and found right: the next check continues from it.
+    checked_seq: Mapped[int] = mapped_column(default=0, server_default="0")
+    checked_hash: Mapped[bytes | None] = mapped_column(LargeBinary)

@@ -55,12 +55,12 @@ class Services:
         return services
 
     async def compute_cap_micro_usd(self, business_id: uuid.UUID) -> int:
-        from projectx.spine.billing.plans import plan_for
+        from projectx.spine.billing.plans import entitlements, plan_for
         from projectx.spine.tenancy.models import Business
 
         async with self.db.session() as session:
             business = await session.get(Business, business_id)
-        cents = plan_for(business.plan if business else "free").limits.get("ai_daily_cents")
+        cents = (entitlements(business) if business else plan_for("free")).limits.get("ai_daily_cents")
         if cents is None:
             return int(self.settings.llm_default_daily_cap_usd * 1_000_000)
         return int(cents) * 10_000

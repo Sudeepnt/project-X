@@ -13,7 +13,7 @@ from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import utcnow
 from projectx.spine import incidents
-from projectx.spine.billing.plans import plan_for
+from projectx.spine.billing.plans import entitlements
 from projectx.spine.brain.review import WeeklyReview, hold
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.tenancy.models import Business
@@ -106,7 +106,7 @@ async def reviews(ctx: BusinessDep, limit: int = 12) -> dict[str, Any]:
 @router.post("/brain/reviews", status_code=201)
 async def hold_now(ctx: EditorDep) -> dict[str, Any]:
     await incidents.sweep(ctx.session, ctx.business_id, utcnow())
-    row = await hold(ctx.session, ctx.business_id, float(plan_for(ctx.business.plan).price_usd_month), utcnow())
+    row = await hold(ctx.session, ctx.business_id, float(entitlements(ctx.business).price_usd_month), utcnow())
     return row.body
 
 

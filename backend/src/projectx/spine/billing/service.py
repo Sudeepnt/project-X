@@ -23,7 +23,7 @@ from projectx.services import Services
 from projectx.settings import Settings
 from projectx.spine.billing import pricing_test
 from projectx.spine.billing.models import BillingEvent, Subscription
-from projectx.spine.billing.plans import PLAN_ORDER, plan_for
+from projectx.spine.billing.plans import PLAN_ORDER, entitlements, plan_for
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.service import notify
 from projectx.spine.tenancy.models import Business
@@ -127,7 +127,7 @@ async def subscription_of(session: AsyncSession, business_id: uuid.UUID) -> Subs
 
 
 def billing_view(business: Business, sub: Subscription, settings: Settings) -> dict[str, Any]:
-    plan = plan_for(business.plan)
+    plan = entitlements(business)
     return {
         "plan": plan.key,
         "plan_name": plan.name,

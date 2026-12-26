@@ -24,6 +24,7 @@ from projectx.services import Services
 from projectx.spine.identity.models import User
 from projectx.spine.identity.security import csrf_valid
 from projectx.spine.identity.service import SESSION_COOKIE, AuthContext, resolve_session
+from projectx.spine.tenancy.areas import may_open
 from projectx.spine.tenancy.models import Business
 from projectx.spine.tenancy.service import get_membership, role_at_least
 
@@ -84,6 +85,7 @@ class BusinessContext:
     user: User
     role: str
     services: Services
+    areas: list[str] | None = None  # the departments this person may open; None: the whole business
 
     @property
     def business_id(self) -> uuid.UUID:
@@ -102,6 +104,9 @@ async def business_context(
         business = await session.get(Business, business_id) if membership else None
         if membership is None or business is None or business.status == "deleted":
             raise NotFound("Business not found")
+        address = request.url.path.partition(f"/b/{business_id}")[2]
+        if membership.areas and not may_open(membership.areas, address):
+            raise Forbidden("Your access doesn't cover this part of the business. Ask the owner.", code="area_closed")
         await set_tenant(session, business_id)
         if request.headers.get("x-px-background") != "1":  # founder minutes: time active in the product
             from projectx.kernel.time import today_in
@@ -111,7 +116,12 @@ async def business_context(
         token = asked_by_person.set(request.method not in _SAFE_METHODS)
         try:
             yield BusinessContext(
-                session=session, business=business, user=auth.user, role=membership.role, services=services
+                session=session,
+                business=business,
+                user=auth.user,
+                role=membership.role,
+                services=services,
+                areas=membership.areas or None,
             )
         finally:
             asked_by_person.reset(token)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ARRAY, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TimestampMixin
@@ -34,6 +34,9 @@ class Business(IdMixin, TimestampMixin, Base):
     data_region: Mapped[str | None] = mapped_column(String(16))  # fixed at creation; None = this deployment's region
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
     onboarding: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
+    # What was agreed with this client beyond the plan's list price and limits; set by our staff only, never through
+    # the business's own settings. Read it through billing/plans.py entitlements().
+    terms: Mapped[dict[str, Any] | None]
 
 
 class Membership(TimestampMixin, Base):
@@ -44,3 +47,4 @@ class Membership(TimestampMixin, Base):
         ForeignKey("businesses.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     role: Mapped[str] = mapped_column(String(20))
+    areas: Mapped[list[str] | None] = mapped_column(ARRAY(String(20)))  # None: the whole business (tenancy/areas.py)

@@ -117,6 +117,17 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             return problem(503, "not_ready", "Database unavailable")
         return JSONResponse({"status": "ready"})
 
+    @app.get("/healthz/deep", include_in_schema=False)
+    async def healthz_deep(request: Request) -> Response:
+        """For an outside monitor: is work being done, not only is the server up. Says yes or no, nothing else."""
+        from projectx.spine.platform_health import alive
+
+        try:
+            ok = await alive(request.app.state.services)
+        except Exception:
+            ok = False
+        return JSONResponse({"status": "ok" if ok else "bad"}, status_code=200 if ok else 503)
+
     @app.get("/files/{key:path}", include_in_schema=False)
     async def files(key: str, e: int, s: str, request: Request) -> Response:
         blobs = request.app.state.services.blobs

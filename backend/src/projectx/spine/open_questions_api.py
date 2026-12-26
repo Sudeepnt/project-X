@@ -28,6 +28,15 @@ class StructureIn(BaseModel):
     fee_model: str | None = Field(default=None, max_length=4000)
 
 
+@router.get("/platform/health")
+async def platform_health(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
+    """Is our own engine well: each check with what it says and what to do."""
+    _staff(auth)
+    from projectx.spine import platform_health as health
+
+    return health.view(await health.checks(services))
+
+
 @router.get("/open-questions")
 async def open_questions(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
     _staff(auth)

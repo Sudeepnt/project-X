@@ -862,7 +862,7 @@ async def report_ad_share(ctx: JobContext) -> dict[str, Any]:
     rather than converted at a rate nobody agreed to.
     """
     from projectx.spine.billing import service as billing
-    from projectx.spine.billing.plans import plan_for
+    from projectx.spine.billing.plans import entitlements
 
     business_id = ctx.require_business()
     period = str(ctx.payload["period"])  # YYYY-MM
@@ -872,7 +872,7 @@ async def report_ad_share(ctx: JobContext) -> dict[str, Any]:
     async with ctx.services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         assert business is not None
-        bps = plan_for(business.plan).ad_spend_share_bps
+        bps = entitlements(business).ad_spend_share_bps
         if not bps:
             return {"skipped": "plan has no ad-spend share"}
         rows = (

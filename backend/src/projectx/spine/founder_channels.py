@@ -50,6 +50,7 @@ from projectx.spine.jobs.queue import enqueue
 from projectx.spine.jobs.registry import JobContext, job
 from projectx.spine.policy.actions import get_action
 from projectx.spine.safe_fetch import post_public
+from projectx.spine.tenancy.areas import may_decide
 from projectx.spine.tenancy.models import Business
 from projectx.spine.tenancy.service import get_membership, role_at_least
 
@@ -402,6 +403,8 @@ async def prompt_job(ctx: JobContext) -> dict[str, Any] | None:
             member = await get_membership(session, c.user_id, ctx.business_id)
             if member is None or not role_at_least(member.role, "editor"):
                 continue
+            if not may_decide(member.areas, d.action_type):
+                continue
             if await session.scalar(
                 select(FounderPrompt.id).where(FounderPrompt.decision_id == d.id, FounderPrompt.channel_id == c.id)
             ):
@@ -513,6 +516,8 @@ async def handle_whatsapp(services: Services, sender: str, text: str) -> str:
             or channel.verified_at is None
             or channel.address != digits
             or member is None
+            or d is None
+            or not may_decide(member.areas, d.action_type)
             or not role_at_least(member.role, "editor")
             or d is None
         ):

@@ -19,5 +19,8 @@ class Notification(IdMixin, TenantMixin, Base):
     title: Mapped[str] = mapped_column(String(200))
     body: Mapped[str] = mapped_column(Text, default="")
     link: Mapped[str | None] = mapped_column(String(300))
+    # The record it is about, so a screen can open it wherever that screen lives later.
+    subject_kind: Mapped[str | None] = mapped_column(String(40))
+    subject_id: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     read_at: Mapped[datetime | None]

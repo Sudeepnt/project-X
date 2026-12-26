@@ -13,6 +13,7 @@ class BusinessCreated(EventData):
 class MemberChanged(EventData):
     user_id: str
     role: str | None = None
+    areas: list[str] = []  # empty: the whole business
 
 
 class ActionProposed(EventData):
@@ -87,6 +88,7 @@ class CredentialChanged(EventData):
 
 register_event("spine.business.created", "A business was created", BusinessCreated)
 register_event("spine.member.added", "A person joined the business", MemberChanged)
+register_event("spine.member.changed", "What a person may do or see was changed", MemberChanged)
 register_event("spine.member.removed", "A person left the business", MemberChanged)
 register_event("spine.action.proposed", "An agent proposed an action and the policy engine sorted it", ActionProposed)
 register_event("spine.action.blocked", "The policy engine blocked an action", ActionBlocked)

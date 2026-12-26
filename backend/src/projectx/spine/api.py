@@ -9,12 +9,12 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
-from projectx.spine.billing.plans import PLAN_ORDER, PLANS, STOCK_METRICS, current_counts, plan_for, usage
+from projectx.spine.billing.plans import PLAN_ORDER, PLANS, STOCK_METRICS, current_counts, entitlements, usage
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import Decision
 from projectx.spine.gateway.models import ModelCall
@@ -22,11 +22,12 @@ from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.ledger.service import Actor, append, verify_chain
 from projectx.spine.modules import modules
 from projectx.spine.notifications.models import Notification
-from projectx.spine.notifications.service import feed, mark_read, notification_view
+from projectx.spine.notifications.service import feed, mark_read, notification_view, theirs
 from projectx.spine.policy import autonomy
 from projectx.spine.policy.actions import all_actions, get_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.service import APPROVAL_MODES, get_policy, policy_view, spent_today_minor
+from projectx.spine.tenancy import areas
 
 router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["spine"])
 public_router = APIRouter(prefix="/api/v1", tags=["public"])
@@ -34,6 +35,18 @@ public_router = APIRouter(prefix="/api/v1", tags=["public"])
 
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
+
+
+def _own_decisions(ctx: BusinessDep) -> list[ColumnElement[bool]]:
+    """A member limited to some departments sees and answers only those departments' decisions."""
+    return [Decision.action_type.in_(areas.action_types(ctx.areas))] if ctx.areas else []
+
+
+async def _their_decision(ctx: BusinessDep, decision_id: uuid.UUID) -> Decision:
+    d = await ctx.session.get(Decision, decision_id)
+    if d is None or not areas.may_decide(ctx.areas, d.action_type):
+        raise NotFound("Decision not found")
+    return d
 
 
 def decision_view(d: Decision) -> dict[str, Any]:
@@ -88,7 +101,7 @@ async def list_decisions(
     limit: int | None = None,
 ) -> dict[str, Any]:
     n = clamp_limit(limit)
-    stmt = select(Decision).where(Decision.business_id == ctx.business_id)
+    stmt = select(Decision).where(Decision.business_id == ctx.business_id, *_own_decisions(ctx))
     if status:
         stmt = stmt.where(Decision.status.in_(status.split(",")))
     if kind:
@@ -114,10 +127,7 @@ async def reject_reasons(ctx: BusinessDep) -> list[dict[str, str]]:
 
 @router.get("/decisions/{decision_id}")
 async def get_decision(decision_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
-    d = await ctx.session.get(Decision, decision_id)
-    if d is None:
-        raise NotFound("Decision not found")
-    return decision_view(d)
+    return decision_view(await _their_decision(ctx, decision_id))
 
 
 class ApproveIn(BaseModel):
@@ -134,6 +144,7 @@ class RejectIn(BaseModel):
 
 @router.post("/decisions/{decision_id}/approve")
 async def approve_decision(decision_id: uuid.UUID, body: ApproveIn, ctx: EditorDep) -> dict[str, Any]:
+    await _their_decision(ctx, decision_id)
     d = await decisions.approve(
         ctx.session,
         ctx.business_id,
@@ -149,6 +160,7 @@ async def approve_decision(decision_id: uuid.UUID, body: ApproveIn, ctx: EditorD
 
 @router.post("/decisions/{decision_id}/reject")
 async def reject_decision(decision_id: uuid.UUID, body: RejectIn, ctx: EditorDep) -> dict[str, Any]:
+    await _their_decision(ctx, decision_id)
     d = await decisions.reject(
         ctx.session, ctx.business_id, decision_id, ctx.user.id, reason_code=body.reason_code, note=body.note
     )
@@ -157,6 +169,7 @@ async def reject_decision(decision_id: uuid.UUID, body: RejectIn, ctx: EditorDep
 
 @router.post("/decisions/{decision_id}/undo")
 async def undo_decision(decision_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    await _their_decision(ctx, decision_id)
     d = await decisions.request_undo(ctx.session, ctx.business_id, decision_id, ctx.user.id)
     return decision_view(d)
 
@@ -166,14 +179,16 @@ async def undo_decision(decision_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any
 
 @router.get("/notifications")
 async def notifications(ctx: BusinessDep, unread: bool = False, limit: int = 50) -> dict[str, Any]:
-    items = await feed(ctx.session, ctx.business_id, ctx.user.id, unread_only=unread, limit=clamp_limit(limit))
+    items = await feed(
+        ctx.session, ctx.business_id, ctx.user.id, unread_only=unread, limit=clamp_limit(limit), areas=ctx.areas
+    )
     unread_count = await ctx.session.scalar(
         select(func.count())
         .select_from(Notification)
         .where(
             Notification.business_id == ctx.business_id,
             Notification.read_at.is_(None),
-            (Notification.user_id.is_(None)) | (Notification.user_id == ctx.user.id),
+            theirs(ctx.user.id, ctx.areas),
         )
     )
     return {"items": [notification_view(n) for n in items], "unread": int(unread_count or 0)}
@@ -185,7 +200,7 @@ class ReadIn(BaseModel):
 
 @router.post("/notifications/read")
 async def read_notifications(body: ReadIn, ctx: BusinessDep) -> dict[str, int]:
-    return {"marked": await mark_read(ctx.session, ctx.business_id, ctx.user.id, body.ids)}
+    return {"marked": await mark_read(ctx.session, ctx.business_id, ctx.user.id, body.ids, areas=ctx.areas)}
 
 
 # ---------------------------------------------------------------- ledger
@@ -229,11 +244,13 @@ async def ledger(
 
 
 @router.get("/ledger/verify")
-async def ledger_verify(ctx: BusinessDep) -> dict[str, Any]:
-    report = await verify_chain(ctx.session, ctx.business_id)
+async def ledger_verify(ctx: BusinessDep, everything: bool = False) -> dict[str, Any]:
+    """From where the last check ended; `everything=true` starts at the first event again."""
+    report = await verify_chain(ctx.session, ctx.business_id, from_start=everything)
     return {
         "ok": report.ok,
         "checked": report.checked,
+        "from_seq": report.from_seq,
         "head_seq": report.head_seq,
         "first_broken_seq": report.first_broken_seq,
         "problem": report.problem,
@@ -354,7 +371,7 @@ async def set_autonomy(action_type: str, body: LevelIn, ctx: OwnerDep) -> dict[s
 
 @router.get("/usage")
 async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
-    plan = plan_for(ctx.business.plan)
+    plan = entitlements(ctx.business)
     live = await current_counts(ctx.session, ctx.business_id)
     metrics = {
         metric: {
@@ -407,13 +424,14 @@ async def usage_overview(ctx: BusinessDep) -> dict[str, Any]:
 @router.get("/cockpit")
 async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
     from projectx.kernel.time import utcnow
-    from projectx.spine.billing.plans import plan_for
     from projectx.spine.brain import steer
 
-    price = float(plan_for(ctx.business.plan).price_usd_month)
+    price = float(entitlements(ctx.business).price_usd_month)
     numbers: dict[str, Any] = {}
     briefing: list[dict[str, Any]] = []
     for module in modules():
+        if ctx.areas and areas.OF_ADDRESS.get(module.key) not in ctx.areas:
+            continue
         if module.numbers is not None:
             numbers.update(await module.numbers(ctx.session, ctx.business_id))
         if module.briefing is not None:
@@ -433,7 +451,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         (
             await ctx.session.execute(
                 select(Decision)
-                .where(Decision.business_id == ctx.business_id, Decision.status == "pending")
+                .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
                 .order_by(Decision.priority, Decision.created_at.desc())
                 .limit(8)
             )
@@ -442,7 +460,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
     pending_count = await ctx.session.scalar(
         select(func.count())
         .select_from(Decision)
-        .where(Decision.business_id == ctx.business_id, Decision.status == "pending")
+        .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
     )
     return {
         "business": {
@@ -454,8 +472,10 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         },
         "user": {"name": ctx.user.name},
         # One screen: the three numbers, the inputs behind them, the briefing and one queue of decisions.
-        "three_numbers": steer.three_numbers(numbers),
-        "inputs": await steer.inputs(ctx.session, ctx.business_id, price, utcnow()),
+        # (The whole-business numbers are for people who see the whole business.)
+        "three_numbers": None if ctx.areas else steer.three_numbers(numbers),
+        "inputs": None if ctx.areas else await steer.inputs(ctx.session, ctx.business_id, price, utcnow()),
+        "areas": ctx.areas,
         "numbers": numbers,  # the departments' detail, for drilling in
         "briefing": briefing,
         "decisions": {"count": int(pending_count or 0), "items": [decision_view(d) for d in pending]},

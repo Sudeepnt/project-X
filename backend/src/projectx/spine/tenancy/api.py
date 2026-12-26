@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, EmailStr, Field, HttpUrl, field_validator
 from sqlalchemy import select
 
 from projectx.api.deps import AdminDep, AuthDep, BusinessDep, OwnerDep, ServicesDep, SessionDep
@@ -18,6 +18,7 @@ from projectx.spine.identity.service import issue_email_token
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.lifecycle import queue_email
 from projectx.spine.mail import render
+from projectx.spine.tenancy.areas import AREAS, clean
 from projectx.spine.tenancy.models import Business, Membership
 from projectx.spine.tenancy.service import business_view, create_business, list_businesses
 
@@ -55,7 +56,7 @@ class BusinessPatch(BaseModel):
 
 @router.get("/businesses")
 async def my_businesses(auth: AuthDep, session: SessionDep) -> list[dict[str, Any]]:
-    return [business_view(b, role) for b, role in await list_businesses(session, auth.user.id)]
+    return [business_view(b, m.role, m.areas) for b, m in await list_businesses(session, auth.user.id)]
 
 
 @router.post("/businesses", status_code=status.HTTP_201_CREATED)
@@ -112,21 +113,30 @@ async def update_business(body: BusinessPatch, ctx: AdminDep) -> dict[str, Any]:
 class InviteIn(BaseModel):
     email: EmailStr
     role: Literal["admin", "editor", "viewer"] = "editor"
+    # Only these departments (keys from GET …/areas). Empty: the whole business.
+    areas: list[str] = Field(default_factory=list, max_length=20)
+
+    _known = field_validator("areas")(lambda v: clean(v) or [])
 
 
 @router.get("/b/{business_id}/members")
 async def members(ctx: BusinessDep) -> list[dict[str, Any]]:
     rows = await ctx.session.execute(
-        select(User, Membership.role)
+        select(User, Membership)
         .join(Membership, Membership.user_id == User.id)
         .where(Membership.business_id == ctx.business_id)
         .order_by(Membership.created_at)
     )
-    return [{"user_id": str(u.id), "name": u.name, "email": u.email, "role": role} for u, role in rows.all()]
+    return [
+        {"user_id": str(u.id), "name": u.name, "email": u.email, "role": m.role, "areas": m.areas}
+        for u, m in rows.all()
+    ]
 
 
 @router.post("/b/{business_id}/members/invite", status_code=status.HTTP_202_ACCEPTED)
 async def invite(body: InviteIn, ctx: AdminDep) -> dict[str, Any]:
+    if body.role == "admin" and body.areas:
+        raise ValidationFailed("An admin sees the whole business. Pick another role to limit someone.")
     await check_quota(ctx.session, ctx.business, "seats")
     settings = ctx.services.settings
     token = await issue_email_token(
@@ -134,7 +144,7 @@ async def invite(body: InviteIn, ctx: AdminDep) -> dict[str, Any]:
         user_id=None,
         purpose="invite",
         ttl=timedelta(days=7),
-        payload={"business_id": str(ctx.business_id), "role": body.role},
+        payload={"business_id": str(ctx.business_id), "role": body.role, "areas": body.areas or None},
     )
     link = f"{settings.web_url}/invite?token={token}"
     await queue_email(
@@ -157,7 +167,16 @@ async def invite(body: InviteIn, ctx: AdminDep) -> dict[str, Any]:
 
 
 class RoleIn(BaseModel):
-    role: Literal["admin", "editor", "viewer"]
+    role: Literal["admin", "editor", "viewer"] | None = None
+    areas: list[str] | None = Field(default=None, max_length=20)  # [] opens the whole business again
+
+    _known = field_validator("areas")(lambda v: v if v is None else (clean(v) or []))
+
+
+@router.get("/member-areas")
+async def member_areas(auth: AuthDep) -> list[dict[str, str]]:
+    """The parts of a business someone can be let into, in plain words."""
+    return [{"key": k, "title": v} for k, v in AREAS.items()]
 
 
 @router.patch("/b/{business_id}/members/{user_id}")
@@ -167,8 +186,19 @@ async def change_role(user_id: uuid.UUID, body: RoleIn, ctx: OwnerDep) -> dict[s
         raise NotFound("Member not found")
     if membership.role == "owner":
         raise Conflict("The owner's role can't be changed here.")
-    membership.role = body.role
-    return {"user_id": str(user_id), "role": body.role}
+    membership.role = body.role or membership.role
+    if body.areas is not None:
+        membership.areas = body.areas or None
+    if membership.role == "admin" and membership.areas:
+        raise ValidationFailed("An admin sees the whole business. Pick another role to limit someone.")
+    await append(
+        ctx.session,
+        business_id=ctx.business_id,
+        type="spine.member.changed",
+        actor=Actor.user(ctx.user.id),
+        data={"user_id": str(user_id), "role": membership.role, "areas": membership.areas or []},
+    )
+    return {"user_id": str(user_id), "role": membership.role, "areas": membership.areas}
 
 
 @router.delete("/b/{business_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

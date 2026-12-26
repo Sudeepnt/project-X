@@ -106,6 +106,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.mailbox.service
         import projectx.spine.mandates  # signed mandates (events)
         import projectx.spine.marketplace.service  # partner packs: runtime, charges, signals
+        import projectx.spine.platform_health  # our own engine: heartbeat, checks, mail to our staff
         import projectx.spine.playbooks  # weekly playbook update for every pack
         import projectx.spine.sops  # how the work is done: steps per pack (events)
         import projectx.spine.tracing  # noqa: F401

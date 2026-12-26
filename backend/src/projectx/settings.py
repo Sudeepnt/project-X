@@ -121,6 +121,7 @@ class Settings(BaseSettings):
     # Delivery reports for mail sent from the platform's address (spine/mailbox/platform_bounces.py): the envelope
     # sender they go back to (default: the From address), and the mailbox they are read from (IMAP, optional).
     bounce_address: str | None = None
+    ops_email: str | None = None  # who hears that something of ours broke (spine/platform_health.py)
     bounce_imap_host: str | None = None
     bounce_imap_port: int = 993
     bounce_imap_username: str | None = None
