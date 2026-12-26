@@ -1,5 +1,5 @@
 /** People who help: what needs a person, who it goes to, and what that costs. */
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { HeartHandshake } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
@@ -16,6 +16,7 @@ import {
   Sheet,
   Textarea,
 } from "@/components/ui";
+import { areaPath } from "@/hubs/registry";
 import { api } from "@/lib/api";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
@@ -283,6 +284,12 @@ export function Help() {
           </Button>
         }
       />
+      <p className="mb-5 text-[14px] text-text-2">
+        Need an accountant, a lawyer or another licensed expert?{" "}
+        <Link to={areaPath(bid, "experts") as string} className="font-medium text-accent hover:underline">
+          Ask an expert
+        </Link>
+      </p>
       {error ? (
         <LoadError error={error} retry={refetch} />
       ) : !data || !w ? (

@@ -211,11 +211,15 @@ def free_pages(business: Business, brand: dict[str, Any]) -> list[dict[str, Any]
         for o in pos.get("objections", [])
         if isinstance(o, dict) and o.get("objection")
     ][:8]
+    headline = str(offer.get("value_proposition") or business.name)[:200]
+    under = str(pos.get("statement") or about)
+    if under.startswith(headline):  # the same sentence twice reads like a mistake
+        under = under[len(headline) :].strip()
     home: list[dict[str, Any]] = [
         {
             "type": "hero",
-            "title": (offer.get("value_proposition") or business.name)[:200],
-            "text": (pos.get("statement") or about)[:6000],
+            "title": headline,
+            "text": under[:6000],
             "button": "Get in touch",
         }
     ]
@@ -227,7 +231,7 @@ def free_pages(business: Business, brand: dict[str, Any]) -> list[dict[str, Any]
         home.append({"type": "proof", "title": "What people say", "items": proof})
     if faq:
         home.append({"type": "faq", "title": "Questions", "items": faq})
-    home.append({"type": "contact", "title": "Talk to us", "text": "Tell us what you need. We reply within a day."})
+    home.append({"type": "contact", "title": "Talk to us", "text": "Tell us what you need."})
     pages = [
         {"slug": "home", "title": "Home", "sections": home},
         {

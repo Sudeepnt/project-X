@@ -12,6 +12,7 @@ import respx
 from projectx.modules.product import website as web
 from projectx.services import Services
 from projectx.spine.gateway.contracts import ModelsExhausted
+from projectx.spine.jobs.worker import Worker
 
 
 def b(business: dict[str, Any], path: str) -> str:
@@ -80,3 +81,37 @@ async def test_a_domain_check_that_cannot_reach_the_lookup_says_try_again(
         still = await founder.post(verify)
     assert still.status_code == 200 and still.json()["status"] == "verified"
     assert still.json()["last_error"] == web.COULD_NOT_CHECK
+
+
+async def test_the_free_site_claims_nothing_nobody_said(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    """The first draft is written without a model from what the business told us: no strengths, speeds or promises
+    of its own, and never the same sentence twice."""
+    drafted = await founder.post(b(business, "/gtm/brand-book/draft"), json={"website": None, "notes": None})
+    assert drafted.status_code == 202, drafted.text
+    await Worker(services).run_until_idle()
+    site = (await founder.post(b(business, "/product/sites"), json={})).json()
+    home = next(p for p in site["pages"] if p["slug"] == "home")
+    assert [s["type"] for s in home["sections"]] == ["hero", "contact"]
+    words = str(site["pages"]).lower()
+    for claim in ("within a day", "saves you time", "clearest way", "fast", "honest"):
+        assert claim not in words, claim
+    hero = home["sections"][0]
+    assert hero["title"] and not hero["text"].startswith(hero["title"])
+
+
+async def test_a_page_that_does_not_exist_is_said_on_the_site_itself(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    site = (await founder.post(b(business, "/product/sites"), json={})).json()
+    out = await founder.post(b(business, f"/product/sites/{site['id']}/publish"))
+    assert (
+        await founder.post(b(business, f"/decisions/{out.json()['decision_id']}/approve"), json={})
+    ).status_code == 200
+    await Worker(services).run_until_idle()
+    gone = await founder.get(f"/s/{business['slug']}/no-such-page")
+    assert gone.status_code == 404 and gone.headers["content-type"].startswith("text/html")
+    assert "This page is not here" in gone.text and "problems/" not in gone.text
+    assert f'href="/s/{business["slug"]}/contact"' in gone.text and gone.headers["cache-control"] == "no-store"
+    assert "ld+json" not in gone.text and "canonical" not in gone.text

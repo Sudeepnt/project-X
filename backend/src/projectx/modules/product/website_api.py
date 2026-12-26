@@ -232,6 +232,20 @@ def _elsewhere(request: Request) -> Response | None:
     return RedirectResponse(f"{settings.sites_url}{request.url.path}{query}", status_code=308)
 
 
+MISSING_PAGE: dict[str, Any] = {
+    "slug": "",
+    "title": "Page not found",
+    "sections": [
+        {
+            "type": "hero",
+            "title": "This page is not here",
+            "text": "It may have moved. Use the menu above, or write to us.",
+            "button": "Get in touch",
+        }
+    ],
+}
+
+
 async def _render(
     request: Request, business_slug: str, page_slug: str, *, sent: bool = False, error: str = "", status: int = 200
 ) -> Response:
@@ -243,8 +257,9 @@ async def _render(
     preview = request.query_params.get("preview") == "1"
     business, site, shown = await _live(services, business_slug, preview)
     page = next((p for p in shown["pages"] if p["slug"] == (page_slug or "home")), None)
-    if page is None:
-        raise NotFound("Page not found")
+    missing = page is None
+    if page is None:  # an old link or a typing mistake: say so on the site itself, with its menu
+        page, status = MISSING_PAGE, 404
     on_domain = request.scope.get("site_host") is not None
     base = "" if on_domain else f"/s/{business.slug}"
     ts = int(time.time())
@@ -257,7 +272,7 @@ async def _render(
         page,
         shown["css"],
         base,
-        public_base="" if preview else public_base(request, services, business.slug),
+        public_base="" if preview or missing else public_base(request, services, business.slug),
         lang=str(shown.get("lang") or "en"),
     )
     context |= {
@@ -268,7 +283,7 @@ async def _render(
     }
     # The living site: the page carries the same small script and the same hidden places for everyone. What a
     # visitor then sees in them comes from one small call, never from this page.
-    if not preview and live.is_live(live.config(site.live), shown):
+    if not preview and not missing and live.is_live(live.config(site.live), shown):
         context["live"] = {
             "ts": ts,
             "token": live.page_token(keys.signing(services.settings, "site"), site.id, ts),
@@ -278,7 +293,7 @@ async def _render(
     response = templates.TemplateResponse(request, "sites/site.html", context, status_code=status)
     if preview:
         response.headers["X-Robots-Tag"] = "noindex"
-    cacheable = not preview and request.method in ("GET", "HEAD")
+    cacheable = not preview and not missing and request.method in ("GET", "HEAD")
     response.headers["Cache-Control"] = "public, max-age=60" if cacheable else "no-store"
     return response
 

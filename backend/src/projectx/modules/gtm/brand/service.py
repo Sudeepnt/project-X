@@ -138,7 +138,11 @@ def _offline_brand_book(req: ModelRequest) -> dict[str, Any]:
     name = c.get("business_name", "The business")
     model = c.get("business_model", "service")
     site = c.get("site") or {}
-    description = c.get("description") or site.get("description") or f"{name} helps its customers get results."
+    # Only what the business told us. These words can end up on its public website, so nothing here may claim a
+    # strength, a speed or a result nobody said: what is missing stays empty for the owner to fill.
+    said = c.get("description") or site.get("description") or ""
+    description = said or f"{name}. Tell us what you do and we write it here."
+    first_line = re.split(r"(?<=[.!?])\s", said.strip(), maxsplit=1)[0][:140]
     colors = [
         {
             "name": "Brand",
@@ -172,14 +176,14 @@ def _offline_brand_book(req: ModelRequest) -> dict[str, Any]:
         },
         "offer": {
             "summary": description[:200],
-            "value_proposition": f"{name} saves you time and gets you results.",
+            "value_proposition": first_line or f"Welcome to {name}",
             "products": [],
         },
         "audience_summary": audience_name,
         "positioning": {
-            "statement": f"For {audience_name.lower()}, {name} is the clearest way to get what matters.",
-            "differentiators": ["Fast", "Honest", "Specific"],
-            "objections": [{"objection": "I don't have time", "answer": "It takes five minutes."}],
+            "statement": said[:400] or "Tell us what you need and we will take it from there.",
+            "differentiators": [],
+            "objections": [],
         },
         "colors": colors,
         "do_list": ["Lead with the most useful fact", "Use numbers and examples", "End with one clear next step"],

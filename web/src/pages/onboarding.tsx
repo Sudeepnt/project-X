@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, Globe, Sparkles } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { Button, Field, Input, Select, Switch, Textarea } from "@/components/ui";
@@ -209,6 +209,12 @@ export function Onboarding() {
               <Button type="submit" variant="primary" size="lg" className="w-full justify-center" loading={busy}>
                 Continue <ArrowRight className="size-4" />
               </Button>
+              <p className="text-center text-[13px] text-muted">
+                An accountant, a lawyer or another licensed expert?{" "}
+                <Link to="/desk/cases" className="font-medium text-accent hover:underline">
+                  Join to take cases
+                </Link>
+              </p>
             </form>
           ) : step === 1 ? (
             <form onSubmit={draftBrand} className="space-y-5">

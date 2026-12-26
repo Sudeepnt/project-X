@@ -10,6 +10,7 @@ import {
   LevelBadge,
   PlatformMark,
   platformLabel,
+  StatusBadge,
   Textarea,
 } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -104,6 +105,7 @@ export function DecisionRow({ d, onOpen, open = false }: { d: Decision; onOpen: 
       {d.cost_minor ? (
         <span className="tabular text-[13px] text-text-2">{formatMoney(d.cost_minor, d.currency ?? "USD")}</span>
       ) : null}
+      {d.status === "pending" ? null : <StatusBadge status={d.status} />}
       <span className="hidden text-[12px] text-faint sm:block">{timeAgo(d.created_at)}</span>
       <ChevronRight
         className={cn("size-4 text-faint transition-transform", open ? "rotate-90" : "group-hover:translate-x-0.5")}
@@ -369,10 +371,13 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
               </div>
               {d.reason_code ? <div className="text-muted">Reason: {sentence(d.reason_code)}</div> : null}
               {d.note ? <div className="text-muted">Note: {d.note}</div> : null}
-              {d.result ? (
-                <pre className="mt-2 overflow-x-auto font-mono text-[11px] text-muted">
-                  {JSON.stringify(d.result, null, 2)}
-                </pre>
+              {d.result && Object.keys(d.result).length ? (
+                <details className="mt-2">
+                  <summary className="cursor-pointer text-muted">What the system noted</summary>
+                  <pre className="mt-1 overflow-x-auto font-mono text-[11px] text-muted">
+                    {JSON.stringify(d.result, null, 2)}
+                  </pre>
+                </details>
               ) : null}
             </div>
           ) : null}
@@ -389,13 +394,11 @@ export function DecisionList({
   items,
   openId,
   onToggle,
-  trailing,
 }: {
   bid: string;
   items: Decision[];
   openId: string | null;
   onToggle: (id: string | null) => void;
-  trailing?: (d: Decision) => ReactNode;
 }) {
   return (
     <div className="divide-y divide-[var(--hairline)]">
@@ -404,7 +407,6 @@ export function DecisionList({
         return (
           <div key={d.id} className="relative">
             <DecisionRow d={d} open={open} onOpen={() => onToggle(open ? null : d.id)} />
-            {trailing ? trailing(d) : null}
             {open ? <DecisionPanel bid={bid} id={d.id} onClose={() => onToggle(null)} /> : null}
           </div>
         );

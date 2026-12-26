@@ -5,7 +5,7 @@ import { Badge, Button, Card, EmptyState, Select } from "@/components/ui";
 import { formatDate, formatNumber, timeAgo } from "@/lib/format";
 import { useNavigate } from "@/lib/nav";
 import { gpath, useApi } from "@/lib/queries";
-import { publicAddress, usePublish } from "./data";
+import { publicAddress, useLivePatch, usePublish } from "./data";
 import { FirstSite } from "./first-site";
 import { contactLink, sitePath } from "./links";
 import { More } from "./more-ways";
@@ -32,6 +32,7 @@ export function SiteTab({
     <>
       {sites.length > 1 ? <WhichSite bid={bid} site={site} sites={sites} /> : null}
       <Status bid={bid} site={site} />
+      <RememberVisitors bid={bid} site={site} />
       <More bid={bid} site={site} ways={ways} />
       <LatestMessages bid={bid} />
       <SearchCard bid={bid} site={site} />
@@ -160,6 +161,39 @@ function Status({ bid, site }: { bid: string; site: Site }) {
             ["Times put live", site.version ? formatNumber(site.version) : null],
           ]}
         />
+      </div>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ let it remember visitors */
+
+/** The next step once a site is live: one button that makes it remember each visitor. Gone once it is on. */
+function RememberVisitors({ bid, site }: { bid: string; site: Site }) {
+  const [, setTab] = useTab(["site", "living"]);
+  const patch = useLivePatch(bid, site.id);
+  if (site.status !== "published" || !site.live || site.live.on) return null;
+  return (
+    <Card className="mb-5 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]">
+            <Sparkles className="size-4 text-accent" aria-hidden />
+            Bring visitors back
+          </h2>
+          <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+            Most people look and leave. Your website can remember what each visitor read about, welcome them back and
+            offer one button to ask for it. You approve the exact words first.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" loading={patch.isPending} onClick={() => patch.mutate({ on: true })}>
+            Turn it on
+          </Button>
+          <Button variant="ghost" onClick={() => setTab("living")}>
+            See what they would see
+          </Button>
+        </div>
       </div>
     </Card>
   );

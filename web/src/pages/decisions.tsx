@@ -2,8 +2,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { DecisionList } from "@/components/decision";
-import { Button, Card, EmptyState, PageHeader, Segmented, StatusBadge } from "@/components/ui";
-import { bpath, useBid, useList } from "@/lib/queries";
+import { Button, Card, EmptyState, PageHeader, Segmented } from "@/components/ui";
+import { bpath, useApi, useBid, useList } from "@/lib/queries";
 import type { Decision } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
@@ -30,6 +30,9 @@ export function Decisions() {
   } = useList<Decision>(bpath(bid, `/decisions${query}`), "items", {
     refetchInterval: 30_000,
   });
+  // A link to one card always shows that card, even when it is answered already or far down the list.
+  const elsewhere = !!id && !!items && !items.some((d) => d.id === id);
+  const one = useApi<Decision>(elsewhere ? bpath(bid, `/decisions/${id}`) : null);
   const open = (did: string | null) => navigate({ to: did ? `/b/${bid}/decisions/${did}` : `/b/${bid}/decisions` });
 
   return (
@@ -50,6 +53,15 @@ export function Decisions() {
           />
         }
       />
+      {elsewhere && one.data ? (
+        <Card className="mb-5 overflow-hidden">
+          <DecisionList bid={bid} items={[one.data]} openId={one.data.id} onToggle={open} />
+        </Card>
+      ) : elsewhere && one.error ? (
+        <p role="status" className="mb-5 text-[14px] text-text-2">
+          That card is not here any more. Everything that waits for you is below.
+        </p>
+      ) : null}
       {error ? (
         <LoadError error={error} retry={refetch} />
       ) : !items ? (
@@ -57,19 +69,7 @@ export function Decisions() {
       ) : (
         <Card className="overflow-hidden">
           {items?.length ? (
-            <DecisionList
-              bid={bid}
-              items={items}
-              openId={id ?? null}
-              onToggle={open}
-              trailing={(d) =>
-                filter === "history" ? (
-                  <span className="pointer-events-none absolute top-4 right-12">
-                    <StatusBadge status={d.status} />
-                  </span>
-                ) : null
-              }
-            />
+            <DecisionList bid={bid} items={items} openId={id ?? null} onToggle={open} />
           ) : (
             <EmptyState
               icon={<CheckCircle2 className="size-6" />}

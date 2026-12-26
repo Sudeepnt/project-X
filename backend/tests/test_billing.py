@@ -220,7 +220,7 @@ async def test_ad_share_reported_in_usd_and_flagged_otherwise(services: Services
             .scalars()
             .all()
         )
-    assert len(flagged) == 1 and "350.00 INR" in flagged[0].title  # 7% of ₹5,000
+    assert len(flagged) == 1 and "₹350.00" in flagged[0].title  # 7% of ₹5,000
 
 
 async def test_plan_limits_are_enforced_with_live_counts(services: Services, founder: Any) -> None:
