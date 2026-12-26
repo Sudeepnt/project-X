@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Download, Plus, Search, Upload, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FunnelChart } from "@/components/charts";
+import { OnYourWebsite } from "@/components/on-your-website";
 import {
   Badge,
   Button,
@@ -200,6 +201,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
           {c.unsubscribed ? (
             <p className="rounded-[10px] bg-fill-2 px-3 py-2 text-[13px] text-muted">Unsubscribed from email.</p>
           ) : null}
+          <OnYourWebsite bid={bid} contactId={c.id} />
           <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
             <div className="text-[13px] font-semibold">Move or mark</div>
             <div className="grid grid-cols-3 gap-2">
