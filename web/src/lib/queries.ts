@@ -93,6 +93,12 @@ export function useBid(): string {
   return (useParams({ strict: false }) as { bid: string }).bid;
 }
 
+/** Whether this person may open a department's records ("strategy"); none means the whole business. */
+export function useSees(bid: string, department?: string): boolean {
+  const only = useMe().data?.businesses.find((b) => b.id === bid)?.areas;
+  return !only?.length || (!!department && only.includes(department));
+}
+
 /** The money a business counts in. */
 export function useCurrency(bid: string): string {
   return useMe().data?.businesses.find((b) => b.id === bid)?.currency ?? "USD";

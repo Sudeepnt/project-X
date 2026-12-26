@@ -23,6 +23,7 @@ export const hub: HubMeta = {
     {
       id: "partners",
       label: "Partners",
+      area: "network",
       keywords: ["referral", "commission", "reseller", "media kit", "keep in touch"],
     },
     { id: "results", label: "Results", keywords: ["win rate", "why deals are lost", "scorecard"] },

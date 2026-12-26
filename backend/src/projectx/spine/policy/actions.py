@@ -37,6 +37,7 @@ class ActionType:
     max_level: Level
     reversible: bool
     moves_money: bool = False
+    pay: bool = False  # says what people are paid: only the owner and admins see it and answer it
     public: bool = False
     undo: str | None = None
     pack: str | None = None

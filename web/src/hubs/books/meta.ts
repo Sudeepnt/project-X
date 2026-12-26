@@ -20,7 +20,12 @@ export const hub: HubMeta = {
       keywords: ["profit and loss", "balance sheet", "budget", "plan", "monthly report"],
     },
     { id: "tax", label: "Tax", keywords: ["return", "filing", "tax collected"] },
-    { id: "investors", label: "Investors", keywords: ["investor update", "data room", "share link", "documents"] },
+    {
+      id: "investors",
+      minRole: "admin",
+      label: "Investors",
+      keywords: ["investor update", "data room", "share link", "documents"],
+    },
     {
       id: "setup",
       label: "Set-up",

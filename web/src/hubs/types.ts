@@ -11,6 +11,10 @@ export interface AreaTab {
   param?: string;
   /** Other words people might type when looking for this tab. */
   keywords?: string[];
+  /** The department the tab reads from, when it is not the hub's own: someone let into the hub only does not see it. */
+  area?: string;
+  /** The least a person must be to see this tab. Left out: whoever sees the hub. */
+  minRole?: "owner" | "admin" | "editor";
 }
 
 /**
@@ -37,7 +41,7 @@ export interface HubMeta {
    */
   area?: string;
   /** The least a person must be to see it at all. Left out: every member. */
-  minRole?: "owner" | "editor";
+  minRole?: "owner" | "admin" | "editor";
   /**
    * The kinds of record this hub can open, as the server names them ("invoice", "ticket", "contract").
    * A notification or a link that names a record finds its screen through this, wherever screens move later.

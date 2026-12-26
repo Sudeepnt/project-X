@@ -125,13 +125,18 @@ export function visibleAreas(
   if (!business) return areas;
   const rank = business.role ? (RANK[business.role] ?? 0) : 3;
   const only = business.areas?.length ? new Set(business.areas) : null;
-  return areas.filter((a) => {
-    if (a.minRole === "owner" && rank < 3) return false;
-    if (a.minRole === "editor" && rank < 1) return false;
-    // Closed by default, as on the server: an area that names no department belongs to the whole business.
-    if (only && a.id !== "decisions" && !only.has(a.area ?? "")) return false;
-    return true;
-  });
+  const enough = (least: string | undefined) => !least || rank >= (RANK[least] ?? 0);
+  return areas
+    .filter((a) => {
+      if (!enough(a.minRole)) return false;
+      // Closed by default, as on the server: an area that names no department belongs to the whole business.
+      if (only && a.id !== "decisions" && !only.has(a.area ?? "")) return false;
+      return true;
+    })
+    .map((a) => {
+      const tabs = a.tabs.filter((t) => enough(t.minRole) && !(only && t.area && !only.has(t.area)));
+      return tabs.length === a.tabs.length ? a : { ...a, tabs };
+    });
 }
 
 /* ------------------------------------------------------------------ departments */

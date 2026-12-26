@@ -28,6 +28,7 @@ from projectx.spine.policy.actions import all_actions, asks_for, get_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.service import APPROVAL_MODES, get_policy, policy_view, spent_today_minor
 from projectx.spine.tenancy import areas
+from projectx.spine.tenancy.service import role_at_least
 
 router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["spine"])
 public_router = APIRouter(prefix="/api/v1", tags=["public"])
@@ -38,13 +39,19 @@ def _iso(value: datetime | None) -> str | None:
 
 
 def _own_decisions(ctx: BusinessDep) -> list[ColumnElement[bool]]:
-    """A member limited to some departments sees and answers only those departments' decisions."""
-    return [Decision.action_type.in_(areas.action_types(ctx.areas))] if ctx.areas else []
+    """A member limited to some departments sees and answers only those departments' decisions, and only the owner and
+    admins those that say what people are paid."""
+    own: list[ColumnElement[bool]] = []
+    if ctx.areas:
+        own.append(Decision.action_type.in_(areas.action_types(ctx.areas)))
+    if not role_at_least(ctx.role, "admin"):
+        own.append(Decision.action_type.not_in(areas.pay_actions()))
+    return own
 
 
 async def _their_decision(ctx: BusinessDep, decision_id: uuid.UUID) -> Decision:
     d = await ctx.session.get(Decision, decision_id)
-    if d is None or not areas.may_decide(ctx.areas, d.action_type):
+    if d is None or not areas.may_decide(ctx.areas, d.action_type, ctx.role):
         raise NotFound("Decision not found")
     return d
 

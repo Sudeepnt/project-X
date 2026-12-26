@@ -39,6 +39,7 @@ from projectx.spine.policy.engine import (
 )
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.service import get_policy, spent_today_minor
+from projectx.spine.tenancy.areas import about_pay
 
 REJECT_REASONS = {
     "off_brand": "Off brand",
@@ -227,7 +228,12 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
         )
         if verdict.level == Level.RUN_AND_TELL:
             await notify(
-                session, business_id, kind="action.ran", title=p.title, body=p.summary, link=f"/decisions/{decision.id}"
+                session,
+                business_id,
+                kind="action.ran",
+                title=p.title,
+                body="" if about_pay(p.action_type) else p.summary,
+                link=f"/decisions/{decision.id}",
             )
     elif kind in ("approval", "choice"):
         if kind == "approval":
@@ -238,7 +244,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
             business_id,
             kind="decision.pending",
             title=f"Needs your decision: {p.title}",
-            body=p.summary,
+            body="" if about_pay(p.action_type) else p.summary,
             link=f"/decisions/{decision.id}",
             level="warning" if p.priority <= 20 else "info",
         )
@@ -249,7 +255,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
             business_id,
             kind="task.manual",
             title=f"Ready for you to do: {p.title}",
-            body=p.summary,
+            body="" if about_pay(p.action_type) else p.summary,
             link=f"/decisions/{decision.id}",
         )
     return ProposalOutcome(verdict, decision.id, job_id)

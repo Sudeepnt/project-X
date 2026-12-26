@@ -86,8 +86,27 @@ def of_action(action_type: str) -> str | None:
     return OF_ADDRESS.get(module, module if module in AREAS else None)
 
 
-def may_decide(areas: list[str] | None, action_type: str) -> bool:
+def about_pay(action_type: str) -> bool:
+    from projectx.spine.policy.actions import get_action
+
+    action = get_action(action_type)
+    return action is not None and action.pay
+
+
+def may_decide(areas: list[str] | None, action_type: str, role: str) -> bool:
+    """Whether this person sees and may answer a decision: their departments, and what people are paid only for the
+    owner and admins."""
+    from projectx.spine.tenancy.service import role_at_least
+
+    if about_pay(action_type) and not role_at_least(role, "admin"):
+        return False
     return not areas or of_action(action_type) in areas
+
+
+def pay_actions() -> list[str]:
+    from projectx.spine.policy.actions import all_actions
+
+    return [a.key for a in all_actions() if a.pay]
 
 
 def action_types(areas: list[str]) -> list[str]:

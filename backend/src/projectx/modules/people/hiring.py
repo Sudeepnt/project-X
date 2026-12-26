@@ -59,6 +59,7 @@ SEND_OFFER = register_action(
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,
         reversible=False,
+        pay=True,
         public=True,
     )
 )

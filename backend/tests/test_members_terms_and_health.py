@@ -73,6 +73,30 @@ async def test_what_people_are_paid_is_for_the_owner_and_admins(
     theirs = (await editor.get(b(business, "/cockpit"))).json()["numbers"]
     assert "monthly_payroll_minor" not in theirs and "headcount" in theirs
 
+    async with services.db.tenant(uuid.UUID(business["id"])) as session:
+        d = Decision(
+            business_id=uuid.UUID(business["id"]),
+            action_type="people.approve_payroll",
+            kind="approval",
+            level=1,
+            title="Approve 2026-12 payroll for 2 people",
+            summary="INR 90,000 to pay out.",
+            payload={},
+            requested_by="test",
+        )
+        session.add(d)
+        await session.flush()
+        did = str(d.id)
+    admin = await _join(services, httpx.AsyncClient(transport=another_client._transport, base_url="http://test"),
+                        business, role="admin")  # fmt: skip
+    for who, sees in ((founder, True), (admin, True), (editor, False)):
+        shown = [x["id"] for x in (await who.get(b(business, "/decisions?status=pending"))).json()["items"]]
+        assert (did in shown) is sees
+        assert (await who.get(b(business, f"/decisions/{did}"))).status_code == (200 if sees else 404)
+    assert (await editor.post(b(business, f"/decisions/{did}/approve"), json={})).status_code == 404
+    counts = [(await w.get(b(business, "/decisions/count"))).json()["pending"] for w in (founder, editor)]
+    assert counts[0] == counts[1] + 1
+
 
 async def test_a_limited_member_sees_only_their_part(
     services: Services, founder: Any, business: dict[str, Any], another_client: httpx.AsyncClient

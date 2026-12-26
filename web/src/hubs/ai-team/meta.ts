@@ -18,7 +18,12 @@ export const hub: HubMeta = {
     },
     { id: "check", label: "To check", keywords: ["shadow", "practice", "would have done", "drafts", "right or wrong"] },
     { id: "corrections", label: "Corrections", keywords: ["examples", "changed", "said no", "remember"] },
-    { id: "learned", label: "Lessons", keywords: ["learning", "what they learned", "improve", "share"] },
+    {
+      id: "learned",
+      minRole: "admin",
+      label: "Lessons",
+      keywords: ["learning", "what they learned", "improve", "share"],
+    },
     { id: "finish", label: "Start to finish", keywords: ["work that finishes", "gaps", "proof"] },
     { id: "happened", label: "What happened", keywords: ["step by step", "did", "doing", "cost of AI", "story"] },
     { id: "turns", label: "Whose turn", keywords: ["order", "waiting behind", "one message at a time"] },

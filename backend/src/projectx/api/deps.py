@@ -78,6 +78,14 @@ AuthDep = Annotated[AuthContext, Depends(require_auth)]
 OptionalAuthDep = Annotated[AuthContext | None, Depends(optional_auth)]
 
 
+# Said to someone who may look but not do this.
+NEEDS = {
+    "editor": "You can look at this but not change it. The owner can let you.",
+    "admin": "Only the owner or an admin can do this.",
+    "owner": "Only the owner can do this.",
+}
+
+
 @dataclass
 class BusinessContext:
     session: AsyncSession
@@ -93,7 +101,7 @@ class BusinessContext:
 
     def require(self, minimum: str) -> None:
         if not role_at_least(self.role, minimum):
-            raise Forbidden(f"This needs the {minimum} role or higher.")
+            raise Forbidden(NEEDS[minimum])
 
 
 async def business_context(

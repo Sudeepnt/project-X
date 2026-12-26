@@ -31,6 +31,7 @@ import { target } from "@/cockpit/go";
 import { NotYours } from "@/cockpit/Lost";
 import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
+import { HiddenTabs } from "@/components/kit";
 import { Badge, Kbd } from "@/components/ui";
 import { AREAS, areaById, recordPath } from "@/hubs/registry";
 import type { HubMeta } from "@/hubs/types";
@@ -489,7 +490,12 @@ export function AppShell() {
   // Someone let into some departments only: no asking about the whole business, no settings.
   const whole = !business?.areas?.length;
   const here = areaById(path.split("/")[3] ?? "");
-  const closed = !whole && !!here && !areas.includes(here);
+  // Tabs of this area the person may not open: the page leaves them out.
+  const hidden = useMemo(() => {
+    const mine = areas.find((a) => a.id === here?.id)?.tabs;
+    return (mine && here?.tabs.filter((t) => !mine.includes(t)).map((t) => t.id)) || [];
+  }, [areas, here]);
+  const closed = !whole && !!here && !areas.some((a) => a.id === here.id);
   const pinned = pins.map((id) => areas.find((a) => a.id === id)).filter((a): a is HubMeta => !!a);
   const waiting = pending?.pending ?? 0;
   const waitingText = waiting ? formatNumber(waiting) : null;
@@ -583,7 +589,9 @@ export function AppShell() {
               onClick={() => navigate({ to: `/b/${bid}/decisions` as string })}
               className="hidden rounded-full px-3 py-1.5 text-[13px] font-medium text-text-2 hover:bg-fill-2 lg:block"
             >
-              {waitingText ? `${waitingText} waiting for you` : "Nothing waiting"}
+              {waitingText
+                ? `${waitingText} waiting${business?.role === "viewer" ? "" : " for you"}`
+                : "Nothing waiting"}
             </button>
             <button
               type="button"
@@ -610,7 +618,13 @@ export function AppShell() {
             className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-28 sm:px-8 sm:pt-8 lg:pb-8 animate-in"
             key={path}
           >
-            {closed ? <NotYours /> : <Outlet />}
+            {closed ? (
+              <NotYours />
+            ) : (
+              <HiddenTabs.Provider value={hidden}>
+                <Outlet />
+              </HiddenTabs.Provider>
+            )}
           </main>
         )}
       </div>

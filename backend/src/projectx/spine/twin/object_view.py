@@ -371,7 +371,7 @@ async def view(session: AsyncSession, business: Business, kind: str, object_id: 
         raise NotFound(f"No {t.title.lower()} with that id")
     path, row = found
     if not objects.may_see(objects.table(path).name, role):
-        raise Forbidden("This needs the admin role or higher.")
+        raise Forbidden("Only the owner or an admin can see this.")
     ident = getattr(row, "id", None)
     decided = await _decisions(session, ident) if isinstance(ident, uuid.UUID) else []
     out, into = await _links_out(session, path, row, role), await _links_in(session, path, row, role)

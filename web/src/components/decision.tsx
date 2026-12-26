@@ -17,7 +17,7 @@ import {
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
-import { bpath, useAction, useApi } from "@/lib/queries";
+import { bpath, useAction, useApi, useMe, useSees } from "@/lib/queries";
 import type { Check as CheckT, Decision } from "@/lib/types";
 import { CardPreview } from "./preview";
 
@@ -169,9 +169,14 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
   const variants = (d?.preview?.variants as PreviewVariant[] | undefined) ?? [];
   const incoming = d?.preview?.incoming as string | undefined;
   const pending = d?.status === "pending";
+  // Someone who may only look sees whose answer it needs, not buttons the server would refuse.
+  const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
+  const whole = useSees(bid);
 
   const footer: ReactNode =
-    d && pending ? (
+    d && pending && looking ? (
+      <p className="me-auto text-[14px] text-muted">This waits for a yes from someone who can make changes here.</p>
+    ) : d && pending ? (
       rejecting ? (
         <div className="w-full space-y-3">
           <Textarea
@@ -209,13 +214,15 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
         ))
       ) : (
         <>
-          <Link
-            to={`/b/${bid}/experts` as never}
-            search={{ tab: "ask", decision: d.id } as never}
-            className="me-auto self-center text-[13px] text-text-2 hover:text-accent"
-          >
-            Ask an expert first
-          </Link>
+          {whole ? (
+            <Link
+              to={`/b/${bid}/experts` as never}
+              search={{ tab: "ask", decision: d.id } as never}
+              className="me-auto self-center text-[13px] text-text-2 hover:text-accent"
+            >
+              Ask an expert first
+            </Link>
+          ) : null}
           <Button variant="ghost" icon={<X className="size-4" />} onClick={() => setRejecting(true)}>
             {d.kind === "manual_task" ? "Skip" : "Decline"}
           </Button>
@@ -235,7 +242,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
           </Button>
         </>
       )
-    ) : d?.can_undo ? (
+    ) : d?.can_undo && !looking ? (
       <Button icon={<RotateCcw className="size-4" />} onClick={() => undo.mutate()} loading={undo.isPending}>
         Undo
       </Button>

@@ -64,6 +64,7 @@ APPROVE_PAYROLL = register_action(
         max_level=Level.ASK_FIRST,
         reversible=False,
         moves_money=True,
+        pay=True,
     )
 )
 
@@ -487,8 +488,9 @@ async def prepare_payroll(
         business.id,
         decisions.Proposal(
             action_type=APPROVE_PAYROLL.key,
-            title=f"Approve {period} payroll: {format_money(run.net_minor, run.currency)} to {run.employees} people",
-            summary=f"Gross {format_money(run.gross_minor, run.currency)}, "
+            title=f"Approve {period} payroll for {run.employees} {'person' if run.employees == 1 else 'people'}",
+            summary=f"{format_money(run.net_minor, run.currency)} to pay out. "
+            f"Gross {format_money(run.gross_minor, run.currency)}, "
             f"withheld {format_money(run.withheld_minor, run.currency)}. "
             f"Pay day {run.pay_date:%d %b}.",
             payload={"run_id": str(run.id)},

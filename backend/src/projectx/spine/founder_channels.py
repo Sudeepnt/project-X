@@ -403,7 +403,7 @@ async def prompt_job(ctx: JobContext) -> dict[str, Any] | None:
             member = await get_membership(session, c.user_id, ctx.business_id)
             if member is None or not role_at_least(member.role, "editor"):
                 continue
-            if not may_decide(member.areas, d.action_type):
+            if not may_decide(member.areas, d.action_type, member.role):
                 continue
             if await session.scalar(
                 select(FounderPrompt.id).where(FounderPrompt.decision_id == d.id, FounderPrompt.channel_id == c.id)
@@ -517,7 +517,7 @@ async def handle_whatsapp(services: Services, sender: str, text: str) -> str:
             or channel.address != digits
             or member is None
             or d is None
-            or not may_decide(member.areas, d.action_type)
+            or not may_decide(member.areas, d.action_type, member.role)
             or not role_at_least(member.role, "editor")
             or d is None
         ):

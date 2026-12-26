@@ -6,7 +6,7 @@ import { Button, EmptyState, Field, Input, Segmented } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatMoney, sentence } from "@/lib/format";
-import { bpath, gpath, useAction, useApi, useMe } from "@/lib/queries";
+import { bpath, gpath, useAction, useApi, useMe, useSees } from "@/lib/queries";
 import { GuideText, plainGuide, printGuide } from "./guide";
 import { brandPath, websitePath } from "./links";
 import { CopyButton, Go, Note, save } from "./parts";
@@ -125,7 +125,7 @@ function Logos({ bid }: { bid: string }) {
   const me = useMe();
   const site = websitePath(bid, "look");
   const free = useApi<{ items: { style: string; svg: string }[] }>(gpath(bid, "/logos"));
-  const ways = useApi<Ways>(bpath(bid, "/ways"));
+  const ways = useApi<Ways>(useSees(bid) ? bpath(bid, "/ways") : null);
   const cost = ways.data?.items.find((j) => j.key === "logo")?.options.find((o) => o.way === "advanced")?.cost_usd;
   const [brief, setBrief] = useState("");
   const [made, setMade] = useState<{ svg: string; idea: string } | null>(null);

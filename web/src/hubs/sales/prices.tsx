@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, Field, Input } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
-import { bpath, useAction } from "@/lib/queries";
+import { bpath, useAction, useSees } from "@/lib/queries";
 import { spath, touched, useSettings } from "./data";
 import { decisionPath } from "./links";
 import { Go } from "./parts";
@@ -18,6 +18,8 @@ import { share, toShare } from "./words";
 export function PricesTab({ bid, info }: { bid: string; info: Overview }) {
   const settings = useSettings(bid);
   const [testing, setTesting] = useState<string | null>(null);
+  // Price tests and what deals say about prices are kept with the plans.
+  const plans = useSees(bid, "strategy");
   return (
     <>
       <Loaded query={settings} rows={4}>
@@ -35,13 +37,17 @@ export function PricesTab({ bid, info }: { bid: string; info: Overview }) {
           </>
         )}
       </Loaded>
-      <PriceTests
-        bid={bid}
-        currency={info.currency}
-        canStart={!!settings.data?.price_list.some((l) => !l.testing)}
-        onStart={() => setTesting(settings.data?.price_list.find((l) => !l.testing)?.line ?? null)}
-      />
-      <PriceSays bid={bid} currency={info.currency} />
+      {plans ? (
+        <>
+          <PriceTests
+            bid={bid}
+            currency={info.currency}
+            canStart={!!settings.data?.price_list.some((l) => !l.testing)}
+            onStart={() => setTesting(settings.data?.price_list.find((l) => !l.testing)?.line ?? null)}
+          />
+          <PriceSays bid={bid} currency={info.currency} />
+        </>
+      ) : null}
     </>
   );
 }

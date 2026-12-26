@@ -11,7 +11,7 @@ import { fromMinor, toMinor } from "@/components/kit";
 import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
 import { formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
 import { Link } from "@/lib/nav";
-import { bpath, gpath, useApi, useBid } from "@/lib/queries";
+import { bpath, gpath, useApi, useBid, useMe } from "@/lib/queries";
 import type { Goal } from "@/lib/types";
 import { LoadError, Loading } from "@/pages/system";
 import { SimOpinions } from "@/sim";
@@ -173,6 +173,9 @@ export function Cockpit() {
 
 /** The day, a greeting, and how much waits. */
 export function Hello({ c }: { c: CockpitData }) {
+  const bid = useBid();
+  // Someone who may only look has nothing to decide.
+  const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
   return (
     <header className="mb-5">
       <p className="text-[14px] text-muted">
@@ -184,9 +187,11 @@ export function Hello({ c }: { c: CockpitData }) {
       <p className="mt-1 text-[15px] text-muted">
         {c.decisions.count === 0
           ? "Nothing needs you right now. Everything is running."
-          : c.decisions.count === 1
-            ? "1 thing needs your call. Everything else is running."
-            : `${formatNumber(c.decisions.count)} things need your call. Everything else is running.`}
+          : looking
+            ? `${c.decisions.count === 1 ? "1 thing waits" : `${formatNumber(c.decisions.count)} things wait`} for a yes from the team.`
+            : c.decisions.count === 1
+              ? "1 thing needs your call. Everything else is running."
+              : `${formatNumber(c.decisions.count)} things need your call. Everything else is running.`}
       </p>
     </header>
   );

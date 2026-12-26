@@ -2,7 +2,7 @@
 
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { fromMinor, toMinor } from "@/lib/format";
 import { LoadError, Loading } from "@/pages/system";
@@ -17,6 +17,9 @@ export interface HubTab {
   count?: number | null;
   render: () => ReactNode;
 }
+
+/** Tabs of the open area that this person may not see (their role or department). The shell fills it. */
+export const HiddenTabs = createContext<string[]>([]);
 
 /** The open tab lives in the address (?tab=), so links and Back work. */
 export function useTab<T extends string>(ids: readonly T[], key = "tab"): [T, (id: T) => void] {
@@ -55,7 +58,7 @@ export function HubPage({
   title,
   subtitle,
   actions,
-  tabs,
+  tabs: all,
   children,
 }: {
   title: ReactNode;
@@ -65,6 +68,8 @@ export function HubPage({
   /** Shown above the tabs on every tab (a short summary row, a notice). */
   children?: ReactNode;
 }) {
+  const hidden = useContext(HiddenTabs);
+  const tabs = hidden.length ? all.filter((t) => !hidden.includes(t.id)) : all;
   const [tab, setTab] = useTab(tabs.map((t) => t.id));
   const open = tabs.find((t) => t.id === tab) ?? tabs[0];
   const intoView = (el: HTMLButtonElement | null) => el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });

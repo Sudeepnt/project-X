@@ -156,7 +156,7 @@ async def listing(
         raise NotFound(f"There is no kind of thing called “{kind}”")
     paths = [p for p in t.models if objects.may_see(objects.table(p).name, role)]
     if not paths:
-        raise Forbidden("This needs the admin role or higher.")
+        raise Forbidden("Only the owner or an admin can see this.")
     after: uuid.UUID | None = decode_cursor(cursor)[1] if cursor else None
     whole: list[tuple[str, Any]] = []
     paged: list[tuple[str, Any]] = []
