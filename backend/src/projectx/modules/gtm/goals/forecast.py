@@ -16,6 +16,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from typing import Any
 
+from projectx.kernel.money import per_whole
+
 SAMPLES = 2000
 
 # (low, most likely, high) per driver. Reach is a share of followers per post.
@@ -198,7 +200,7 @@ def _organic_reach(rng: random.Random, inp: ForecastInput, weeks: float) -> dict
 
 def _simulate_once(rng: random.Random, inp: ForecastInput, days: int) -> tuple[float, dict[str, float]]:
     weeks = days / 7
-    budget_usd = inp.budget_minor / 100 / _fx(inp)
+    budget_usd = inp.budget_minor / per_whole(inp.currency) / _fx(inp)
     parts: dict[str, float] = {}
     g, m = inp.goal_type, inp.metric
 
@@ -331,11 +333,12 @@ def _suggestions(
     out: list[dict[str, Any]] = []
     if daily > 0:
         extra_days = math.ceil(needed / daily) - days
-        if extra_days > 0:
+        if 0 < extra_days <= 365:
             out.append({"kind": "extend", "label": f"Give it {extra_days} more days", "days": extra_days})
-    out.append(
-        {"kind": "lower_target", "label": f"Aim for about {math.floor(p50):,} instead", "target": math.floor(p50)}
-    )
+    if p50 >= 1:
+        out.append(
+            {"kind": "lower_target", "label": f"Aim for about {math.floor(p50):,} instead", "target": math.floor(p50)}
+        )
     if inp.goal_type in ("demand", "sales") and inp.metric != "revenue":
         cpl_usd = PAID_CPL_USD["meta"][1]
         gap = max(needed - p50, 0)
@@ -344,7 +347,7 @@ def _suggestions(
             if inp.goal_type == "demand"
             else cpl_usd / LEAD_TO_CUSTOMER.get(inp.segment, LEAD_TO_CUSTOMER["b2c"])[1]
         )
-        extra_budget_minor = int(gap * per_unit * _fx(inp) * 100)
+        extra_budget_minor = int(gap * per_unit * _fx(inp) * per_whole(inp.currency))
         if extra_budget_minor > 0:
             out.append(
                 {

@@ -18,6 +18,7 @@ from typing import Any, Protocol
 
 import httpx
 
+from projectx.kernel.money import Money, per_whole
 from projectx.modules.gtm.channels.adapters.base import AdapterError, AuthExpired, PlatformRejected
 
 META_GRAPH_VERSION = "v27.0"
@@ -34,6 +35,26 @@ class AdsContext:
     account_external_id: str
     settings: dict[str, Any]
     currency: str
+
+
+# Currencies Meta budgets in whole units, though most of them have cents elsewhere (its Marketing API currency list).
+# Sending cents for one of these would set a budget a hundred times too big.
+META_WHOLE = frozenset({"CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"})
+
+
+def _meta_units(minor: int, currency: str) -> int:
+    """Our amount in the units Meta wants, rounded down: never a budget above the one that was approved."""
+    scale = 1 if currency.upper() in META_WHOLE else 100
+    return minor * scale // per_whole(currency)
+
+
+def _micros_per_minor(currency: str) -> int:
+    """Google counts in millionths of the whole unit."""
+    return 1_000_000 // per_whole(currency)
+
+
+def _from_whole(amount: object, currency: str) -> int:
+    return Money.from_major(str(amount or 0), currency).minor
 
 
 @dataclass
@@ -130,7 +151,7 @@ class SimulatedAds:
         while day <= until:
             rng = random.Random(f"{external_id}:{day.isoformat()}")  # noqa: S311 - simulation
             spend = int(budget * rng.uniform(0.85, 1.0))
-            impressions = int(spend / 100 * rng.uniform(80, 140)) if spend else 0
+            impressions = int(spend / per_whole(ctx.currency) * rng.uniform(80, 140)) if spend else 0
             clicks = int(impressions * rng.uniform(0.008, 0.02))
             leads = int(clicks * rng.uniform(0.08, 0.2) * quality)
             out.append(DayMetrics(day=day, spend_minor=spend, impressions=impressions, clicks=clicks, leads=leads))
@@ -191,7 +212,7 @@ class MetaAds:
             {
                 "name": f"{spec.name[:180]} · audience",
                 "campaign_id": campaign["id"],
-                "daily_budget": str(spec.daily_budget_minor),
+                "daily_budget": str(_meta_units(spec.daily_budget_minor, ctx.currency)),
                 "billing_event": "IMPRESSIONS",
                 "optimization_goal": "LINK_CLICKS",
                 "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
@@ -230,7 +251,7 @@ class MetaAds:
         )
         _raise_for(response, "Meta")
         for adset in response.json().get("data", []):
-            await self._post(ctx, adset["id"], {"daily_budget": str(daily_budget_minor)})
+            await self._post(ctx, adset["id"], {"daily_budget": str(_meta_units(daily_budget_minor, ctx.currency))})
 
     async def set_status(self, ctx: AdsContext, external_id: str, active: bool) -> None:
         await self._post(ctx, external_id, {"status": "ACTIVE" if active else "PAUSED"})
@@ -256,7 +277,7 @@ class MetaAds:
             out.append(
                 DayMetrics(
                     day=date.fromisoformat(row["date_start"]),
-                    spend_minor=round(float(row.get("spend", 0)) * 100),
+                    spend_minor=_from_whole(row.get("spend"), ctx.currency),
                     impressions=int(row.get("impressions", 0)),
                     clicks=int(row.get("clicks", 0)),
                     leads=int(leads),
@@ -267,7 +288,7 @@ class MetaAds:
 
     async def set_spend_limit(self, ctx: AdsContext, limit_minor: int | None) -> bool:
         # Meta's account spend cap is lifetime and in major units; 0 removes it.
-        await self._post(ctx, self._act(ctx), {"spend_cap": str((limit_minor or 0) // 100)})
+        await self._post(ctx, self._act(ctx), {"spend_cap": str((limit_minor or 0) // per_whole(ctx.currency))})
         return True
 
 
@@ -329,7 +350,10 @@ class GoogleAds:
             json={
                 "operations": [
                     {
-                        "update": {"resourceName": budget, "amountMicros": str(daily_budget_minor * 10_000)},
+                        "update": {
+                            "resourceName": budget,
+                            "amountMicros": str(daily_budget_minor * _micros_per_minor(ctx.currency)),
+                        },
                         "updateMask": "amount_micros",
                     }
                 ]
@@ -370,11 +394,11 @@ class GoogleAds:
             out.append(
                 DayMetrics(
                     day=date.fromisoformat(row["segments"]["date"]),
-                    spend_minor=int(m.get("costMicros", 0)) // 10_000,
+                    spend_minor=int(m.get("costMicros", 0)) // _micros_per_minor(ctx.currency),
                     impressions=int(m.get("impressions", 0)),
                     clicks=int(m.get("clicks", 0)),
                     leads=int(float(m.get("conversions", 0))),
-                    revenue_minor=round(float(m.get("conversionsValue", 0)) * 100),
+                    revenue_minor=_from_whole(m.get("conversionsValue"), ctx.currency),
                 )
             )
         return out

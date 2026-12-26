@@ -42,6 +42,11 @@ def exponent(currency: str) -> int:
     return _EXPONENTS.get(currency.upper(), 2)
 
 
+def per_whole(currency: str) -> int:
+    """How many minor units make one: 100 cents, 1 yen, 1000 fils."""
+    return int(10 ** exponent(currency))
+
+
 @dataclass(frozen=True, slots=True)
 class Money:
     minor: int

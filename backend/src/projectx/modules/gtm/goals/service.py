@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
+from projectx.kernel.money import per_whole
 from projectx.kernel.time import start_of_day_utc, today_in, utcnow
 from projectx.modules.gtm.goals.diagnosis import snapshot
 from projectx.modules.gtm.goals.forecast import ChannelInput, Forecast, ForecastInput, forecast
@@ -388,14 +389,22 @@ async def _offer_options(session: AsyncSession, business: Business, goal: Goal, 
             "payload": {"kind": "switch_campaign"},
         },
     ]
+    # Only what could really be done: years more, or a target of nothing, is no advice.
+    useless = {"extend"} if extra_days > 365 else set()
+    if math.floor(projected) < 1:
+        useless.add("lower_target")
+    options = [o for o in options if o["key"] not in useless]
     if goal.forecast and goal.type in ("demand", "sales"):
         options.insert(
-            1,
+            min(1, len(options)),
             {
                 "key": "budget",
                 "label": "Add budget for paid lead ads",
                 "description": "Put money behind what already works organically.",
-                "payload": {"kind": "budget", "extra_minor": max(goal.budget_minor // 2, 5000)},
+                "payload": {
+                    "kind": "budget",
+                    "extra_minor": max(goal.budget_minor // 2, 50 * per_whole(business.currency)),
+                },
             },
         )
     await propose(

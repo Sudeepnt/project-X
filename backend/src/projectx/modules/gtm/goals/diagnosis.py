@@ -110,7 +110,8 @@ def recommend(numbers: dict[str, Any], business: Business, *, launching: bool = 
         "growth_approach": {
             "key": approach,
             "label": APPROACH_LABEL[approach],
-            "why": f"Typical for {KIND_WORDS.get(business.business_model, 'businesses like yours')}; change it if yours differs.",
+            "why": f"Typical for {KIND_WORDS.get(business.business_model, 'businesses like yours')}; "
+            "change it if yours differs.",
         },
         "alternatives": [
             g for g in ("awareness", "demand", "sales", "retention", "partnerships", "reputation") if g != goal_type

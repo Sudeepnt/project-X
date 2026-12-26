@@ -305,3 +305,15 @@ async def test_google_adapter_links_budgets_and_reads_metrics() -> None:
         assert budget.calls[0].request.headers["developer-token"] == "dev"
         rows = await g.daily_metrics(_ctx(http, "google"), "42", date(2026, 11, 20), date(2026, 11, 20))
     assert rows[0].spend_minor == 500 and rows[0].leads == 2
+
+
+def test_budgets_are_right_in_currencies_without_cents() -> None:
+    from projectx.modules.gtm.ads.adapters import _from_whole, _meta_units, _micros_per_minor
+
+    assert _meta_units(2500, "USD") == 2500  # cents, as we keep them
+    assert _meta_units(3000, "JPY") == 3000  # yen, not a hundred times fewer or more
+    assert _meta_units(300_050, "TWD") == 3000  # Meta budgets in whole dollars there; rounded down, never up
+    assert _meta_units(12_345, "KWD") == 1234  # three decimals with us, two with Meta
+    assert 3000 * _micros_per_minor("JPY") == 3_000_000_000
+    assert 1500 * _micros_per_minor("USD") == 15_000_000
+    assert (_from_whole("193.27", "USD"), _from_whole("193", "JPY"), _from_whole(None, "EUR")) == (19327, 193, 0)

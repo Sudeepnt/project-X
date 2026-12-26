@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound, PolicyBlocked, ValidationFailed
+from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.ads.adapters import (
     REQUIRED_CREDENTIALS,
@@ -119,19 +120,25 @@ async def check_caps(
         violations.append(
             Violation(
                 "over_monthly_ad_cap",
-                f"This would spend about {projected / 100:,.0f} {account.currency} this month, "
-                f"over the {account.monthly_cap_minor / 100:,.0f} {account.currency} cap.",
+                f"This would spend about {format_money(projected, account.currency)} this month, "
+                f"over the {format_money(account.monthly_cap_minor, account.currency)} cap.",
             )
         )
     for r in await restrictions_svc.active(session, business.id):
         amount = int(r.params.get("amount_minor") or 0)
         if r.kind == "daily_budget" and amount and daily > amount:
             violations.append(
-                Violation("over_daily_budget_rule", f"Daily ad spend would pass the {amount / 100:,.0f} limit.")
+                Violation(
+                    "over_daily_budget_rule",
+                    f"Daily ad spend would pass the {format_money(amount, account.currency)} limit.",
+                )
             )
         if r.kind == "total_budget" and amount and projected > amount:
             violations.append(
-                Violation("over_total_budget_rule", f"Spend would pass the {amount / 100:,.0f} goal budget.")
+                Violation(
+                    "over_total_budget_rule",
+                    f"Spend would pass the {format_money(amount, account.currency)} goal budget.",
+                )
             )
     return CapCheck(spent=spent, projected=projected, cap=account.monthly_cap_minor, violations=tuple(violations))
 
@@ -388,7 +395,7 @@ async def propose_campaign(
     )
     session.add(ad)
     await session.flush()
-    money = f"{daily_budget_minor / 100:,.2f} {account.currency}"
+    money = format_money(daily_budget_minor, account.currency)
     outcome = await propose(
         session,
         business.id,
@@ -453,8 +460,8 @@ async def propose_budget(
         business.id,
         Proposal(
             action_type="gtm.increase_ad_budget",
-            title=f"Raise {ad.name} to {daily_budget_minor / 100:,.2f} {account.currency} a day",
-            summary=f"From {ad.daily_budget_minor / 100:,.2f} {account.currency} a day.",
+            title=f"Raise {ad.name} to {format_money(daily_budget_minor, account.currency)} a day",
+            summary=f"From {format_money(ad.daily_budget_minor, account.currency)} a day.",
             payload={"ad_campaign_id": str(ad.id), "daily_budget_minor": daily_budget_minor},
             amount_minor=daily_budget_minor - ad.daily_budget_minor,
             currency=account.currency,
@@ -753,11 +760,11 @@ async def ads_daily(ctx: JobContext) -> dict[str, Any]:
                 target = await target_cpl(session, business, ad)
                 reason = None
                 if leads == 0 and spend >= ZERO_RESULT_BUDGET_DAYS * ad.daily_budget_minor > 0:
-                    reason = f"Spent {spend / 100:,.2f} {account.currency} with no results yet."
+                    reason = f"Spent {format_money(spend, account.currency)} with no results yet."
                 elif target and _cpl_breach(list(history), target):
                     reason = (
-                        f"Cost per lead has been over {CPL_MULTIPLE:g}x the {target / 100:,.2f} target "
-                        f"for {CPL_DAYS} days."
+                        f"Cost per lead has been over {CPL_MULTIPLE:g}x the "
+                        f"{format_money(target, account.currency)} target for {CPL_DAYS} days."
                     )
                 if reason and not await _pause_pending(session, ad):
                     await propose_pause(session, business, ad, reason=reason, requested_by="pack:gtm.ads")
@@ -910,7 +917,7 @@ async def report_ad_share(ctx: JobContext) -> dict[str, Any]:
                     business_id,
                     kind="billing.ad_share_manual",
                     level="info",
-                    title=f"Ad management fee for {period}: {fee / 100:,.2f} {currency}",
+                    title=f"Ad management fee for {period}: {format_money(fee, currency)}",
                     body="We'll invoice this separately because it isn't in US dollars.",
                     link="/settings?tab=plan",
                 )
