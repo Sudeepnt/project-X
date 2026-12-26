@@ -224,7 +224,7 @@ function BusinessTab({ bid }: { bid: string }) {
           label="Practice mode"
           hint={
             b.practice_mode
-              ? "Platforms are simulated. Nothing is posted or sent for real."
+              ? "Practice accounts are made up and nothing on them is real. Emails, and any real account you connect, still work for real."
               : "Live: approved posts publish to your real accounts."
           }
         >
@@ -1050,7 +1050,7 @@ function ActivityTab({ bid }: { bid: string }) {
   const verify = useAction(
     () =>
       api.get<{ ok: boolean; checked: number; problem: string | null; first_broken_seq: number | null }>(
-        bpath(bid, "/ledger/verify"),
+        bpath(bid, "/ledger/verify?everything=true"),
       ),
     {
       success: (r) =>

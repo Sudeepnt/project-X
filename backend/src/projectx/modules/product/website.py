@@ -213,7 +213,7 @@ def free_pages(business: Business, brand: dict[str, Any]) -> list[dict[str, Any]
     ][:8]
     headline = str(offer.get("value_proposition") or business.name)[:200]
     under = str(pos.get("statement") or about)
-    if under.startswith(headline):  # the same sentence twice reads like a mistake
+    if under.startswith(headline) and headline[-1:] in ".!?":  # the same sentence twice reads like a mistake
         under = under[len(headline) :].strip()
     home: list[dict[str, Any]] = [
         {
@@ -262,12 +262,32 @@ async def _event(session: AsyncSession, site: Site, change: str, actor: Actor) -
     )
 
 
-async def create(session: AsyncSession, business: Business, *, theme: str, user_id: uuid.UUID) -> Site:
+async def create(
+    session: AsyncSession,
+    business: Business,
+    *,
+    theme: str,
+    user_id: uuid.UUID,
+    about: str = "",
+    sells: list[Item] | None = None,
+) -> Site:
+    """The free site as a draft. `about` and `sells` are the owner's own answers; what they leave out comes from the
+    brand book, and what nobody said is not on the page."""
     from projectx.modules.gtm.brand.logos import free_logos
 
     if theme not in THEMES:
         raise ValidationFailed(f"Theme is one of: {', '.join(THEMES)}")
     brand = await _brand(session, business)
+    if about.strip():
+        # The owner's own sentence is what the page says, and what the business is known by from now on.
+        business.description = business.description or about.strip()
+        first = re.split(r"(?<=[.!?])\s", about.strip(), maxsplit=1)[0]
+        brand["offer"] = {**brand["offer"], "value_proposition": first if len(first) <= 90 else business.name}
+        brand["positioning"] = {**brand["positioning"], "statement": about.strip()}
+        brand["summary"] = about.strip()
+    if sells:
+        named = [{"name": i.title, "description": i.text, "price": i.price} for i in sells if i.title.strip()]
+        brand["offer"] = {**brand["offer"], "products": named or brand["offer"].get("products") or []}
     logo = free_logos(business.name, brand["primary"])[0]["svg"]
     address = (business.settings or {}).get("postal_address", "")
     settings = {"primary": brand["primary"], "logo": logo, "address": address}
@@ -282,6 +302,27 @@ async def create(session: AsyncSession, business: Business, *, theme: str, user_
     session.add(site)
     await session.flush()
     await _event(session, site, "created", Actor.user(user_id))
+    return site
+
+
+async def add_offer(session: AsyncSession, site: Site, item: Item, user_id: uuid.UUID) -> Site:
+    """One more thing the business sells, on the draft of its home page: beside the others, or as the first of a new
+    section before the contact form. Visitors see it when the owner puts the change live."""
+    from projectx.modules.product.offers import offer_key
+
+    pages = [{**p, "sections": [dict(s) for s in p["sections"]]} for p in site.pages]
+    shelves = [s for p in pages for s in p["sections"] if s["type"] == "services"]
+    if any(offer_key(i["title"]) == offer_key(item.title) for s in shelves for i in s["items"]):
+        raise Conflict("That is on your website already. Change it on its page.")
+    shelf = next((s for s in shelves if len(s["items"]) < 12), None)
+    if shelf is None:
+        home = pages[0]["sections"]
+        shelf = {"type": "services", "title": "What we offer" if not shelves else "More we offer", "items": []}
+        at = next((n for n, s in enumerate(home) if s["type"] in ("faq", "contact")), len(home))
+        home.insert(at, shelf)
+    shelf["items"] = [*shelf["items"], item.model_dump()]
+    site.pages = check_pages(pages)
+    await _event(session, site, "edited", Actor.user(user_id))
     return site
 
 

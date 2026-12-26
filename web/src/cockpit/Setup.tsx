@@ -23,7 +23,7 @@ export function Setup({ bid }: { bid: string }) {
     {
       done: !sites.data || sites.data.items.some((s) => s.status === "published"),
       label: "Make your website",
-      body: "Answer a few questions and we write it. It remembers visitors and nudges them to get in touch.",
+      body: "Say what you do and what you sell. It remembers visitors and brings them back to ask for it.",
       to: "website",
       icon: <Globe className="size-4" />,
     },

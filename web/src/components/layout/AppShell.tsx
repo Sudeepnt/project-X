@@ -570,7 +570,7 @@ export function AppShell() {
           {business?.practice_mode ? (
             <>
               <Badge tone="accent" className="hidden sm:inline-flex">
-                Practice mode: platforms are simulated
+                Practice mode
               </Badge>
               <Badge tone="accent" className="sm:hidden">
                 Practice

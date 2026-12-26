@@ -137,7 +137,8 @@ async def test_one_business_at_a_glance_holds_kinds_counts_and_days_and_no_words
         )
     listed = (await asha.get(f"{CLIENTS}?show=waiting")).json()["items"]
     assert [(i["waiting"], i["in_hand"]) for i in listed] == [(2, 0)]
-    item = (await asha.get("/api/v1/bench/queue")).json()["items"][0]
+    queue = (await asha.get("/api/v1/bench/queue")).json()["items"]
+    item = next(i for i in queue if i["business_id"] == str(bid))  # the queue is every business's, not only this one's
     assert (await asha.post(f"/api/v1/bench/items/{bid}/{item['item_id']}/claim")).status_code == 200
     done = await asha.post(f"/api/v1/bench/items/{bid}/{item['item_id']}/done", json={"note": "Rang her"})
     assert done.status_code == 200, done.text

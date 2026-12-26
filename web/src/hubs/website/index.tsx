@@ -78,7 +78,7 @@ function Hub({ bid, data, id }: { bid: string; data: SitesAnswer; id?: string })
           render: need("Then you can connect a domain you own here.", (s) => <AddressTab bid={bid} site={s} />),
         },
         { id: "messages", label: "Messages", render: () => <MessagesTab bid={bid} site={site} /> },
-        { id: "sell", label: "What you sell", render: () => <OffersTab bid={bid} /> },
+        { id: "sell", label: "What you sell", render: () => <OffersTab bid={bid} site={site} /> },
         { id: "campaigns", label: "Campaign pages", render: () => <CampaignsTab bid={bid} /> },
         { id: "links", label: "Short links", render: () => <ShortLinksTab bid={bid} /> },
       ]}

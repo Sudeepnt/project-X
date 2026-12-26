@@ -18,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import type { Check as CheckT, Decision } from "@/lib/types";
+import { CardPreview } from "./preview";
 
 const INVALIDATE = (bid: string) => [
   bpath(bid, "/decisions"),
@@ -240,8 +241,11 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
             <LevelBadge level={d.level} label={d.level_label} />
             <span>{sentence(d.action_type.split(".").pop() ?? "")}</span>
           </div>
-          {d.summary ? <p className="text-[15px] leading-relaxed text-text-2">{d.summary}</p> : null}
-          <dl className="grid grid-cols-1 gap-3 rounded-[14px] bg-fill-2 p-4 text-[13px] sm:grid-cols-2">
+          {d.summary ? (
+            <p className="text-[15px] leading-relaxed whitespace-pre-line text-text-2">{d.summary}</p>
+          ) : null}
+          <CardPreview preview={d.preview} payload={d.payload} currency={d.currency} replyShown={!!incoming} />
+          <dl className="grid grid-cols-1 gap-3 rounded-[14px] bg-fill-2 p-4 text-[13px] empty:hidden sm:grid-cols-2">
             {d.why_now ? (
               <div>
                 <dt className="text-muted">Why now</dt>

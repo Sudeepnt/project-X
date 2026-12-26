@@ -93,7 +93,7 @@ export function HubPage({
             >
               {t.label}
               {t.count ? (
-                <span className="ms-1.5 rounded-full bg-[var(--critical-soft)] px-1.5 py-0.5 text-[11.5px] text-critical tabular">
+                <span className="ms-1.5 rounded-full bg-[var(--critical-soft)] px-1.5 py-0.5 text-[12px] text-critical tabular">
                   {t.count}
                 </span>
               ) : null}

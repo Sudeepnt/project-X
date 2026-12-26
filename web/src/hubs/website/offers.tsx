@@ -1,21 +1,33 @@
 /** What you sell: one list, read from the website and the brand book. The living site, quotes and what-ifs use it. */
 import { useEffect, useState } from "react";
 import { DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
-import { Badge, Button, EmptyState, Field, Input, Select, Switch } from "@/components/ui";
+import { Badge, Button, EmptyState, Field, Input, Select, Switch, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
-import { Notice } from "./parts";
-import type { Offer, OffersAnswer } from "./types";
+import { sitesPath, usePublish } from "./data";
+import { Go, Notice } from "./parts";
+import type { Item, Offer, OffersAnswer, Site } from "./types";
 import { kindWord, sourceWord } from "./words";
 
 const price = (o: Offer) =>
   o.price_text || (o.price_minor != null && o.currency ? formatMoney(o.price_minor, o.currency) : "");
 
-export function OffersTab({ bid }: { bid: string }) {
+/** What is on the draft of the website and not in the list yet: it joins once the change is live. */
+function onDraftOnly(site: Site | undefined, offers: Offer[]): Item[] {
+  const known = new Set(offers.filter((o) => o.source !== "brand").map((o) => o.name.trim().toLowerCase()));
+  return (site?.pages ?? [])
+    .flatMap((p) => p.sections)
+    .filter((s) => s.type === "services")
+    .flatMap((s) => s.items ?? [])
+    .filter((i) => i.title.trim() && !known.has(i.title.trim().toLowerCase()));
+}
+
+export function OffersTab({ bid, site }: { bid: string; site?: Site }) {
   const path = bpath(bid, "/product/offers");
   const q = useApi<OffersAnswer>(path);
   const [open, setOpen] = useParam("offer");
+  const [adding, setAdding] = useState(false);
   const refresh = useAction(() => api.post<OffersAnswer>(`${path}/refresh`), {
     invalidate: [path],
     success: "Read your website again",
@@ -27,13 +39,24 @@ export function OffersTab({ bid }: { bid: string }) {
         const chosen = data.items.find((o) => o.id === open);
         return (
           <>
+            {site ? <WaitingToGoLive bid={bid} site={site} items={onDraftOnly(site, data.items)} /> : null}
+            {adding ? <AddSheet bid={bid} onClose={() => setAdding(false)} /> : null}
             <Section
               title="What you sell"
               subtitle="Read from your live website and your brand book. The living site uses it to know what a visitor looked at."
               action={
-                <Button size="sm" loading={refresh.isPending} onClick={() => refresh.mutate()}>
-                  Read my website again
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {data.items.length ? (
+                    <Button size="sm" variant="ghost" loading={refresh.isPending} onClick={() => refresh.mutate()}>
+                      Read my website again
+                    </Button>
+                  ) : null}
+                  {site ? (
+                    <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
+                      Add something you sell
+                    </Button>
+                  ) : null}
+                </div>
               }
               flush
             >
@@ -68,11 +91,10 @@ export function OffersTab({ bid }: { bid: string }) {
                 empty={
                   <EmptyState
                     title="Nothing listed yet"
-                    body="Put a section called “What you offer, with prices” on your website and put it live. What you list there appears here by itself."
-                    action={
-                      <Button loading={refresh.isPending} onClick={() => refresh.mutate()}>
-                        Read my website again
-                      </Button>
+                    body={
+                      site
+                        ? "Add what you sell and it goes on your website. It is in this list once your website is live with it."
+                        : "Make your website first. It asks what you sell, and this list follows it."
                     }
                   />
                 }
@@ -89,6 +111,61 @@ export function OffersTab({ bid }: { bid: string }) {
         );
       }}
     </Loaded>
+  );
+}
+
+/** Added to the draft, not seen by anyone yet: one button puts it live. */
+function WaitingToGoLive({ bid, site, items }: { bid: string; site: Site; items: Item[] }) {
+  const publish = usePublish(bid, site.id);
+  if (!items.length) return null;
+  const names = items.map((i) => i.title).join(", ");
+  return (
+    <Notice className="mb-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="min-w-0 flex-1 basis-60">On your draft, not seen by visitors yet: {names}</span>
+        {site.pending_decision_id ? (
+          <Go to={`/b/${bid}/decisions/${site.pending_decision_id}`}>Waiting for your yes</Go>
+        ) : (
+          <Button size="sm" variant="primary" loading={publish.isPending} onClick={() => publish.mutate()}>
+            {site.status === "published" ? "Put it live" : "Put my website live"}
+          </Button>
+        )}
+      </div>
+    </Notice>
+  );
+}
+
+function AddSheet({ bid, onClose }: { bid: string; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [shown, setShown] = useState("");
+  const add = useAction(
+    () => api.post(bpath(bid, "/product/offers"), { name: name.trim(), description, price: shown }),
+    { invalidate: [sitesPath(bid)], success: "Added to your website's draft", onSuccess: onClose },
+  );
+  return (
+    <FormSheet
+      open
+      onClose={onClose}
+      title="Something you sell"
+      subtitle="It goes on the front page of your website, as a draft until you put it live."
+      submit="Add it"
+      pending={add.isPending}
+      disabled={!name.trim()}
+      onSubmit={() => add.mutate()}
+    >
+      <Field label="Name">
+        {(id) => <Input id={id} required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />}
+      </Field>
+      <Field label="What they get" hint="A line or two. Optional.">
+        {(id) => (
+          <Textarea id={id} maxLength={1500} value={description} onChange={(e) => setDescription(e.target.value)} />
+        )}
+      </Field>
+      <Field label="Price" hint="As customers should read it, for example “from $60”. Leave empty to show none.">
+        {(id) => <Input id={id} maxLength={60} value={shown} onChange={(e) => setShown(e.target.value)} />}
+      </Field>
+    </FormSheet>
   );
 }
 

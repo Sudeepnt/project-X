@@ -573,6 +573,28 @@ async def list_offers(ctx: BusinessDep) -> dict[str, Any]:
     return await _offers(ctx)
 
 
+class SellIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=1500)
+    price: str = Field(default="", max_length=60)
+
+
+@router.post("/offers", status_code=201)
+async def add_offer(body: SellIn, ctx: EditorDep) -> dict[str, Any]:
+    """Add something the business sells. It goes on the draft of the website, and visitors (and this list) have it
+    once the change is put live, which waits for the owner's yes."""
+    site = await ctx.session.scalar(
+        select(Site).order_by(Site.published_at.desc().nulls_last(), Site.created_at).limit(1).with_for_update()
+    )
+    if site is None:
+        raise ValidationFailed("Make your website first. What you sell is shown there.")
+    item = web.Item(title=body.name.strip(), text=body.description.strip(), price=body.price.strip())
+    if not item.title:
+        raise ValidationFailed("Give it a name")
+    await web.add_offer(ctx.session, site, item, ctx.user.id)
+    return {"site_id": str(site.id), "status": "draft"}
+
+
 @router.post("/offers/refresh")
 async def refresh_offers(ctx: EditorDep) -> dict[str, Any]:
     """Read the published website and the brand book again."""

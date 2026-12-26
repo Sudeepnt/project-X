@@ -58,12 +58,19 @@ async def _view(ctx: BusinessDep, site: Site) -> dict[str, Any]:
 
 class CreateIn(BaseModel):
     theme: str = "clean"
+    about: str = Field(default="", max_length=1500)  # what the business does, in the owner's words
+    sells: list[web.Item] = Field(default_factory=list, max_length=12)
 
 
 @router.post("", status_code=201)
 async def create_site(body: CreateIn, ctx: EditorDep) -> dict[str, Any]:
     """The free way: a full site from your brand, in a theme. Costs nothing."""
-    return await _view(ctx, await web.create(ctx.session, ctx.business, theme=body.theme, user_id=ctx.user.id))
+    return await _view(
+        ctx,
+        await web.create(
+            ctx.session, ctx.business, theme=body.theme, user_id=ctx.user.id, about=body.about, sells=body.sells
+        ),
+    )
 
 
 @router.get("")

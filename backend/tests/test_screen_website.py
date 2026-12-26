@@ -115,3 +115,36 @@ async def test_a_page_that_does_not_exist_is_said_on_the_site_itself(
     assert "This page is not here" in gone.text and "problems/" not in gone.text
     assert f'href="/s/{business["slug"]}/contact"' in gone.text and gone.headers["cache-control"] == "no-store"
     assert "ld+json" not in gone.text and "canonical" not in gone.text
+
+
+async def test_the_owner_says_what_they_do_and_sell_and_the_site_shows_it(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    about = "We help runners get back on their feet. Clinic and home visits."
+    made = await founder.post(
+        b(business, "/product/sites"),
+        json={"about": about, "sells": [{"title": "Sports massage", "text": "45 minutes", "price": "$60"}]},
+    )
+    assert made.status_code == 201, made.text
+    home = made.json()["pages"][0]["sections"]
+    assert [s["type"] for s in home] == ["hero", "services", "contact"]
+    assert home[0]["title"] == "We help runners get back on their feet."
+    assert home[0]["text"] == "Clinic and home visits."
+    assert home[1]["items"][0]["price"] == "$60"
+
+    # One more, on the draft: it is in the list of what they sell only once it is live.
+    more = await founder.post(b(business, "/product/offers"), json={"name": "Running check", "price": "from $90"})
+    assert more.status_code == 201, more.text
+    again = await founder.post(b(business, "/product/offers"), json={"name": "running check"})
+    assert again.status_code == 409
+    assert (await founder.get(b(business, "/product/offers"))).json()["items"] == []
+    out = await founder.post(b(business, f"/product/sites/{made.json()['id']}/publish"))
+    await founder.post(b(business, f"/decisions/{out.json()['decision_id']}/approve"), json={})
+    await Worker(services).run_until_idle()
+    sold = (await founder.get(b(business, "/product/offers"))).json()["items"]
+    assert [(o["name"], o["price_text"]) for o in sold] == [("Sports massage", "$60"), ("Running check", "from $90")]
+
+
+async def test_what_they_sell_needs_a_website_first(founder: Any, business: dict[str, Any]) -> None:
+    res = await founder.post(b(business, "/product/offers"), json={"name": "Running check"})
+    assert res.status_code == 422 and "website first" in res.json()["detail"]
