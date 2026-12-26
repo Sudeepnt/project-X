@@ -45,13 +45,8 @@ from projectx.spine.gateway.contracts import (
     TaskLimitReached,
 )
 from projectx.spine.gateway.models import ModelCache, ModelCall
-from projectx.spine.gateway.pricing import cost_micro_usd, worst_case_micro_usd
-from projectx.spine.gateway.providers import (
-    AnthropicProvider,
-    OfflineProvider,
-    OpenAICompatibleProvider,
-    Provider,
-)
+from projectx.spine.gateway.pricing import cost_micro_usd, price_for, worst_case_micro_usd
+from projectx.spine.gateway.providers import BUILDERS, Provider
 from projectx.spine.gateway.schema import strict_json_schema
 
 log = structlog.get_logger("gateway")
@@ -97,6 +92,7 @@ class ModelGateway:
         }
         self._hard = parse_rung(settings.llm_hard)
         self._providers: dict[str, Provider] = providers if providers is not None else self._build_providers(settings)
+        self._check_prices()
         self._cap_resolver = cap_resolver
         self._route_resolver: RouteResolver | None = None
         self._routes: dict[uuid.UUID, tuple[float, Route | None]] = {}
@@ -106,13 +102,29 @@ class ModelGateway:
 
     @staticmethod
     def _build_providers(settings: Settings) -> dict[str, Provider]:
-        providers: dict[str, Provider] = {"offline": OfflineProvider()}
-        if settings.anthropic_api_key:
-            providers["anthropic"] = AnthropicProvider(settings.anthropic_api_key.get_secret_value())
-        if settings.openai_compat_base_url:
-            key = settings.openai_compat_api_key.get_secret_value() if settings.openai_compat_api_key else None
-            providers["openai"] = OpenAICompatibleProvider(settings.openai_compat_base_url, key)
-        return providers
+        """Every provider this server can use. A new one is a line in BUILDERS (see providers.py), nothing else."""
+        built = {name: build(settings) for name, build in BUILDERS.items()}
+        return {name: provider for name, provider in built.items() if provider is not None}
+
+    def _check_prices(self) -> None:
+        """A model without a known price would count as free, and no spending limit would ever stop it. So outside
+        development the server doesn't start until every model it is set to use has a price (0 is a price)."""
+        missing = sorted(
+            {
+                model
+                for provider, model in (*self._rungs.values(), self._hard)
+                if provider != "offline" and provider in self._providers and price_for(model) is None
+            }
+        )
+        if not missing:
+            return
+        message = (
+            f"No price is known for {', '.join(missing)}. Set PX_LLM_PRICES, e.g. "
+            f'{{"{missing[0]}": [input, output, cache_read, cache_write]}} in USD per million tokens.'
+        )
+        if not self._settings.is_dev:
+            raise RuntimeError(message)
+        log.warning("gateway.no_price", models=missing)
 
     def describe(self) -> dict[str, Any]:
         """What each rung points at, for the settings screen. No secrets."""

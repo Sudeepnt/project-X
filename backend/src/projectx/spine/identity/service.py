@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, Unauthorized, ValidationFailed
 from projectx.kernel.ids import token_urlsafe
 from projectx.kernel.time import utcnow
@@ -48,7 +49,7 @@ async def sign_up(
     if ip:
         await throttle(
             session,
-            f"signup:{hash_ip(ip, settings.secret_key.get_secret_value())}",
+            f"signup:{hash_ip(ip, keys.signing(settings, 'address'))}",
             limit=settings.auth_signups_per_hour_per_ip,
             window=timedelta(hours=1),
         )
@@ -66,11 +67,10 @@ async def sign_up(
 
 async def authenticate(session: AsyncSession, *, email: str, password: str, ip: str | None, settings: Settings) -> User:
     email = normalize_email(email)
-    secret = settings.secret_key.get_secret_value()
     if ip:
         await throttle(
             session,
-            f"login:ip:{hash_ip(ip, secret)}",
+            f"login:ip:{hash_ip(ip, keys.signing(settings, 'address'))}",
             limit=settings.auth_logins_per_15m_per_ip,
             window=timedelta(minutes=15),
         )
@@ -110,7 +110,7 @@ async def create_session(
         token_hash=hash_token(token),
         expires_at=utcnow() + timedelta(days=settings.session_ttl_days),
         user_agent=(user_agent or "")[:300] or None,
-        ip_hash=hash_ip(ip, settings.secret_key.get_secret_value()),
+        ip_hash=hash_ip(ip, keys.signing(settings, "address")),
     )
     session.add(row)
     await session.flush()

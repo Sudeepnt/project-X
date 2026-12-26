@@ -46,6 +46,9 @@ class Settings(BaseSettings):
 
     # --- security ---
     secret_key: SecretStr = SecretStr(_DEV_SECRET)
+    # Earlier values of secret_key, newest first: what they signed stays good after a change (see kernel/keys.py).
+    # Never drop the last one: stored hashes come from it.
+    secret_keys_old: list[SecretStr] = []
     vault_master_key: SecretStr = SecretStr(_DEV_VAULT_KEY)
     session_ttl_days: int = 30
     cookie_secure: bool = False
@@ -241,6 +244,8 @@ class Settings(BaseSettings):
         problems: list[str] = []
         if self.secret_key.get_secret_value() == _DEV_SECRET or len(self.secret_key.get_secret_value()) < 32:
             problems.append("PX_SECRET_KEY must be a unique value of at least 32 characters")
+        if any(len(k.get_secret_value()) < 32 for k in self.secret_keys_old):
+            problems.append("every value in PX_SECRET_KEYS_OLD must be at least 32 characters")
         if self.vault_master_key.get_secret_value() == _DEV_VAULT_KEY:
             problems.append("PX_VAULT_MASTER_KEY must be set to a production key")
         if not self.base_url.startswith("https://"):

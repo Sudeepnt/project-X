@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import func, select, text
 
+from projectx.kernel import keys
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.analytics.benchmarks import MIN_CONTRIBUTORS, benchmarks_for, contributor_id
 from projectx.modules.gtm.models import BenchmarkContribution, ContentVariant, Post
@@ -84,7 +85,7 @@ async def test_opt_in_contribute_and_withdraw(services: Services, founder: Any, 
     on = await founder.put(base, json={"share": True})
     assert on.status_code == 200, on.text
     await Worker(services).run_until_idle()
-    who = contributor_id(services.settings.secret_key.get_secret_value(), bid)
+    who = contributor_id(keys.lasting(services.settings, "benchmarks"), bid)
     async with services.db.session() as s:
         mine = (
             (await s.execute(select(BenchmarkContribution).where(BenchmarkContribution.contributor == who)))

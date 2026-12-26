@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
+from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, RateLimited
 from projectx.kernel.time import utcnow
 from projectx.modules.product import live
@@ -245,7 +246,6 @@ async def _render(
     on_domain = request.scope.get("site_host") is not None
     base = "" if on_domain else f"/s/{business.slug}"
     ts = int(time.time())
-    secret = services.settings.secret_key.get_secret_value()
     context = web.render_context(
         business,
         shown["name"],
@@ -258,13 +258,18 @@ async def _render(
         public_base="" if preview else public_base(request, services, business.slug),
         lang=str(shown.get("lang") or "en"),
     )
-    context |= {"sent": sent, "form_error": error, "form_ts": ts, "form_token": _form_token(secret, site.id, ts)}
+    context |= {
+        "sent": sent,
+        "form_error": error,
+        "form_ts": ts,
+        "form_token": _form_token(keys.signing(services.settings, "form"), site.id, ts),
+    }
     # The living site: the page carries the same small script and the same hidden places for everyone. What a
     # visitor then sees in them comes from one small call, never from this page.
     if not preview and live.is_live(live.config(site.live), shown):
         context["live"] = {
             "ts": ts,
-            "token": live.page_token(secret, site.id, ts),
+            "token": live.page_token(keys.signing(services.settings, "site"), site.id, ts),
             "js": JS_VERSION,
             "words": SYSTEM_LINES,
         }
@@ -298,7 +303,7 @@ async def site_contact(business_slug: str, request: Request) -> Response:
     """The contact form: the visitor becomes a lead, and the message lands in the inbox to answer. When the site
     remembers the sender's browser, that memory joins the contact, so the team sees what they looked at."""
     from projectx.modules.gtm.crm.lifecycle import Cause, upsert_contact
-    from projectx.modules.gtm.growth.public import _form_token
+    from projectx.modules.gtm.growth.public import form_token_valid
     from projectx.spine.identity.security import throttle
     from projectx.spine.ledger.service import Actor
     from projectx.spine.notifications.service import notify
@@ -309,11 +314,10 @@ async def site_contact(business_slug: str, request: Request) -> Response:
         return await _render(request, business_slug, "contact", error="That message is too long.", status=413)
     form = await request.form()
     business, site, _ = await _live(services, business_slug, False)
-    secret = services.settings.secret_key.get_secret_value()
     ts = str(form.get("ts") or "0")
-    expected = _form_token(secret, site.id, int(ts) if ts.isdigit() else 0)
+    genuine = form_token_valid(services.settings, str(form.get("tk") or ""), site.id, int(ts) if ts.isdigit() else 0)
     fresh = ts.isdigit() and 2 <= time.time() - int(ts) <= 86_400  # bots post instantly; stale forms expire
-    if form.get("website") or form.get("tk") != expected or not fresh:
+    if form.get("website") or not genuine or not fresh:
         return await _render(request, business_slug, "contact", sent=True)  # say thanks; keep nothing
     email = str(form.get("email") or "").strip()[:200]
     if "@" not in email:
@@ -327,7 +331,7 @@ async def site_contact(business_slug: str, request: Request) -> Response:
         try:
             await throttle(
                 session,
-                f"site-form:{site.id}:{live._address_key(address, secret)}",
+                f"site-form:{site.id}:{live._address_key(address, keys.signing(services.settings, 'address'))}",
                 limit=10,
                 window=timedelta(hours=1),
             )

@@ -18,6 +18,7 @@ from markupsafe import Markup, escape
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel import keys
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.models import Message, Sequence, SequenceEnrollment
 from projectx.services import Services
@@ -37,7 +38,7 @@ def unsubscribe_token(secret: str, business_id: uuid.UUID, contact_id: uuid.UUID
     return base64.urlsafe_b64encode(raw + _sign(secret, raw)).decode().rstrip("=")
 
 
-def parse_unsubscribe_token(secret: str, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+def parse_unsubscribe_token(secrets: keys.Keys, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     try:
         data = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
     except (ValueError, TypeError):
@@ -45,7 +46,7 @@ def parse_unsubscribe_token(secret: str, token: str) -> tuple[uuid.UUID, uuid.UU
     if len(data) != 48:
         return None
     raw, sig = data[:32], data[32:]
-    if not hmac.compare_digest(_sign(secret, raw), sig):
+    if not any(hmac.compare_digest(_sign(s, raw), sig) for s in keys.each(secrets)):
         return None
     return uuid.UUID(bytes=raw[:16]), uuid.UUID(bytes=raw[16:])
 
@@ -57,7 +58,7 @@ def first_name(contact: Contact) -> str:
 
 
 def template_context(services: Services, business: Business, contact: Contact) -> dict[str, Any]:
-    token = unsubscribe_token(services.settings.secret_key.get_secret_value(), business.id, contact.id)
+    token = unsubscribe_token(keys.signing(services.settings, "unsubscribe"), business.id, contact.id)
     base = services.settings.base_url
     return {
         "first_name": first_name(contact),

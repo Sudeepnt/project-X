@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
+from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, ValidationFailed
 
 
@@ -43,11 +44,11 @@ def _safe_prefix(prefix: str) -> str:
 
 
 class LocalBlobStore:
-    def __init__(self, root: str, *, base_url: str, secret: str) -> None:
+    def __init__(self, root: str, *, base_url: str, secrets: keys.Keys) -> None:
         self._root = Path(root).resolve()
         self._root.mkdir(parents=True, exist_ok=True)
         self._base_url = base_url.rstrip("/")
-        self._secret = secret.encode()
+        self._keys = keys.each(secrets)  # the first signs; any may have signed
 
     def _path(self, key: str) -> Path:
         path = (self._root / _safe_key(key)).resolve()
@@ -99,17 +100,19 @@ class LocalBlobStore:
 
         return await asyncio.to_thread(remove)
 
-    def _signature(self, key: str, expires: int) -> str:
-        return hmac.new(self._secret, f"{key}:{expires}".encode(), hashlib.sha256).hexdigest()[:40]
+    def _signature(self, key: str, expires: int, secret: str) -> str:
+        return hmac.new(secret.encode(), f"{key}:{expires}".encode(), hashlib.sha256).hexdigest()[:40]
 
     def signed_url(self, key: str, *, ttl_s: int = 3600) -> str:
         expires = int(time.time()) + ttl_s
-        return f"{self._base_url}/files/{key}?e={expires}&s={self._signature(key, expires)}"
+        return f"{self._base_url}/files/{key}?e={expires}&s={self._signature(key, expires, self._keys[0])}"
 
     def verify(self, key: str, expires: int, signature: str) -> bool:
         if expires < int(time.time()):
             return False
-        return hmac.compare_digest(self._signature(key, expires), signature)
+        return any(
+            hmac.compare_digest(self._signature(key, expires, k).encode(), signature.encode()) for k in self._keys
+        )
 
 
 class S3BlobStore:

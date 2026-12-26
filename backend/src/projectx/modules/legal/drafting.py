@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.legal.models import Contract
@@ -297,14 +298,14 @@ async def accept_version(session: AsyncSession, business: Business, version_id: 
 def sign_url(services: Services, business_id: uuid.UUID, signer_id: uuid.UUID) -> str:
     from projectx.modules.finance.payments import _sign
 
-    token = _sign(services.settings.secret_key.get_secret_value(), "esign", business_id, signer_id)
+    token = _sign(keys.signing(services.settings, "link"), "esign", business_id, signer_id)
     return f"{services.settings.base_url}/sign/{token}"
 
 
 def signer_ids(services: Services, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     from projectx.modules.finance.payments import _unsign
 
-    return _unsign(services.settings.secret_key.get_secret_value(), "esign", token)
+    return _unsign(keys.checking(services.settings, "link"), "esign", token)
 
 
 async def request_signatures(

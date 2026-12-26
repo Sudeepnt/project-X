@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.product.models import Item
@@ -361,7 +362,7 @@ async def ingest(services: Services, key: str, events: list[dict[str, Any]]) -> 
         route = await session.get(RoutingKey, ("analytics", key))
     if route is None:
         raise NotFound("Unknown key")
-    secret = services.settings.secret_key.get_secret_value()
+    secret = keys.lasting(services.settings, "product-user")
     now = utcnow()
     async with services.db.tenant(route.business_id) as session:
         for e in events[:500]:

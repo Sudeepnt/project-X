@@ -38,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.services import Services
@@ -110,7 +111,7 @@ def normalise_phone(raw: str) -> str:
 
 
 def phone_hash(services: Services, digits: str) -> str:
-    key = services.settings.secret_key.get_secret_value().encode()
+    key = keys.lasting(services.settings, "founder-phone").encode()
     return hmac.new(key, f"founder-phone:{digits}".encode(), hashlib.sha256).hexdigest()
 
 

@@ -75,7 +75,9 @@ async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
         except Exception:
             ctx.log.exception("daily_cycle.module_failed", module=module.key)
             raise
-    return {"modules": ran, "day": ctx.payload.get("day")}
+    from projectx.spine.retention import prune_business
+
+    return {"modules": ran, "day": ctx.payload.get("day"), "cleared": await prune_business(ctx.services, business_id)}
 
 
 @job("spine.weekly_cycle", max_attempts=4, timeout_s=3600, priority=70)
@@ -188,18 +190,7 @@ async def queue_email(
 
 @periodic("spine.prune", every=timedelta(hours=6))
 async def prune(services: Services, now: datetime) -> None:
-    """Housekeeping so tables don't grow forever: old throttle windows, spent or expired tokens and sessions,
-    and finished jobs. The ledger and anything a customer can see are never pruned."""
-    from sqlalchemy import text
+    """Housekeeping so tables don't grow forever. What goes, and when, is the list in spine/retention.py."""
+    from projectx.spine.retention import prune_platform
 
-    statements = (
-        "DELETE FROM auth_throttle WHERE window_start < now() - interval '2 days'",
-        "DELETE FROM email_tokens WHERE expires_at < now() - interval '7 days' OR used_at < now() - interval '7 days'",
-        "DELETE FROM user_sessions WHERE expires_at < now() - interval '1 day'",
-        "DELETE FROM jobs WHERE status = 'succeeded' AND finished_at < now() - interval '14 days'",
-        "DELETE FROM jobs WHERE status = 'dead' AND finished_at < now() - interval '90 days'",
-        "DELETE FROM platform_mail_sent WHERE sent_at < now() - interval '30 days'",
-    )
-    async with services.db.session() as session:
-        for sql in statements:
-            await session.execute(text(sql))
+    await prune_platform(services)

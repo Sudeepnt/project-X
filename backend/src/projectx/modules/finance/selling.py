@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
@@ -265,7 +266,7 @@ async def propose_quote(session: AsyncSession, business: Business, q: Quote, *, 
 def quote_url(services: Services, business_id: uuid.UUID, quote_id: uuid.UUID) -> str:
     from projectx.modules.finance.payments import _sign
 
-    token = _sign(services.settings.secret_key.get_secret_value(), "quote", business_id, quote_id)
+    token = _sign(keys.signing(services.settings, "link"), "quote", business_id, quote_id)
     # A page of the web app, like the pages a customer lands on after paying: not an address of the API.
     return f"{services.settings.web_url}/quote/{token}"
 
@@ -273,7 +274,7 @@ def quote_url(services: Services, business_id: uuid.UUID, quote_id: uuid.UUID) -
 def quote_ids(services: Services, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     from projectx.modules.finance.payments import _unsign
 
-    return _unsign(services.settings.secret_key.get_secret_value(), "quote", token)
+    return _unsign(keys.checking(services.settings, "link"), "quote", token)
 
 
 @executor(SEND_QUOTE.key)

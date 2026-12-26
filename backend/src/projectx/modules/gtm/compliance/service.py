@@ -1,8 +1,8 @@
 """Privacy obligations: export or erase a person's data, honour platform data-deletion callbacks.
 
 Erasure removes personal data from every mutable table (contact fields, message bodies, inbox
-text, consents' evidence). The ledger never held personal data, so it stays intact and still
-proves what happened, without saying to whom.
+text, consents' evidence); ``spine/erasure.py`` lists what happens to each table. The ledger
+never held personal data, so it stays intact and still proves what happened, without saying to whom.
 """
 
 from __future__ import annotations
@@ -14,15 +14,17 @@ import uuid
 from typing import Any
 
 import orjson
-from sqlalchemy import or_, select, update
+from sqlalchemy import Text, cast, delete, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound
 from projectx.kernel.ids import short_code
 from projectx.kernel.time import utcnow
-from projectx.modules.gtm.models import DataRequest, InboxItem, Message, SequenceEnrollment
+from projectx.modules.gtm.models import CommunityMember, DataRequest, InboxItem, Message, SequenceEnrollment
 from projectx.services import Services
 from projectx.spine.calendar.models import CalendarEvent
+from projectx.spine.erasure import linked_tables
+from projectx.spine.gateway.models import ModelCall
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.mailbox.models import MailMessage
 from projectx.spine.twin.models import Consent, Contact, ContactStageChange, Deal, Payment, Touch
@@ -52,6 +54,24 @@ async def export_contact(session: AsyncSession, contact: Contact) -> dict[str, A
             )
         return out
 
+    # Everything else that points at them, whatever part of the product it belongs to.
+    from projectx.db.registry import metadata
+
+    named = {
+        m.__tablename__ for m in (Consent, Touch, ContactStageChange, Message, InboxItem, MailMessage, Deal, Payment)
+    }
+    named.add(CalendarEvent.__tablename__)
+    more: dict[str, list[dict[str, Any]]] = {}
+    for table in linked_tables(metadata):
+        if table.name in named:
+            continue
+        columns = [c for c in table.columns if c.name != "business_id"]
+        found = await session.execute(
+            select(*columns).where(table.c.business_id == bid, table.c.contact_id == cid).limit(5000)
+        )
+        if records := [{str(k): v for k, v in r._mapping.items()} for r in found]:
+            more[str(table.name)] = records
+
     exported: dict[str, Any] = orjson.loads(
         orjson.dumps(
             {
@@ -70,6 +90,7 @@ async def export_contact(session: AsyncSession, contact: Contact) -> dict[str, A
                     {"id": e.id, "title": e.title, "starts_at": e.starts_at, "ends_at": e.ends_at, "status": e.status}
                     for e in await _events_with(session, contact)
                 ],
+                "other_records": more,
                 "exported_at": utcnow(),
             },
             default=str,
@@ -80,6 +101,38 @@ async def export_contact(session: AsyncSession, contact: Contact) -> dict[str, A
 
 async def erase_contact(session: AsyncSession, contact: Contact, *, actor: Actor) -> None:
     bid, cid = contact.business_id, contact.id
+    from projectx.modules.gtm.sales import LeadResearch, MeetingNote, MeetingPrep, Outreach
+
+    if contact.email:  # what was sent to a model about them; the cost of the call stays
+        like = cast(ModelCall.prompt, Text).contains(contact.email, autoescape=True)
+        said = cast(ModelCall.response, Text).contains(contact.email, autoescape=True)
+        await session.execute(
+            update(ModelCall)
+            .where(ModelCall.business_id == bid, or_(like, said))
+            .values(prompt=null(), response=null())
+        )
+    for gone in (LeadResearch, MeetingPrep, CommunityMember):
+        await session.execute(delete(gone).where(gone.business_id == bid, gone.contact_id == cid))
+    await session.execute(
+        update(MeetingNote)
+        .where(MeetingNote.business_id == bid, MeetingNote.contact_id == cid)
+        .values(text="[erased]", actions=[])
+    )
+    await session.execute(
+        update(Outreach)
+        .where(Outreach.business_id == bid, Outreach.contact_id == cid)
+        .values(subject="[erased]", body="[erased]")
+    )
+    await session.execute(  # nothing goes out to them any more, whatever was waiting
+        update(Outreach)
+        .where(Outreach.business_id == bid, Outreach.contact_id == cid, Outreach.status == "draft")
+        .values(status="skipped")
+    )
+    await session.execute(
+        update(Deal)
+        .where(Deal.business_id == bid, Deal.contact_id == cid)
+        .values(title="[erased]", notes=None, attributes={}, next_action=None, lost_reason=None)
+    )
     for event in await _events_with(session, contact):
         email = (contact.email or "").strip().lower()
         event.attendees = [

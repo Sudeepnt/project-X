@@ -11,6 +11,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 
 from projectx.api.deps import AuthDep, OptionalAuthDep, ServicesDep, SessionDep, client_ip
+from projectx.kernel import keys
 from projectx.kernel.errors import Forbidden, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.settings import Settings
@@ -70,7 +71,7 @@ class ChangePasswordIn(BaseModel):
 
 def _set_cookies(response: Response, token: str, token_hash: bytes, settings: Settings) -> str:
     max_age = settings.session_ttl_days * 86400
-    csrf = csrf_token_for(token_hash, settings.secret_key.get_secret_value())
+    csrf = csrf_token_for(token_hash, keys.signing(settings, "session"))
     common: dict[str, Any] = {
         "max_age": max_age,
         "secure": settings.secure_cookies,
@@ -165,7 +166,7 @@ async def me(auth: OptionalAuthDep, session: SessionDep, services: ServicesDep) 
         return {"user": None, "businesses": [], "csrf_token": None}
     user = await session.get(User, auth.user.id)
     assert user is not None
-    csrf = csrf_token_for(auth.token_hash, services.settings.secret_key.get_secret_value())
+    csrf = csrf_token_for(auth.token_hash, keys.signing(services.settings, "session"))
     return await _me_payload(session, user, csrf)
 
 

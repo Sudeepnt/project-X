@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from projectx.api.deps import OwnerDep
+from projectx.kernel import keys
 from projectx.kernel.errors import AppError, RateLimited, ValidationFailed
 from projectx.modules.gtm.config import gtm_settings
 from projectx.modules.gtm.crm.lifecycle import Cause, ConsentInput, upsert_contact
@@ -299,9 +300,7 @@ async def _subscribe(
     contact.handles = {**(contact.handles or {}), "discord": str(user.get("username") or user.get("id"))}
     if double_opt_in:
         contact.attributes = {**(contact.attributes or {}), "pending_consent": evidence}
-        token = confirm_token(
-            services.settings.secret_key.get_secret_value(), business.id, contact.id, uuid.UUID(int=0)
-        )
+        token = confirm_token(keys.signing(services.settings, "confirm"), business.id, contact.id, uuid.UUID(int=0))
         link = f"{services.settings.base_url}/c/{token}"
         await queue_email(
             session,

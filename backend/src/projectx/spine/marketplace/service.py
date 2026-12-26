@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.services import Services
@@ -288,7 +289,7 @@ async def live_manifest(session: AsyncSession, listing_id: uuid.UUID, version: i
 
 def signal_secret(services: Services, business_id: uuid.UUID, install_id: uuid.UUID) -> str:
     """The secret a partner's system signs its signals with; derived, so nothing secret is stored."""
-    key = services.settings.secret_key.get_secret_value().encode()
+    key = keys.lasting(services.settings, "pack-signal").encode()
     return hmac.new(key, b"pack-signal:" + business_id.bytes + install_id.bytes, hashlib.sha256).hexdigest()
 
 

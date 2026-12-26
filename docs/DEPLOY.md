@@ -131,8 +131,12 @@ readiness and `/healthz` for liveness.
   also returned in the `X-Request-Id` header and in error responses.
 - **Scaling**: API instances are stateless. Add workers when jobs queue up (`SELECT kind, count(*) FROM jobs WHERE
   status = 'queued' GROUP BY kind`). Each worker runs `PX_WORKER_CONCURRENCY` jobs at once.
-- **Secrets rotation**: rotating `PX_SECRET_KEY` signs everyone out and invalidates outstanding email links;
-  rotating the vault key re-wraps each business's data key (no re-encryption of every secret).
+- **Changing the main secret**: put the old value at the front of `PX_SECRET_KEYS_OLD` (a JSON list) and the new one in
+  `PX_SECRET_KEY`. Nobody is signed out, and links and forms already sent keep working. Never drop the last value in the
+  list: stored hashes come from it. `PX_VAULT_MASTER_KEY` is separate: changing it needs every key wrapped again.
+- **Models need a price**: outside development the server refuses to start when a model it is set to use has no known
+  price; give it in `PX_LLM_PRICES` (0 is a price).
+- **How long records are kept**: `backend/src/projectx/spine/retention.py` is the one list.
 - **Data requests**: exports and erasures run from Settings → Privacy, and Meta's data-deletion callback is
   handled automatically.
 

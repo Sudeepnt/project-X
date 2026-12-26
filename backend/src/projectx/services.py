@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import httpx
 
 from projectx.db.database import Database
+from projectx.kernel import keys
 from projectx.settings import Settings
 from projectx.spine.blobs import BlobStore, LocalBlobStore, S3BlobStore
 from projectx.spine.gateway.gateway import ModelGateway
@@ -82,4 +83,4 @@ def _blob_store(settings: Settings) -> BlobStore:
                 settings.s3_secret_access_key.get_secret_value() if settings.s3_secret_access_key else None
             ),
         )
-    return LocalBlobStore(settings.blob_dir, base_url=settings.base_url, secret=settings.secret_key.get_secret_value())
+    return LocalBlobStore(settings.blob_dir, base_url=settings.base_url, secrets=keys.checking(settings, "file"))

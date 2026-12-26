@@ -30,6 +30,10 @@ def run_migrations_offline() -> None:
 
 
 def _run(connection: Connection) -> None:
+    # A migration that can't get its lock within a few seconds gives up and is run again, instead of making every
+    # request queue behind it. Tables being filled in are not limited: only waiting for a lock is.
+    connection.exec_driver_sql("SET lock_timeout = '5s'")
+    connection.commit()
     context.configure(
         connection=connection, target_metadata=target_metadata, compare_type=True, transaction_per_migration=True
     )

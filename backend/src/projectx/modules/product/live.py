@@ -41,6 +41,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel import keys
 from projectx.kernel.errors import RateLimited, ValidationFailed
 from projectx.kernel.ids import uuid7
 from projectx.kernel.time import utcnow
@@ -656,16 +657,18 @@ async def report(services: Services, slug: str, raw: bytes, caller: Caller) -> O
         return Outcome(_plain())
     if is_bot(caller.user_agent) or caller.prefetch:
         return Outcome(_plain())  # machines are welcome to read the page; they are not visitors
-    secret = services.settings.secret_key.get_secret_value()
     age = time.time() - data.t
-    signed = data.k.isascii() and hmac.compare_digest(data.k, page_token(secret, ctx.site_id, data.t))
+    signed = data.k.isascii() and any(
+        hmac.compare_digest(data.k, page_token(key, ctx.site_id, data.t))
+        for key in keys.checking(services.settings, "site")
+    )
     if not signed or not -300 <= age <= 90_000:
         return Outcome(_plain())
     now = utcnow()
     token = caller.cookie if caller.cookie and _TOKEN.match(caller.cookie) else None
     counts: list[tuple[str, str]] = [("views", "")] if data.do == "view" else []
     async with services.db.tenant(ctx.business_id) as session:
-        address = _address_key(caller.address, secret)
+        address = _address_key(caller.address, keys.signing(services.settings, "address"))
         if await _throttled(session, f"live:{ctx.site_id}:{address}", REPORTS_PER_MINUTE, timedelta(minutes=1)):
             return Outcome(_plain(), status=429)
         visitor = (

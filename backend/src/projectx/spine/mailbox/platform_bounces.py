@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base
+from projectx.kernel import keys
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.jobs.registry import periodic
@@ -58,7 +59,7 @@ class PlatformCursor(Base):
 
 def address_hash(services: Services, address: str) -> str:
     """Keyed, so a list of hashes can't be matched against a list of addresses without the platform's secret."""
-    key = services.settings.secret_key.get_secret_value().encode()
+    key = keys.lasting(services.settings, "mail-address").encode()
     return hmac.new(key, address.strip().lower().encode(), hashlib.sha256).hexdigest()
 
 

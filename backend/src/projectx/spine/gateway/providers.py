@@ -10,7 +10,8 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Protocol
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Protocol
 
 import anthropic
 import httpx
@@ -27,6 +28,9 @@ from projectx.spine.gateway.contracts import (
 )
 from projectx.spine.gateway.offline import generate_offline
 from projectx.spine.gateway.schema import strict_json_schema
+
+if TYPE_CHECKING:
+    from projectx.settings import Settings
 
 # Models that accept the server-side refusal fallback parameter (Claude API, beta header).
 _SERVER_FALLBACK_MODELS = re.compile(r"^claude-(opus-5-5|opus-5|sonnet-5-5|fable-5-[12])$")
@@ -195,3 +199,22 @@ class OfflineProvider:
         text = generate_offline(req)
         prompt_chars = len(req.system) + sum(len(m.content) for m in req.messages)
         return ProviderResponse(text=text, model=model, input_tokens=prompt_chars // 4, output_tokens=len(text) // 4)
+
+
+def _anthropic(settings: Settings) -> Provider | None:
+    return AnthropicProvider(settings.anthropic_api_key.get_secret_value()) if settings.anthropic_api_key else None
+
+
+def _openai(settings: Settings) -> Provider | None:
+    if not settings.openai_compat_base_url:
+        return None
+    key = settings.openai_compat_api_key.get_secret_value() if settings.openai_compat_api_key else None
+    return OpenAICompatibleProvider(settings.openai_compat_base_url, key)
+
+
+# Every provider by the name used in a rung ("name:model"). It answers None when this server isn't set up for it.
+BUILDERS: dict[str, Callable[[Settings], Provider | None]] = {
+    "offline": lambda settings: OfflineProvider(),
+    "anthropic": _anthropic,
+    "openai": _openai,
+}

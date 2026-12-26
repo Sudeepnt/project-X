@@ -25,6 +25,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.api.deps import AdminDep, BusinessDep
+from projectx.kernel import keys
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.analytics.service import channel_table
 from projectx.modules.gtm.config import gtm_settings, update_gtm_settings
@@ -81,8 +82,7 @@ async def own_figures(session: AsyncSession, business: Business, days: int = 7) 
 @job("gtm.benchmarks_contribute", max_attempts=4, timeout_s=120, priority=80)
 async def contribute(ctx: JobContext) -> dict[str, Any]:
     business_id = ctx.require_business()
-    secret = ctx.services.settings.secret_key.get_secret_value()
-    who = contributor_id(secret, business_id)
+    who = contributor_id(keys.lasting(ctx.services.settings, "benchmarks"), business_id)
     async with ctx.services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
         assert business is not None
@@ -110,7 +110,7 @@ async def contribute(ctx: JobContext) -> dict[str, Any]:
 
 
 async def withdraw(services: Services, session: AsyncSession, business_id: uuid.UUID) -> int:
-    who = contributor_id(services.settings.secret_key.get_secret_value(), business_id)
+    who = contributor_id(keys.lasting(services.settings, "benchmarks"), business_id)
     result = await session.execute(delete(BenchmarkContribution).where(BenchmarkContribution.contributor == who))
     return int(result.rowcount or 0)  # type: ignore[attr-defined]
 

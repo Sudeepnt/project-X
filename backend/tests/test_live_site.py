@@ -17,6 +17,7 @@ import httpx
 import pytest
 from sqlalchemy import select, update
 
+from projectx.kernel import keys
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.growth.public import _form_token
 from projectx.modules.product import live
@@ -403,7 +404,7 @@ async def test_forget_me_works_at_once(app: Any, services: Services, founder: An
 
 async def _send_form(visitor: Browser, services: Services, site_id: str, **fields: str) -> httpx.Response:
     ts = int(time.time()) - 30
-    token = _form_token(services.settings.secret_key.get_secret_value(), uuid.UUID(site_id), ts)
+    token = _form_token(keys.signing(services.settings, "form"), uuid.UUID(site_id), ts)
     form = {"name": "Asha Rao", "email": "asha@pinecrest.example", "message": "A price list please, call 98200 00000"}
     return await visitor.http.post(f"/s/{visitor.slug}/contact", data={**form, "ts": str(ts), "tk": token, **fields})
 

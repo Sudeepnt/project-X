@@ -19,6 +19,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 
 from projectx.api.deps import client_ip
+from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, RateLimited
 from projectx.modules.gtm.crm.lifecycle import (
     Cause,
@@ -40,6 +41,7 @@ from projectx.modules.gtm.growth.links import attribution_for_click, destination
 from projectx.modules.gtm.models import BrandBook, LandingPage, LandingVariant, TrackedLink
 from projectx.modules.gtm.nurture.sequences import parse_unsubscribe_token, stop_enrollments
 from projectx.services import Services
+from projectx.settings import Settings
 from projectx.spine.identity.security import hash_ip, throttle
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.service import Actor
@@ -84,6 +86,13 @@ def _form_token(secret: str, page_id: uuid.UUID, ts: int) -> str:
     return hmac.new(secret.encode(), f"form:{page_id}:{ts}".encode(), hashlib.sha256).hexdigest()[:24]
 
 
+def form_token_valid(settings: Settings, presented: str, page_id: uuid.UUID, ts: int) -> bool:
+    return any(
+        hmac.compare_digest(presented.encode(), _form_token(key, page_id, ts).encode())
+        for key in keys.checking(settings, "form")
+    )
+
+
 def _message_page(
     request: Request, *, title: str, body: str, business: Business, status_code: int = 200, primary: str = "#0071e3"
 ) -> HTMLResponse:
@@ -116,7 +125,7 @@ async def follow_link(slug: str, request: Request) -> Response:
             referrer=request.headers.get("referer"),
             country=request.headers.get("cf-ipcountry") or request.headers.get("x-vercel-ip-country"),
             ip=client_ip(request),
-            secret=services.settings.secret_key.get_secret_value(),
+            secret=keys.signing(services.settings, "address"),
         )
         target = destination_with_params(link, click_id)
     return RedirectResponse(target, status_code=302, headers={"Cache-Control": "no-store"})
@@ -154,8 +163,9 @@ async def landing_page(business_slug: str, page_slug: str, request: Request) -> 
     cookie_name = f"pxv_{str(page.id)[:8]}"
     variant = choose_variant(variants, request.cookies.get(cookie_name))
     click_id = request.query_params.get("pxc")
-    secret = services.settings.secret_key.get_secret_value()
-    visitor = visitor_hash(secret, client_ip(request), request.headers.get("user-agent", ""))
+    visitor = visitor_hash(
+        keys.signing(services.settings, "address"), client_ip(request), request.headers.get("user-agent", "")
+    )
     async with services.db.tenant(business.id) as session:
         await record_view(session, page, variant, click_id=click_id, visitor=visitor)
         brand = await _brand(session, business.id)
@@ -175,7 +185,7 @@ async def landing_page(business_slug: str, page_slug: str, request: Request) -> 
                 "pxc": click_id or "",
                 "v": variant.key,
                 "ts": str(ts),
-                "tk": _form_token(secret, page.id, ts),
+                "tk": _form_token(keys.signing(services.settings, "form"), page.id, ts),
                 "ref": request.query_params.get("ref") or request.cookies.get("pxr", ""),
                 "utm_source": request.query_params.get("utm_source", ""),
                 "utm_campaign": request.query_params.get("utm_campaign", ""),
@@ -201,7 +211,6 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
     page, variants = await _load_page(services, business, page_slug)
     form = await request.form()
     values = {k: str(v).strip() for k, v in form.items()}
-    secret = services.settings.secret_key.get_secret_value()
     primary = "#0071e3"
     # Spam defences: honeypot field, signed render timestamp (too fast or too old = bot), per-IP limit.
     try:
@@ -209,7 +218,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
     except ValueError:
         ts = 0
     age = time.time() - ts
-    bot = bool(values.get("website")) or not hmac.compare_digest(values.get("tk", ""), _form_token(secret, page.id, ts))
+    bot = bool(values.get("website")) or not form_token_valid(services.settings, values.get("tk", ""), page.id, ts)
     if bot or age < 1.5 or age > 86400:
         return _message_page(request, title="Thanks!", body="We got your message.", business=business)
     email = values.get("email", "").lower()
@@ -221,7 +230,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
             business=business,
             status_code=422,
         )
-    ip_hash = hash_ip(client_ip(request), secret) or "unknown"
+    ip_hash = hash_ip(client_ip(request), keys.signing(services.settings, "address")) or "unknown"
     async with services.db.session() as session:
         try:
             await throttle(session, f"landing:{page.id}:{ip_hash}", limit=10, window=timedelta(hours=1))
@@ -293,7 +302,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
         await record_submit(session, page, values.get("v"), click_id=values.get("pxc"), visitor=None)
         if consent_given and double_opt_in:
             contact.attributes = {**(contact.attributes or {}), "pending_consent": evidence}
-            token = confirm_token(secret, business.id, contact.id, page.id)
+            token = confirm_token(keys.signing(services.settings, "confirm"), business.id, contact.id, page.id)
             link = f"{services.settings.base_url}/c/{token}"
             await queue_email(
                 session,
@@ -326,7 +335,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
 @router.get("/c/{token}")
 async def confirm_subscription(token: str, request: Request) -> Response:
     services = _services(request)
-    parsed = parse_confirm_token(services.settings.secret_key.get_secret_value(), token)
+    parsed = parse_confirm_token(keys.checking(services.settings, "confirm"), token)
     if parsed is None:
         return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
     business_id, contact_id, _page_id = parsed
@@ -367,7 +376,7 @@ async def confirm_subscription(token: str, request: Request) -> Response:
 
 
 async def _unsubscribe_target(services: Services, token: str) -> tuple[Business, uuid.UUID] | None:
-    parsed = parse_unsubscribe_token(services.settings.secret_key.get_secret_value(), token)
+    parsed = parse_unsubscribe_token(keys.checking(services.settings, "unsubscribe"), token)
     if parsed is None:
         return None
     business_id, contact_id = parsed

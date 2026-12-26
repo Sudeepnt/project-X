@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import NotFound, ValidationFailed
 from projectx.kernel.money import format_money
 from projectx.kernel.time import today_in, utcnow
@@ -571,7 +572,7 @@ async def _send_update(ctx: ExecutionContext) -> ExecutionResult:
 def room_token(services: Services, business_id: uuid.UUID, link_id: uuid.UUID) -> str:
     from projectx.modules.finance.payments import _sign
 
-    return _sign(services.settings.secret_key.get_secret_value(), "room", business_id, link_id)
+    return _sign(keys.signing(services.settings, "link"), "room", business_id, link_id)
 
 
 FOLDERS = ("finance", "legal", "people", "product", "company")
@@ -602,7 +603,7 @@ async def share_room(
 async def open_room(services: Services, token: str, document_id: uuid.UUID | None) -> dict[str, Any]:
     from projectx.modules.finance.payments import _unsign
 
-    ids = _unsign(services.settings.secret_key.get_secret_value(), "room", token)
+    ids = _unsign(keys.checking(services.settings, "link"), "room", token)
     if ids is None:
         raise NotFound("Link not found")
     business_id, link_id = ids

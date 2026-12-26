@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 import orjson
 from sqlalchemy import select
 
+from projectx.kernel import keys
 from projectx.modules.gtm.crm.webhooks import parse_event, verify_razorpay, verify_standard_webhook, verify_stripe
 from projectx.modules.gtm.growth.public import _form_token
 from projectx.services import Services
@@ -34,7 +35,7 @@ async def _published_page(founder: Any, business: dict[str, Any], **kw: Any) -> 
 
 def _form(services: Services, page_id: str, **fields: str) -> dict[str, str]:
     ts = int(time.time()) - 5
-    token = _form_token(services.settings.secret_key.get_secret_value(), uuid.UUID(page_id), ts)
+    token = _form_token(keys.signing(services.settings, "form"), uuid.UUID(page_id), ts)
     return {"ts": str(ts), "tk": token, "v": "A", **fields}
 
 
@@ -91,9 +92,7 @@ async def test_bots_and_bad_input_are_ignored(services: Services, founder: Any, 
     await founder.client.post(path, data=_form(services, page["id"], email=honeypot_email, website="http://spam"))
     too_fast = _form(services, page["id"], email=f"fast-{uuid.uuid4().hex[:6]}@example.com")
     too_fast["ts"] = str(int(time.time()))
-    too_fast["tk"] = _form_token(
-        services.settings.secret_key.get_secret_value(), uuid.UUID(page["id"]), int(too_fast["ts"])
-    )
+    too_fast["tk"] = _form_token(keys.signing(services.settings, "form"), uuid.UUID(page["id"]), int(too_fast["ts"]))
     await founder.client.post(path, data=too_fast)
     bad = await founder.client.post(path, data=_form(services, page["id"], email="nope"))
     assert bad.status_code == 422
@@ -118,7 +117,7 @@ async def test_unsubscribe_one_click(services: Services, founder: Any, business:
         )
     ).json()
     token = unsubscribe_token(
-        services.settings.secret_key.get_secret_value(), uuid.UUID(business["id"]), uuid.UUID(contact["id"])
+        keys.signing(services.settings, "unsubscribe"), uuid.UUID(business["id"]), uuid.UUID(contact["id"])
     )
     page = await founder.client.get(f"/u/{token}")
     assert page.status_code == 200 and "Unsubscribe?" in page.text

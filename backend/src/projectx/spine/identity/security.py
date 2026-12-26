@@ -11,6 +11,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel import keys
 from projectx.kernel.errors import RateLimited
 
 # Argon2id with the library's current recommended parameters (RFC 9106 low-memory profile).
@@ -84,10 +85,13 @@ def csrf_token_for(session_token_hash: bytes, secret: str) -> str:
     return hmac.new(secret.encode(), b"csrf:" + session_token_hash, hashlib.sha256).hexdigest()
 
 
-def csrf_valid(session_token_hash: bytes, presented: str | None, secret: str) -> bool:
+def csrf_valid(session_token_hash: bytes, presented: str | None, secrets: keys.Keys) -> bool:
     if not presented:
         return False
-    return hmac.compare_digest(csrf_token_for(session_token_hash, secret), presented)
+    return any(
+        hmac.compare_digest(csrf_token_for(session_token_hash, s).encode(), presented.encode())
+        for s in keys.each(secrets)
+    )
 
 
 async def throttle(session: AsyncSession, key: str, *, limit: int, window: timedelta) -> None:

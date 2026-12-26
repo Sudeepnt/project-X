@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
+from projectx.kernel import keys
 from projectx.kernel.errors import ExternalServiceError, NotConfigured
 from projectx.kernel.time import utcnow
 from projectx.modules.finance import collect
@@ -113,7 +114,7 @@ def _sign(secret: str, kind: str, business_id: uuid.UUID, item_id: uuid.UUID) ->
     return base64.urlsafe_b64encode(raw + mac).decode().rstrip("=")
 
 
-def _unsign(secret: str, kind: str, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
+def _unsign(secrets: keys.Keys, kind: str, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     try:
         data = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
     except ValueError:
@@ -121,18 +122,21 @@ def _unsign(secret: str, kind: str, token: str) -> tuple[uuid.UUID, uuid.UUID] |
     if len(data) != 48:
         return None
     raw, mac = data[:32], data[32:]
-    if not hmac.compare_digest(mac, hmac.new(secret.encode(), kind.encode() + raw, hashlib.sha256).digest()[:16]):
+    if not any(
+        hmac.compare_digest(mac, hmac.new(s.encode(), kind.encode() + raw, hashlib.sha256).digest()[:16])
+        for s in keys.each(secrets)
+    ):
         return None
     return uuid.UUID(bytes=raw[:16]), uuid.UUID(bytes=raw[16:])
 
 
 def pay_url(services: Services, business_id: uuid.UUID, invoice_id: uuid.UUID) -> str:
-    token = _sign(services.settings.secret_key.get_secret_value(), "pay", business_id, invoice_id)
+    token = _sign(keys.signing(services.settings, "link"), "pay", business_id, invoice_id)
     return f"{services.settings.base_url}/pay/{token}"
 
 
 def subscribe_url(services: Services, business_id: uuid.UUID, plan_id: uuid.UUID) -> str:
-    token = _sign(services.settings.secret_key.get_secret_value(), "sub", business_id, plan_id)
+    token = _sign(keys.signing(services.settings, "link"), "sub", business_id, plan_id)
     return f"{services.settings.base_url}/subscribe/{token}"
 
 
@@ -156,7 +160,7 @@ async def pay(token: str, request: Request, via: str | None = None) -> RedirectR
     from projectx.modules.finance.models import Invoice
 
     services: Services = request.app.state.services
-    ids = _unsign(services.settings.secret_key.get_secret_value(), "pay", token)
+    ids = _unsign(keys.checking(services.settings, "link"), "pay", token)
     done = f"{services.settings.web_url}/paid"
     if ids is None:
         return _back(f"{done}?error=invalid")
@@ -185,7 +189,7 @@ async def paid(token: str, request: Request, c: str = "") -> RedirectResponse:
     from projectx.modules.finance.models import Invoice
 
     services: Services = request.app.state.services
-    ids = _unsign(services.settings.secret_key.get_secret_value(), "pay", token)
+    ids = _unsign(keys.checking(services.settings, "link"), "pay", token)
     done = f"{services.settings.web_url}/paid"
     if ids is None:
         return _back(f"{done}?error=invalid")
@@ -207,7 +211,7 @@ async def paid(token: str, request: Request, c: str = "") -> RedirectResponse:
 @public_router.get("/subscribe/{token}")
 async def subscribe(token: str, request: Request, via: str | None = None) -> RedirectResponse:
     services: Services = request.app.state.services
-    ids = _unsign(services.settings.secret_key.get_secret_value(), "sub", token)
+    ids = _unsign(keys.checking(services.settings, "link"), "sub", token)
     done = f"{services.settings.web_url}/subscribed"
     if ids is None:
         return _back(f"{done}?error=invalid")
@@ -263,7 +267,7 @@ async def subscribe(token: str, request: Request, via: str | None = None) -> Red
 @public_router.get("/subscribe/{token}/done")
 async def subscribed(token: str, request: Request, c: str = "") -> RedirectResponse:
     services: Services = request.app.state.services
-    ids = _unsign(services.settings.secret_key.get_secret_value(), "sub", token)
+    ids = _unsign(keys.checking(services.settings, "link"), "sub", token)
     done = f"{services.settings.web_url}/subscribed"
     if ids is None:
         return _back(f"{done}?error=invalid")

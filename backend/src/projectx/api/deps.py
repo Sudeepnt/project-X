@@ -17,6 +17,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.db.database import set_tenant
+from projectx.kernel import keys
 from projectx.kernel.errors import Forbidden, NotFound, Unauthorized
 from projectx.kernel.tasks import asked_by_person
 from projectx.services import Services
@@ -66,7 +67,7 @@ async def require_auth(
     if auth is None:
         raise Unauthorized()
     if request.method not in _SAFE_METHODS and not csrf_valid(
-        auth.token_hash, request.headers.get("x-csrf-token"), services.settings.secret_key.get_secret_value()
+        auth.token_hash, request.headers.get("x-csrf-token"), keys.checking(services.settings, "session")
     ):
         raise Forbidden("Missing or invalid CSRF token. Reload the page and try again.", code="csrf_failed")
     return auth

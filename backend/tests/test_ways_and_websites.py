@@ -13,6 +13,7 @@ import pytest
 import respx
 from sqlalchemy import select
 
+from projectx.kernel import keys
 from projectx.modules.gtm.growth.public import _form_token
 from projectx.modules.product import website as web
 from projectx.modules.product.models import Site
@@ -136,7 +137,7 @@ async def test_the_free_website_from_draft_to_live_through_approval(
         site_row = await s.get(Site, uuid.UUID(site["id"]))
         assert site_row is not None
     ts = int(time.time()) - 30
-    token = _form_token(services.settings.secret_key.get_secret_value(), site_row.id, ts)
+    token = _form_token(keys.signing(services.settings, "form"), site_row.id, ts)
     form = {"name": "Asha", "email": "asha@example.com", "message": "Can you do my books?", "ts": str(ts), "tk": token}
     sent = await client.post(f"/s/{slug}/contact", data=form)
     assert sent.status_code == 200 and "Thank you" in sent.text

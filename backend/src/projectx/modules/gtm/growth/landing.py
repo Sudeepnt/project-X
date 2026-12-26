@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.models import LandingPage, LandingVariant, PageEvent
@@ -219,12 +220,12 @@ def confirm_token(secret: str, business_id: uuid.UUID, contact_id: uuid.UUID, pa
     return base64.urlsafe_b64encode(raw + _sig(secret, raw)).decode().rstrip("=")
 
 
-def parse_confirm_token(secret: str, token: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID] | None:
+def parse_confirm_token(secrets: keys.Keys, token: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID] | None:
     try:
         data = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
     except (ValueError, TypeError):
         return None
-    if len(data) != 64 or not hmac.compare_digest(_sig(secret, data[:48]), data[48:]):
+    if len(data) != 64 or not any(hmac.compare_digest(_sig(s, data[:48]), data[48:]) for s in keys.each(secrets)):
         return None
     return uuid.UUID(bytes=data[:16]), uuid.UUID(bytes=data[16:32]), uuid.UUID(bytes=data[32:48])
 

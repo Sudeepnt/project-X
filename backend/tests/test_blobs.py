@@ -14,7 +14,7 @@ from projectx.spine.blobs import LocalBlobStore, S3BlobStore
 
 
 async def test_local_store_round_trip_and_signed_urls(tmp_path: Path) -> None:
-    store = LocalBlobStore(str(tmp_path), base_url="http://x", secret="s")
+    store = LocalBlobStore(str(tmp_path), base_url="http://x", secrets="s")
     await store.put("b1/assets/a.png", b"png-bytes", "image/png")
     assert await store.get("b1/assets/a.png") == (b"png-bytes", "image/png")
     url = store.signed_url("b1/assets/a.png", ttl_s=60)
@@ -29,7 +29,7 @@ async def test_local_store_round_trip_and_signed_urls(tmp_path: Path) -> None:
 
 
 async def test_local_store_removes_a_folder_and_nothing_else(tmp_path: Path) -> None:
-    store = LocalBlobStore(str(tmp_path), base_url="http://x", secret="s")
+    store = LocalBlobStore(str(tmp_path), base_url="http://x", secrets="s")
     for key in ("b1/assets/a.png", "b1/made/deep/c.png", "b10/assets/b.png", "audit/b1/x.zip"):
         await store.put(key, b"x", "image/png")
     assert await store.delete_prefix("b1/") == 2
