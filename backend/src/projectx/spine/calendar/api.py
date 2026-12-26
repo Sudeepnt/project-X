@@ -9,10 +9,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.calendar import service as cal
@@ -22,6 +23,7 @@ from projectx.spine.calendar.timing import REPEATS, next_notify_at, validate_wor
 from projectx.spine.identity.service import consume_email_token, issue_email_token
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.service import Actor
+from projectx.spine.twin.models import Contact
 
 router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["calendar"])
 public_router = APIRouter(tags=["calendar"])
@@ -89,29 +91,64 @@ class RescheduleIn(BaseModel):
     allow_overlap: bool = False
 
 
-def _with_decision(e: CalendarEvent, decision_id: uuid.UUID | None) -> dict[str, Any]:
-    return cal.event_view(e) | {"invite_decision_id": str(decision_id) if decision_id else None}
+async def _events(ctx: BusinessDep, rows: list[CalendarEvent]) -> list[dict[str, Any]]:
+    """Each event with where its invitation stands: `invite_decision_id` is the card, `invite_state` says whether
+    it is `waiting` for a yes, `yours` to do by hand, `sending` or `failed`. Both are null when nothing is owed."""
+    states = await cal.invite_states(ctx.session, [e.id for e in rows])
+    out = []
+    for e in rows:
+        decision_id, state = states.get(e.id, (None, None))
+        out.append(
+            cal.event_view(e) | {"invite_decision_id": str(decision_id) if decision_id else None, "invite_state": state}
+        )
+    return out
+
+
+async def _event(ctx: BusinessDep, event: CalendarEvent) -> dict[str, Any]:
+    return (await _events(ctx, [event]))[0]
 
 
 @router.get("/calendar/events")
 async def list_events(
-    ctx: BusinessDep, start: datetime | None = None, end: datetime | None = None, include_cancelled: bool = False
+    ctx: BusinessDep,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    include_cancelled: bool = False,
+    cursor: str | None = None,
+    limit: int | None = None,
 ) -> dict[str, Any]:
+    """Earliest first. Cut with a cursor: `next_cursor` is set when the window holds more."""
     tz = ctx.business.timezone
     a = cal._aware(start, tz) if start else utcnow() - timedelta(days=1)
     b = cal._aware(end, tz) if end else a + timedelta(days=31)
     if b - a > timedelta(days=93):
         raise ValidationFailed("Ask for at most three months at a time")
+    n = clamp_limit(limit or 200)
     stmt = select(CalendarEvent).where(CalendarEvent.starts_at < b, CalendarEvent.ends_at > a)
     if not include_cancelled:
         stmt = stmt.where(CalendarEvent.status == "scheduled")
-    rows = (await ctx.session.execute(stmt.order_by(CalendarEvent.starts_at).limit(500))).scalars()
-    return {"items": [cal.event_view(e) for e in rows], "timezone": tz}
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(
+            or_(CalendarEvent.starts_at > ts, (CalendarEvent.starts_at == ts) & (CalendarEvent.id > last_id))
+        )
+    rows = list(
+        (await ctx.session.execute(stmt.order_by(CalendarEvent.starts_at, CalendarEvent.id).limit(n + 1))).scalars()
+    )
+    more = len(rows) > n
+    rows = rows[:n]
+    return {
+        "items": await _events(ctx, rows),
+        "timezone": tz,
+        "next_cursor": encode_cursor(rows[-1].starts_at, rows[-1].id) if more else None,
+    }
 
 
 @router.post("/calendar/events", status_code=201)
 async def create_event(body: EventIn, ctx: EditorDep) -> dict[str, Any]:
-    event, decision_id = await cal.schedule_event(
+    if body.contact_id is not None and await ctx.session.get(Contact, body.contact_id) is None:
+        raise ValidationFailed("That contact isn't one of yours. Pick one from your contacts, or leave it out.")
+    event, _ = await cal.schedule_event(
         ctx.session,
         ctx.business,
         title=body.title,
@@ -128,7 +165,7 @@ async def create_event(body: EventIn, ctx: EditorDep) -> dict[str, Any]:
         actor=Actor.user(ctx.user.id),
         created_by=ctx.user.id,
     )
-    return _with_decision(event, decision_id)
+    return await _event(ctx, event)
 
 
 @router.get("/calendar/events/{event_id}")
@@ -136,12 +173,12 @@ async def get_event(event_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     event = await ctx.session.get(CalendarEvent, event_id)
     if event is None:
         raise NotFound("Event not found")
-    return cal.event_view(event)
+    return await _event(ctx, event)
 
 
 @router.post("/calendar/events/{event_id}/reschedule")
 async def reschedule(event_id: uuid.UUID, body: RescheduleIn, ctx: EditorDep) -> dict[str, Any]:
-    event, decision_id = await cal.reschedule_event(
+    event, _ = await cal.reschedule_event(
         ctx.session,
         ctx.business,
         event_id,
@@ -150,13 +187,13 @@ async def reschedule(event_id: uuid.UUID, body: RescheduleIn, ctx: EditorDep) ->
         allow_overlap=body.allow_overlap,
         actor=Actor.user(ctx.user.id),
     )
-    return _with_decision(event, decision_id)
+    return await _event(ctx, event)
 
 
 @router.post("/calendar/events/{event_id}/cancel")
 async def cancel(event_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
-    event, decision_id = await cal.cancel_event(ctx.session, ctx.business, event_id, actor=Actor.user(ctx.user.id))
-    return _with_decision(event, decision_id)
+    event, _ = await cal.cancel_event(ctx.session, ctx.business, event_id, actor=Actor.user(ctx.user.id))
+    return await _event(ctx, event)
 
 
 @router.get("/calendar/free")
@@ -212,6 +249,9 @@ class ReminderPatch(BaseModel):
 
 class CaptureIn(BaseModel):
     text: str = Field(min_length=3, max_length=12_000)
+    # The person's own note ("call the bank on Friday"), not something they received: what is kept counts as
+    # theirs (`source: person`) instead of the AI team's.
+    own_words: bool = False
 
 
 class SnoozeIn(BaseModel):
@@ -227,15 +267,48 @@ async def _reminder(ctx: BusinessDep, reminder_id: uuid.UUID) -> Reminder:
 
 @router.get("/reminders")
 async def list_reminders(
-    ctx: BusinessDep, status: str = "active", kind: str | None = None, before: datetime | None = None
+    ctx: BusinessDep,
+    status: str = "active",
+    kind: str | None = None,
+    before: datetime | None = None,
+    after: datetime | None = None,
+    source: str | None = None,
+    cursor: str | None = None,
+    limit: int | None = None,
 ) -> dict[str, Any]:
+    """Soonest first. Cut with a cursor: `next_cursor` is set when there are more. `source` takes a list
+    (`person,agent`), so a screen can leave out the reminders that only repeat the calendar's own events."""
+    tz = ctx.business.timezone
+    n = clamp_limit(limit or 200)
     stmt = select(Reminder).where(Reminder.status.in_(status.split(",")))
     if kind:
         stmt = stmt.where(Reminder.kind.in_(kind.split(",")))
+    if source:
+        stmt = stmt.where(Reminder.source.in_(source.split(",")))
     if before:
-        stmt = stmt.where(Reminder.due_at < cal._aware(before, ctx.business.timezone))
-    rows = (await ctx.session.execute(stmt.order_by(Reminder.due_at).limit(500))).scalars()
-    return {"items": [cal.reminder_view(r) for r in rows]}
+        stmt = stmt.where(Reminder.due_at < cal._aware(before, tz))
+    if after:
+        stmt = stmt.where(Reminder.due_at >= cal._aware(after, tz))
+    if cursor:
+        ts, last_id = decode_cursor(cursor)
+        stmt = stmt.where(or_(Reminder.due_at > ts, (Reminder.due_at == ts) & (Reminder.id > last_id)))
+    rows = list((await ctx.session.execute(stmt.order_by(Reminder.due_at, Reminder.id).limit(n + 1))).scalars())
+    more = len(rows) > n
+    rows = rows[:n]
+    return {
+        "items": [cal.reminder_view(r) for r in rows],
+        "timezone": tz,
+        "next_cursor": encode_cursor(rows[-1].due_at, rows[-1].id) if more else None,
+    }
+
+
+@router.get("/reminders/{reminder_id}")
+async def get_reminder(reminder_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
+    """One reminder, so the link in its notification can open it."""
+    r = await ctx.session.get(Reminder, reminder_id)
+    if r is None:
+        raise NotFound("Reminder not found")
+    return cal.reminder_view(r) | {"timezone": ctx.business.timezone}
 
 
 @router.post("/reminders", status_code=201)
@@ -261,14 +334,22 @@ async def create_reminder(body: ReminderIn, ctx: EditorDep) -> dict[str, Any]:
 async def capture(body: CaptureIn, ctx: EditorDep) -> dict[str, Any]:
     """Paste anything (an email, an invoice, a renewal notice); the model decides what to remember."""
     return await cal.capture_reminders(
-        ctx.services, ctx.business_id, body.text, actor=Actor.user(ctx.user.id), created_by=ctx.user.id
+        ctx.services,
+        ctx.business_id,
+        body.text,
+        actor=Actor.user(ctx.user.id),
+        created_by=ctx.user.id,
+        source="person" if body.own_words else "agent",
     )
 
 
 @router.patch("/reminders/{reminder_id}")
 async def update_reminder(reminder_id: uuid.UUID, body: ReminderPatch, ctx: EditorDep) -> dict[str, Any]:
     r = await _reminder(ctx, reminder_id)
-    changes = body.model_dump(exclude_unset=True)
+    # A field sent empty is left as it was: none of these can be blank. (No lead times means "the usual".)
+    changes = {
+        k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "notify_before_minutes"
+    }
     if "title" in changes:
         r.title = changes["title"].strip()
     if "notes" in changes:
