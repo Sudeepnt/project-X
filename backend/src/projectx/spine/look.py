@@ -1,4 +1,4 @@
-"""The plain look of the pages and emails we make for a business: quiet grey paper and ink, until it has a colour of its own.
+"""The plain look of the pages and emails we make for a business: quiet grey paper and ink, until it picks a colour.
 
 One place, so the day the look changes nothing is missed. The screens' own look is in web/src/styles.css, and the
 rules behind both are in docs/DESIGN.md.

@@ -290,9 +290,9 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 .glass {
-  background: color-mix(in srgb, var(--background) 84%, transparent);
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  /* Only the plain name: with both written out, the build keeps the Safari one and Chrome loses the blur. */
   backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 .hairline-b {
   box-shadow: inset 0 -1px 0 var(--border);

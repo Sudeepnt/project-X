@@ -539,7 +539,7 @@ export function NumberCard({
     <>
       <span
         className={cn(
-          "block flex-1 overflow-hidden rounded-[10px] bg-card shadow-xs ring-1 transition-shadow",
+          "block overflow-hidden rounded-[10px] bg-card shadow-xs ring-1 transition-shadow",
           picked ? "ring-foreground/70" : "ring-border",
         )}
       >
@@ -566,7 +566,7 @@ export function NumberCard({
         </span>
         {spark && spark.length > 1 ? <Sparkline values={spark} height={28} /> : null}
       </span>
-      <span className="flex min-h-9 items-center justify-between gap-2 px-3 pt-1 text-[13px] leading-[18px] text-muted-foreground">
+      <span className="flex min-h-9 flex-1 items-center justify-between gap-2 px-3 pt-1 text-[13px] leading-[18px] text-muted-foreground">
         <span className="min-w-0">{foot}</span>
         {leads ? (
           <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
