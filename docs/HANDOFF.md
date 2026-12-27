@@ -270,7 +270,8 @@ price per human touch · real operators · lawyers per country · an independent
 practice account is used only where no real account of that platform was ever connected · when the chosen account's
 login runs out its posts wait, they never go to another account · our employees may send a failed post again (its words
 were approved) and remind a client once a day about each thing, nothing more · a post that may already be out is the
-client's to answer · posts people wrote themselves are never rewritten by AI unless they ask.
+client's to answer · posts people wrote themselves are never rewritten by AI unless they ask · changing the words on
+one platform changes them on the others that had the same words, unless the person switches that off.
 **Screens (2026-12-26):** what people are paid (numbers, payroll and job offers waiting for a yes) is for the owner and
 admins; an action says so with `pay=True` · someone who may only look reads whose yes a card needs instead of seeing
 buttons · a tab names its department or least role in `meta.ts` and is left out for those it is not for · a business's
