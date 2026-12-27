@@ -18,15 +18,15 @@ import { MARKET, ME } from "./words";
 
 function Frame({ children, signedIn = true }: { children: React.ReactNode; signedIn?: boolean }) {
   return (
-    <div className="min-h-screen bg-bg px-4 py-6 sm:px-6 sm:py-10">
+    <div className="min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-4xl">
-        <div className="mb-8 flex items-center justify-between gap-4 text-[14px]">
+        <div className="mb-8 flex items-center justify-between gap-4 text-sm">
           <span className="flex min-w-0 items-center gap-2.5">
             <Mark>{BRAND.name.slice(-1)}</Mark>
             <Wordmark name={BRAND.name} note="For partners" />
           </span>
           {signedIn ? (
-            <Link to="/" className="inline-flex items-center gap-1.5 text-text-2 hover:text-text">
+            <Link to="/" className="inline-flex items-center gap-1.5 text-foreground/80 hover:text-foreground">
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden /> Back to your home
             </Link>
           ) : null}
@@ -41,13 +41,12 @@ function Says({ title, children }: { title: string; children: React.ReactNode })
   return (
     <Card className="px-6 py-10 text-center">
       <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-      <div className="mx-auto mt-2 max-w-md text-[14.5px] text-text-2">{children}</div>
+      <div className="mx-auto mt-2 max-w-md text-sm text-foreground/80">{children}</div>
     </Card>
   );
 }
 
-const button =
-  "inline-flex h-11 items-center justify-center rounded-[12px] px-5 text-[15px] font-medium whitespace-nowrap";
+const button = "inline-flex h-11 items-center justify-center rounded-xl px-5 text-sm font-medium whitespace-nowrap";
 
 export function Page() {
   const me = useApi<Mine>(ME);
@@ -69,11 +68,11 @@ export function Page() {
             <Link
               to={"/login" as string}
               search={{ next: "/sell-a-skill" } as never}
-              className={`${button} bg-accent text-[var(--on-accent)]`}
+              className={`${button} bg-primary text-[var(--primary-foreground)]`}
             >
               Sign in
             </Link>
-            <Link to={"/signup" as string} className={`${button} bg-fill hover:bg-fill-2`}>
+            <Link to={"/signup" as string} className={`${button} bg-accent hover:bg-muted`}>
               Make an account
             </Link>
           </p>
@@ -148,7 +147,7 @@ function Join() {
         subtitle="You know how a piece of work is done well. Write it down once, and businesses can add it for a monthly price you set."
       />
       <Card className="mb-5 px-5 py-5">
-        <ol className="list-decimal space-y-2 ps-5 text-[14.5px]">
+        <ol className="list-decimal space-y-2 ps-5 text-sm">
           <li>You write the steps, what starts the work, and what the skill may suggest. No program code.</li>
           <li>We check it by machine at once, and then one of us reads it.</li>
           <li>Businesses find it and add it. They pay with their monthly bill.</li>

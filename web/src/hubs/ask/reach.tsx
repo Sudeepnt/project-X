@@ -51,7 +51,7 @@ function BriefNow({ bid }: { bid: string }) {
           <div className="space-y-3">
             <Notice>
               {linesOf(brief.body).length ? (
-                <ul className="space-y-1.5 text-[15px] text-text">
+                <ul className="space-y-1.5 text-sm text-foreground">
                   {linesOf(brief.body).map((l) => (
                     <li key={l} className="break-words">
                       {l}
@@ -69,9 +69,9 @@ function BriefNow({ bid }: { bid: string }) {
             ) : null}
           </div>
         ) : brief?.outcome === "quiet" ? (
-          <p className="text-[14px] text-text-2">Nothing new since the last time it told you.</p>
+          <p className="text-sm text-foreground/80">Nothing new since the last time it told you.</p>
         ) : brief ? (
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             It is switched off, so it did not look. Switch it on under <Go to={hubPath(bid, "settings")}>Settings</Go>.
           </p>
         ) : null}
@@ -147,11 +147,11 @@ function Told({ bid }: { bid: string }) {
               <Rows label="What it told you">
                 {said.slice(0, all ? undefined : TOLD_SHOWN).map((n) => (
                   <li key={n.id} className="px-5 py-3.5">
-                    <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                    <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                       {n.kind === "assistant.brief" ? "Brief" : "During the day"} · {timeAgo(n.created_at)}
                       {n.level === "warning" || n.level === "critical" ? <Badge tone="warning">Important</Badge> : null}
                     </p>
-                    <ul className="mt-1 space-y-1 text-[14px]">
+                    <ul className="mt-1 space-y-1 text-sm">
                       {(linesOf(n.body).length ? linesOf(n.body) : [n.title]).map((l) => (
                         <li key={l} className="break-words">
                           {l}
@@ -222,13 +222,13 @@ function Looks({ bid }: { bid: string }) {
                   ))}
                 </Rows>
               ) : (
-                <p className="px-5 pb-4 text-[14px] text-text-2">
+                <p className="px-5 pb-4 text-sm text-foreground/80">
                   Nothing is planned next. Choose when under <Go to={hubPath(bid, "settings")}>Settings</Go>.
                 </p>
               )}
               {past.length ? (
                 <>
-                  <h3 className="border-t border-hairline px-5 pt-4 pb-2 text-[13px] font-medium text-muted">
+                  <h3 className="border-t border-border px-5 pt-4 pb-2 text-[13px] font-medium text-muted-foreground">
                     Earlier
                   </h3>
                   <Rows label="Earlier">
@@ -248,7 +248,7 @@ function Looks({ bid }: { bid: string }) {
 }
 
 const Fold = ({ open, onToggle }: { open: boolean; onToggle: () => void }) => (
-  <div className="border-t border-hairline px-5 py-3 text-center">
+  <div className="border-t border-border px-5 py-3 text-center">
     <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle}>
       {open ? "Show fewer" : "Show more"}
     </Button>

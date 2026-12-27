@@ -87,7 +87,7 @@ export function TalkTab({ bid }: { bid: string }) {
     <div className="mx-auto max-w-3xl">
       <form
         onSubmit={submit}
-        className="flex items-end gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-end gap-2 rounded-xl bg-card p-2 ps-4 shadow-xs ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
       >
         <label htmlFor={boxId} className="sr-only">
           Ask anything, or say what you want done
@@ -107,7 +107,7 @@ export function TalkTab({ bid }: { bid: string }) {
               send(text);
             }
           }}
-          className="min-w-0 flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 placeholder:text-faint focus-visible:outline-none!"
+          className="min-w-0 flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 placeholder:text-muted-foreground focus-visible:outline-none!"
         />
         <Button
           type="submit"
@@ -127,7 +127,7 @@ export function TalkTab({ bid }: { bid: string }) {
             type="button"
             disabled={ask.isPending}
             onClick={() => (idea.endsWith(" ") ? draft(idea) : send(idea))}
-            className="rounded-full bg-fill-2 px-3 py-1 text-[13px] text-text-2 hover:bg-fill disabled:opacity-50"
+            className="rounded-full bg-muted px-3 py-1 text-[13px] text-foreground/80 hover:bg-accent disabled:opacity-50"
           >
             {idea.endsWith(" ") ? `${idea.trim()}…` : idea}
           </button>
@@ -136,11 +136,11 @@ export function TalkTab({ bid }: { bid: string }) {
 
       <div aria-live="polite" className="mt-6">
         {ask.isPending || arriving ? (
-          <div className="mb-3 rounded-[14px] bg-fill-2 px-4 py-3.5 text-[14px]">
-            <p className="text-[13px] break-words text-muted">
+          <div className="mb-3 rounded-xl bg-muted px-4 py-3.5 text-sm">
+            <p className="text-[13px] break-words text-muted-foreground">
               {ask.isPending ? ask.variables : arriving?.answer.asked}
             </p>
-            <p className="mt-1.5 flex items-center gap-2 text-muted">
+            <p className="mt-1.5 flex items-center gap-2 text-muted-foreground">
               <Spinner className="size-4" /> Working on it. This can take up to a minute.
             </p>
           </div>
@@ -155,7 +155,7 @@ export function TalkTab({ bid }: { bid: string }) {
                   return (
                     <li key={item.id}>
                       {day && (!before || dayName(before.at, zone) !== day) ? (
-                        <h2 className="mt-5 mb-2 text-[13px] font-medium text-muted">{day}</h2>
+                        <h2 className="mt-5 mb-2 text-[13px] font-medium text-muted-foreground">{day}</h2>
                       ) : null}
                       <Exchange bid={bid} zone={zone} item={item} fresh={fresh.has(item.id)} onSlot={book}>
                         {item === lastSent && item.turn ? <Learned bid={bid} turn={item.turn} /> : null}
@@ -186,8 +186,7 @@ export function TalkTab({ bid }: { bid: string }) {
 }
 
 /** One white card per exchange; the answer inside it does not draw its own. */
-const EXCHANGE =
-  "rounded-card bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline [&>div:first-child]:bg-transparent";
+const EXCHANGE = "rounded-xl bg-card shadow-xs ring-1 ring-border [&>div:first-child]:bg-transparent";
 
 function Exchange({
   bid,
@@ -222,7 +221,7 @@ function Exchange({
         <Found bid={bid} zone={zone} turn={turn} onSlot={onSlot} />
         {children}
         {understood || notes.length ? (
-          <details className="text-[13px] text-muted">
+          <details className="text-[13px] text-muted-foreground">
             <summary className="cursor-pointer select-none">How it understood this</summary>
             {understood ? <p className="mt-1 break-words">{understood}</p> : null}
             {notes.map((n) => (
@@ -253,7 +252,7 @@ function Learned({ bid, turn }: { bid: string; turn: FullTurn }) {
   );
   if (!learned.length) return null;
   return (
-    <p className="rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[13.5px] text-text-2">
+    <p className="rounded-xl bg-muted px-3.5 py-2.5 text-[13px] text-foreground/80">
       It will remember: {learned.map((n) => `“${n.value}”`).join(" ")}{" "}
       <Go to={hubPath(bid, "knows")}>See what it knows</Go>
     </p>

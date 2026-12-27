@@ -97,7 +97,9 @@ export function ModelsTab() {
                   cell: (m) => (
                     <span className="block">
                       <span className="block font-medium break-all">{m.model}</span>
-                      <span className="block text-[13px] font-normal text-muted">{hostWord(m.provider)}</span>
+                      <span className="block text-[13px] font-normal text-muted-foreground">
+                        {hostWord(m.provider)}
+                      </span>
                     </span>
                   ),
                 },
@@ -106,7 +108,7 @@ export function ModelsTab() {
                   header: "Agreed with approved work",
                   cell: (m) =>
                     m.pass_rate == null ? (
-                      <span className="text-muted">Not checked</span>
+                      <span className="text-muted-foreground">Not checked</span>
                     ) : (
                       <span className={enough(m) ? undefined : "text-warning"}>
                         {formatPercent(m.pass_rate, 0)} of {formatNumber(m.checked)}
@@ -123,7 +125,9 @@ export function ModelsTab() {
                       <span className="block">
                         <Badge tone={s.tone}>{s.word}</Badge>
                         {m.status === "live" && m.promoted_at ? (
-                          <span className="mt-1 block text-[12.5px] text-muted">Since {formatDate(m.promoted_at)}</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            Since {formatDate(m.promoted_at)}
+                          </span>
                         ) : null}
                       </span>
                     );

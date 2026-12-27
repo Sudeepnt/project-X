@@ -43,10 +43,10 @@ export function SearchCard({ bid, site }: { bid: string; site: Site }) {
     >
       {checks.length ? (
         <>
-          <p className="text-[14px]">
+          <p className="text-sm">
             <span className="text-[22px] font-semibold tabular">{formatNumber(data.score)}</span>
-            <span className="text-muted"> out of 100</span>
-            <span className="ms-3 text-[13px] text-muted">
+            <span className="text-muted-foreground"> out of 100</span>
+            <span className="ms-3 text-[13px] text-muted-foreground">
               {formatNumber(passed)} of {formatNumber(checks.length)} checks pass
               {data.at ? `, checked ${timeAgo(data.at)}` : ""}
             </span>
@@ -54,11 +54,11 @@ export function SearchCard({ bid, site }: { bid: string; site: Site }) {
           {open.length ? (
             <ul className="mt-3 space-y-2">
               {open.map((c) => (
-                <li key={c.check} className="flex items-start gap-2 text-[14px]">
+                <li key={c.check} className="flex items-start gap-2 text-sm">
                   <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                   <span className="min-w-0">
                     <span className="font-medium">{checkWord(c.check)}: not yet. </span>
-                    <span className="text-text-2">{c.fix}</span>
+                    <span className="text-foreground/80">{c.fix}</span>
                     {WHERE[c.check] ? (
                       <Button size="sm" variant="plain" onClick={() => setTab(WHERE[c.check] ?? "pages")}>
                         Do it here
@@ -69,17 +69,17 @@ export function SearchCard({ bid, site }: { bid: string; site: Site }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-2 flex items-center gap-2 text-[14px] text-good">
+            <p className="mt-2 flex items-center gap-2 text-sm text-success">
               <Check className="size-4" aria-hidden />
               Everything we check is in place.
             </p>
           )}
         </>
       ) : (
-        <p className="text-[14px] text-muted">Not checked yet. It takes a moment.</p>
+        <p className="text-sm text-muted-foreground">Not checked yet. It takes a moment.</p>
       )}
       {site.live_url ? (
-        <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-hairline pt-3 text-[13px] text-muted">
+        <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-[13px] text-muted-foreground">
           <span>What machines are given:</span>
           <Out href={`${site.live_url}/sitemap.xml`}>The list of your pages</Out>
           <Out href={`${site.live_url}/llms.txt`}>The summary for AI assistants</Out>

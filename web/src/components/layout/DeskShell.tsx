@@ -21,6 +21,7 @@ import {
   IconButton,
   MainAction,
   Mark,
+  PageSheet,
   SideCard,
   SideDrawer,
   SideLabel,
@@ -36,11 +37,7 @@ const link = (d: (typeof DESK_PAGES)[number]) => ({ to: `/desk/${d.id}`, label: 
 function Name() {
   const folded = useIsFolded();
   return (
-    <Link
-      to={"/desk" as string}
-      aria-label={BRAND.desk}
-      className="flex min-w-0 items-center gap-2.5 rounded-[13px] p-1"
-    >
+    <Link to={"/desk" as string} aria-label={BRAND.desk} className="flex min-w-0 items-center gap-2.5 rounded-xl p-1">
       <Mark>{BRAND.name.slice(-1)}</Mark>
       {folded ? null : <Wordmark name={BRAND.name} note="Desk" />}
     </Link>
@@ -86,7 +83,7 @@ export function DeskShell() {
     <>
       {round.data?.me.operator && free.length ? (
         <MainAction
-          icon={<ArrowRight className="size-[18px] shrink-0" aria-hidden />}
+          icon={<ArrowRight className="size-4 shrink-0" aria-hidden />}
           label="Take the next one"
           count={String(free.length)}
           busy={take.isPending}
@@ -118,22 +115,22 @@ export function DeskShell() {
     ours && waiting && !map ? (
       <SideCard long={staff} to="/desk" label={`${waiting} waiting for a person, the longest for ${waited(longest)}`}>
         <span className="flex items-center justify-between gap-2">
-          <span className="caps text-muted">Longest wait</span>
+          <span className="eyebrow text-muted-foreground">Longest wait</span>
           <Badge tone={late ? "critical" : "good"}>{late ? "Late" : "On time"}</Badge>
         </span>
-        <span className="mt-2 flex items-baseline gap-1.5">
-          <span className="text-[22px] leading-none font-semibold tracking-[-0.04em] tabular">{waited(longest)}</span>
-          <span className="text-[13px] text-muted">{waiting === 1 ? "1 waits" : `${waiting} wait`}</span>
+        <span className="mt-1.5 flex items-baseline gap-1.5">
+          <span className="text-lg leading-none font-semibold tracking-[-0.02em] tabular">{waited(longest)}</span>
+          <span className="text-[13px] text-muted-foreground">{waiting === 1 ? "1 waits" : `${waiting} wait`}</span>
         </span>
       </SideCard>
     ) : null;
   const foot = <PersonMenu note={staff ? "Staff" : ours ? "On the desk" : "Expert"} />;
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh bg-background">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-control focus:bg-elevated focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-lg)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-popover focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg"
       >
         Skip to the page
       </a>
@@ -144,7 +141,8 @@ export function DeskShell() {
         {rows}
       </SideDrawer>
       <div className={cn("transition-[padding] duration-200", besidePanel(folded))}>
-        <header className="glass sticky top-0 z-30 flex h-15 items-center gap-1 px-2 hairline-b lg:hidden">
+        <PageSheet folded={folded} />
+        <header className="glass sticky top-0 z-30 flex h-14 items-center gap-1 px-2 hairline-b lg:hidden">
           <IconButton label="Menu" onClick={() => setMenu(true)} className="size-11">
             <Menu className="size-5" aria-hidden />
           </IconButton>
@@ -155,8 +153,8 @@ export function DeskShell() {
         </header>
         {map ? (
           // The round is a map: it gets the whole window beside the panel.
-          <main id="main" className="h-[calc(100dvh-60px)] lg:h-dvh lg:py-3 lg:pe-3">
-            <div className="h-full overflow-hidden lg:rounded-[22px] lg:ring-1 lg:ring-hairline">
+          <main id="main" className="h-[calc(100dvh-56px)] lg:h-dvh lg:py-2 lg:pe-2">
+            <div className="h-full overflow-hidden lg:rounded-2xl">
               <Outlet />
             </div>
           </main>
@@ -164,7 +162,7 @@ export function DeskShell() {
           <main
             id="main"
             key={path}
-            className="mx-auto w-full max-w-[1120px] animate-in px-4 pt-6 pb-12 sm:px-8 sm:pt-9"
+            className="mx-auto w-full max-w-[1240px] animate-in px-4 pt-5 pb-12 sm:px-7 lg:pt-9 lg:pb-14"
           >
             <Outlet />
           </main>

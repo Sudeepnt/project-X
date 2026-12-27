@@ -122,10 +122,10 @@ export function RuleSheet({
       {rule.error && !r ? (
         <Note tone="critical">This rule could not be found. It may have been removed.</Note>
       ) : !r ? (
-        <p className="text-[14px] text-muted">Reading the rule…</p>
+        <p className="text-sm text-muted-foreground">Reading the rule…</p>
       ) : (
         <div className="space-y-6">
-          <div className="rounded-[14px] bg-fill-2 p-4 text-[14.5px] leading-relaxed whitespace-pre-wrap">{r.body}</div>
+          <div className="rounded-xl bg-muted p-4 text-sm leading-relaxed whitespace-pre-wrap">{r.body}</div>
           {manage ? (
             <>
               <div>
@@ -135,7 +135,7 @@ export function RuleSheet({
                 <Sub>Still to accept</Sub>
                 {notYet.length ? (
                   <>
-                    <ul className="divide-y divide-hairline text-[14px]">
+                    <ul className="divide-y divide-border text-sm">
                       {notYet.map((p) => (
                         <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                           {p.name}
@@ -149,7 +149,7 @@ export function RuleSheet({
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 text-[13px] text-muted">
+                    <p className="mt-2 text-[13px] text-muted-foreground">
                       Use this when they signed on paper or told you they have read it.
                     </p>
                   </>
@@ -162,11 +162,11 @@ export function RuleSheet({
               {yes.length ? (
                 <section>
                   <Sub>Accepted</Sub>
-                  <ul className="divide-y divide-hairline text-[14px]">
+                  <ul className="divide-y divide-border text-sm">
                     {yes.map((p) => (
                       <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
                         {p.name}
-                        <span className="text-[13px] text-muted">{formatDate(when.get(p.id))}</span>
+                        <span className="text-[13px] text-muted-foreground">{formatDate(when.get(p.id))}</span>
                       </li>
                     ))}
                   </ul>

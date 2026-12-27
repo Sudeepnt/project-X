@@ -26,7 +26,7 @@ export function Steps({ bid, list }: { bid: string; list: Checklist }) {
     },
   );
   return (
-    <ul className="divide-y divide-hairline">
+    <ul className="divide-y divide-border">
       {list.steps.map((s) => {
         const late = !s.done_at && !!s.due && s.due < today();
         return (
@@ -34,22 +34,22 @@ export function Steps({ bid, list }: { bid: string; list: Checklist }) {
             <span
               className={cn(
                 "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
-                s.done_at ? "bg-[var(--good-soft)] text-good" : "ring-1 ring-hairline",
+                s.done_at ? "bg-success/10 text-success" : "ring-1 ring-border",
               )}
               aria-hidden
             >
               {s.done_at ? <Check className="size-3.5" /> : null}
             </span>
             <div className="min-w-0 flex-1">
-              <p className={cn("text-[14px]", s.done_at && "text-text-2")}>{s.title}</p>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className={cn("text-sm", s.done_at && "text-foreground/80")}>{s.title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {s.done_at ? (
                   doneLine(s)
                 ) : (
                   <>
                     For: {stepOwner(s.owner)}
                     {s.due ? (
-                      <span className={cn(late && "text-critical")}>
+                      <span className={cn(late && "text-destructive")}>
                         {late ? ` · was due ${day(s.due)}` : ` · due ${day(s.due)}`}
                       </span>
                     ) : null}
@@ -98,7 +98,7 @@ export function ChecklistsTab({ bid }: { bid: string }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[14px] text-muted">
+        <p className="max-w-2xl text-sm text-muted-foreground">
           Steps appear by themselves when someone joins or when you set their last day. Some tick themselves when your
           records show they are done (accounts set up or removed, rules accepted, final pay made).
         </p>

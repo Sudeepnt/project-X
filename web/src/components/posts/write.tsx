@@ -163,7 +163,7 @@ export function WritePost({
         onClick={() => setTo(on ? (to ?? []).filter((x) => x !== p.key) : [...(to ?? []), p.key])}
         className={cn(
           "flex items-center gap-2 rounded-full py-1 ps-1 pe-3 text-[13px] ring-1",
-          on ? "bg-accent-soft ring-accent" : "ring-hairline text-text-2 hover:bg-fill-2",
+          on ? "bg-accent ring-ring" : "ring-border text-foreground/80 hover:bg-muted",
           on && !takes(p) && "opacity-60",
         )}
       >
@@ -238,14 +238,11 @@ export function WritePost({
               {files.length ? (
                 <ul className="flex flex-wrap gap-2">
                   {files.map((a, i) => (
-                    <li
-                      key={a.storage_key}
-                      className="relative size-20 overflow-hidden rounded-[12px] ring-1 ring-hairline"
-                    >
+                    <li key={a.storage_key} className="relative size-20 overflow-hidden rounded-xl ring-1 ring-border">
                       {a.kind === "image" ? (
                         <img src={a.url} alt={a.alt_text ?? a.name} className="size-full object-cover" />
                       ) : (
-                        <span className="flex size-full items-center justify-center bg-fill-2 text-[12px] text-muted">
+                        <span className="flex size-full items-center justify-center bg-muted text-xs text-muted-foreground">
                           {a.kind === "video" ? "Video" : "Document"}
                         </span>
                       )}
@@ -274,7 +271,7 @@ export function WritePost({
             </div>
 
             <div>
-              <div className="mb-2 text-[13px] font-medium text-text-2">Where</div>
+              <div className="mb-2 text-[13px] font-medium text-foreground/80">Where</div>
               <div className="flex flex-wrap gap-2">
                 {channels ? null : <Skeleton className="h-8 w-56" />}
                 {connected.map(chip)}
@@ -283,16 +280,16 @@ export function WritePost({
                   <button
                     type="button"
                     onClick={() => setMore(true)}
-                    className="rounded-full px-3 py-1 text-[13px] text-muted hover:text-accent"
+                    className="rounded-full px-3 py-1 text-[13px] text-muted-foreground hover:text-link"
                   >
                     Other places
                   </button>
                 ) : null}
               </div>
               {channels && !connected.length ? (
-                <p className="mt-2 text-[13px] text-muted">
+                <p className="mt-2 text-[13px] text-muted-foreground">
                   No account is connected yet.{" "}
-                  <Link to={`/b/${bid}/channels` as never} className="text-accent hover:underline">
+                  <Link to={`/b/${bid}/channels` as never} className="text-link hover:underline">
                     Connect one
                   </Link>
                   , or pick a place and post it there yourself.
@@ -307,7 +304,7 @@ export function WritePost({
                   </li>
                 ) : null}
                 {going.some((p) => !p.posts_to) && channels ? (
-                  <li className="text-muted">
+                  <li className="text-muted-foreground">
                     {going
                       .filter((p) => !p.posts_to)
                       .map((p) => p.label)
@@ -316,12 +313,12 @@ export function WritePost({
                   </li>
                 ) : null}
                 {drawn.length && said ? (
-                  <li className="text-muted">
+                  <li className="text-muted-foreground">
                     {drawn.map((p) => p.label).join(", ")}: it needs a picture there, so we draw one from your words.
                   </li>
                 ) : null}
                 {notes.map((n) => (
-                  <li key={n} className={n.includes("too long.") ? "text-critical" : "text-muted"}>
+                  <li key={n} className={n.includes("too long.") ? "text-destructive" : "text-muted-foreground"}>
                     {n}
                   </li>
                 ))}
@@ -341,13 +338,15 @@ export function WritePost({
                     ]}
                   />
                   {timed ? <WhenBox id={id} value={when} onChange={setWhen} /> : null}
-                  {late ? <p className="text-[13px] text-critical">That time has passed. Pick a later one.</p> : null}
+                  {late ? (
+                    <p className="text-[13px] text-destructive">That time has passed. Pick a later one.</p>
+                  ) : null}
                 </div>
               )}
             </Field>
 
             <details>
-              <summary className="cursor-pointer text-[13px] text-muted select-none hover:text-text">
+              <summary className="cursor-pointer text-[13px] text-muted-foreground select-none hover:text-foreground">
                 More choices
               </summary>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -386,7 +385,7 @@ export function WritePost({
           </div>
 
           <aside className="min-w-0 space-y-3">
-            <div className="text-[13px] font-medium text-text-2">How it looks</div>
+            <div className="text-[13px] font-medium text-foreground/80">How it looks</div>
             {mine && shown ? (
               <>
                 {going.length > 1 ? (
@@ -398,7 +397,7 @@ export function WritePost({
                         aria-label={`Show ${p.label}`}
                         aria-pressed={p.key === shown.key}
                         onClick={() => setLook(p.key)}
-                        className={cn("rounded-[8px] p-0.5", p.key === shown.key && "ring-2 ring-accent")}
+                        className={cn("rounded-md p-0.5", p.key === shown.key && "ring-2 ring-ring")}
                       >
                         <PlatformMark platform={p.key} size={24} />
                       </button>
@@ -415,14 +414,14 @@ export function WritePost({
                 />
               </>
             ) : (
-              <p className="rounded-[16px] bg-fill-2 px-4 py-10 text-center text-[13.5px] text-muted">
+              <p className="rounded-2xl bg-muted px-4 py-10 text-center text-[13px] text-muted-foreground">
                 {mine ? "Pick where it goes to see it." : "You see it as soon as it is written."}
               </p>
             )}
           </aside>
 
-          <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex items-center justify-end gap-3 bg-elevated px-6 py-4 shadow-[inset_0_1px_0_var(--hairline)] md:col-span-2">
-            <span className="me-auto text-[13px] text-muted">
+          <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex items-center justify-end gap-3 bg-popover px-6 py-4 shadow-[inset_0_1px_0_var(--border)] md:col-span-2">
+            <span className="me-auto text-[13px] text-muted-foreground">
               {going.length
                 ? `${formatNumber(going.length)} ${going.length === 1 ? "place" : "places"}`
                 : "Pick a place"}

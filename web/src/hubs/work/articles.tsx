@@ -70,7 +70,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
                   cell: (a) => (
                     <span className="block min-w-0 max-w-2xl">
                       <span className="block font-medium">{a.title}</span>
-                      <span className="block truncate text-[13px] text-muted">{a.body}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">{a.body}</span>
                     </span>
                   ),
                 },
@@ -111,7 +111,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
                   cell: (g) => (
                     <span className="block">
                       <span className="block font-medium">{sentence(g.topic)}</span>
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-[13px] text-muted-foreground">
                         {g.tickets === 1 ? "Asked once" : `Asked ${g.tickets} times in two months`}
                       </span>
                     </span>
@@ -209,8 +209,8 @@ function ArticleSheet({
       </Field>
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-[14px] font-medium">Published</p>
-          <p className="text-[13px] text-muted">Only published articles are used to answer customers.</p>
+          <p className="text-sm font-medium">Published</p>
+          <p className="text-[13px] text-muted-foreground">Only published articles are used to answer customers.</p>
         </div>
         <Switch checked={published} onCheckedChange={setPublished} label="Published" />
       </div>
@@ -276,7 +276,7 @@ function ArticleView({ bid, a }: { bid: string; a: Article }) {
         <Note className="mb-5">This is a draft. It is not used to answer customers until you publish it.</Note>
       ) : null}
       <Section title="The answer">
-        <p className="max-w-3xl whitespace-pre-wrap break-words text-[15px] leading-relaxed">{a.body}</p>
+        <p className="max-w-3xl whitespace-pre-wrap break-words text-sm leading-relaxed">{a.body}</p>
       </Section>
       {editing ? <ArticleSheet bid={bid} article={a} onClose={() => setEditing(false)} /> : null}
     </>

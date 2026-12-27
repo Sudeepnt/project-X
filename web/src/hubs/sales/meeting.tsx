@@ -58,7 +58,7 @@ function BriefView({ bid, id, b, info }: { bid: string; id: string; b: Brief; in
               <FactList facts={b.research} />
             ) : (
               <div className="space-y-3">
-                <p className="text-[14px] text-text-2">
+                <p className="text-sm text-foreground/80">
                   {b.fit ? "Nothing was found about them." : "Nobody has looked them up yet."}
                 </p>
                 {b.fit ? null : (
@@ -71,39 +71,39 @@ function BriefView({ bid, id, b, info }: { bid: string; id: string; b: Brief; in
           </Section>
           <Section title="Open deals" flush={b.open_deals.length > 0}>
             {b.open_deals.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {b.open_deals.map((d) => (
-                  <li key={d.id ?? d.title} className="px-5 py-3 text-[14.5px]">
+                  <li key={d.id ?? d.title} className="px-5 py-3 text-sm">
                     <div className="flex items-baseline justify-between gap-4">
                       {d.id ? <Go to={ownRecord(bid, d.id)}>{d.title}</Go> : <span>{d.title}</span>}
                       <span className="shrink-0 font-medium tabular">
                         {d.value_minor ? formatMoney(d.value_minor, d.currency) : "No value"}
                       </span>
                     </div>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-[13px] text-muted-foreground">
                       {[d.stage_label ?? null, d.next ? `Next: ${d.next}` : "No next step"].filter(Boolean).join(" · ")}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">None open with them right now.</p>
+              <p className="text-sm text-foreground/80">None open with them right now.</p>
             )}
           </Section>
           <Section title="Last time you spoke">
             {b.last_notes.length ? (
               <ul className="space-y-3">
                 {b.last_notes.map((n) => (
-                  <li key={n.at} className="rounded-[14px] bg-fill-2 px-4 py-3">
-                    <p className="text-[12.5px] text-muted">
+                  <li key={n.at} className="rounded-xl bg-muted px-4 py-3">
+                    <p className="text-xs text-muted-foreground">
                       {formatDate(n.at, { day: "numeric", month: "short", year: "numeric" })}
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{n.text}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm">{n.text}</p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">No notes yet. After the meeting, write down what was said.</p>
+              <p className="text-sm text-foreground/80">No notes yet. After the meeting, write down what was said.</p>
             )}
           </Section>
         </div>
@@ -124,7 +124,7 @@ function BriefView({ bid, id, b, info }: { bid: string; id: string; b: Brief; in
               ]}
             />
             {calendar ? (
-              <p className="mt-3 text-[14px]">
+              <p className="mt-3 text-sm">
                 <Go to={calendar}>Move or cancel it in your calendar</Go>
               </p>
             ) : null}

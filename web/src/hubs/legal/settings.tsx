@@ -89,8 +89,8 @@ function ContractSettings({ bid, currency, s }: { bid: string; currency: string 
         </div>
 
         <fieldset>
-          <legend className="text-[13px] font-medium text-text-2">What every new hire gets</legend>
-          <p className="mt-0.5 mb-2 text-[13px] text-muted">
+          <legend className="text-[13px] font-medium text-foreground/80">What every new hire gets</legend>
+          <p className="mt-0.5 mb-2 text-[13px] text-muted-foreground">
             Accounts and equipment. Each becomes a set-up task when someone joins, and a task to take it back when they
             leave.
           </p>
@@ -98,20 +98,20 @@ function ContractSettings({ bid, currency, s }: { bid: string; currency: string 
             {access.map((a) => (
               <li
                 key={a}
-                className="inline-flex items-center gap-1 rounded-full bg-fill-2 py-1 ps-3 pe-1 text-[13.5px] text-text"
+                className="inline-flex items-center gap-1 rounded-full bg-muted py-1 ps-3 pe-1 text-[13px] text-foreground"
               >
                 {a}
                 <button
                   type="button"
                   aria-label={`Remove ${a}`}
-                  className="rounded-full p-1 text-muted hover:bg-fill hover:text-text"
+                  className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                   onClick={() => setAccess(access.filter((x) => x !== a))}
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
               </li>
             ))}
-            {access.length === 0 ? <li className="text-[13.5px] text-muted">Nothing yet.</li> : null}
+            {access.length === 0 ? <li className="text-[13px] text-muted-foreground">Nothing yet.</li> : null}
           </ul>
           {access.length < 40 ? (
             <div className="mt-2 flex max-w-sm gap-2">
@@ -136,15 +136,15 @@ function ContractSettings({ bid, currency, s }: { bid: string; currency: string 
         </fieldset>
 
         <fieldset className="space-y-4">
-          <legend className="mb-2 text-[13px] font-medium text-text-2">The wording drafts start from</legend>
+          <legend className="mb-2 text-[13px] font-medium text-foreground/80">The wording drafts start from</legend>
           {s.note ? <Notice className="mb-0">{s.note}</Notice> : null}
           {s.template_blanks ? (
-            <div className="rounded-[14px] bg-fill-2 px-4 py-3 text-[13px] text-text-2">
+            <div className="rounded-xl bg-muted px-4 py-3 text-[13px] text-foreground/80">
               <p>In your own wording, these blanks are filled in for each contract:</p>
               <ul className="mt-1.5 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
                 {Object.entries(s.template_blanks).map(([blank, means]) => (
                   <li key={blank}>
-                    <code className="font-mono text-[12.5px] text-text">{`{${blank}}`}</code> {means}
+                    <code className="font-mono text-xs text-foreground">{`{${blank}}`}</code> {means}
                   </li>
                 ))}
               </ul>
@@ -175,7 +175,7 @@ function ContractSettings({ bid, currency, s }: { bid: string; currency: string 
                     />
                     {ours ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <span className="text-[13px] text-muted">
+                        <span className="text-[13px] text-muted-foreground">
                           {mine.trim() ? "Your own wording is used." : "The starting wording is used."}
                         </span>
                         <Button
@@ -236,12 +236,12 @@ function StarterRules({ bid, r }: { bid: string; r: Rules }) {
       {r.starter.length ? (
         <>
           <Notice className="mx-5">{r.note}</Notice>
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {r.starter.map((rule) => (
               <li key={rule.key} className="flex items-center justify-between gap-4 px-5 py-3">
                 <div className="min-w-0">
-                  <p className="text-[14px] font-medium break-words">{rule.title}</p>
-                  <p className="mt-0.5 text-[13px] text-muted">
+                  <p className="text-sm font-medium break-words">{rule.title}</p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {rule.authority ? `${rule.authority} · ` : ""}
                     {areaWord(rule.area)} · {whenWords(rule)}
                   </p>
@@ -255,7 +255,7 @@ function StarterRules({ bid, r }: { bid: string; r: Rules }) {
               </li>
             ))}
           </ul>
-          <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+          <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
             Turning one off stops new dates being added. Dates already on your list stay there.
           </p>
         </>

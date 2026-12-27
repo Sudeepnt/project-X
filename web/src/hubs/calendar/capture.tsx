@@ -75,12 +75,12 @@ export function QuickBox({
         </Button>
       </form>
       {last ? (
-        <div className="mt-3 space-y-1.5 text-[14px]" aria-live="polite">
+        <div className="mt-3 space-y-1.5 text-sm" aria-live="polite">
           {last.created.map((r) => (
             <p key={r.id} className="flex flex-wrap items-center gap-x-2">
               <span>
-                <span className="text-good">Saved.</span> <span className="font-medium">{r.title}</span>
-                <span className="text-text-2">, due {dueLabel(r, zone)}</span>
+                <span className="text-success">Saved.</span> <span className="font-medium">{r.title}</span>
+                <span className="text-foreground/80">, due {dueLabel(r, zone)}</span>
               </span>
               <Button size="sm" variant="plain" onClick={() => onOpen(r.id)}>
                 Change it
@@ -88,7 +88,7 @@ export function QuickBox({
             </p>
           ))}
           {last.skipped.map((s) => (
-            <p key={`${s.title}:${s.reason}`} className="text-text-2">
+            <p key={`${s.title}:${s.reason}`} className="text-foreground/80">
               Not saved: <span className="font-medium">{s.title}</span>. {skippedWhy(s.reason)}.
             </p>
           ))}
@@ -161,10 +161,10 @@ export function PasteSheet({
         <div className="mt-5 space-y-4" aria-live="polite">
           {found.created.length ? (
             <div>
-              <p className="text-[15px] font-semibold">
+              <p className="text-sm font-semibold">
                 {found.created.length === 1 ? "Added 1 reminder" : `Added ${found.created.length} reminders`}
               </p>
-              <p className="text-[13px] text-muted">Fix a name here if it reads oddly.</p>
+              <p className="text-[13px] text-muted-foreground">Fix a name here if it reads oddly.</p>
               <ul className="mt-2 space-y-2">
                 {found.created.map((r) => (
                   <Found key={r.id} bid={bid} zone={zone} r={r} />
@@ -174,11 +174,11 @@ export function PasteSheet({
           ) : null}
           {found.skipped.length ? (
             <div>
-              <p className="text-[15px] font-semibold">Left out</p>
-              <ul className="mt-1 space-y-1 text-[14px] text-text-2">
+              <p className="text-sm font-semibold">Left out</p>
+              <ul className="mt-1 space-y-1 text-sm text-foreground/80">
                 {found.skipped.map((s) => (
                   <li key={`${s.title}:${s.reason}`}>
-                    <span className="font-medium text-text">{s.title}</span>: {skippedWhy(s.reason)}.
+                    <span className="font-medium text-foreground">{s.title}</span>: {skippedWhy(s.reason)}.
                   </li>
                 ))}
               </ul>
@@ -207,7 +207,7 @@ function Found({ bid, zone, r }: { bid: string; zone: string; r: Reminder }) {
   });
   const changed = !!title.trim() && title.trim() !== saved;
   return (
-    <li className="rounded-[14px] bg-fill-2 p-3">
+    <li className="rounded-xl bg-muted p-3">
       <div className="flex items-center gap-2">
         <Input
           aria-label="Name of the reminder"
@@ -227,7 +227,7 @@ function Found({ bid, zone, r }: { bid: string; zone: string; r: Reminder }) {
           </Button>
         ) : null}
       </div>
-      <p className="mt-1.5 text-[13px] text-text-2">
+      <p className="mt-1.5 text-[13px] text-foreground/80">
         {reminderKind(r.kind)}, due {dueLabel(r, zone)}
       </p>
     </li>

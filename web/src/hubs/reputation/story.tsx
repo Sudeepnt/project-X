@@ -23,9 +23,9 @@ function OneEmail({ bid, p }: { bid: string; p: Pitch }) {
   return (
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 text-[15px] font-medium break-words">
+        <p className="min-w-0 text-sm font-medium break-words">
           {p.journalist ?? "Someone no longer on your list"}
-          {p.outlet ? <span className="font-normal text-muted">, {p.outlet}</span> : null}
+          {p.outlet ? <span className="font-normal text-muted-foreground">, {p.outlet}</span> : null}
         </p>
         <Pill word={cardWord(p.status)} />
       </div>
@@ -102,7 +102,7 @@ export function StoryPage({ bid, id }: { bid: string; id: string }) {
             <>
               <RecordHead title={s.headline} under={<span>Started {formatDate(s.created_at)}</span>} />
               <Section title="The story">
-                <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">{s.angle}</p>
+                <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{s.angle}</p>
                 {s.keywords.length ? (
                   <p className="mt-3 flex flex-wrap gap-1.5">
                     {s.keywords.map((k) => (
@@ -122,7 +122,7 @@ export function StoryPage({ bid, id }: { bid: string; id: string }) {
                 flush
               >
                 {s.pitches.length ? (
-                  <ul className="divide-y divide-hairline border-t border-hairline">
+                  <ul className="divide-y divide-border border-t border-border">
                     {s.pitches.map((p) => (
                       <OneEmail key={p.id} bid={bid} p={p} />
                     ))}

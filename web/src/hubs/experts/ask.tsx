@@ -84,14 +84,14 @@ export function AskSheet({ bid, decision, onClose }: { bid: string; decision?: s
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">How much should they do?</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">How much should they do?</legend>
         <div className="space-y-2">
           {HOW.map((h) => (
             <label
               key={h.tier}
               className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-[12px] p-3 ring-1 focus-within:ring-2 focus-within:ring-accent",
-                tier === h.tier ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+                "flex cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 focus-within:ring-2 focus-within:ring-ring",
+                tier === h.tier ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
               )}
             >
               <input
@@ -105,8 +105,8 @@ export function AskSheet({ bid, decision, onClose }: { bid: string; decision?: s
                 }}
               />
               <span>
-                <span className="block text-[14.5px] font-medium">{h.label}</span>
-                <span className="block text-[13px] text-text-2">{h.say}</span>
+                <span className="block text-sm font-medium">{h.label}</span>
+                <span className="block text-[13px] text-foreground/80">{h.say}</span>
               </span>
             </label>
           ))}
@@ -156,7 +156,7 @@ export function AskSheet({ bid, decision, onClose }: { bid: string; decision?: s
       </Field>
       <DocsInput value={docs} onChange={setDocs} />
       {linkError ? (
-        <p className="text-[13px] text-critical" role="alert">
+        <p className="text-[13px] text-destructive" role="alert">
           A link starts with http:// or https://.
         </p>
       ) : null}
@@ -178,7 +178,7 @@ export function AskSheet({ bid, decision, onClose }: { bid: string; decision?: s
         </Field>
       ) : null}
       {feeText ? (
-        <label className="flex items-start gap-2.5 rounded-[12px] bg-fill-2 p-3.5 text-[14px]">
+        <label className="flex items-start gap-2.5 rounded-xl bg-muted p-3.5 text-sm">
           <input type="checkbox" className="mt-1" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>I agree to our fee of {feeText} for this. The expert's own price is separate and comes first.</span>
         </label>

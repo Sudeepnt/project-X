@@ -115,16 +115,18 @@ export function AddCandidate({
       </Field>
       {opening.must_haves.length ? (
         <fieldset>
-          <legend className="mb-1.5 block text-[13px] font-medium text-text-2">Which must-haves do they list?</legend>
+          <legend className="mb-1.5 block text-[13px] font-medium text-foreground/80">
+            Which must-haves do they list?
+          </legend>
           <div className="flex flex-wrap gap-2">
             {opening.must_haves.map((m) => (
               <label
                 key={m}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-fill-2 px-3 py-1.5 text-[13.5px] has-[:checked]:bg-accent-soft has-[:checked]:text-accent"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-[13px] has-[:checked]:bg-accent has-[:checked]:text-link"
               >
                 <input
                   type="checkbox"
-                  className="accent-[var(--accent)]"
+                  className="accent-primary"
                   checked={has.includes(m)}
                   onChange={() => toggle(m)}
                 />
@@ -253,7 +255,7 @@ function Actions({
 
       {mode === "interview" ? (
         <form
-          className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+          className="space-y-3 rounded-xl bg-muted p-4"
           onSubmit={(e) => {
             e.preventDefault();
             move.mutate({ stage: "interview", interview_at: when ? new Date(when).toISOString() : null });
@@ -278,7 +280,7 @@ function Actions({
 
       {mode === "offer" ? (
         <form
-          className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+          className="space-y-3 rounded-xl bg-muted p-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (pay && start && !payBad) offer.mutate();
@@ -299,7 +301,7 @@ function Actions({
               />
             )}
           </Field>
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             This puts a card in your decisions. The offer is emailed to {c.name} only after you say yes there.
           </p>
           <div className="flex justify-end gap-2">
@@ -320,7 +322,7 @@ function Actions({
 
       {mode === "hire" ? (
         <form
-          className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+          className="space-y-3 rounded-xl bg-muted p-4"
           onSubmit={(e) => {
             e.preventDefault();
             accept.mutate();
@@ -337,7 +339,7 @@ function Actions({
               />
             )}
           </Field>
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {c.name} joins the team as {opening.title} with the pay and first day from the offer. The role is marked as
             filled, and their joining steps start.
           </p>
@@ -354,7 +356,7 @@ function Actions({
 
       {mode === "out" ? (
         <form
-          className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+          className="space-y-3 rounded-xl bg-muted p-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (why.trim()) move.mutate({ stage: how, reason: why.trim() });
@@ -434,18 +436,18 @@ export function CandidateSheet({
           {opening.must_haves.length ? (
             <section>
               <Sub>Must-haves for this role</Sub>
-              <p className="mb-2 text-[13px] text-muted">
+              <p className="mb-2 text-[13px] text-muted-foreground">
                 {mustLine(c, opening)}. This is only a count of what they wrote; the decision is yours.
               </p>
               {listed.length ? (
-                <p className="mb-1.5 text-[13.5px]">
-                  <span className="text-muted">Listed: </span>
+                <p className="mb-1.5 text-[13px]">
+                  <span className="text-muted-foreground">Listed: </span>
                   <Chips items={listed} tone="good" />
                 </p>
               ) : null}
               {missing.length ? (
-                <p className="text-[13.5px]">
-                  <span className="text-muted">Not listed: </span>
+                <p className="text-[13px]">
+                  <span className="text-muted-foreground">Not listed: </span>
                   <Chips items={missing} />
                 </p>
               ) : null}
@@ -459,7 +461,7 @@ export function CandidateSheet({
           ) : null}
           <section>
             <Sub>Notes</Sub>
-            <p className="text-[14px] whitespace-pre-wrap text-text-2">{c.notes || "No notes."}</p>
+            <p className="text-sm whitespace-pre-wrap text-foreground/80">{c.notes || "No notes."}</p>
           </section>
         </div>
       ) : null}

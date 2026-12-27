@@ -91,11 +91,11 @@ export function AccessActions({ bid, a }: { bid: string; a: Access }) {
 function Line({ bid, a, open }: { bid: string; a: Access; open?: string }) {
   const day = a.revoked_at ?? a.granted_at;
   return (
-    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5 ${a.id === open ? "bg-accent-soft" : ""}`}>
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5 ${a.id === open ? "bg-accent" : ""}`}>
       <span className="min-w-0 flex-1 basis-40">
-        <span className="block text-[14.5px] break-words">{a.system}</span>
+        <span className="block text-sm break-words">{a.system}</span>
         {day && (a.status === "granted" || a.status === "revoked") ? (
-          <span className="block text-[12.5px] text-muted">
+          <span className="block text-xs text-muted-foreground">
             {a.status === "revoked" ? `Taken away ${formatDay(day)}` : `Since ${formatDay(day)}`}
           </span>
         ) : null}
@@ -174,8 +174,8 @@ export function AccessTab({ bid, open }: { bid: string; open?: string }) {
                     const p = mine[0] as Access;
                     const path = recordPath(bid, "employee", id);
                     return (
-                      <div key={id} className="border-t border-hairline pt-3 pb-1">
-                        <h3 className="flex flex-wrap items-center gap-2 px-5 text-[14px] font-semibold">
+                      <div key={id} className="border-t border-border pt-3 pb-1">
+                        <h3 className="flex flex-wrap items-center gap-2 px-5 text-sm font-semibold">
                           {path ? (
                             <GoPath path={path}>{p.employee_name ?? "Someone no longer listed"}</GoPath>
                           ) : (
@@ -206,7 +206,7 @@ export function AccessTab({ bid, open }: { bid: string; open?: string }) {
                   />
                 )}
                 {list.hasMore ? (
-                  <div className="border-t border-hairline px-5 py-3 text-center">
+                  <div className="border-t border-border px-5 py-3 text-center">
                     <Button variant="ghost" size="sm" loading={list.loadingMore} onClick={() => list.more()}>
                       Show more
                     </Button>
@@ -216,7 +216,7 @@ export function AccessTab({ bid, open }: { bid: string; open?: string }) {
             );
           }}
         </LoadedList>
-        <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+        <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
           What every new person should get is set under{" "}
           <GoPath path={areaPath(bid, "legal", "settings")}>Contracts and deadlines, Settings</GoPath>.
         </p>

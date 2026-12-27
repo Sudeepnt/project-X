@@ -2,8 +2,15 @@
  * In-app confirmations. `await ask({...})` resolves to true/false, or to the typed text when `input` is set
  * (null if cancelled). Replaces window.confirm/prompt, which block the page and can't be styled.
  */
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { useEffect, useId, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/panelo/base/alert-dialog";
 import { Button, Input } from "./index";
 
 interface AskOptions {
@@ -51,54 +58,50 @@ export function ConfirmHost() {
   const cancelValue = pending?.input ? null : false;
   const blocked = !!pending?.input?.required && !text.trim();
   return (
-    <AlertDialog.Root open={!!pending} onOpenChange={(o) => !o && close(cancelValue)}>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-[60] bg-black/30 animate-in" />
-        <AlertDialog.Content className="fixed top-1/2 left-1/2 z-[60] w-[calc(100vw-32px)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-[20px] bg-elevated p-6 shadow-[var(--shadow-lg)] ring-1 ring-hairline [animation:px-scale-in_0.2s_cubic-bezier(0.2,0.8,0.2,1)]">
-          <AlertDialog.Title className="text-[17px] font-semibold tracking-[-0.02em]">
-            {pending?.title}
-          </AlertDialog.Title>
-          {pending?.body ? (
-            <AlertDialog.Description className="mt-1.5 text-[14px] text-muted">{pending.body}</AlertDialog.Description>
-          ) : (
-            <AlertDialog.Description className="sr-only">{pending?.title}</AlertDialog.Description>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!blocked) close(pending?.input ? text.trim() : true);
-            }}
-          >
-            {pending?.input ? (
-              <div className="mt-4">
-                <label htmlFor={inputId} className="mb-1.5 block text-[13px] font-medium text-text-2">
-                  {pending.input.label}
-                </label>
-                <Input
-                  id={inputId}
-                  autoFocus
-                  placeholder={pending.input.placeholder}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                />
-              </div>
-            ) : null}
-            <div className="mt-6 flex justify-end gap-2">
-              <AlertDialog.Cancel asChild>
-                <Button>{pending?.cancelLabel ?? "Cancel"}</Button>
-              </AlertDialog.Cancel>
-              <Button
-                type="submit"
-                variant={pending?.destructive ? "danger" : "primary"}
-                disabled={blocked}
-                autoFocus={!pending?.input}
-              >
-                {pending?.confirmLabel ?? "Continue"}
-              </Button>
+    <AlertDialog open={!!pending} onOpenChange={(o) => !o && close(cancelValue)}>
+      <AlertDialogBackdrop className="fixed inset-0 z-[60] bg-black/25 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:bg-black/50" />
+      <AlertDialogContent className="fixed inset-0 z-[60] m-auto h-fit w-[calc(100vw-32px)] max-w-sm rounded-2xl bg-popover p-5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+        <AlertDialogTitle className="text-base font-semibold tracking-[-0.015em]">{pending?.title}</AlertDialogTitle>
+        {pending?.body ? (
+          <AlertDialogDescription className="mt-1.5 text-sm text-muted-foreground">
+            {pending.body}
+          </AlertDialogDescription>
+        ) : (
+          <AlertDialogDescription className="sr-only">{pending?.title}</AlertDialogDescription>
+        )}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!blocked) close(pending?.input ? text.trim() : true);
+          }}
+        >
+          {pending?.input ? (
+            <div className="mt-4">
+              <label htmlFor={inputId} className="mb-1.5 block text-[13px] font-medium text-foreground/80">
+                {pending.input.label}
+              </label>
+              <Input
+                id={inputId}
+                autoFocus
+                placeholder={pending.input.placeholder}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
             </div>
-          </form>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+          ) : null}
+          <div className="mt-6 flex justify-end gap-2">
+            <AlertDialogClose render={<Button />}>{pending?.cancelLabel ?? "Cancel"}</AlertDialogClose>
+            <Button
+              type="submit"
+              variant={pending?.destructive ? "danger" : "primary"}
+              disabled={blocked}
+              autoFocus={!pending?.input}
+            >
+              {pending?.confirmLabel ?? "Continue"}
+            </Button>
+          </div>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

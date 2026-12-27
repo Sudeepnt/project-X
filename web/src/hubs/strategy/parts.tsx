@@ -28,7 +28,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path as string}
       search={search as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -58,7 +58,7 @@ export function Back({ bid, tab, children }: { bid: string; tab: string; childre
     <p className="mb-3">
       <Go
         to={hubPath(bid, tab)}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {children}
@@ -92,10 +92,10 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "war
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
       )}
     >
       {children}
@@ -117,11 +117,11 @@ export function WaitingNote({ bid, id, children }: { bid: string; id: string; ch
 export function Bar({ share, tone = "accent" }: { share: number; tone?: "accent" | "good" | "critical" }) {
   const wide = Math.round(Math.min(1, Math.max(0, share)) * 100);
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill" aria-hidden>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-accent" aria-hidden>
       <div
         className={cn(
           "h-full rounded-full",
-          tone === "good" ? "bg-good" : tone === "critical" ? "bg-critical" : "bg-accent-fill",
+          tone === "good" ? "bg-success" : tone === "critical" ? "bg-destructive" : "bg-primary",
         )}
         style={{ width: `${wide}%` }}
       />
@@ -133,7 +133,7 @@ export function Bar({ share, tone = "accent" }: { share: number; tone?: "accent"
 export function More({ label, children }: { label: string; children: ReactNode }) {
   return (
     <details className="group">
-      <summary className="cursor-pointer text-[14px] font-medium text-accent underline-offset-4 hover:underline">
+      <summary className="cursor-pointer text-sm font-medium text-link underline-offset-4 hover:underline">
         {label}
       </summary>
       <div className="mt-3">{children}</div>

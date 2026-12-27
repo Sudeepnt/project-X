@@ -109,7 +109,7 @@ const columns = (withDate: boolean) => [
     cell: (c: CaseLine) => (
       <span className="block max-w-md">
         <span className="block font-medium">{c.title}</span>
-        <span className="block text-[13px] text-muted">{howWord(c)}</span>
+        <span className="block text-[13px] text-muted-foreground">{howWord(c)}</span>
       </span>
     ),
   },
@@ -208,7 +208,7 @@ function Queue({
                 cell: (q) => (
                   <span className="block max-w-md">
                     <span className="block font-medium">{howWord(q)}</span>
-                    <span className="block text-[13px] text-muted">{howSay(q.tier)}</span>
+                    <span className="block text-[13px] text-muted-foreground">{howSay(q.tier)}</span>
                   </span>
                 ),
               },

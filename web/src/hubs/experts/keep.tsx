@@ -39,7 +39,7 @@ export function KeepInTouch({ bid }: { bid: string }) {
       <Loaded query={list} rows={2}>
         {({ items }) =>
           items.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {[...items]
                 .sort((a, b) => Number(isDue(b)) - Number(isDue(a)))
                 .map((p) => {
@@ -49,18 +49,18 @@ export function KeepInTouch({ bid }: { bid: string }) {
                   return (
                     <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
                       <div className="min-w-0 flex-1 basis-56">
-                        <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           {contact ? <Go to={contact}>{p.name}</Go> : p.name}
                           {isDue(p) ? <Badge tone="warning">Time to call</Badge> : null}
                         </p>
-                        <p className="flex flex-wrap gap-x-3 text-[13px] text-text-2">
+                        <p className="flex flex-wrap gap-x-3 text-[13px] text-foreground/80">
                           <span>{partnerWord(p.kind)}</span>
                           <span>
                             {p.last_contact_at ? `Last spoke ${timeAgo(p.last_contact_at)}` : "No call noted yet"}
                           </span>
                           {p.cadence_days ? <span>Every {p.cadence_days} days</span> : null}
                         </p>
-                        {p.notes ? <p className="mt-0.5 text-[13px] text-muted">{p.notes}</p> : null}
+                        {p.notes ? <p className="mt-0.5 text-[13px] text-muted-foreground">{p.notes}</p> : null}
                       </div>
                       <Button
                         size="sm"
@@ -75,7 +75,7 @@ export function KeepInTouch({ bid }: { bid: string }) {
                 })}
             </ul>
           ) : (
-            <p className="border-t border-hairline px-5 py-4 text-[14px] text-muted">
+            <p className="border-t border-border px-5 py-4 text-sm text-muted-foreground">
               Nobody here yet. Add a supplier or an adviser and get a reminder when it is time to call.
             </p>
           )

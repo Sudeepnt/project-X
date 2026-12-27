@@ -30,11 +30,11 @@ function DepartmentCard({ bid, r, currency }: { bid: string; r: Report; currency
               {r.name ?? sentence(r.module)}
             </Go>
           </h2>
-          <p className="text-[13px] text-muted">{r.executive}, AI</p>
+          <p className="text-[13px] text-muted-foreground">{r.executive}, AI</p>
         </div>
         <Pill word={statusWord(r.status)} />
       </div>
-      <ul className="mt-3 space-y-1 text-[14px] text-text-2">
+      <ul className="mt-3 space-y-1 text-sm text-foreground/80">
         {says.map((w) => (
           <li key={w}>{w}</li>
         ))}
@@ -43,18 +43,18 @@ function DepartmentCard({ bid, r, currency }: { bid: string; r: Report; currency
         <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
           {numbers.map((n) => (
             <div key={n.label}>
-              <dt className="text-[12.5px] text-muted">{n.label}</dt>
-              <dd className="text-[15px] font-semibold tabular">{n.value}</dd>
+              <dt className="text-xs text-muted-foreground">{n.label}</dt>
+              <dd className="text-sm font-semibold tabular">{n.value}</dd>
             </div>
           ))}
         </dl>
       ) : null}
       <div className="mt-auto pt-4">
-        <p className="text-[12.5px] text-muted">In the last 30 days</p>
+        <p className="text-xs text-muted-foreground">In the last 30 days</p>
         {r.work ? <WorkLine work={r.work} /> : null}
         <Go
           to={hubPath(bid, r.module)}
-          className="mt-3 inline-flex items-center gap-1 text-[14px] font-medium text-accent hover:underline"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-link hover:underline"
         >
           {r.owns_packs.length === 1 ? "See its skill" : `See its ${r.owns_packs.length} skills`}
           <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />

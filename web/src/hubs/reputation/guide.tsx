@@ -27,7 +27,7 @@ function withColour(text: string): ReactNode {
   if (!hex) return text;
   return (
     <span className="inline-flex items-center gap-2">
-      <span aria-hidden className="size-4 shrink-0 rounded-full ring-1 ring-hairline" style={{ background: hex }} />
+      <span aria-hidden className="size-4 shrink-0 rounded-full ring-1 ring-border" style={{ background: hex }} />
       {text}
     </span>
   );
@@ -35,7 +35,7 @@ function withColour(text: string): ReactNode {
 
 export function GuideText({ text }: { text: string }) {
   return (
-    <div className="space-y-3 text-[15px] leading-relaxed break-words">
+    <div className="space-y-3 text-sm leading-relaxed break-words">
       {blocksOf(text).map((b, i) => {
         const key = `${b.kind}-${i}`;
         if (b.kind === "title")
@@ -52,7 +52,7 @@ export function GuideText({ text }: { text: string }) {
           );
         if (b.kind === "quote")
           return (
-            <p key={key} className="border-s-2 border-hairline ps-3 text-text-2 italic">
+            <p key={key} className="border-s-2 border-border ps-3 text-foreground/80 italic">
               {b.text}
             </p>
           );

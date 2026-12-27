@@ -31,7 +31,7 @@ function Counted({ platform, limit, text }: { platform: string; limit?: number; 
   const n = textLength(platform, text);
   const over = !!limit && n > limit;
   return (
-    <span className={cn("text-[12px] tabular", over ? "font-medium text-critical" : "text-muted")}>
+    <span className={cn("text-xs tabular", over ? "font-medium text-destructive" : "text-muted-foreground")}>
       {over ? `${formatNumber(n - limit)} too long · ` : ""}
       {formatNumber(n)}
       {limit && limit < 100_000 ? ` of ${formatNumber(limit)}` : ""}
@@ -114,7 +114,7 @@ export function Version({
         </div>
       ) : null}
       {can && editing ? (
-        <div className="space-y-3 rounded-[16px] bg-fill-2 p-3">
+        <div className="space-y-3 rounded-2xl bg-muted p-3">
           {TITLED.has(v.platform) ? (
             <Field label="Title">
               {(id) => <Input id={id} value={d.title} onChange={(e) => set({ title: e.target.value })} />}
@@ -142,7 +142,7 @@ export function Version({
                         <button
                           type="button"
                           onClick={() => set({ thread: d.thread.filter((_, j) => j !== i - 1) })}
-                          className="text-[13px] text-muted hover:text-critical"
+                          className="text-[13px] text-muted-foreground hover:text-destructive"
                         >
                           Remove this part
                         </button>
@@ -163,7 +163,7 @@ export function Version({
       {can && v.media.length ? (
         <ul className="flex flex-wrap gap-2">
           {v.media.map((m, i) => (
-            <li key={m.key ?? m.url ?? i} className="flex items-center gap-2 rounded-full bg-fill-2 py-1 ps-3 pe-1">
+            <li key={m.key ?? m.url ?? i} className="flex items-center gap-2 rounded-full bg-muted py-1 ps-3 pe-1">
               <span className="text-[13px]">
                 {m.kind === "video" ? "Video" : m.kind === "document" ? "Document" : "Picture"}
                 {v.media.length > 1 ? ` ${i + 1}` : ""}
@@ -173,7 +173,7 @@ export function Version({
                 aria-label={`Remove ${m.kind === "video" ? "the video" : `picture ${i + 1}`}`}
                 disabled={media.isPending}
                 onClick={() => media.mutate(v.media.filter((_, j) => j !== i))}
-                className="rounded-full p-1.5 text-muted hover:text-critical"
+                className="rounded-full p-1.5 text-muted-foreground hover:text-destructive"
               >
                 <Trash2 className="size-3.5" />
               </button>
@@ -181,7 +181,7 @@ export function Version({
           ))}
         </ul>
       ) : null}
-      {label ? <p className="text-[12.5px] text-muted">{label}</p> : null}
+      {label ? <p className="text-xs text-muted-foreground">{label}</p> : null}
       <MediaPicker
         bid={bid}
         open={picking}
@@ -215,13 +215,13 @@ function ByHand({ bid, v, card, can }: { bid: string; v: Variant; card: string; 
   };
   if (v.status === "needs_media")
     return (
-      <p className="rounded-[14px] bg-[var(--warning-soft)] px-4 py-3 text-[13.5px]">
+      <p className="rounded-xl bg-warning/12 px-4 py-3 text-[13px]">
         {v.platform_label} needs a picture or a video for this one. Add it, and we ask for your yes.
       </p>
     );
   return (
-    <div className="space-y-3 rounded-[16px] bg-[var(--warning-soft)] p-4">
-      <p className="text-[14px] font-medium">Post this one on {v.platform_label} yourself</p>
+    <div className="space-y-3 rounded-2xl bg-warning/12 p-4">
+      <p className="text-sm font-medium">Post this one on {v.platform_label} yourself</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={<Copy className="size-3.5" />} onClick={copy}>
           Copy the words
@@ -233,7 +233,7 @@ function ByHand({ bid, v, card, can }: { bid: string; v: Variant; card: string; 
               href={m.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium ring-1 ring-hairline"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-medium ring-1 ring-border"
             >
               <ArrowDownToLine className="size-3.5" />
               {m.kind === "video" ? "Get the video" : `Get the picture${v.media.length > 1 ? ` ${i + 1}` : ""}`}
@@ -282,33 +282,33 @@ function Sent({ bid, post: p, can }: { bid: string; post: Post; can: boolean }) 
   const counts = Object.keys(m).length > 0;
   const refused = p.take_down && p.take_down !== "asked" ? p.take_down : null;
   return (
-    <div className="space-y-2.5 rounded-[16px] bg-fill-2 p-4 text-[13.5px]">
+    <div className="space-y-2.5 rounded-2xl bg-muted p-4 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={s.tone}>{s.word}</Badge>
-        <span className="text-muted">{formatDateTime(p.published_at ?? p.scheduled_at)}</span>
+        <span className="text-muted-foreground">{formatDateTime(p.published_at ?? p.scheduled_at)}</span>
         {p.url && p.status === "published" ? (
           <a
             href={p.url}
             target="_blank"
             rel="noreferrer"
-            className="ms-auto inline-flex items-center gap-1 text-accent hover:underline"
+            className="ms-auto inline-flex items-center gap-1 text-link hover:underline"
           >
             See it there <ExternalLink className="size-3.5" />
           </a>
         ) : null}
       </div>
       {p.status === "published" && counts ? (
-        <p className="text-text-2 tabular">
+        <p className="text-foreground/80 tabular">
           Seen by {formatNumber(m.reach ?? 0)} · {formatNumber(m.engagements ?? 0)} likes, comments and shares ·{" "}
           {formatNumber(m.clicks ?? 0)} clicks
         </p>
       ) : null}
-      {p.last_error && p.status === "failed" ? <p className="break-words text-critical">{p.last_error}</p> : null}
+      {p.last_error && p.status === "failed" ? <p className="break-words text-destructive">{p.last_error}</p> : null}
       {p.take_down === "asked" && p.status === "published" ? (
-        <p className="text-muted">We are deleting it on the platform now.</p>
+        <p className="text-muted-foreground">We are deleting it on the platform now.</p>
       ) : null}
       {refused && p.status === "published" ? (
-        <p className="break-words text-critical">{refused} Delete it there yourself, then tell us.</p>
+        <p className="break-words text-destructive">{refused} Delete it there yourself, then tell us.</p>
       ) : null}
       {!can ? null : p.outcome_unknown ? (
         <div className="space-y-3">

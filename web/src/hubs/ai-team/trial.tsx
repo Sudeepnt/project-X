@@ -70,20 +70,22 @@ function First({ bid, a }: { bid: string; a: Agreement }) {
         subtitle="Tick what the AI may work on, and how much it may do"
         flush
       >
-        <ul className="divide-y divide-hairline border-t border-hairline">
+        <ul className="divide-y divide-border border-t border-border">
           {picks.map((p) => (
             <li key={p.pack} className="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_190px_170px] lg:items-start">
               <label className="flex items-start gap-3">
                 <input
                   type="checkbox"
-                  className="mt-1 size-4 accent-[var(--accent)]"
+                  className="mt-1 size-4 accent-primary"
                   checked={p.on}
                   disabled={!owner}
                   onChange={(e) => set(p.pack, { on: e.target.checked })}
                 />
                 <span>
-                  <span className="block text-[15px] font-medium">{p.title}</span>
-                  <span className="block text-[13px] text-muted">{p.on ? p.why : "It will be switched off."}</span>
+                  <span className="block text-sm font-medium">{p.title}</span>
+                  <span className="block text-[13px] text-muted-foreground">
+                    {p.on ? p.why : "It will be switched off."}
+                  </span>
                 </span>
               </label>
               {p.on ? (
@@ -122,8 +124,8 @@ function First({ bid, a }: { bid: string; a: Agreement }) {
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-4">
-          <p className="max-w-lg text-[13px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+          <p className="max-w-lg text-[13px] text-muted-foreground">
             The AI also asks before writing to someone who has never paid you. You can change that for each skill
             afterwards.
           </p>
@@ -132,7 +134,7 @@ function First({ bid, a }: { bid: string; a: Agreement }) {
               Agree and start
             </Button>
           ) : (
-            <p className="text-[13px] text-muted">Only an owner can agree this.</p>
+            <p className="text-[13px] text-muted-foreground">Only an owner can agree this.</p>
           )}
         </div>
       </Section>
@@ -154,11 +156,11 @@ function AgreedRow({ bid, a, s, onChange }: { bid: string; a: Agreement; s: Agre
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
       <div className="min-w-0 flex-1 basis-64">
-        <Go to={hubPath(bid, s.pack)} className="text-[15px] font-medium hover:underline">
+        <Go to={hubPath(bid, s.pack)} className="text-sm font-medium hover:underline">
           {s.title}
         </Go>
         {s.mode === "off" ? null : (
-          <div className="text-[13px] text-muted">
+          <div className="text-[13px] text-muted-foreground">
             {trialText(s) ? <p>{trialText(s)}</p> : null}
             {limitText(s, a.currency)}
             {s.mode !== "shadow" && s.clean_days !== undefined ? (
@@ -201,7 +203,7 @@ function Agreed({ bid, a }: { bid: string; a: Agreement }) {
       ) : null}
       <Section title="Working now" subtitle={a.agreed_at ? `Last changed ${formatDate(a.agreed_at)}` : undefined} flush>
         {on.length ? (
-          <ul className="divide-y divide-hairline border-t border-hairline">{on.map(row)}</ul>
+          <ul className="divide-y divide-border border-t border-border">{on.map(row)}</ul>
         ) : (
           <EmptyState title="Everything is switched off" body="Switch on a skill below to start." />
         )}
@@ -212,14 +214,16 @@ function Agreed({ bid, a }: { bid: string; a: Agreement }) {
           subtitle={`Add them one at a time: a new one can start when the last has gone ${a.clean_days_needed} days without a mistake`}
           flush
         >
-          <div className="border-t border-hairline">
+          <div className="border-t border-border">
             {groups.map((g) => (
-              <details key={g} className="border-b border-hairline last:border-b-0">
-                <summary className="cursor-pointer px-5 py-3 text-[14px] font-medium hover:bg-fill-2">
+              <details key={g} className="border-b border-border last:border-b-0">
+                <summary className="cursor-pointer px-5 py-3 text-sm font-medium hover:bg-muted">
                   {words.department(g)}{" "}
-                  <span className="text-muted tabular">({off.filter((p) => p.department === g).length})</span>
+                  <span className="text-muted-foreground tabular">
+                    ({off.filter((p) => p.department === g).length})
+                  </span>
                 </summary>
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {off.filter((p) => p.department === g).map(row)}
                 </ul>
               </details>
@@ -258,13 +262,13 @@ function Versions({ bid }: { bid: string }) {
       <LoadedList list={list} rows={2}>
         {(rows) => (
           <>
-            <ol className="divide-y divide-hairline border-t border-hairline">
+            <ol className="divide-y divide-border border-t border-border">
               {rows.map((v) => (
                 <li key={v.version} className="px-5 py-3">
                   <details>
-                    <summary className="cursor-pointer text-[14px]">
+                    <summary className="cursor-pointer text-sm">
                       <span className="font-medium break-words">{what(v)}</span>
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-[13px] text-muted-foreground">
                         {name(v.agreed_by)}, {formatDateTime(v.agreed_at)}
                       </span>
                     </summary>

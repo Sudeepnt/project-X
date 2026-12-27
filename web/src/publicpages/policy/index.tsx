@@ -29,16 +29,16 @@ function Text({ policy }: { policy: PublicPolicy }) {
   const paragraphs = heading ? rest : [first ?? "", ...rest];
   return (
     <article className="px-6 py-8 sm:px-10">
-      <p className="text-[13px] font-medium text-muted">{NAMES[policy.kind] ?? sentence(policy.kind)}</p>
+      <p className="text-[13px] font-medium text-muted-foreground">{NAMES[policy.kind] ?? sentence(policy.kind)}</p>
       <h1 className="mt-1 font-display text-[30px] leading-tight font-semibold tracking-[-0.02em] break-words">
         {heading ?? NAMES[policy.kind] ?? sentence(policy.kind)}
       </h1>
-      <p className="mt-1 text-[13.5px] text-muted">
+      <p className="mt-1 text-[13px] text-muted-foreground">
         {policy.published_at
           ? `Version ${policy.version}, published ${formatDate(policy.published_at, FULL_DATE)}`
           : `Version ${policy.version}`}
       </p>
-      <div className="mt-6 space-y-4 text-[15.5px] leading-relaxed text-text">
+      <div className="mt-6 space-y-4 text-[15px] leading-relaxed text-foreground">
         {paragraphs.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the paragraphs of a published text never move
           <p key={i} className="break-words whitespace-pre-wrap">
@@ -63,7 +63,7 @@ export function Page() {
           <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.02em]">
             Nothing is published here
           </h1>
-          <p className="mx-auto mt-2 max-w-sm text-[15px] text-text-2">
+          <p className="mx-auto mt-2 max-w-sm text-sm text-foreground/80">
             This business has not published this policy, or the link is incomplete. Ask them for the right link.
           </p>
         </div>

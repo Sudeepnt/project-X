@@ -48,7 +48,7 @@ function LastDay({ bid, person }: { bid: string; person: Employee }) {
     return <Button onClick={() => setOpen(true)}>{person.end_date ? "Change the last day" : "Set a last day"}</Button>;
   return (
     <form
-      className="w-full rounded-[14px] bg-fill-2 p-4"
+      className="w-full rounded-xl bg-muted p-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (date) go();
@@ -105,7 +105,7 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
           [
             "Where they stand",
             <span key="s" className="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-              <span className="text-text-2">{standing(person)}</span>
+              <span className="text-foreground/80">{standing(person)}</span>
               <Pill word={personWord(person.status)} />
             </span>,
           ],
@@ -138,12 +138,12 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
       <section>
         <Sub>Time off</Sub>
         {leave.rows?.length ? (
-          <ul className="divide-y divide-hairline text-[14px]">
+          <ul className="divide-y divide-border text-sm">
             {leave.rows.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                 <span>
                   {span(l)}
-                  <span className="text-muted">
+                  <span className="text-muted-foreground">
                     {" "}
                     · {leaveKind(l.kind)}, {workingDays(l.days)}
                   </span>
@@ -156,19 +156,19 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">No time off asked for.</p>
+          <p className="text-sm text-muted-foreground">No time off asked for.</p>
         )}
       </section>
 
       <section>
         <Sub>Reviews</Sub>
         {reviews.rows?.length ? (
-          <ul className="divide-y divide-hairline text-[14px]">
+          <ul className="divide-y divide-border text-sm">
             {reviews.rows.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                 <span>
                   {cycleName(r.cycle)}
-                  <span className="text-muted"> · due {day(r.due_date)}</span>
+                  <span className="text-muted-foreground"> · due {day(r.due_date)}</span>
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <Pill word={reviewWord(r.status)} />
@@ -178,19 +178,19 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">No reviews yet. The first is made by itself after they start.</p>
+          <p className="text-sm text-muted-foreground">No reviews yet. The first is made by itself after they start.</p>
         )}
       </section>
 
       <section>
         <Sub>Training</Sub>
         {training.rows?.length ? (
-          <ul className="divide-y divide-hairline text-[14px]">
+          <ul className="divide-y divide-border text-sm">
             {training.rows.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                 <span>
                   {t.course}
-                  <span className="text-muted">{t.done ? "" : ` · due ${day(t.due_date)}`}</span>
+                  <span className="text-muted-foreground">{t.done ? "" : ` · due ${day(t.due_date)}`}</span>
                 </span>
                 {t.done ? (
                   <Badge tone="good">Done</Badge>
@@ -207,7 +207,7 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
             ))}
           </ul>
         ) : (
-          <p className="text-[14px] text-muted">No training assigned.</p>
+          <p className="text-sm text-muted-foreground">No training assigned.</p>
         )}
       </section>
 
@@ -215,10 +215,10 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
         <section>
           <Sub>Team rules still to accept</Sub>
           {rules.rows === undefined ? (
-            <p className="text-[14px] text-muted">Reading the rules…</p>
+            <p className="text-sm text-muted-foreground">Reading the rules…</p>
           ) : toAccept.length ? (
             <>
-              <ul className="divide-y divide-hairline text-[14px]">
+              <ul className="divide-y divide-border text-sm">
                 {toAccept.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
                     <Go to={`${peoplePath(bid, "rules")}&rule=${r.id}`}>{r.title}</Go>
@@ -232,14 +232,14 @@ function Body({ bid, person, team }: { bid: string; person: Employee; team: Empl
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[13px] text-muted">
+              <p className="mt-2 text-[13px] text-muted-foreground">
                 Use this when they signed on paper or told you they have read it.
               </p>
             </>
           ) : rules.rows.length ? (
             <Note tone="good">They have accepted every team rule.</Note>
           ) : (
-            <p className="text-[14px] text-muted">You have no team rules yet.</p>
+            <p className="text-sm text-muted-foreground">You have no team rules yet.</p>
           )}
         </section>
       )}

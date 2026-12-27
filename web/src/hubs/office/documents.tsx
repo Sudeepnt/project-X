@@ -38,7 +38,7 @@ export function DocumentsTab({ bid, onOpen }: { bid: string; onOpen: (id: string
       cell: (d) => (
         <span>
           <span className="block font-medium break-words">{d.title}</span>
-          <span className="block text-[13px] font-normal text-muted">{folderWord(d.folder)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{folderWord(d.folder)}</span>
         </span>
       ),
     },
@@ -51,7 +51,7 @@ export function DocumentsTab({ bid, onOpen }: { bid: string; onOpen: (id: string
             {formatDay(d.keep_until)} {d.status === "review" ? <Badge tone="warning">Time is up</Badge> : null}
           </span>
         ) : (
-          <span className="text-muted">For good</span>
+          <span className="text-muted-foreground">For good</span>
         ),
     },
     { header: "Size", cell: (d) => <span className="tabular">{fileSize(d.size)}</span>, wide: true },
@@ -74,7 +74,7 @@ export function DocumentsTab({ bid, onOpen }: { bid: string; onOpen: (id: string
             ]}
           />
           <div className="relative min-w-48 flex-1">
-            <Search className="pointer-events-none absolute start-3 top-3 size-4 text-faint" aria-hidden />
+            <Search className="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground" aria-hidden />
             <Input
               aria-label="Find a document"
               placeholder="Find by name"
@@ -175,7 +175,7 @@ function AddForm({ bid, onClose, onMade }: { bid: string; onClose: () => void; o
           <input
             id={id}
             type="file"
-            className="block w-full rounded-[10px] border border-hairline bg-surface p-2 text-[14px] text-text-2 file:me-3 file:rounded-[8px] file:border-0 file:bg-fill file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-text"
+            className="block w-full rounded-lg border border-border bg-card p-2 text-sm text-foreground/80 file:me-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-foreground"
             onChange={(e) => {
               const f = e.target.files?.[0] ?? null;
               setFile(f);

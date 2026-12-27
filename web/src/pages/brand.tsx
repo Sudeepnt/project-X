@@ -130,15 +130,15 @@ function Said({ label, children }: { label: string; children?: string | string[]
   if (!lines.length) return null;
   return (
     <div>
-      <h3 className="text-[13px] text-muted">{label}</h3>
+      <h3 className="text-[13px] text-muted-foreground">{label}</h3>
       {Array.isArray(children) ? (
-        <ul className="mt-1 list-disc space-y-0.5 ps-5 text-[15px] marker:text-faint">
+        <ul className="mt-1 list-disc space-y-0.5 ps-5 text-sm marker:text-muted-foreground">
           {lines.map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-[15px] whitespace-pre-line">{lines[0]}</p>
+        <p className="mt-1 text-sm whitespace-pre-line">{lines[0]}</p>
       )}
     </div>
   );
@@ -176,7 +176,7 @@ function BookToRead({ book: b }: { book: Book }) {
         </div>
         <Said label="It sounds like this">{v.sample_lines ?? []}</Said>
       </Section>
-      <Section title="Rules" icon={<ShieldCheck className="size-4 text-good" />}>
+      <Section title="Rules" icon={<ShieldCheck className="size-4 text-success" />}>
         <div className="grid gap-4 md:grid-cols-2">
           <Said label="Always">{b.do_list}</Said>
           <Said label="Never">{b.dont_list}</Said>
@@ -230,9 +230,9 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
   if (!editable) return <BookToRead book={book} />;
   return (
     <div className="space-y-5">
-      <div className="glass sticky top-14 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-[14px] px-4 py-3 ring-1 ring-hairline">
+      <div className="glass sticky top-14 z-10 -mx-1 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-border">
         <Badge tone="warning">Draft v{book.version}</Badge>
-        <span className="flex-1 text-[13px] text-muted">
+        <span className="flex-1 text-[13px] text-muted-foreground">
           Nothing changes until you approve. The current version stays in use.
         </span>
         {dirty ? (
@@ -372,7 +372,7 @@ function BookEditor({ bid, book, editable }: { bid: string; book: Book; editable
           onChange={(v) => setVoice({ sample_lines: v })}
         />
       </Section>
-      <Section title="Rules" icon={<ShieldCheck className="size-4 text-good" />}>
+      <Section title="Rules" icon={<ShieldCheck className="size-4 text-success" />}>
         <div className="grid gap-4 md:grid-cols-2">
           <ListEditor label="Always" value={b.do_list} onChange={(v) => setB({ ...b, do_list: v })} />
           <ListEditor label="Never" value={b.dont_list} onChange={(v) => setB({ ...b, dont_list: v })} />
@@ -395,10 +395,10 @@ function CheckTool({ bid }: { bid: string }) {
   return (
     <Card className="p-5">
       <h2 className="mb-1 flex items-center gap-2 text-[16px] font-semibold">
-        <Wand2 className="size-4 text-accent" />
+        <Wand2 className="size-4 text-link" />
         Check any text
       </h2>
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-[13px] text-muted-foreground">
         Paste a caption, an email, an ad. We check voice, banned words and claims that need proof.
       </p>
       <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} />
@@ -458,16 +458,16 @@ function Audiences({ bid }: { bid: string }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="text-[16px] font-semibold">{a.name}</h2>
-                <div className="text-[12px] text-muted">{a.segment === "b2b" ? "Businesses" : "People"}</div>
+                <div className="text-xs text-muted-foreground">{a.segment === "b2b" ? "Businesses" : "People"}</div>
               </div>
               {a.is_primary ? <Badge tone="accent">Primary</Badge> : null}
             </div>
-            <p className="mt-2 text-[13px] text-text-2">{a.description}</p>
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-[12px]">
+            <p className="mt-2 text-[13px] text-foreground/80">{a.description}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
               {(["pains", "desires", "objections", "buying_triggers"] as const).map((k) => (
                 <div key={k}>
-                  <dt className="font-medium text-muted">{sentence(k)}</dt>
-                  <dd className="mt-0.5 text-text-2">{a[k].slice(0, 3).join(" · ") || "—"}</dd>
+                  <dt className="font-medium text-muted-foreground">{sentence(k)}</dt>
+                  <dd className="mt-0.5 text-foreground/80">{a[k].slice(0, 3).join(" · ") || "—"}</dd>
                 </div>
               ))}
             </dl>
@@ -478,7 +478,7 @@ function Audiences({ bid }: { bid: string }) {
                 .map(([p, v]) => (
                   <span
                     key={p}
-                    className="flex items-center gap-1 rounded-full bg-fill-2 py-0.5 pr-2 pl-0.5 text-[12px] tabular"
+                    className="flex items-center gap-1 rounded-full bg-muted py-0.5 pr-2 pl-0.5 text-xs tabular"
                   >
                     <PlatformMark platform={p} size={16} />
                     {Math.round(v * 100)}
@@ -546,7 +546,7 @@ function Audiences({ bid }: { bid: string }) {
                   />
                 ))}
               </div>
-              <div className="flex items-center gap-3 text-[14px]">
+              <div className="flex items-center gap-3 text-sm">
                 <Switch
                   label="Primary audience"
                   checked={edit.is_primary}
@@ -594,7 +594,7 @@ function Themes({ bid }: { bid: string }) {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           The topics you keep coming back to. The number says how often each comes up.
         </p>
         <Button
@@ -604,16 +604,16 @@ function Themes({ bid }: { bid: string }) {
           Add theme
         </Button>
       </div>
-      <Card className="divide-y divide-[var(--hairline)] overflow-hidden">
+      <Card className="divide-y divide-border overflow-hidden">
         {data?.map((t) => (
           <div key={t.id} className="flex items-center gap-4 px-5 py-3">
             <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-medium">{t.name}</div>
-              <div className="truncate text-[12px] text-muted">
+              <div className="text-sm font-medium">{t.name}</div>
+              <div className="truncate text-xs text-muted-foreground">
                 {sentence(t.pillar)} · {t.description}
               </div>
             </div>
-            <span className="text-[12px] text-muted tabular">×{t.weight}</span>
+            <span className="text-xs text-muted-foreground tabular">×{t.weight}</span>
             <Switch
               label={`${t.name} active`}
               checked={t.active}
@@ -764,16 +764,16 @@ export function Brand() {
               <BookEditor bid={bid} book={data.current} editable={false} />
               <Card className="h-fit p-5 text-[13px]">
                 <div className="mb-3 flex items-center gap-2 font-semibold">
-                  <CheckCircle2 className="size-4 text-good" />
+                  <CheckCircle2 className="size-4 text-success" />
                   Version {data.current.version} in use
                 </div>
-                <p className="mb-4 text-muted">
+                <p className="mb-4 text-muted-foreground">
                   Approved {formatDate(data.current.approved_at, { day: "numeric", month: "long", year: "numeric" })}
                 </p>
                 <div className="mb-2 font-medium">History</div>
                 <ul className="space-y-1.5">
                   {versions?.map((v) => (
-                    <li key={v.id} className="flex justify-between text-muted">
+                    <li key={v.id} className="flex justify-between text-muted-foreground">
                       <span>v{v.version}</span>
                       <span className="capitalize">
                         {v.status} · {formatDate(v.approved_at ?? v.created_at)}

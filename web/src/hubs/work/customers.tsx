@@ -126,19 +126,19 @@ function HealthSection({ bid, pulse, action }: { bid: string; pulse: number; act
                 header: "Why",
                 cell: (h) =>
                   h.reasons.length ? (
-                    <ul className="space-y-0.5 text-[13px] text-text-2">
+                    <ul className="space-y-0.5 text-[13px] text-foreground/80">
                       {h.reasons.map((r) => {
                         const { words, points } = reason(r);
                         return (
                           <li key={r}>
                             {words}
-                            {points ? <span className="text-muted"> ({points} points)</span> : null}
+                            {points ? <span className="text-muted-foreground"> ({points} points)</span> : null}
                           </li>
                         );
                       })}
                     </ul>
                   ) : (
-                    <span className="text-[13px] text-muted">Nothing worrying in the records</span>
+                    <span className="text-[13px] text-muted-foreground">Nothing worrying in the records</span>
                   ),
               },
               {
@@ -152,7 +152,7 @@ function HealthSection({ bid, pulse, action }: { bid: string; pulse: number; act
                       "Talk to them this week"
                     )
                   ) : (
-                    <span className="text-muted">—</span>
+                    <span className="text-muted-foreground">—</span>
                   ),
               },
             ]}
@@ -223,13 +223,15 @@ function Starting({ bid, pulse }: { bid: string; pulse: number }) {
 function PlanCard({ bid, plan }: { bid: string; plan: StartPlan }) {
   const title = plan.customer_name ?? plan.deal_title ?? "A new customer";
   return (
-    <div className="rounded-[14px] p-4 ring-1 ring-hairline">
+    <div className="rounded-xl p-4 ring-1 ring-border">
       <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[15px] font-medium">
+          <p className="text-sm font-medium">
             {plan.contact_id ? <Go to={contactPath(bid, plan.contact_id)}>{title}</Go> : title}
           </p>
-          {plan.deal_title && plan.customer_name ? <p className="text-[13px] text-muted">{plan.deal_title}</p> : null}
+          {plan.deal_title && plan.customer_name ? (
+            <p className="text-[13px] text-muted-foreground">{plan.deal_title}</p>
+          ) : null}
         </div>
         {plan.status === "done" ? (
           <Badge tone="good">All done</Badge>
@@ -239,7 +241,7 @@ function PlanCard({ bid, plan }: { bid: string; plan: StartPlan }) {
           <Badge>{sentence(plan.status)}</Badge>
         )}
       </div>
-      <ul className="divide-y divide-hairline">
+      <ul className="divide-y divide-border">
         {plan.steps.map((s) => (
           <PlanStep key={s.key} bid={bid} planId={plan.id} step={s} />
         ))}
@@ -257,13 +259,13 @@ function PlanStep({ bid, planId, step }: { bid: string; planId: string; step: St
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
       {step.done_at ? (
-        <CheckCircle2 className="size-5 shrink-0 text-good" aria-hidden />
+        <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
       ) : (
-        <Circle className="size-5 shrink-0 text-faint" aria-hidden />
+        <Circle className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       )}
       <div className="min-w-0 flex-1 basis-44">
-        <p className="text-[14px]">{step.title}</p>
-        <p className={late ? "text-[12.5px] text-critical" : "text-[12.5px] text-muted"}>
+        <p className="text-sm">{step.title}</p>
+        <p className={late ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
           {step.done_at
             ? step.by === "records"
               ? `Done ${formatDate(step.done_at)}, ticked from your records`
@@ -330,7 +332,7 @@ function Renewals({ bid, pulse }: { bid: string; pulse: number }) {
                       )}
                     </span>
                     {r.contract_title && r.customer_name ? (
-                      <span className="block text-[13px] text-muted">{r.contract_title}</span>
+                      <span className="block text-[13px] text-muted-foreground">{r.contract_title}</span>
                     ) : null}
                   </span>
                 ),
@@ -354,7 +356,7 @@ function Renewals({ bid, pulse }: { bid: string; pulse: number }) {
                       ) : (
                         "No quote: the contract has no value"
                       )}
-                      {upsell(r) ? <span className="block text-[13px] text-muted">{upsell(r)}</span> : null}
+                      {upsell(r) ? <span className="block text-[13px] text-muted-foreground">{upsell(r)}</span> : null}
                     </span>
                   );
                 },

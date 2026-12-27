@@ -213,6 +213,7 @@ export interface Contact {
   name: string | null;
   company: string | null;
   email: string | null;
+  handles?: Record<string, string>;
 }
 
 export interface RecordKind {

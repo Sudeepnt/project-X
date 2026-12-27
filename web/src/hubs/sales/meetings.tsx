@@ -31,14 +31,14 @@ export function MeetingRows({
   onNotes?: (m: Meeting) => void;
 }) {
   return (
-    <ul className="divide-y divide-hairline">
+    <ul className="divide-y divide-border">
       {rows.map((m) => (
         <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
           <div className="min-w-0 flex-1 basis-56">
-            <Go to={ownRecord(bid, m.id)} className="text-[14.5px] break-words">
+            <Go to={ownRecord(bid, m.id)} className="text-sm break-words">
               {m.title}
             </Go>
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               {[
                 when(m.starts_at, zone),
                 nameless
@@ -67,7 +67,7 @@ export function MeetingRows({
 function More({ list }: { list: { hasMore: boolean; loadingMore: boolean; more: () => unknown } }) {
   if (!list.hasMore) return null;
   return (
-    <div className="border-t border-hairline px-5 py-3 text-center">
+    <div className="border-t border-border px-5 py-3 text-center">
       <Button variant="ghost" size="sm" loading={list.loadingMore} onClick={() => list.more()}>
         Show more
       </Button>
@@ -95,7 +95,7 @@ export function MeetingsTab({ bid, info }: { bid: string; info: Overview }) {
         <LoadedList list={ahead} rows={2}>
           {(rows) =>
             rows.length ? (
-              <div className="border-t border-hairline">
+              <div className="border-t border-border">
                 <MeetingRows bid={bid} rows={rows} zone={info.timezone} />
                 <More list={ahead} />
               </div>
@@ -122,12 +122,12 @@ export function MeetingsTab({ bid, info }: { bid: string; info: Overview }) {
         <LoadedList list={past} rows={2}>
           {(rows) =>
             rows.length ? (
-              <div className="border-t border-hairline">
+              <div className="border-t border-border">
                 <MeetingRows bid={bid} rows={rows} zone={info.timezone} onNotes={setNoting} />
                 <More list={past} />
               </div>
             ) : (
-              <p className="px-5 pb-5 text-[14px] text-text-2">
+              <p className="px-5 pb-5 text-sm text-foreground/80">
                 Meetings show here when they are over, ready for your notes.
               </p>
             )

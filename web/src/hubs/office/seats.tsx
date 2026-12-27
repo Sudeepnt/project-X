@@ -37,11 +37,11 @@ export function SeatsTab({ bid, onOpen }: { bid: string; onOpen: (id: string) =>
           {(d) =>
             d.items.length ? (
               <>
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {d.items.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                       <div className="min-w-0 flex-1 basis-64">
-                        <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           <button
                             type="button"
                             className="text-start hover:underline"
@@ -51,17 +51,17 @@ export function SeatsTab({ bid, onOpen }: { bid: string; onOpen: (id: string) =>
                           </button>
                           <Pill word={word(r)} />
                         </p>
-                        <p className="mt-0.5 text-[14px] text-text-2">
+                        <p className="mt-0.5 text-sm text-foreground/80">
                           {paid(r)}, and {used(r)}. It renews on {formatDay(r.renews_on)}.
                         </p>
                         {r.status === "done" ? (
-                          <p className="mt-0.5 text-[14px] text-good">
+                          <p className="mt-0.5 text-sm text-success">
                             {r.saved_minor
                               ? `Saved ${formatMoney(r.saved_minor, r.currency ?? undefined)} ${perWord(r.billing)}.`
                               : "Nothing was cut."}
                           </p>
                         ) : (
-                          <p className="mt-0.5 text-[14px]">
+                          <p className="mt-0.5 text-sm">
                             Cutting them saves {formatMoney(r.saving_minor, r.currency ?? undefined)}{" "}
                             {perWord(r.billing)}.
                           </p>
@@ -73,7 +73,7 @@ export function SeatsTab({ bid, onOpen }: { bid: string; onOpen: (id: string) =>
                     </li>
                   ))}
                 </ul>
-                <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+                <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
                   Someone uses it and isn't counted?{" "}
                   <Go to={officePath(bid)} search={{ tab: "access" }}>
                     Note that they have it

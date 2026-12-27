@@ -27,7 +27,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -44,7 +44,7 @@ export function BackLink({ to, search, label }: { to: string; search?: Record<st
       <Go
         to={to}
         search={search}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {label}
@@ -103,11 +103,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -127,10 +127,10 @@ export function WorkLine({ work, className }: { work: WorkDone; className?: stri
   ];
   const parts = all.filter(([, n], i) => i === 0 || n > 0);
   return (
-    <p className={cn("flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted", className)}>
+    <p className={cn("flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground", className)}>
       {parts.map(([label, n]) => (
         <span key={label}>
-          {label}: <span className="font-medium text-text-2 tabular">{formatNumber(n)}</span>
+          {label}: <span className="font-medium text-foreground/80 tabular">{formatNumber(n)}</span>
         </span>
       ))}
     </p>
@@ -179,7 +179,7 @@ export function Preview({ data: given, currency }: { data: Record<string, unknow
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
           {short.map(([k, v]) => (
             <span key={k}>
-              <span className="text-muted">{fieldLabel(k)}: </span>
+              <span className="text-muted-foreground">{fieldLabel(k)}: </span>
               {shown(k, v, own)}
             </span>
           ))}
@@ -188,7 +188,7 @@ export function Preview({ data: given, currency }: { data: Record<string, unknow
       {long.map(([k, v]) => (
         <div
           key={k}
-          className="max-h-60 overflow-y-auto rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap"
+          className="max-h-60 overflow-y-auto rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap"
         >
           {v}
         </div>

@@ -22,7 +22,7 @@ export function SwitchesTab({ bid }: { bid: string }) {
     >
       <Loaded query={q} rows={6}>
         {(d) => (
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {d.items.map((p) => (
               <One key={p.key} bid={bid} p={p} />
             ))}
@@ -56,15 +56,15 @@ function One({ bid, p }: { bid: string; p: Ability }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-medium">{p.title}</h3>
+            <h3 className="text-sm font-medium">{p.title}</h3>
             {p.status === "ready" || p.status === "off" ? null : <Pill word={abilityWord(p.status)} />}
           </div>
-          <p className="mt-0.5 text-[14px] text-text-2">{p.summary}</p>
+          <p className="mt-0.5 text-sm text-foreground/80">{p.summary}</p>
           <button
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
-            className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-accent"
+            className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-link"
           >
             {open ? "Show less" : p.status === "needs_setup" ? "See what it needs" : "Details and settings"}
             <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
@@ -73,7 +73,7 @@ function One({ bid, p }: { bid: string; p: Ability }) {
         {p.can_turn_off ? (
           <Switch checked={p.enabled} onCheckedChange={change} disabled={flip.isPending} label={p.title} />
         ) : (
-          <span className="shrink-0 pt-0.5 text-[13px] text-muted">Always on</span>
+          <span className="shrink-0 pt-0.5 text-[13px] text-muted-foreground">Always on</span>
         )}
       </div>
       {open ? <Details bid={bid} p={p} /> : null}
@@ -84,24 +84,24 @@ function One({ bid, p }: { bid: string; p: Ability }) {
 function Details({ bid, p }: { bid: string; p: Ability }) {
   const place = placeOf(bid, p.endpoints);
   return (
-    <div className="mt-4 space-y-5 rounded-[14px] bg-fill-2 p-4 text-[14px]">
-      <ul className="list-disc space-y-1 ps-5 text-text-2">
+    <div className="mt-4 space-y-5 rounded-xl bg-muted p-4 text-sm">
+      <ul className="list-disc space-y-1 ps-5 text-foreground/80">
         {p.does.map((d) => (
           <li key={d}>{d}</li>
         ))}
       </ul>
       {p.needs.length ? (
         <div>
-          <h4 className="mb-1.5 text-[13px] font-medium text-text-2">What it works with</h4>
+          <h4 className="mb-1.5 text-[13px] font-medium text-foreground/80">What it works with</h4>
           <ul className="space-y-2.5">
             {p.needs.map((n) => (
               <li key={`${n.kind}-${n.label}`} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <span className="min-w-0 flex-1 basis-60">
                   <span className="font-medium">{n.label}</span>
-                  <span className="block text-[13px] text-muted">{n.why}</span>
+                  <span className="block text-[13px] text-muted-foreground">{n.why}</span>
                 </span>
                 {n.connected.length ? (
-                  <span className="text-[13px] text-good">Connected: {connectedWords(n)}</span>
+                  <span className="text-[13px] text-success">Connected: {connectedWords(n)}</span>
                 ) : (
                   <Go to={connectPath(bid, n.kind)}>{n.required ? "Connect it" : "Connect it if you like"}</Go>
                 )}
@@ -176,7 +176,7 @@ function Settings({ bid, p }: { bid: string; p: Ability }) {
   const wrong = answers.some((a) => !a.ok);
   return (
     <div className="space-y-4">
-      <h4 className="text-[13px] font-medium text-text-2">How it behaves</h4>
+      <h4 className="text-[13px] font-medium text-foreground/80">How it behaves</h4>
       {p.settings.map((s) => {
         const v = draft[s.path];
         const set = (x: string | boolean) => setDraft({ ...draft, [s.path]: x });
@@ -186,7 +186,7 @@ function Settings({ bid, p }: { bid: string; p: Ability }) {
             <div key={s.path} className="flex items-center justify-between gap-4">
               <span className="min-w-0">
                 <span className="block font-medium">{s.label}</span>
-                {s.hint ? <span className="block text-[13px] text-muted">{s.hint}</span> : null}
+                {s.hint ? <span className="block text-[13px] text-muted-foreground">{s.hint}</span> : null}
               </span>
               <Switch checked={on} onCheckedChange={set} label={s.label} />
             </div>

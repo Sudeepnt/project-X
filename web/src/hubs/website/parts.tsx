@@ -25,7 +25,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -40,7 +40,7 @@ export function Out({ href, children, className }: { href: string; children: Rea
       target="_blank"
       rel="noreferrer"
       className={cn(
-        "inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline",
+        "inline-flex items-center gap-1 font-medium text-link underline-offset-4 hover:underline",
         className,
       )}
     >
@@ -58,8 +58,10 @@ export function OutButton({ href, children, primary }: { href: string; children:
       target="_blank"
       rel="noreferrer"
       className={cn(
-        "inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[14px] font-medium",
-        primary ? "bg-accent-fill text-on-accent hover:brightness-110" : "bg-fill text-text hover:bg-fill-2",
+        "inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium",
+        primary
+          ? "bg-primary text-primary-foreground hover:brightness-110"
+          : "bg-accent text-foreground hover:bg-muted",
       )}
     >
       {children}
@@ -89,10 +91,10 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
-        tone === "neutral" && "bg-fill-2 text-text-2",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
+        tone === "neutral" && "bg-muted text-foreground/80",
         className,
       )}
     >
@@ -152,20 +154,20 @@ export function Fold({
   const [open, setOpen] = useState(!!startOpen);
   const id = useId();
   return (
-    <div className="rounded-[14px] ring-1 ring-hairline">
+    <div className="rounded-xl ring-1 ring-border">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-start hover:bg-fill-2"
+        className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-start hover:bg-muted"
       >
         <span className="min-w-0">
-          <span className="block text-[14px] font-medium">{title}</span>
-          {hint ? <span className="block text-[13px] text-muted">{hint}</span> : null}
+          <span className="block text-sm font-medium">{title}</span>
+          {hint ? <span className="block text-[13px] text-muted-foreground">{hint}</span> : null}
         </span>
         <ChevronDown
-          className={cn("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")}
+          className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -203,7 +205,7 @@ export function LogoImage({ svg, size = 44, alt = "Logo" }: { svg: string; size?
       alt={alt}
       width={size}
       height={size}
-      className="shrink-0 rounded-[10px] bg-surface-2 object-contain ring-1 ring-hairline"
+      className="shrink-0 rounded-lg bg-muted object-contain ring-1 ring-border"
       style={{ width: size, height: size }}
     />
   );

@@ -14,7 +14,7 @@ export function Page() {
         { id: "teach", label: "What we can teach", render: () => <TeachTab /> },
       ]}
     >
-      <Card className="mb-5 px-5 py-4 text-[14px] text-text-2">
+      <Card className="mb-5 px-5 py-4 text-sm text-foreground/80">
         Putting a model to work means it answers that kind of work first, for every business that uses our AI. Each
         answer is still checked, and one that fails goes to a bigger model as before.
       </Card>

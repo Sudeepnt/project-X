@@ -48,14 +48,14 @@ export function RecentList({ bid, items }: { bid: string; items: RecentWork[] })
       />
     );
   return (
-    <ul className="divide-y divide-hairline border-t border-hairline">
+    <ul className="divide-y divide-border border-t border-border">
       {items.map((w) => (
         <li key={w.decision_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
           <div className="min-w-0 flex-1 basis-56">
-            <Go to={decisionPath(bid, w.decision_id)} className="text-[14px] font-medium break-words hover:underline">
+            <Go to={decisionPath(bid, w.decision_id)} className="text-sm font-medium break-words hover:underline">
               {w.title}
             </Go>
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               {howItWasDone(w)}, {timeAgo(w.at)}
             </p>
           </div>
@@ -71,12 +71,12 @@ function SkillRow({ bid, s }: { bid: string; s: Skill }) {
   return (
     <li className="px-5 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <Go to={hubPath(bid, s.key)} className="text-[15px] font-medium hover:underline">
+        <Go to={hubPath(bid, s.key)} className="text-sm font-medium hover:underline">
           {s.title}
         </Go>
         <Pill word={stageWord(s.stage)} />
       </div>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-[13px] text-muted-foreground">
         Judged by: {s.graded_by}.{" "}
         {proven > 0 ? `Results on record in 30 days: ${proven}.` : "No result on record in the last 30 days."}
         {unproven > 0 ? ` Said to be done, with no result yet: ${unproven}.` : ""}
@@ -120,7 +120,7 @@ export function DepartmentPage({ bid, module }: { bid: string; module: string })
             <Section title="What it did" subtitle="The latest work, and what became of it" flush>
               <div className="px-5 pb-3">
                 <WorkLine work={d.work ?? { done: 0, changed: 0, turned_down: 0, undone: 0, failed: 0 }} />
-                <p className="mt-0.5 text-[12.5px] text-muted">Counted over the last {d.work_days} days.</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Counted over the last {d.work_days} days.</p>
               </div>
               <RecentList bid={bid} items={d.recent} />
             </Section>
@@ -129,8 +129,8 @@ export function DepartmentPage({ bid, module }: { bid: string; module: string })
                 <ul className="space-y-3">
                   {d.briefing.map((b) => (
                     <li key={`${b.kind}${b.title}`}>
-                      <p className="text-[14px] font-medium">{b.title}</p>
-                      <p className="text-[14px] text-text-2">{b.body}</p>
+                      <p className="text-sm font-medium">{b.title}</p>
+                      <p className="text-sm text-foreground/80">{b.body}</p>
                     </li>
                   ))}
                 </ul>
@@ -144,7 +144,7 @@ export function DepartmentPage({ bid, module }: { bid: string; module: string })
           <Loaded query={skills} rows={4}>
             {({ items }) =>
               items.length ? (
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {items.map((s) => (
                     <SkillRow key={s.key} bid={bid} s={s} />
                   ))}
@@ -157,7 +157,7 @@ export function DepartmentPage({ bid, module }: { bid: string; module: string })
         </Section>
       ) : null}
       {PLACES[module] && r ? (
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-muted">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           Where its work is:
           {PLACES[module].map(([area, label]) => (
             <Go key={area} to={areaPath(bid, area)}>

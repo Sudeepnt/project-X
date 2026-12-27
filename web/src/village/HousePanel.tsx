@@ -83,7 +83,7 @@ export function HousePanel({
             <Button type="submit" variant="primary" className="w-full justify-center" loading={open.isPending}>
               Open a deal room
             </Button>
-            <p className="text-[12px] text-muted">Free, and nothing binds until you have both signed.</p>
+            <p className="text-xs text-muted-foreground">Free, and nothing binds until you have both signed.</p>
           </form>
         ) : null
       }
@@ -102,11 +102,11 @@ export function HousePanel({
                 <button
                   type="button"
                   onClick={() => onDeal(d.id)}
-                  className="flex w-full items-center gap-2 rounded-[10px] px-2 py-2 text-left hover:bg-fill-2"
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted"
                 >
-                  <span className="min-w-0 flex-1 truncate text-[14px]">{d.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{d.title}</span>
                   <Badge tone={DEAL[d.status].badge}>{DEAL[d.status].label}</Badge>
-                  <ArrowRight className="size-3.5 text-faint" />
+                  <ArrowRight className="size-3.5 text-muted-foreground" />
                 </button>
               </li>
             ))}
@@ -118,7 +118,7 @@ export function HousePanel({
       <Heading>They need</Heading>
       <Chips items={member.needs} active={mySells} onPick={verified ? (t) => onFind("sell", t) : undefined} />
       {!option && verified ? (
-        <p className="mt-3 text-[12.5px] text-muted">
+        <p className="mt-3 text-xs text-muted-foreground">
           Choose one of these to compare everyone who does it. You can write to any business on that shortlist.
         </p>
       ) : null}
@@ -129,7 +129,7 @@ export function HousePanel({
           <span className="inline-flex items-center gap-1">
             <Star className="size-3.5 fill-star text-star" />
             {member.rating.toFixed(1)}
-            {rep?.ratings ? <span className="text-muted">from {rep.ratings}</span> : null}
+            {rep?.ratings ? <span className="text-muted-foreground">from {rep.ratings}</span> : null}
           </span>
         ) : (
           "Not rated yet"

@@ -31,13 +31,13 @@ export function PriceSays({ bid, currency }: { bid: string; currency: string }) 
       <Loaded query={opinion} rows={1}>
         {(o) => (
           <Note className="mb-4">
-            <span className="block font-medium text-text">{moveWord(o.move)}</span>
+            <span className="block font-medium text-foreground">{moveWord(o.move)}</span>
             {o.why}
           </Note>
         )}
       </Loaded>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label htmlFor="price-kind" className="text-[14px] text-text-2">
+        <label htmlFor="price-kind" className="text-sm text-foreground/80">
           Look at
         </label>
         <Select id="price-kind" className="w-60 max-w-full" value={type} onChange={(e) => setType(e.target.value)}>
@@ -52,13 +52,13 @@ export function PriceSays({ bid, currency }: { bid: string; currency: string }) 
       <Loaded query={guide} rows={2}>
         {(g) =>
           g.deals ? (
-            <div className="space-y-4 text-[14.5px]">
+            <div className="space-y-4 text-sm">
               {g.median_won_minor ? (
                 <p>
                   A deal you win is usually worth{" "}
                   <span className="font-semibold tabular">{formatMoney(g.median_won_minor, currency)}</span>.{" "}
                   {g.won_range_minor ? (
-                    <span className="text-text-2">
+                    <span className="text-foreground/80">
                       {`Half of them fall between ${formatMoney(g.won_range_minor[0], currency)} and ${formatMoney(g.won_range_minor[1], currency)}.`}
                     </span>
                   ) : null}
@@ -70,9 +70,9 @@ export function PriceSays({ bid, currency }: { bid: string; currency: string }) 
                 <ul className="space-y-3">
                   {g.bands.map((b, n) => (
                     <li key={b.from_minor}>
-                      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-[14px]">
+                      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
                         <span className="tabular">{bandName(b, n, g.bands.length, currency)}</span>
-                        <span className="text-muted tabular">
+                        <span className="text-muted-foreground tabular">
                           {`${formatPercent(b.win_rate, 0)}, ${won(Math.round(b.win_rate * b.deals), b.deals)}`}
                         </span>
                       </div>
@@ -81,7 +81,7 @@ export function PriceSays({ bid, currency }: { bid: string; currency: string }) 
                   ))}
                 </ul>
               ) : (
-                <p className="text-[13.5px] text-muted">
+                <p className="text-[13px] text-muted-foreground">
                   {g.deals === 1
                     ? "Only 1 closed deal so far. With 8 or more you see how often you win at each price."
                     : `Only ${g.deals} closed deals so far. With ${ENOUGH} or more you see how often you win at each price.`}
@@ -89,7 +89,7 @@ export function PriceSays({ bid, currency }: { bid: string; currency: string }) 
               )}
             </div>
           ) : (
-            <p className="text-[14px] text-text-2">No deals with a value were closed in the last year.</p>
+            <p className="text-sm text-foreground/80">No deals with a value were closed in the last year.</p>
           )
         }
       </Loaded>

@@ -70,7 +70,7 @@ export function Triggers({
         <ul className="space-y-4">
           {triggers.map((t, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: every field is held above, so a row carries nothing of its own
-            <li key={i} className="rounded-[14px] bg-fill-2 p-4">
+            <li key={i} className="rounded-xl bg-muted p-4">
               <One
                 kit={kit}
                 actions={actions}
@@ -83,7 +83,7 @@ export function Triggers({
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">
+        <p className="text-sm text-muted-foreground">
           Nothing yet. A skill needs at least one of these, or, for one country, dates for the calendar.
         </p>
       )}
@@ -114,7 +114,7 @@ function One({
   return (
     <fieldset className="space-y-3" aria-label={`Number ${n}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-text-2">Number {n}</span>
+        <span className="text-[13px] font-semibold text-foreground/80">Number {n}</span>
         <Button
           size="sm"
           variant="ghost"
@@ -180,7 +180,7 @@ function One({
         )}
       </Field>
       {fields.length ? (
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
           Put in a detail:
           {fields.map((f) => (
             <Button

@@ -46,14 +46,14 @@ export function BusinessesTab({ bid }: { bid: string }) {
         <Loaded query={links} rows={2}>
           {({ items }) =>
             items.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {items.map((l) => (
                   <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
                     <div className="min-w-0 flex-1 basis-56">
-                      <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                         {l.peer_name} <Pill word={connectionWord(l.status)} />
                       </p>
-                      <p className="text-[13px] text-text-2">
+                      <p className="text-[13px] text-foreground/80">
                         {l.status !== "active"
                           ? "Connect again with a new code."
                           : l.granted.includes(FREE_TIMES)
@@ -124,14 +124,14 @@ function Meetings({ bid }: { bid: string }) {
             label="Meetings with connected businesses"
             rows={items}
             rowKey={(m) => m.ref}
-            empty={<p className="border-t border-hairline px-5 py-4 text-[14px] text-muted">No meetings yet.</p>}
+            empty={<p className="border-t border-border px-5 py-4 text-sm text-muted-foreground">No meetings yet.</p>}
             columns={[
               {
                 header: "Meeting",
                 cell: (m) => (
                   <span className="block max-w-md">
                     <span className="block font-medium">{m.title}</span>
-                    {m.with ? <span className="block text-[13px] text-muted">With {m.with}</span> : null}
+                    {m.with ? <span className="block text-[13px] text-muted-foreground">With {m.with}</span> : null}
                   </span>
                 ),
               },
@@ -190,10 +190,10 @@ function ConnectSheet({ bid, onClose }: { bid: string; onClose: () => void }) {
     >
       {made ? (
         <div className="space-y-4">
-          <p className="text-[15px]">
+          <p className="text-sm">
             Give this code to the other business yourself. It works once, for 7 days, and we don't show it again.
           </p>
-          <p className="rounded-[12px] bg-fill-2 p-3.5 font-mono text-[15px] break-all select-all" data-testid="code">
+          <p className="rounded-xl bg-muted p-3.5 font-mono text-sm break-all select-all" data-testid="code">
             {made}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -233,10 +233,10 @@ function ConnectSheet({ bid, onClose }: { bid: string; onClose: () => void }) {
               )}
             </Field>
           ) : null}
-          <div className="flex items-center justify-between gap-4 rounded-[12px] bg-fill-2 p-3.5">
+          <div className="flex items-center justify-between gap-4 rounded-xl bg-muted p-3.5">
             <span>
-              <span className="block text-[14.5px] font-medium">Let them see when you are free</span>
-              <span className="block text-[13px] text-text-2">Free or busy, and nothing else.</span>
+              <span className="block text-sm font-medium">Let them see when you are free</span>
+              <span className="block text-[13px] text-foreground/80">Free or busy, and nothing else.</span>
             </span>
             <Switch checked={share} onCheckedChange={setShare} label="Let them see when you are free" />
           </div>
@@ -325,7 +325,7 @@ function MeetSheet({ bid, link, onClose }: { bid: string; link: Connection; onCl
         </Field>
       </div>
       {none ? (
-        <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]" role="status">
+        <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm" role="status">
           You two have no free time in common then. Try a shorter meeting or look further ahead.
         </p>
       ) : null}

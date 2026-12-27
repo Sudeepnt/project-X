@@ -4,8 +4,6 @@
  * through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a phone the same four
  * sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
  */
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import * as Popover from "@radix-ui/react-popover";
 import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import {
@@ -28,7 +26,9 @@ import { NotYours } from "@/cockpit/Lost";
 import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { HiddenTabs } from "@/components/kit";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
 import { Badge, Kbd, Meter } from "@/components/ui";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { AREAS, areaById, areaPath, recordPath } from "@/hubs/registry";
 import type { HubMeta } from "@/hubs/types";
 import { api } from "@/lib/api";
@@ -36,12 +36,13 @@ import { cn } from "@/lib/cn";
 import { formatNumber, formatPercent, sentence, timeAgo } from "@/lib/format";
 import { bpath, gpath, useAction, useApi, useMe } from "@/lib/queries";
 import type { Goal, Notification } from "@/lib/types";
-import { menuItem, menuPanel, PersonMenu } from "./person";
+import { PersonMenu } from "./person";
 import {
   besidePanel,
   IconButton,
   MainAction,
   Mark,
+  PageSheet,
   SearchField,
   SideCard,
   SideLabel,
@@ -69,58 +70,51 @@ function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: num
   const folded = useIsFolded();
   const current = data?.businesses.find((b) => b.id === bid);
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
+    <Menu>
+      <MenuTrigger
         aria-label={current ? `${current.name}: switch business` : "Switch business"}
         title={current?.name}
         className={cn(
-          "flex min-w-0 items-center gap-2.5 rounded-[13px] p-1 text-start transition-colors hover:bg-fill-2",
+          "flex min-w-0 items-center gap-2.5 rounded-lg p-1 text-start transition-colors hover:bg-muted data-open:bg-muted",
           compact ? "max-w-full pe-2" : folded ? "" : "w-full pe-2",
         )}
       >
-        <Mark>{current?.name.slice(0, 1) ?? "·"}</Mark>
+        <Mark>{current?.name.slice(0, 1).toUpperCase() ?? "·"}</Mark>
         {folded ? null : (
           <>
             <Wordmark
               name={current?.name ?? "Business"}
-              small
-              line={compact}
               note={current?.practice_mode ? "Practice mode" : undefined}
+              line={compact}
             />
-            <ChevronsUpDown className="size-4 shrink-0 text-faint" aria-hidden />
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </>
         )}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          align="start"
-          sideOffset={6}
-          className={cn(menuPanel, "max-w-[calc(100vw-24px)] min-w-60")}
-        >
-          <DropdownMenu.Label className="caps px-2.5 pt-2 pb-1.5 text-muted">Your businesses</DropdownMenu.Label>
-          {data?.businesses.map((b) => (
-            <DropdownMenu.Item
-              key={b.id}
-              onSelect={() => navigate({ to: "/b/$bid/today", params: { bid: b.id } })}
-              className={cn(menuItem, "justify-between gap-4", b.id === bid && "font-semibold")}
-            >
-              <span className="min-w-0 truncate">{b.name}</span>
-              {b.id === bid ? (
-                waiting ? (
-                  <Badge tone="warning">{formatNumber(waiting)} waiting</Badge>
-                ) : null
-              ) : (
-                <WaitingElsewhere id={b.id} />
-              )}
-            </DropdownMenu.Item>
-          ))}
-          <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          <DropdownMenu.Item onSelect={() => navigate({ to: "/onboarding" })} className={menuItem}>
-            <Plus className="size-[17px]" aria-hidden /> New business
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+      </MenuTrigger>
+      <MenuContent align="start" sideOffset={6} className="min-w-60">
+        <MenuLabel>Your businesses</MenuLabel>
+        {data?.businesses.map((b) => (
+          <MenuItem
+            key={b.id}
+            onSelect={() => navigate({ to: "/b/$bid/today", params: { bid: b.id } })}
+            className={cn("justify-between gap-4", b.id === bid && "font-medium")}
+          >
+            <span className="min-w-0 truncate">{b.name}</span>
+            {b.id === bid ? (
+              waiting ? (
+                <Badge tone="warning">{formatNumber(waiting)} waiting</Badge>
+              ) : null
+            ) : (
+              <WaitingElsewhere id={b.id} />
+            )}
+          </MenuItem>
+        ))}
+        <MenuSeparator />
+        <MenuItem onSelect={() => navigate({ to: "/onboarding" })}>
+          <Plus aria-hidden /> New business
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -141,78 +135,76 @@ function Notifications({ bid, framed }: { bid: string; framed?: boolean }) {
     invalidate: [bpath(bid, "/notifications")],
   });
   return (
-    <Popover.Root
+    <Popover
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
         if (!o && data?.unread) markRead.mutate();
       }}
     >
-      <Popover.Trigger asChild>
+      <PopoverTrigger asChild>
         <IconButton
           framed={framed}
-          className={framed ? "size-10" : undefined}
+          className={framed ? "size-9" : undefined}
           label={data?.unread ? "Notifications, some unread" : "Notifications"}
         >
           <Bell className="size-[18px]" aria-hidden />
           {data?.unread ? (
-            <span className="absolute end-2 top-2 size-2 rounded-full bg-critical-fill ring-2 ring-[var(--panel)]" />
+            <span className="absolute end-2 top-2 size-2 rounded-full bg-destructive-solid ring-2 ring-sidebar" />
           ) : null}
         </IconButton>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          aria-label="Notifications"
-          align={framed ? "start" : "end"}
-          sideOffset={8}
-          className="z-50 max-h-[70vh] w-[min(380px,calc(100vw-24px))] overflow-y-auto rounded-[18px] bg-elevated p-2 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
-        >
-          <div className="caps px-2.5 pt-2 pb-2 text-muted">Notifications</div>
-          {!data?.items.length ? (
-            <p className="px-2.5 py-6 text-center text-[13px] text-muted">You're all caught up.</p>
-          ) : null}
-          {data?.items.map((n) => {
-            const to = notificationTarget(bid, n);
-            return (
-              <button
-                key={n.id}
-                type="button"
-                disabled={!to}
-                onClick={() => {
-                  if (!to) return;
-                  setOpen(false);
-                  if (data?.unread) markRead.mutate();
-                  navigate(target(to) as never);
-                }}
-                className="block w-full rounded-[10px] px-2.5 py-2 text-start enabled:hover:bg-fill-2"
-              >
-                <div className="flex items-start gap-2">
-                  {!n.read ? (
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent-fill">
-                      <span className="sr-only">Unread</span>
-                    </span>
-                  ) : (
-                    <span className="w-1.5 shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-medium leading-snug">{n.title}</div>
-                    {n.body ? <div className="mt-0.5 line-clamp-2 text-[12px] text-muted">{n.body}</div> : null}
-                    <div className="mt-0.5 text-[12px] text-faint">{timeAgo(n.created_at)}</div>
-                  </div>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Notifications"
+        align={framed ? "start" : "end"}
+        sideOffset={8}
+        className="max-h-[70vh] w-[min(380px,calc(100vw-24px))] overflow-y-auto rounded-xl p-1.5 shadow-lg"
+      >
+        <h2 className="px-2.5 pt-2 pb-2 text-sm font-semibold">Notifications</h2>
+        {!data?.items.length ? (
+          <p className="px-2.5 py-6 text-center text-[13px] text-muted-foreground">You're all caught up.</p>
+        ) : null}
+        {data?.items.map((n) => {
+          const to = notificationTarget(bid, n);
+          return (
+            <button
+              key={n.id}
+              type="button"
+              disabled={!to}
+              onClick={() => {
+                if (!to) return;
+                setOpen(false);
+                if (data?.unread) markRead.mutate();
+                navigate(target(to) as never);
+              }}
+              className="block w-full rounded-lg px-2.5 py-2 text-start enabled:hover:bg-muted"
+            >
+              <div className="flex items-start gap-2">
+                {!n.read ? (
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand">
+                    <span className="sr-only">Unread</span>
+                  </span>
+                ) : (
+                  <span className="w-1.5 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium leading-snug">{n.title}</div>
+                  {n.body ? <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.body}</div> : null}
+                  <div className="mt-0.5 text-xs text-muted-foreground">{timeAgo(n.created_at)}</div>
                 </div>
-              </button>
-            );
-          })}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+              </div>
+            </button>
+          );
+        })}
+      </PopoverContent>
+    </Popover>
   );
 }
 
 const groupHeading =
-  "[&_[cmdk-group-heading]]:caps [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-muted";
+  "[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-muted-foreground";
 const commandItem =
-  "flex min-h-10 cursor-default items-center gap-3 rounded-control px-2.5 py-2 text-[14.5px] font-medium text-text data-[selected=true]:bg-accent-soft";
+  "flex min-h-10 cursor-default items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium text-foreground data-[selected=true]:bg-accent";
 
 /** Search: every area and every tab by its plain name and other words, a few things to do, and the ask box. */
 function CommandMenu({
@@ -262,17 +254,17 @@ function CommandMenu({
       onOpenChange={setOpen}
       label="Search"
       filter={matchScore}
-      overlayClassName="fixed inset-0 z-50 bg-[rgb(28_27_22/0.32)] backdrop-blur-[2px] animate-in"
-      contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[20px] bg-elevated shadow-[var(--shadow-lg)] ring-1 ring-hairline"
+      overlayClassName="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px] dark:bg-black/50 animate-in"
+      contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover shadow-lg ring-1 ring-border"
     >
       <div className="flex items-center gap-2 px-4 hairline-b">
-        <Search className="size-4 text-faint" aria-hidden />
+        <Search className="size-4 text-muted-foreground" aria-hidden />
         <Command.Input
           autoFocus
           value={typed}
           onValueChange={setTyped}
           placeholder="Find an area, a tab, or ask for anything"
-          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
+          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-muted-foreground focus-visible:outline-none!"
         />
         <Kbd>esc</Kbd>
       </div>
@@ -289,7 +281,7 @@ function CommandMenu({
               onSelect={() => go(`/b/${bid}/${c.key}`)}
               className={commandItem}
             >
-              <c.icon className="size-[18px] text-muted" aria-hidden />
+              <c.icon className="size-[18px] text-muted-foreground" aria-hidden />
               {c.label}
             </Command.Item>
           ))}
@@ -306,7 +298,7 @@ function CommandMenu({
                   onSelect={() => go(p.path(bid))}
                   className={commandItem}
                 >
-                  <Icon className="size-[18px] shrink-0 text-muted" aria-hidden />
+                  <Icon className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate">{p.label}</span>
                 </Command.Item>
               );
@@ -321,7 +313,7 @@ function CommandMenu({
             ["channels", "Connect a channel"],
           ].map(([to, label]) => (
             <Command.Item key={to} onSelect={() => go(`/b/${bid}/${to}`)} className={commandItem}>
-              <Wand2 className="size-[18px] text-muted" aria-hidden />
+              <Wand2 className="size-[18px] text-muted-foreground" aria-hidden />
               {label}
             </Command.Item>
           ))}
@@ -337,7 +329,7 @@ function CommandMenu({
               }}
               className={commandItem}
             >
-              <Sparkles className="size-[18px] shrink-0 text-accent" aria-hidden />
+              <Sparkles className="size-[18px] shrink-0 text-link" aria-hidden />
               <span className="min-w-0 truncate">Ask: “{asking}”</span>
             </Command.Item>
           </Command.Group>
@@ -349,12 +341,12 @@ function CommandMenu({
 
 const barItem = (active: boolean) =>
   cn(
-    "relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium",
-    active ? "text-text" : "text-muted",
+    "relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-xs font-medium",
+    active ? "text-foreground" : "text-muted-foreground",
   );
 /** The open one stands on a grey pill, so it is not told by colour alone. */
 const barIcon = (active: boolean) =>
-  cn("relative flex h-7 w-12 items-center justify-center rounded-full", active && "bg-accent-soft");
+  cn("relative flex h-7 w-12 items-center justify-center rounded-full", active && "bg-accent");
 
 function BarLink({
   bid,
@@ -376,7 +368,7 @@ function BarLink({
       <span className={barIcon(active)}>
         <Icon className="size-[21px]" aria-hidden />
         {count ? (
-          <span className="absolute -top-1 start-7 min-w-[18px] rounded-full bg-critical-fill px-1 text-center text-[11.5px] leading-[18px] font-semibold text-white tabular">
+          <span className="absolute -top-1 start-7 min-w-[18px] rounded-full bg-destructive-solid px-1 text-center text-xs leading-[18px] font-semibold text-white tabular">
             {count > 99 ? "99+" : count}
             <span className="sr-only"> waiting</span>
           </span>
@@ -404,15 +396,17 @@ function GoalCard({ bid }: { bid: string }) {
   return (
     <SideCard to={`/b/${bid}/goals/${goal.id}`} label={`Main goal: ${goal.title}`}>
       <span className="flex items-center justify-between gap-2">
-        <span className="caps text-muted">Main goal</span>
+        <span className="eyebrow text-muted-foreground">Main goal</span>
         {pace ? <Badge tone={PACE[pace] ?? "neutral"}>{sentence(pace)}</Badge> : null}
       </span>
-      <span className="mt-2 mb-2.5 flex items-baseline gap-1.5">
-        <span className="text-[22px] leading-none font-semibold tracking-[-0.04em] tabular">
+      <span className="mt-1.5 mb-2 flex items-baseline gap-1.5">
+        <span className="text-lg leading-none font-semibold tracking-[-0.02em] tabular">
           {formatNumber(goal.current_value)}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">of {formatNumber(goal.target_value)}</span>
-        <span className="font-mono text-[12.5px]">{formatPercent(share, share < 0.1 ? 1 : 0)}</span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+          of {formatNumber(goal.target_value)}
+        </span>
+        <span className="text-xs text-muted-foreground tabular">{formatPercent(share, share < 0.1 ? 1 : 0)}</span>
       </span>
       <Meter value={share} label={goal.metric_label} />
     </SideCard>
@@ -494,10 +488,10 @@ export function AppShell() {
   const visiting = here && !closed && here.id !== "decisions" && !pinned.some((a) => a.id === here.id) ? here : null;
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh bg-background">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-control focus:bg-elevated focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-lg)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-lg focus:bg-popover focus:px-3 focus:py-2 focus:text-sm focus:shadow-lg"
       >
         Skip to the page
       </a>
@@ -517,19 +511,19 @@ export function AppShell() {
                 title="Settings"
                 aria-current={at("settings") ? "page" : undefined}
                 className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-control ring-1 ring-hairline ring-inset transition-colors",
+                  "flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors pointer-coarse:size-11",
                   at("settings")
-                    ? "bg-accent-soft text-text"
-                    : "bg-elevated text-text-2 hover:bg-fill-2 hover:text-text",
+                    ? "bg-card text-foreground shadow-xs ring-1 ring-border"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
-                <SlidersHorizontal className="size-[17px]" aria-hidden />
+                <SlidersHorizontal className="size-4" aria-hidden />
               </Link>
             ) : null}
           </div>
         }
       >
-        <div className={cn("mb-3 flex items-center gap-2", folded && "flex-col")}>
+        <div className={cn("mb-2 flex items-center gap-1.5", folded && "flex-col")}>
           {folded ? (
             <IconButton label="Search" onClick={() => setCommandOpen(true)}>
               <Search className="size-[18px]" aria-hidden />
@@ -541,7 +535,7 @@ export function AppShell() {
         </div>
         {whole ? (
           <MainAction
-            icon={<Sparkles className="size-[18px] shrink-0" aria-hidden />}
+            icon={<Sparkles className="size-4 shrink-0" aria-hidden />}
             label="Ask anything"
             keys="⌘J"
             onClick={() => openAsk()}
@@ -564,9 +558,9 @@ export function AppShell() {
                 to={`/b/${bid}/everything` as string}
                 aria-label="Choose what to pin"
                 title="Choose what to pin"
-                className="flex size-8 items-center justify-center rounded-[9px] text-muted hover:bg-fill-2 hover:text-text"
+                className="relative flex size-6 items-center justify-center rounded-md text-muted-foreground after:absolute after:-inset-1.5 hover:bg-muted hover:text-foreground"
               >
-                <Plus className="size-[17px]" aria-hidden />
+                <Plus className="size-4" aria-hidden />
               </Link>
             )
           }
@@ -575,9 +569,9 @@ export function AppShell() {
         </SideLabel>
         {pinned.map(areaRow)}
         {pinned.length || folded ? null : (
-          <p className="px-3 text-[13.5px] leading-normal text-muted">
+          <p className="px-2 text-[13px] leading-normal text-muted-foreground">
             Star the areas you use in{" "}
-            <Link to={`/b/${bid}/everything` as string} className="font-medium text-accent">
+            <Link to={`/b/${bid}/everything` as string} className="font-medium text-link">
               Everything
             </Link>{" "}
             and they stay here.
@@ -591,7 +585,8 @@ export function AppShell() {
         ) : null}
       </SidePanel>
       <div className={cn("transition-[padding] duration-200", besidePanel(folded))}>
-        <header className="glass sticky top-0 z-20 flex h-15 items-center gap-1 px-2 hairline-b lg:hidden">
+        <PageSheet folded={folded} />
+        <header className="glass sticky top-0 z-20 flex h-14 items-center gap-1 px-2 hairline-b lg:hidden">
           <div className="min-w-0 shrink">
             <BusinessSwitcher bid={bid} waiting={waiting} compact />
           </div>
@@ -605,15 +600,15 @@ export function AppShell() {
         </header>
         {map ? (
           // The village fills the window: a map in a box is no place to walk around in.
-          <main id="main" className="h-[calc(100dvh-60px-60px-env(safe-area-inset-bottom))] lg:h-dvh lg:py-3 lg:pe-3">
-            <div className="h-full overflow-hidden lg:rounded-[22px] lg:ring-1 lg:ring-hairline">
+          <main id="main" className="h-[calc(100dvh-56px-60px-env(safe-area-inset-bottom))] lg:h-dvh lg:py-2 lg:pe-2">
+            <div className="h-full overflow-hidden lg:rounded-2xl">
               <Outlet />
             </div>
           </main>
         ) : (
           <main
             id="main"
-            className="mx-auto w-full max-w-[1200px] animate-in px-4 pt-6 pb-28 sm:px-8 sm:pt-9 lg:pb-12"
+            className="mx-auto w-full max-w-[1240px] animate-in px-4 pt-5 pb-28 sm:px-7 lg:pt-9 lg:pb-14"
             key={path}
           >
             {closed ? (
@@ -630,7 +625,7 @@ export function AppShell() {
       {/* A phone: the same four, under the thumb. */}
       <nav
         aria-label="Main, at the bottom"
-        className="glass fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--hairline)] lg:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--border)] lg:hidden"
       >
         <BarLink bid={bid} id="today" label="Home" icon={LayoutGrid} active={at("today")} />
         <BarLink

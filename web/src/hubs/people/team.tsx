@@ -167,7 +167,7 @@ export function TeamTab({ bid, team }: { bid: string; team: Employee[] }) {
       cell: (e) => (
         <span>
           <span className="font-medium">{e.name}</span>
-          <span className="block text-[13px] font-normal text-muted">{e.role}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{e.role}</span>
         </span>
       ),
     },
@@ -181,7 +181,7 @@ export function TeamTab({ bid, team }: { bid: string; team: Employee[] }) {
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Pill word={personWord(e.status)} />
           {e.status === "leaving" && e.end_date ? (
-            <span className="text-[13px] text-muted">on {day(e.end_date)}</span>
+            <span className="text-[13px] text-muted-foreground">on {day(e.end_date)}</span>
           ) : null}
         </span>
       ),

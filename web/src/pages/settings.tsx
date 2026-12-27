@@ -109,8 +109,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <div className="text-[14px] font-medium">{label}</div>
-        {hint ? <div className="text-[13px] text-muted">{hint}</div> : null}
+        <div className="text-sm font-medium">{label}</div>
+        {hint ? <div className="text-[13px] text-muted-foreground">{hint}</div> : null}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -245,7 +245,7 @@ function BusinessTab({ bid }: { bid: string }) {
       </Card>
       <Card className="p-5">
         <h2 className="text-[16px] font-semibold">Payments</h2>
-        <p className="mt-1 mb-4 text-[13px] text-muted">
+        <p className="mt-1 mb-4 text-[13px] text-muted-foreground">
           Connect the company that takes your payments, so each sale shows here and counts for the campaign that earned
           it. Paste the signing secret from their site; we give you an address to add there.
         </p>
@@ -322,7 +322,7 @@ function AutonomyTab({ bid }: { bid: string }) {
     <div className="space-y-6">
       <Card className="p-5">
         <h2 className="text-[16px] font-semibold">Money limits</h2>
-        <p className="mt-1 mb-4 text-[13px] text-muted">
+        <p className="mt-1 mb-4 text-[13px] text-muted-foreground">
           Hard ceilings. Anything above them always asks you, whatever else is set.{" "}
           {policy ? `Spent today: ${formatMoney(policy.spent_today_minor, policy.currency)}.` : ""}
         </p>
@@ -375,11 +375,11 @@ function AutonomyTab({ bid }: { bid: string }) {
               title={module === "gtm" ? "Growth" : sentence(module)}
               subtitle="How much each action can do on its own. Freedom is earned: after a clean streak we suggest the next step, and any incident steps it back."
             />
-            <ul className="divide-y divide-[var(--hairline)] pb-1">
+            <ul className="divide-y divide-border pb-1">
               {list.map((r) => (
                 <li key={r.action_type} className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[14px] font-medium">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {r.title}
                       {r.one_way_door ? (
                         <Tip content="Can't be undone. Never runs without asking.">
@@ -395,12 +395,12 @@ function AutonomyTab({ bid }: { bid: string }) {
                       {r.public ? <Badge>Public</Badge> : null}
                       {r.promotion_pending ? <Badge tone="accent">Promotion suggested</Badge> : null}
                     </div>
-                    <div className="text-[13px] text-muted">{r.description}</div>
+                    <div className="text-[13px] text-muted-foreground">{r.description}</div>
                     {r.threshold && RANK[r.level] < RANK[r.max_level] ? (
-                      <div className="mt-1.5 flex items-center gap-2 text-[12px] text-faint">
-                        <div className="h-1 w-28 overflow-hidden rounded-full bg-fill-2">
+                      <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
+                        <div className="h-1 w-28 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-good"
+                            className="h-full rounded-full bg-success"
                             style={{ width: `${Math.min(r.clean_streak / r.threshold, 1) * 100}%` }}
                           />
                         </div>
@@ -435,8 +435,8 @@ function AreaPicker({ value, onChange }: { value: string[]; onChange: (v: string
   const { data } = useApi<{ key: string; title: string }[]>("/api/v1/member-areas");
   return (
     <fieldset>
-      <legend className="mb-1 text-[14px] font-medium">What they can open</legend>
-      <p className="mb-2 text-[13px] text-muted">
+      <legend className="mb-1 text-sm font-medium">What they can open</legend>
+      <p className="mb-2 text-[13px] text-muted-foreground">
         {value.length
           ? "Only what you picked. The rest of the business stays closed to them."
           : "The whole business. Pick some parts to let them into those only."}
@@ -452,7 +452,7 @@ function AreaPicker({ value, onChange }: { value: string[]; onChange: (v: string
               onClick={() => onChange(on ? value.filter((k) => k !== a.key) : [...value, a.key])}
               className={cn(
                 "rounded-full px-3 py-1.5 text-[13px] ring-1",
-                on ? "bg-accent-soft font-medium text-accent ring-accent" : "bg-surface text-text-2 ring-hairline",
+                on ? "bg-accent font-medium text-link ring-ring" : "bg-card text-foreground/80 ring-border",
               )}
             >
               {a.title}
@@ -514,23 +514,23 @@ function TeamTab({ bid }: { bid: string }) {
           <Loading rows={2} />
         </div>
       ) : (
-        <ul className="divide-y divide-[var(--hairline)] pb-2">
+        <ul className="divide-y divide-border pb-2">
           {data?.map((m) => (
             <li key={m.user_id} className="flex items-center gap-3 px-5 py-3">
-              <span className="flex size-8 items-center justify-center rounded-full bg-fill text-[13px] font-semibold">
+              <span className="flex size-8 items-center justify-center rounded-full bg-accent text-[13px] font-semibold">
                 {m.name.slice(0, 1)}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[14px] font-medium">
+                <div className="text-sm font-medium">
                   {m.name}
-                  {m.user_id === me?.user?.id ? <span className="text-muted"> (you)</span> : null}
+                  {m.user_id === me?.user?.id ? <span className="text-muted-foreground"> (you)</span> : null}
                 </div>
-                <div className="text-[13px] text-muted">{m.email}</div>
+                <div className="text-[13px] text-muted-foreground">{m.email}</div>
                 {m.role === "owner" ? null : (
                   <button
                     type="button"
                     onClick={() => setLimits({ id: m.user_id, name: m.name, areas: m.areas ?? [] })}
-                    className="mt-0.5 text-start text-[13px] font-medium text-accent"
+                    className="mt-0.5 text-start text-[13px] font-medium text-link"
                   >
                     {m.areas?.length ? `Opens: ${areaNames(m.areas)}` : "Opens the whole business"}
                   </button>
@@ -627,18 +627,15 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   return (
     <div>
       <div className="mb-1.5 flex justify-between text-[13px]">
-        <span className="text-text-2">{label}</span>
-        <span className="tabular text-muted">
+        <span className="text-foreground/80">{label}</span>
+        <span className="tabular text-muted-foreground">
           {formatNumber(used)}
           {limit ? ` of ${formatNumber(limit)}` : " · unlimited"}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-fill-2">
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div
-          className={cn(
-            "h-full rounded-full",
-            pct > 0.9 ? "bg-critical" : pct > 0.75 ? "bg-warning" : "bg-accent-fill",
-          )}
+          className={cn("h-full rounded-full", pct > 0.9 ? "bg-destructive" : pct > 0.75 ? "bg-warning" : "bg-primary")}
           style={{ width: `${limit ? pct * 100 : 0}%` }}
         />
       </div>
@@ -708,15 +705,15 @@ function PlanTab({ bid }: { bid: string }) {
       <Card className="p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[16px] font-semibold">{u.plan.name} plan</h2>
-          <span className="text-[14px] text-muted tabular">${u.plan.price_usd_month}/month</span>
+          <span className="text-sm text-muted-foreground tabular">${u.plan.price_usd_month}/month</span>
         </div>
         {billing?.status === "past_due" ? (
-          <p className="mt-3 rounded-[10px] bg-[var(--critical-soft)] px-3 py-2 text-[13px] text-critical">
+          <p className="mt-3 rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
             Your last payment didn't go through. Update your card to keep this plan.
           </p>
         ) : null}
         {billing?.current_period_end ? (
-          <p className="mt-2 text-[13px] text-muted">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             {billing.cancel_at_period_end ? "Ends" : "Renews"} on {formatDateTime(billing.current_period_end)}
           </p>
         ) : null}
@@ -747,7 +744,7 @@ function PlanTab({ bid }: { bid: string }) {
             )}
           </div>
         ) : billing && !billing.configured ? (
-          <p className="mt-3 text-[13px] text-muted">Paid plans open soon on this server.</p>
+          <p className="mt-3 text-[13px] text-muted-foreground">Paid plans open soon on this server.</p>
         ) : null}
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {Object.entries(u.metrics).map(([k, m]) => (
@@ -761,26 +758,26 @@ function PlanTab({ bid }: { bid: string }) {
             <div
               key={p.key}
               className={cn(
-                "rounded-[16px] p-4 ring-1",
-                p.key === u.plan.key ? "bg-accent-soft ring-accent" : "bg-surface ring-hairline",
+                "rounded-2xl p-4 ring-1",
+                p.key === u.plan.key ? "bg-accent ring-ring" : "bg-card ring-border",
               )}
             >
-              <div className="text-[14px] font-semibold">{p.name}</div>
-              <div className="text-[12px] text-muted">{p.tagline}</div>
+              <div className="text-sm font-semibold">{p.name}</div>
+              <div className="text-xs text-muted-foreground">{p.tagline}</div>
               <div className="mt-2 text-[22px] font-semibold tabular">
                 ${p.price_usd_month}
-                <span className="text-[13px] font-normal text-muted">/mo</span>
+                <span className="text-[13px] font-normal text-muted-foreground">/mo</span>
               </div>
               {p.ad_spend_share_bps ? (
-                <div className="text-[12px] text-muted">+ {p.ad_spend_share_bps / 100}% of ad spend</div>
+                <div className="text-xs text-muted-foreground">+ {p.ad_spend_share_bps / 100}% of ad spend</div>
               ) : null}
-              <ul className="mt-2 space-y-0.5 text-[12px] text-text-2">
+              <ul className="mt-2 space-y-0.5 text-xs text-foreground/80">
                 {p.highlights.map((h) => (
                   <li key={h}>· {h}</li>
                 ))}
               </ul>
               {p.key === u.plan.key ? (
-                <div className="mt-3 text-[12px] font-medium text-accent">Current plan</div>
+                <div className="mt-3 text-xs font-medium text-link">Current plan</div>
               ) : p.key === "free" ? null : billing?.for_sale.includes(p.key) ? (
                 <Button
                   size="sm"
@@ -792,7 +789,7 @@ function PlanTab({ bid }: { bid: string }) {
                   {(PLAN_RANK[p.key] ?? 0) > (PLAN_RANK[u.plan.key] ?? 0) ? "Upgrade" : "Switch"}
                 </Button>
               ) : (
-                <div className="mt-3 text-[12px] text-muted">Not for sale yet</div>
+                <div className="mt-3 text-xs text-muted-foreground">Not for sale yet</div>
               )}
             </div>
           ))}
@@ -813,8 +810,8 @@ function PlanTab({ bid }: { bid: string }) {
             <ul className="space-y-1 text-[13px]">
               {u.compute.costliest_tasks.slice(0, 6).map((t) => (
                 <li key={t.task} className="flex justify-between">
-                  <span className="truncate text-text-2">{t.task}</span>
-                  <span className="tabular text-muted">
+                  <span className="truncate text-foreground/80">{t.task}</span>
+                  <span className="tabular text-muted-foreground">
                     {t.calls} calls · ${(t.cost_micro_usd / 1e6).toFixed(3)}
                   </span>
                 </li>
@@ -826,15 +823,15 @@ function PlanTab({ bid }: { bid: string }) {
             <ul className="space-y-1 text-[13px]">
               {Object.entries(u.models).map(([rung, m]) => (
                 <li key={rung} className="flex justify-between">
-                  <span className="capitalize text-text-2">
-                    {rung} <span className="text-faint">· {u.compute.steps_by_rung[rung] ?? 0} steps</span>
+                  <span className="capitalize text-foreground/80">
+                    {rung} <span className="text-muted-foreground">· {u.compute.steps_by_rung[rung] ?? 0} steps</span>
                   </span>
-                  <span className="flex items-center gap-1.5 font-mono text-[12px] text-muted">
+                  <span className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                     {m.model}
                     {m.available ? (
-                      <CheckCircle2 className="size-3.5 text-good" />
+                      <CheckCircle2 className="size-3.5 text-success" />
                     ) : (
-                      <ShieldAlert className="size-3.5 text-critical" />
+                      <ShieldAlert className="size-3.5 text-destructive" />
                     )}
                   </span>
                 </li>
@@ -884,7 +881,7 @@ function ComplianceTab({ bid }: { bid: string }) {
           label="Opted-in email subscribers"
           hint={c.double_opt_in ? "Double opt-in is on." : "Double opt-in is off."}
         >
-          <span className="text-[15px] font-semibold tabular">{formatNumber(c.opted_in_subscribers)}</span>
+          <span className="text-sm font-semibold tabular">{formatNumber(c.opted_in_subscribers)}</span>
         </Row>
         <Row label="Postal address in emails" hint="Required by CAN-SPAM and similar laws.">
           {c.postal_address_set ? (
@@ -920,8 +917,8 @@ function ComplianceTab({ bid }: { bid: string }) {
             ["data-deletion callback", c.data_deletion_callback] as [string, string],
           ].map(([k, url]) => (
             <li key={k} className="flex items-center gap-2">
-              <span className="w-44 shrink-0 capitalize text-text-2">{k.replace(/-/g, " ")}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted">{url}</span>
+              <span className="w-44 shrink-0 capitalize text-foreground/80">{k.replace(/-/g, " ")}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{url}</span>
               <Button
                 size="sm"
                 variant="ghost"
@@ -935,7 +932,7 @@ function ComplianceTab({ bid }: { bid: string }) {
                   target="_blank"
                   rel="noreferrer"
                   aria-label="Open"
-                  className="text-faint hover:text-accent"
+                  className="text-muted-foreground hover:text-link"
                 >
                   <ExternalLink className="size-4" />
                 </a>
@@ -945,7 +942,7 @@ function ComplianceTab({ bid }: { bid: string }) {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-[12px] text-muted">
+        <p className="mt-3 text-xs text-muted-foreground">
           Use these URLs in platform app reviews. Generated from your business details; have a lawyer review them before
           you rely on them.
         </p>
@@ -993,11 +990,11 @@ function ComplianceTab({ bid }: { bid: string }) {
           </Button>
         </div>
         {requests?.length ? (
-          <ul className="divide-y divide-[var(--hairline)] pb-2">
+          <ul className="divide-y divide-border pb-2">
             {requests.map((r) => (
               <li key={r.id} className="flex items-center gap-3 px-5 py-2.5 text-[13px]">
                 <span className="w-16 capitalize font-medium">{r.kind}</span>
-                <span className="flex-1 text-muted">
+                <span className="flex-1 text-muted-foreground">
                   {sentence(r.source)} · {formatDateTime(r.requested_at)}
                   {r.confirmation_code ? ` · code ${r.confirmation_code}` : ""}
                 </span>
@@ -1009,7 +1006,7 @@ function ComplianceTab({ bid }: { bid: string }) {
                   <StatusBadge status={r.status} />
                 )}
                 {typeof r.result?.download_url === "string" ? (
-                  <a href={r.result.download_url} className="text-accent" aria-label="Download export">
+                  <a href={r.result.download_url} className="text-link" aria-label="Download export">
                     <Download className="size-4" />
                   </a>
                 ) : null}
@@ -1029,7 +1026,7 @@ function ComplianceTab({ bid }: { bid: string }) {
         >
           <div className="flex items-center gap-3">
             {kit?.public_url ? (
-              <a href={kit.public_url} target="_blank" rel="noreferrer" className="text-[13px] text-accent">
+              <a href={kit.public_url} target="_blank" rel="noreferrer" className="text-[13px] text-link">
                 Open
               </a>
             ) : null}
@@ -1082,13 +1079,13 @@ function ActivityTab({ bid }: { bid: string }) {
           </Button>
         }
       />
-      <ol className="divide-y divide-[var(--hairline)]">
+      <ol className="divide-y divide-border">
         {rows.map((r) => (
           <li key={r.seq} className="flex items-start gap-3 px-5 py-2.5 text-[13px]">
-            <span className="w-10 shrink-0 pt-px text-right font-mono text-[12px] text-faint">#{r.seq}</span>
+            <span className="w-10 shrink-0 pt-px text-right font-mono text-xs text-muted-foreground">#{r.seq}</span>
             <div className="min-w-0 flex-1">
               <div className="font-medium">{sentence(r.type.split(".").slice(1).join(" "))}</div>
-              <div className="text-[12px] text-muted">
+              <div className="text-xs text-muted-foreground">
                 {r.actor_type === "user"
                   ? "You or a teammate"
                   : r.actor_type === "agent"
@@ -1098,7 +1095,7 @@ function ActivityTab({ bid }: { bid: string }) {
               </div>
             </div>
             <Tip content={formatDateTime(r.occurred_at)}>
-              <span className="shrink-0 text-[12px] text-faint">{timeAgo(r.occurred_at)}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(r.occurred_at)}</span>
             </Tip>
           </li>
         ))}

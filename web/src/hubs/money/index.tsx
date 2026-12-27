@@ -1,4 +1,5 @@
 /** Getting paid: quotes, invoices, the money that came in, credits, repeat billing and charging by use. */
+import { Banknote, CircleCheck, Clock, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { HubPage, Loaded, Stat, Stats } from "@/components/kit";
 import { formatMoney } from "@/lib/format";
@@ -31,22 +32,26 @@ function Top({ bid, info }: { bid: string; info: Receivables }) {
       <Stats>
         <Stat
           label="Owed to you"
+          icon={<FileText />}
           value={formatMoney(own.owed_minor, own.currency)}
           hint={openInvoices(own.open_invoices)}
         />
         <Stat
           label="Overdue"
+          icon={<Clock />}
           value={formatMoney(own.overdue_minor, own.currency)}
           tone={own.overdue_minor > 0 ? "critical" : undefined}
           hint={own.overdue_minor > 0 ? "Past the day it was due" : "Nothing is late"}
         />
         <Stat
           label="Received this month"
+          icon={<Banknote />}
           value={formatMoney(own.received_month_minor, own.currency)}
           hint="Refunds taken off"
         />
         <Stat
           label="Waiting for your yes"
+          icon={<CircleCheck />}
           value={info.waiting_for_yes}
           tone={info.waiting_for_yes > 0 ? "warning" : undefined}
           hint={

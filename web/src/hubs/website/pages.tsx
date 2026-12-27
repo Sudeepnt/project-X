@@ -114,7 +114,7 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
       ) : null}
 
       <Card className="sticky top-16 z-10 mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
-        <p className="min-w-0 flex-1 basis-60 text-[13.5px] text-text-2" aria-live="polite">
+        <p className="min-w-0 flex-1 basis-60 text-[13px] text-foreground/80" aria-live="polite">
           {dirty
             ? "You have changes that are not saved."
             : live
@@ -170,26 +170,26 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
         <div>
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
-              <h2 className="text-[15px] font-semibold">Pages in your menu</h2>
-              <span className="text-[12.5px] text-muted">{count(pages.length, MAX.pages)}</span>
+              <h2 className="text-sm font-semibold">Pages in your menu</h2>
+              <span className="text-xs text-muted-foreground">{count(pages.length, MAX.pages)}</span>
             </div>
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {pages.map((p, i) => (
                 <li
                   // biome-ignore lint/suspicious/noArrayIndexKey: a page being renamed has no steady name yet
                   key={`${i}-${p.slug}`}
-                  className={cn("flex items-center gap-1 ps-1 pe-2", i === at && "bg-accent-soft")}
+                  className={cn("flex items-center gap-1 ps-1 pe-2", i === at && "bg-accent")}
                 >
                   <button
                     type="button"
                     aria-current={i === at ? "page" : undefined}
                     onClick={() => setOpen(i)}
-                    className="min-w-0 flex-1 rounded-[8px] px-3 py-2.5 text-start"
+                    className="min-w-0 flex-1 rounded-md px-3 py-2.5 text-start"
                   >
-                    <span className={cn("block truncate text-[14px] font-medium", i === at && "text-accent")}>
+                    <span className={cn("block truncate text-sm font-medium", i === at && "text-link")}>
                       {p.title || "No name yet"}
                     </span>
-                    <span className="block text-[12.5px] text-muted">
+                    <span className="block text-xs text-muted-foreground">
                       {p.slug === "home" ? "Your front page" : `/${p.slug}`} ·{" "}
                       {p.sections.length === 1 ? "1 section" : `${p.sections.length} sections`}
                     </span>
@@ -203,7 +203,7 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
                 </li>
               ))}
             </ul>
-            <div className="border-t border-hairline p-3">
+            <div className="border-t border-border p-3">
               <Button
                 size="sm"
                 icon={<Plus className="size-3.5" aria-hidden />}
@@ -269,7 +269,7 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
               )}
             </Field>
             {draftUrl ? (
-              <p className="mt-3 text-[13px] text-muted">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 <Out href={draftUrl} className="text-[13px]">
                   See this page's draft
                 </Out>{" "}
@@ -303,7 +303,7 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
             >
               Add a section
             </Button>
-            <span className="text-[12.5px] text-muted">{count(page.sections.length, MAX.sections)} sections</span>
+            <span className="text-xs text-muted-foreground">{count(page.sections.length, MAX.sections)} sections</span>
           </div>
         </div>
       </div>
@@ -333,10 +333,10 @@ export function PagesTab({ bid, site }: { bid: string; site: Site }) {
                   setSections([...page.sections, { type: t, title: "", text: "", button: "", items: [] }]);
                   setPicking(false);
                 }}
-                className="block w-full rounded-[12px] px-4 py-3 text-start ring-1 ring-hairline hover:bg-fill-2"
+                className="block w-full rounded-xl px-4 py-3 text-start ring-1 ring-border hover:bg-muted"
               >
-                <span className="block text-[14.5px] font-medium">{sectionName(t)}</span>
-                <span className="block text-[13px] text-muted">{sectionHint(t)}</span>
+                <span className="block text-sm font-medium">{sectionName(t)}</span>
+                <span className="block text-[13px] text-muted-foreground">{sectionHint(t)}</span>
               </button>
             </li>
           ))}

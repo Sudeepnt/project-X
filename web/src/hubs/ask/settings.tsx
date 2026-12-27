@@ -74,7 +74,7 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
           />
         }
       >
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           {enabled
             ? "It is on. These settings are only yours; others in the business have their own."
             : "It is off. It answers when you ask, and never writes to you first."}
@@ -114,7 +114,7 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
             </Field>
           </div>
           <fieldset>
-            <legend className="mb-1.5 text-[13px] font-medium text-text-2">On these days</legend>
+            <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">On these days</legend>
             <div className="flex flex-wrap gap-1.5">
               {DAYS.map((d) => {
                 const on = f.brief_days.includes(d.id);
@@ -126,7 +126,7 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
                     onClick={() => toggleDay(d.id)}
                     className={cn(
                       "min-w-14 rounded-full px-3 py-1.5 text-[13px] font-medium",
-                      on ? "bg-accent-fill text-on-accent" : "bg-fill-2 text-text-2 hover:bg-fill",
+                      on ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80 hover:bg-accent",
                     )}
                   >
                     {formatDate(d.date, { weekday: "short", timeZone: "UTC" })}
@@ -134,7 +134,7 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
                 );
               })}
             </div>
-            <p className="mt-1.5 text-[13px] text-muted">
+            <p className="mt-1.5 text-[13px] text-muted-foreground">
               {f.brief_days.length
                 ? "On these days it also looks in at midday and at the end of the day. Before a meeting it looks in on any day."
                 : "No days chosen, so there is no morning brief."}
@@ -165,13 +165,13 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
                 )}
               </Field>
             </div>
-            <p className="mt-1.5 text-[13px] text-muted">
+            <p className="mt-1.5 text-[13px] text-muted-foreground">
               Nothing is sent to you in between. The morning brief still comes at its time.
             </p>
           </div>
           {enabled ? null : <Notice>These apply once it may speak up on its own again.</Notice>}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               Where it writes to you is under <Go to={hubPath(bid, "reach")}>How it reaches you</Go>.
             </p>
             <Button

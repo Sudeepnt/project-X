@@ -20,7 +20,7 @@ export function PeopleWhoWrote({ bid, site }: { bid: string; site: Site }) {
       flush
     >
       {list.error ? (
-        <p className="px-5 pb-5 text-[14px] text-muted">{errorMessage(list.error)}</p>
+        <p className="px-5 pb-5 text-sm text-muted-foreground">{errorMessage(list.error)}</p>
       ) : !rows ? (
         <div className="space-y-2 px-5 pb-5">
           <Skeleton className="h-10" />
@@ -41,14 +41,18 @@ export function PeopleWhoWrote({ bid, site }: { bid: string; site: Site }) {
               cell: (w) => (
                 <span>
                   <span className="font-medium">{w.name || w.email || "Someone"}</span>
-                  {w.name && w.email ? <span className="block text-[12.5px] text-muted">{w.email}</span> : null}
+                  {w.name && w.email ? <span className="block text-xs text-muted-foreground">{w.email}</span> : null}
                 </span>
               ),
             },
             {
               header: "Looked at",
               cell: (w) =>
-                w.looked_at.length ? w.looked_at.join(", ") : <span className="text-muted">Nothing closely</span>,
+                w.looked_at.length ? (
+                  w.looked_at.join(", ")
+                ) : (
+                  <span className="text-muted-foreground">Nothing closely</span>
+                ),
             },
             { header: "Visits", cell: (w) => formatNumber(w.visits), align: "right" },
             { header: "Last seen", cell: (w) => timeAgo(w.last_seen_at), align: "right" },
@@ -97,9 +101,9 @@ export function PersonSheet({
       footer={id ? <Go {...contactLink(bid, id)}>Open this person</Go> : undefined}
     >
       {message ? (
-        <div className="mb-5 rounded-[14px] bg-fill-2 px-4 py-3">
-          <p className="text-[12.5px] font-medium text-text-2">Their message</p>
-          <p className="mt-1 text-[14px] whitespace-pre-wrap">{message}</p>
+        <div className="mb-5 rounded-xl bg-muted px-4 py-3">
+          <p className="text-xs font-medium text-foreground/80">Their message</p>
+          <p className="mt-1 text-sm whitespace-pre-wrap">{message}</p>
         </div>
       ) : null}
       {q.error ? (
@@ -126,10 +130,10 @@ export function PersonSheet({
             {close.length ? (
               <Chips items={close.map((o) => o.name)} tone="accent" />
             ) : (
-              <p className="text-[14px] text-muted">Nothing stood out.</p>
+              <p className="text-sm text-muted-foreground">Nothing stood out.</p>
             )}
             {glance.length ? (
-              <p className="mt-2 text-[13px] text-muted">
+              <p className="mt-2 text-[13px] text-muted-foreground">
                 Also on their screen: {glance.map((o) => o.name).join(", ")}.
               </p>
             ) : null}
@@ -141,7 +145,7 @@ export function PersonSheet({
           ) : null}
           {r.lines_seen.length ? (
             <Part title="What the website did for them">
-              <ul className="list-disc space-y-1 ps-5 text-[14px] text-text-2">
+              <ul className="list-disc space-y-1 ps-5 text-sm text-foreground/80">
                 {r.lines_seen.map((l) => (
                   <li key={l.key}>{l.title}</li>
                 ))}
@@ -157,7 +161,7 @@ export function PersonSheet({
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="mb-1.5 text-[13px] font-medium text-text-2">{title}</h3>
+      <h3 className="mb-1.5 text-[13px] font-medium text-foreground/80">{title}</h3>
       {children}
     </div>
   );

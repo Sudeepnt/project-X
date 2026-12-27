@@ -34,29 +34,29 @@ export function TurnsTab({ bid }: { bid: string }) {
             }
           >
             {d.waiting.length ? (
-              <ul className="divide-y divide-hairline">
+              <ul className="divide-y divide-border">
                 {d.waiting.map((w) => (
-                  <li key={w.decision_id} className="py-3 text-[14px] first:pt-0 last:pb-0">
+                  <li key={w.decision_id} className="py-3 text-sm first:pt-0 last:pb-0">
                     <Go to={decisionPath(bid, w.decision_id)}>{w.title}</Go>
-                    <p className="mt-0.5 text-[13px] text-muted">
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
                       Waits until this is decided: <Go to={decisionPath(bid, w.waits_for)}>{w.waits_for_title}</Go>
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">Nothing is waiting behind anything else.</p>
+              <p className="text-sm text-foreground/80">Nothing is waiting behind anything else.</p>
             )}
           </Section>
           <Section title="Who goes first" subtitle="When more than one wants to write to the same person">
-            <ol className="list-decimal space-y-1.5 ps-5 text-[14px]">
+            <ol className="list-decimal space-y-1.5 ps-5 text-sm">
               {[...d.order]
                 .sort((a, b) => a.rank - b.rank)
                 .map((o) => (
                   <li key={o.action}>{words.action(o.action)}</li>
                 ))}
             </ol>
-            <p className="mt-3 text-[13px] text-muted">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               Nothing is dropped. What waits goes ahead when the one before it is decided, or after two days.
             </p>
           </Section>

@@ -22,11 +22,11 @@ function NextMonth({ bid }: { bid: string }) {
               <p className="text-[22px] font-semibold tracking-[-0.02em] tabular">
                 Around {formatMoney(x.likely_minor, x.currency)}
               </p>
-              <p className="mt-1 text-[14px] text-text-2">
+              <p className="mt-1 text-sm text-foreground/80">
                 It could land anywhere between {formatMoney(x.low_minor, x.currency)} and{" "}
                 {formatMoney(x.high_minor, x.currency)}. Last month was {formatMoney(x.last_month_minor, x.currency)}.
               </p>
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 An estimate, based on {x.based_on?.businesses ?? 0} businesses like yours.{" "}
                 {(x.skill?.skill ?? 0) > 0
                   ? "So far it does better than guessing the same as last month."
@@ -34,7 +34,7 @@ function NextMonth({ bid }: { bid: string }) {
               </p>
             </>
           ) : (
-            <p className="text-[14px] text-text-2">Too early to say. {x.why}</p>
+            <p className="text-sm text-foreground/80">Too early to say. {x.why}</p>
           )
         }
       </Loaded>
@@ -61,8 +61,8 @@ function DriversSection({ bid }: { bid: string }) {
         return (
           <span>
             {d.label}
-            <span className="block text-[13px] font-normal text-muted">{driverNote(d)}</span>
-            {parts ? <span className="block text-[13px] font-normal text-muted">{parts}</span> : null}
+            <span className="block text-[13px] font-normal text-muted-foreground">{driverNote(d)}</span>
+            {parts ? <span className="block text-[13px] font-normal text-muted-foreground">{parts}</span> : null}
           </span>
         );
       },
@@ -100,8 +100,8 @@ function DriversSection({ bid }: { bid: string }) {
               <div className="px-5">
                 <Notice>
                   How far to trust this picture:{" "}
-                  <span className="font-medium text-text">{outOf100(d.quality_score)}</span>. It grows as more gets
-                  recorded.
+                  <span className="font-medium text-foreground">{outOf100(d.quality_score)}</span>. It grows as more
+                  gets recorded.
                   {d.conditions_changed.length ? (
                     <span className="mt-1 block">
                       Something changed lately in {d.conditions_changed.map(partName).join(", ")}, so older weeks count
@@ -123,17 +123,17 @@ function DriversSection({ bid }: { bid: string }) {
                 }
               />
               {unknown.length ? (
-                <div className="border-t border-hairline px-5 py-4">
+                <div className="border-t border-border px-5 py-4">
                   <More
                     label={
                       unknown.length === 1 ? "One more is not known yet" : `${unknown.length} more are not known yet`
                     }
                   >
-                    <ul className="space-y-2 text-[14px]">
+                    <ul className="space-y-2 text-sm">
                       {unknown.map((x) => (
                         <li key={x.key}>
                           <span className="font-medium">{x.label}</span>
-                          <span className="block text-[13px] text-muted">{x.note}</span>
+                          <span className="block text-[13px] text-muted-foreground">{x.note}</span>
                         </li>
                       ))}
                     </ul>
@@ -161,7 +161,7 @@ export function ForecastTable({ bid, items, currency }: { bid: string; items: Fo
       cell: (f) => (
         <span>
           {f.label ?? partName(f.module)}
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {f.decision_id ? (
               <Go to={decisionPath(bid, f.decision_id)}>See what you said yes to</Go>
             ) : (
@@ -187,7 +187,7 @@ export function ForecastTable({ bid, items, currency }: { bid: string; items: Fo
         <span>
           <Pill word={forecastWord(f.status)} />
           {f.actual != null || f.note ? (
-            <span className="mt-0.5 block text-[13px] text-muted">
+            <span className="mt-0.5 block text-[13px] text-muted-foreground">
               {f.actual != null ? `It reached ${shown(f.actual, f.unit, currency)}` : f.note}
             </span>
           ) : null}
@@ -237,10 +237,10 @@ function CameTrue({ bid }: { bid: string }) {
         {(f) =>
           f.items.length ? (
             <>
-              <div className="space-y-1 px-5 pb-4 text-[14px]">
+              <div className="space-y-1 px-5 pb-4 text-sm">
                 <p className="font-medium">{recordText(f.track_record)}</p>
                 {f.track_record.buckets.map((b) => (
-                  <p key={b.said} className="text-text-2">
+                  <p key={b.said} className="text-foreground/80">
                     When it was {formatPercent(b.said, 0)} sure, it came true {formatPercent(b.came_true, 0)} of the
                     time.
                   </p>

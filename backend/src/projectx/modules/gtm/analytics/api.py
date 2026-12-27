@@ -42,9 +42,12 @@ templates = page_templates()
 async def overview(ctx: BusinessDep, days: int = 30) -> dict[str, Any]:
     days = max(7, min(days, 120))
     since = utcnow() - timedelta(days=days)
+    both = await daily_series(ctx.session, ctx.business, days * 2)
     return {
         "numbers": await numbers(ctx.session, ctx.business_id),
-        "series": await daily_series(ctx.session, ctx.business, days),
+        "series": both[days:],
+        # The same number of days just before, so a screen can say up or down and draw last time under this time.
+        "before": both[:days],
         "channels": await channel_table(ctx.session, ctx.business_id, since),
         "links": await link_stats(ctx.session, ctx.business_id),
         "referrals": await referral_count(ctx.session, ctx.business_id, since),

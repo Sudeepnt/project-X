@@ -45,15 +45,15 @@ function JobCard({ bid, job }: { bid: string; job: Job }) {
         {job.options.map((o) => (
           <li
             key={o.way}
-            className={cn("rounded-[14px] p-3.5 ring-1", o.way === job.suggested ? "ring-accent" : "ring-hairline")}
+            className={cn("rounded-xl p-3.5 ring-1", o.way === job.suggested ? "ring-ring" : "ring-border")}
           >
-            <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+            <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {wayWord(o.way)}
               {o.way === job.suggested ? <Badge tone="accent">Suggested</Badge> : null}
             </p>
-            <p className="mt-1 text-[14px] font-medium">{o.title}</p>
-            <p className="mt-0.5 text-[13px] text-text-2">{o.what_you_get}</p>
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-1 text-sm font-medium">{o.title}</p>
+            <p className="mt-0.5 text-[13px] text-foreground/80">{o.what_you_get}</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">
               {o.cost}. {o.time}.
             </p>
             {o.way === "human" ? (
@@ -66,7 +66,7 @@ function JobCard({ bid, job }: { bid: string; job: Job }) {
           </li>
         ))}
       </ul>
-      {job.notes ? <p className="mt-3 text-[13px] text-muted">{job.notes}</p> : null}
+      {job.notes ? <p className="mt-3 text-[13px] text-muted-foreground">{job.notes}</p> : null}
     </Card>
   );
 }
@@ -89,15 +89,15 @@ export function WaysTab({ bid }: { bid: string }) {
                 <label
                   key={s}
                   className={cn(
-                    "flex items-start gap-3 rounded-[12px] px-3.5 py-2.5 ring-1",
+                    "flex items-start gap-3 rounded-xl px-3.5 py-2.5 ring-1",
                     owner ? "cursor-pointer" : "",
-                    (picked ?? d.money_style) === s ? "bg-accent-soft ring-accent" : "ring-hairline",
+                    (picked ?? d.money_style) === s ? "bg-accent ring-ring" : "ring-border",
                   )}
                 >
                   <input
                     type="radio"
                     name="style"
-                    className="mt-1 size-4 accent-[var(--accent)]"
+                    className="mt-1 size-4 accent-primary"
                     checked={(picked ?? d.money_style) === s}
                     disabled={!owner}
                     onChange={() => {
@@ -106,13 +106,13 @@ export function WaysTab({ bid }: { bid: string }) {
                     }}
                   />
                   <span>
-                    <span className="block text-[14px] font-medium">{styleWord(s)}</span>
-                    <span className="block text-[13px] text-text-2">{styleMeans(s)}</span>
+                    <span className="block text-sm font-medium">{styleWord(s)}</span>
+                    <span className="block text-[13px] text-foreground/80">{styleMeans(s)}</span>
                   </span>
                 </label>
               ))}
             </div>
-            {owner ? null : <p className="mt-3 text-[13px] text-muted">Only an owner can change this.</p>}
+            {owner ? null : <p className="mt-3 text-[13px] text-muted-foreground">Only an owner can change this.</p>}
           </Section>
           <div className="space-y-4">
             {d.items.map((j) => (

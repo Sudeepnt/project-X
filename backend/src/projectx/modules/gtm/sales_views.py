@@ -23,7 +23,7 @@ def person_view(c: Contact) -> dict[str, Any]:
         "company": c.company,
         "job_title": c.job_title,
         "email": c.email,
-        "display": c.company or c.name or c.email,
+        "display": c.company or c.name or c.email or next((f"@{h}" for h in (c.handles or {}).values() if h), None),
         "stage": c.stage,
         "source": c.source,
         "last_activity_at": c.last_activity_at.isoformat() if c.last_activity_at else None,

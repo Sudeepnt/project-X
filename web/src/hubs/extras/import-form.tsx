@@ -111,7 +111,7 @@ export function ImportForm({
                 id={id}
                 type="file"
                 accept=".csv,.tsv,.txt,text/csv"
-                className="block w-full rounded-[10px] border border-hairline bg-surface p-2 text-[14px] text-text-2 file:me-3 file:rounded-[8px] file:border-0 file:bg-fill file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-text"
+                className="block w-full rounded-lg border border-border bg-card p-2 text-sm text-foreground/80 file:me-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-foreground"
                 onChange={(e) => {
                   choose(e.target.files?.[0]).catch((x: unknown) => setWrong(errorMessage(x)));
                 }}
@@ -122,8 +122,8 @@ export function ImportForm({
           {rows ? (
             <>
               <div>
-                <h3 className="text-[14px] font-semibold">Which column is which?</h3>
-                <p className="mt-1 text-[13px] text-muted">
+                <h3 className="text-sm font-semibold">Which column is which?</h3>
+                <p className="mt-1 text-[13px] text-muted-foreground">
                   {rows.length === 2 ? "1 line" : `${formatNumber(rows.length - 1)} lines`} found. Change what was
                   guessed wrong. Columns you leave out are not sent.
                 </p>
@@ -160,12 +160,12 @@ export function ImportForm({
                 ))}
               </ul>
               {at.date !== undefined ? (
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-muted-foreground">
                   A date like 03/04/2026 is read as the 3rd of April: the day comes first.
                 </p>
               ) : null}
               {missing.length || noWay ? (
-                <p className="text-[13px] text-critical">
+                <p className="text-[13px] text-destructive">
                   {noWay
                     ? "Choose the column with the email or the phone."
                     : `Still to choose: ${missing.map((w) => w.label.toLowerCase()).join(", ")}.`}

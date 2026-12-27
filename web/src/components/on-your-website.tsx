@@ -26,12 +26,12 @@ function OnSite(p: { bid: string; site: { id: string; name: string }; contactId:
   return (
     <section>
       <h3 className="mb-2 text-[13px] font-semibold">On your website{p.named ? `: ${p.site.name}` : ""}</h3>
-      <p className="text-[13px] text-text-2">
+      <p className="text-[13px] text-foreground/80">
         {r.visits === 1 ? "One visit" : `${r.visits} visits`}, last {timeAgo(r.last_seen_at)}.
         {pages.length ? ` Opened ${pages.join(", ")}.` : ""}
       </p>
       {close.length ? (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-text-2">
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-foreground/80">
           Looked closely at
           {close.map((o) => (
             <Badge key={o.name} tone="accent">

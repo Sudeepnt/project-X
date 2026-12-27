@@ -21,9 +21,9 @@ export function Careful({ bid, here }: { bid: string; here?: boolean }) {
       {careful.map(([module, since]) => {
         const home = partPath(bid, module);
         return (
-          <div key={module} className="mb-4 rounded-[14px] bg-[var(--warning-soft)] px-4 py-3 text-[14px]">
+          <div key={module} className="mb-4 rounded-xl bg-warning/12 px-4 py-3 text-sm">
             <p className="font-medium">Something changed in {partName(module)}.</p>
-            <p className="mt-0.5 text-text-2">
+            <p className="mt-0.5 text-foreground/80">
               Since {formatDate(since)} its numbers are outside what is usual, so the AI asks you before it acts there.
               Take a look, then say so here.
             </p>

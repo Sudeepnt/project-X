@@ -143,7 +143,7 @@ export function JobForm({
       </Field>
 
       <div>
-        <h3 className="mb-2 text-[14px] font-semibold">The steps</h3>
+        <h3 className="mb-2 text-sm font-semibold">The steps</h3>
         <ol className="space-y-3">
           {steps.map((s, i) => (
             <StepFields
@@ -171,9 +171,9 @@ export function JobForm({
       </div>
 
       <div className="flex items-start justify-between gap-4">
-        <span className="text-[14px]">
+        <span className="text-sm">
           It has to sign in there
-          <span className="block text-[13px] text-muted">
+          <span className="block text-[13px] text-muted-foreground">
             The details are locked away, and used only while the job runs. The AI never sees them.
           </span>
         </span>
@@ -202,9 +202,9 @@ export function JobForm({
       ) : null}
 
       <div className="flex items-start justify-between gap-4">
-        <span className="text-[14px]">
+        <span className="text-sm">
           It changes something there
-          <span className="block text-[13px] text-muted">
+          <span className="block text-[13px] text-muted-foreground">
             Sending a form, ordering, booking, paying. Then it asks you every time. Turn this off only if it just reads.
           </span>
         </span>
@@ -222,7 +222,7 @@ export function JobForm({
 
       {hosts.length && !steps.some(stepProblem) ? (
         <div className="space-y-3">
-          <h3 className="text-[14px] font-semibold">What you are saying yes to</h3>
+          <h3 className="text-sm font-semibold">What you are saying yes to</h3>
           <JobReach
             job={{ allowed_hosts: hosts, steps: steps.map(toStep), read_only: !changes, uses_secret: needsLogin }}
           />
@@ -267,7 +267,7 @@ function StepFields({
     </Button>
   );
   return (
-    <li className="rounded-[14px] bg-fill-2 p-3">
+    <li className="rounded-xl bg-muted p-3">
       <div className="mb-2 flex items-center gap-2">
         <span className="text-[13px] font-medium">Step {n}</span>
         <span className="ms-auto flex">
@@ -340,7 +340,7 @@ function StepFields({
           />
         ) : null}
       </div>
-      {problem ? <p className="mt-2 text-[13px] text-critical">{problem}</p> : null}
+      {problem ? <p className="mt-2 text-[13px] text-destructive">{problem}</p> : null}
     </li>
   );
 }

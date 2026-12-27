@@ -24,15 +24,15 @@ interface Signed {
 
 function Words({ doc }: { doc: SigningPage }) {
   return (
-    <div className="border-y border-hairline bg-fill-2 px-6 py-4">
+    <div className="border-y border-border bg-muted px-6 py-4">
       <div
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard
         tabIndex={0}
-        className="max-h-[26rem] overflow-y-auto text-[14.5px] leading-relaxed break-words whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-accent print:max-h-none"
+        className="max-h-[26rem] overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-ring print:max-h-none"
       >
         {doc.body}
       </div>
-      <p className="mt-3 text-[12.5px] text-muted">
+      <p className="mt-3 text-xs text-muted-foreground">
         Fingerprint of this text: <span className="font-mono break-all">{doc.sha256}</span>
         <br />A code made from the exact words above. It is kept with your signature, so it shows which text you signed.
       </p>
@@ -71,11 +71,11 @@ function SignForm({ doc, token, onSigned }: { doc: SigningPage; token: string; o
   return (
     <>
       <div className="px-6 pt-7 pb-5">
-        <p className="text-[13px] font-medium text-muted">{doc.from} has sent you this to sign</p>
+        <p className="text-[13px] font-medium text-muted-foreground">{doc.from} has sent you this to sign</p>
         <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
           {doc.title}
         </h1>
-        <p className="mt-1 text-[14px] text-text-2">For {doc.signer}. Read it through before you sign.</p>
+        <p className="mt-1 text-sm text-foreground/80">For {doc.signer}. Read it through before you sign.</p>
       </div>
       <Words doc={doc} />
       <form
@@ -97,22 +97,22 @@ function SignForm({ doc, token, onSigned }: { doc: SigningPage; token: string; o
             />
           )}
         </Field>
-        <label className="flex items-start gap-3 text-[14.5px]">
+        <label className="flex items-start gap-3 text-sm">
           <input
             type="checkbox"
-            className="mt-0.5 size-5 shrink-0 accent-[var(--accent)]"
+            className="mt-0.5 size-5 shrink-0 accent-primary"
             checked={agree}
             onChange={(e) => setAgree(e.target.checked)}
           />
           <span>I have read this and I agree to sign it electronically.</span>
         </label>
         {sign.error ? (
-          <p role="alert" className="rounded-[12px] bg-[var(--critical-soft)] px-4 py-3 text-[14px] text-critical">
+          <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {errorMessage(sign.error)}
           </p>
         ) : null}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12.5px] text-muted">
+          <p className="text-xs text-muted-foreground">
             Your typed name, the time and your internet address are recorded with your signature.
           </p>
           <Button

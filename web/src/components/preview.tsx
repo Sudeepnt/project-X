@@ -69,7 +69,7 @@ export function CardPreview({
   const warnings = take("warnings");
   if (Array.isArray(warnings) && warnings.length)
     parts.push(
-      <ul key="warnings" className="space-y-1 rounded-[14px] bg-[var(--warning-soft)] px-4 py-3 text-[13.5px]">
+      <ul key="warnings" className="space-y-1 rounded-xl bg-warning/12 px-4 py-3 text-[13px]">
         {warnings.map((w) => (
           <li key={String(w)} className="flex gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -110,10 +110,10 @@ export function CardPreview({
   const rest = Object.entries({ ...p, ...(params ?? {}) }).filter(([k, v]) => !isId(k, v) && !empty(v));
   if (rest.length)
     parts.push(
-      <dl key="rest" className="space-y-3 rounded-[14px] p-4 text-[13.5px] ring-1 ring-hairline">
+      <dl key="rest" className="space-y-3 rounded-xl p-4 text-[13px] ring-1 ring-border">
         {rest.map(([k, v]) => (
           <div key={k}>
-            <dt className="text-muted">{label(k)}</dt>
+            <dt className="text-muted-foreground">{label(k)}</dt>
             <dd className="mt-0.5 min-w-0 break-words">
               <Value k={k} v={v} currency={currency} />
             </dd>
@@ -134,14 +134,14 @@ const LONG = 4000; // the server sends the beginning of a long document, not all
 function Letter({ heading, children }: { heading?: string | null; children: ReactNode }) {
   const long = typeof children === "string" ? children.length : [children].flat().join("").length;
   return (
-    <div className="overflow-hidden rounded-[14px] bg-surface ring-1 ring-hairline">
-      {heading ? <p className="px-4 py-2.5 text-[14px] font-medium hairline-b">{heading}</p> : null}
+    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-border">
+      {heading ? <p className="px-4 py-2.5 text-sm font-medium hairline-b">{heading}</p> : null}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a long letter scrolls, also with the keyboard */}
-      <div tabIndex={0} className="max-h-96 overflow-y-auto px-4 py-3 text-[14px] leading-relaxed whitespace-pre-wrap">
+      <div tabIndex={0} className="max-h-96 overflow-y-auto px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
         {children}
       </div>
       {long >= LONG ? (
-        <p className="px-4 py-2 text-[12.5px] text-muted hairline-t">
+        <p className="px-4 py-2 text-xs text-muted-foreground hairline-t">
           This is the beginning. Open the document itself to read the rest.
         </p>
       ) : null}
@@ -161,15 +161,15 @@ function Bill({ doc }: { doc: Bag }) {
   const money = (v: unknown) => (typeof v === "number" ? formatMoney(v, String(doc.currency ?? "USD")) : "");
   const lines = Array.isArray(doc.lines) ? (doc.lines as Bag[]) : [];
   return (
-    <div className="overflow-x-auto rounded-[14px] bg-surface ring-1 ring-hairline">
-      <table className="w-full text-[13.5px]">
-        <caption className="px-4 py-2.5 text-start text-[14px] font-medium">{String(doc.number ?? "")}</caption>
+    <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-border">
+      <table className="w-full text-[13px]">
+        <caption className="px-4 py-2.5 text-start text-sm font-medium">{String(doc.number ?? "")}</caption>
         <tbody>
           {lines.map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: two lines of a bill can be the same
             <tr key={i} className="hairline-t">
               <td className="px-4 py-2">{String(l.description ?? "")}</td>
-              <td className="px-2 py-2 whitespace-nowrap text-muted">
+              <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">
                 {Number(l.quantity ?? 1) !== 1 ? `${l.quantity} × ${money(l.unit_minor)}` : ""}
               </td>
               <td className="tabular px-4 py-2 text-end whitespace-nowrap">{money(l.amount_minor)}</td>
@@ -177,7 +177,7 @@ function Bill({ doc }: { doc: Bag }) {
           ))}
           {doc.tax_minor ? (
             <tr className="hairline-t">
-              <td className="px-4 py-2 text-muted" colSpan={2}>
+              <td className="px-4 py-2 text-muted-foreground" colSpan={2}>
                 Tax
               </td>
               <td className="tabular px-4 py-2 text-end">{money(doc.tax_minor)}</td>
@@ -200,14 +200,14 @@ function Bill({ doc }: { doc: Bag }) {
 function EventLines({ e }: { e: Bag }) {
   const people = Array.isArray(e.attendees) ? (e.attendees as Bag[]) : [];
   return (
-    <div className="rounded-[14px] bg-surface p-4 text-[14px] ring-1 ring-hairline">
+    <div className="rounded-xl bg-card p-4 text-sm ring-1 ring-border">
       <p className="font-medium">{String(e.title ?? "")}</p>
-      <p className="text-text-2">
+      <p className="text-foreground/80">
         {typeof e.starts_at === "string" ? formatDateTime(e.starts_at) : ""}
         {e.location ? `, ${e.location}` : ""}
       </p>
       {people.length ? (
-        <p className="mt-1 text-[13px] text-muted">
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Goes to {people.map((a) => [a.name, a.email].filter(Boolean).join(", ")).join("; ")}
         </p>
       ) : null}
@@ -223,19 +223,19 @@ const plainly = (v: unknown) =>
 /** What a website may say to a returning visitor, each line with who sees it. */
 function SiteLines({ lines }: { lines: Bag[] }) {
   return (
-    <ul className="divide-y divide-[var(--hairline)] rounded-[14px] bg-surface ring-1 ring-hairline">
+    <ul className="divide-y divide-border rounded-xl bg-card ring-1 ring-border">
       {lines.map((l) => (
         <li key={String(l.key ?? l.title)} className="px-4 py-3">
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {String(l.who_sees_it ?? l.title ?? "")}
             {l.status === "same" ? " (you approved this before)" : ""}
           </p>
           {(Array.isArray(l.wordings) ? (l.wordings as Bag[]) : []).map((w) => (
-            <p key={`${w.text}${w.button}`} className="mt-1 text-[14px]">
+            <p key={`${w.text}${w.button}`} className="mt-1 text-sm">
               {w.text ? `“${plainly(w.text)}”` : null}
               {w.text && w.button ? " " : null}
               {w.button ? (
-                <span className="rounded-full bg-fill px-2 py-0.5 text-[12.5px] font-medium">{plainly(w.button)}</span>
+                <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium">{plainly(w.button)}</span>
               ) : null}
             </p>
           ))}
@@ -251,7 +251,7 @@ function Value({ k, v, currency }: { k: string; v: unknown; currency: string | n
   if (typeof v === "string") {
     if (/^https?:\/\//.test(v))
       return (
-        <a href={v} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent">
+        <a href={v} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-link">
           {v.replace(/^https?:\/\//, "")}
           <ExternalLink className="size-3.5" aria-hidden />
         </a>
@@ -287,7 +287,7 @@ function Value({ k, v, currency }: { k: string; v: unknown; currency: string | n
       <dl className="space-y-2">
         {rows.map(([kk, x]) => (
           <div key={kk}>
-            <dt className="text-[12.5px] text-muted">{label(kk)}</dt>
+            <dt className="text-xs text-muted-foreground">{label(kk)}</dt>
             <dd>
               <Value k={kk} v={x} currency={currency} />
             </dd>

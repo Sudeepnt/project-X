@@ -48,7 +48,9 @@ export function InvoicesTab({ bid, info }: { bid: string; info: Receivables }) {
       cell: (i) => (
         <span>
           <span className="font-medium">{i.number}</span>
-          <span className="block text-[13px] font-normal text-muted">{i.customer_name ?? "No customer"}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">
+            {i.customer_name ?? "No customer"}
+          </span>
         </span>
       ),
     },
@@ -90,12 +92,12 @@ export function InvoicesTab({ bid, info }: { bid: string; info: Receivables }) {
           </div>
           <div className="relative min-w-40 flex-1 sm:max-w-xs">
             <Search
-              className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
               aria-label="Search invoices"
-              className="h-9 ps-9 text-[14px]"
+              className="h-9 ps-9 text-sm"
               placeholder="Search by number or customer"
               value={text}
               onChange={(e) => setText(e.target.value)}

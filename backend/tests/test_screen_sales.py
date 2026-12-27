@@ -56,6 +56,8 @@ async def test_a_slipping_deal_is_named_and_leaves_the_list_when_it_is_fixed(
     assert (deal["title"], deal["customer_name"]) == ("Launch campaign", "Mira Client") and deal["stage_label"]
     top = (await founder.get(s_(business, "/overview"))).json()
     assert top["need_a_look"] == 1 and top["open_deals"] == 1 and top["currency"] == business["currency"]
+    step = top["stages"][0]
+    assert step["pipeline_id"] and step["key"] and 0 < step["probability"] < 1 and step["count"] == 1
 
     # Each fix takes its problem away at once, without waiting for tomorrow's check.
     due = (utcnow() + timedelta(days=2)).isoformat()

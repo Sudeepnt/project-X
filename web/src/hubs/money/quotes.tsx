@@ -62,7 +62,9 @@ export function QuotesTab({ bid, info }: { bid: string; info: Receivables }) {
       cell: (q) => (
         <span>
           <span className="font-medium">{q.number}</span>
-          <span className="block text-[13px] font-normal text-muted">{q.customer_name ?? "No customer"}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">
+            {q.customer_name ?? "No customer"}
+          </span>
         </span>
       ),
     },
@@ -76,7 +78,7 @@ export function QuotesTab({ bid, info }: { bid: string; info: Receivables }) {
         q.invoice_id ? (
           <button
             type="button"
-            className="font-medium text-accent underline-offset-4 hover:underline"
+            className="font-medium text-link underline-offset-4 hover:underline"
             onClick={(e) => {
               e.stopPropagation();
               navigate({ to: hubPath(bid, q.invoice_id as string) as string });
@@ -193,7 +195,7 @@ function NewQuote({
         hint="Without a customer who has an email, nothing is emailed: you copy the link and pass it on yourself."
       />
       <LinesEditor lines={lines} onChange={setLines} currency={info.currency} />
-      <div className="rounded-[14px] bg-fill-2 px-4 py-3">
+      <div className="rounded-xl bg-muted px-4 py-3">
         <SumRow label="Before tax" value={formatMoney(linesTotal(lines), info.currency)} strong />
         <TaxLine info={info} />
       </div>
@@ -283,7 +285,7 @@ export function QuotePage({ bid, id }: { bid: string; id: string }) {
                     {q.invoice_id ? (
                       <Go
                         to={hubPath(bid, q.invoice_id)}
-                        className="inline-flex h-8 items-center rounded-[8px] bg-accent-fill px-3 text-[13px] font-medium text-on-accent"
+                        className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground"
                       >
                         Open the invoice
                       </Go>
@@ -303,7 +305,7 @@ export function QuotePage({ bid, id }: { bid: string; id: string }) {
                 <div className="min-w-0 lg:col-span-2">
                   <Section title="What it is for" flush>
                     <LinesTable lines={q.lines} currency={q.currency} />
-                    <div className="border-t border-hairline px-5 py-3">
+                    <div className="border-t border-border px-5 py-3">
                       <SumRow label="Before tax" value={formatMoney(q.subtotal_minor, q.currency)} />
                       {q.tax_minor > 0 ? <SumRow label="Tax" value={formatMoney(q.tax_minor, q.currency)} /> : null}
                       <SumRow label="Total" value={formatMoney(q.total_minor, q.currency)} strong />
@@ -315,7 +317,7 @@ export function QuotePage({ bid, id }: { bid: string; id: string }) {
                       subtitle="Where they accept or decline. Pass the link on yourself if they did not get the email."
                     >
                       <div className="flex flex-wrap items-center gap-3">
-                        <code className="min-w-0 flex-1 truncate rounded-[8px] bg-fill-2 px-3 py-2 text-[13px] text-text-2">
+                        <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-[13px] text-foreground/80">
                           {q.customer_url}
                         </code>
                         <CopyButton text={q.customer_url} label="Copy the link" done="Link copied" />
@@ -323,7 +325,7 @@ export function QuotePage({ bid, id }: { bid: string; id: string }) {
                           href={q.customer_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[14px] font-medium text-accent underline-offset-4 hover:underline"
+                          className="text-sm font-medium text-link underline-offset-4 hover:underline"
                         >
                           See what they see
                         </a>

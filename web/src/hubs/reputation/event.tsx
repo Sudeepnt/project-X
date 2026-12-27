@@ -122,7 +122,7 @@ export function EventPage({ bid, id }: { bid: string; id: string }) {
                 </Section>
                 {open && !started ? (
                   <Section title="Sign-up page" subtitle="Share this link in a post, an email or a message.">
-                    <p className="text-[13px] break-all text-text-2">{e.signup_url}</p>
+                    <p className="text-[13px] break-all text-foreground/80">{e.signup_url}</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <CopyButton primary text={e.signup_url} label="Copy the link" done="Copied" />
                       <Out href={e.signup_url}>See the page</Out>
@@ -257,7 +257,7 @@ function WhoCame({ bid, e, open, onClose }: { bid: string; e: EventDetail; open:
     >
       {people.length ? (
         <fieldset>
-          <legend className="mb-2 text-[13px] font-medium text-text-2">Tick everyone who came</legend>
+          <legend className="mb-2 text-[13px] font-medium text-foreground/80">Tick everyone who came</legend>
           <div className="mb-2 flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setCame(new Set(people.map((g) => g.email as string)))}>
               Everyone
@@ -266,15 +266,15 @@ function WhoCame({ bid, e, open, onClose }: { bid: string; e: EventDetail; open:
               Nobody
             </Button>
           </div>
-          <ul className="divide-y divide-hairline overflow-hidden rounded-[12px] ring-1 ring-hairline">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl ring-1 ring-border">
             {people.map((g) => {
               const mail = g.email as string;
               return (
                 <li key={g.contact_id}>
-                  <label className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 text-[14px] hover:bg-fill-2">
+                  <label className="flex cursor-pointer items-center gap-3 px-3.5 py-2.5 text-sm hover:bg-muted">
                     <input
                       type="checkbox"
-                      className="size-4 accent-[var(--accent)]"
+                      className="size-4 accent-primary"
                       checked={came.has(mail)}
                       onChange={(ev) => {
                         const next = new Set(came);
@@ -285,7 +285,7 @@ function WhoCame({ bid, e, open, onClose }: { bid: string; e: EventDetail; open:
                     />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{g.name || mail}</span>
-                      {g.name ? <span className="block truncate text-[12.5px] text-muted">{mail}</span> : null}
+                      {g.name ? <span className="block truncate text-xs text-muted-foreground">{mail}</span> : null}
                     </span>
                   </label>
                 </li>
@@ -294,7 +294,7 @@ function WhoCame({ bid, e, open, onClose }: { bid: string; e: EventDetail; open:
           </ul>
         </fieldset>
       ) : (
-        <p className="text-[14px] text-text-2">Nobody signed up, so there is nothing to tick.</p>
+        <p className="text-sm text-foreground/80">Nobody signed up, so there is nothing to tick.</p>
       )}
       <Field
         label="Link to the recording"

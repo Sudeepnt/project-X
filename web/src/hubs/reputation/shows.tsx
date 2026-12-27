@@ -217,15 +217,15 @@ function Podcast({ bid }: { bid: string }) {
       >
         <Loaded query={list} rows={1}>
           {(d) => (
-            <div className="space-y-3 text-[14px]">
+            <div className="space-y-3 text-sm">
               {show?.title ? (
                 <div>
-                  <p className="text-[15px] font-medium">{show.title}</p>
-                  <p className="text-text-2">{show.description || "No description yet."}</p>
+                  <p className="text-sm font-medium">{show.title}</p>
+                  <p className="text-foreground/80">{show.description || "No description yet."}</p>
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-3">
-                <span className="min-w-0 text-[13px] break-all text-muted">{d.feed_url}</span>
+                <span className="min-w-0 text-[13px] break-all text-muted-foreground">{d.feed_url}</span>
                 <CopyButton text={d.feed_url} label="Copy the link" done="Copied. Paste it into the podcast app." />
               </div>
             </div>

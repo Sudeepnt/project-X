@@ -36,7 +36,7 @@ export function UsageTab({ bid }: { bid: string }) {
           )
         }
       </Loaded>
-      <p className="px-1 text-[13px] text-muted">
+      <p className="px-1 text-[13px] text-muted-foreground">
         Visitors to the website we make for you are counted on their own, in <Go to={websitePath(bid)}>Website</Go>.
       </p>
       {sheet === "connect" ? <ConnectSheet bid={bid} onClose={() => setSheet(null)} /> : null}
@@ -66,17 +66,20 @@ function Numbers({ u, onSteps, connect }: { u: Usage; onSteps: () => void; conne
             const before = u.funnel[n - 1]?.users;
             return (
               <li key={s.step}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-[14px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
                   <span className="min-w-0 break-words font-medium">{sentence(s.step)}</span>
                   <span className="tabular">
                     {s.users === 1 ? "1 person" : `${formatNumber(s.users)} people`}
                     {before ? (
-                      <span className="text-muted"> · {formatPercent(s.users / before, 0)} of the step before</span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {formatPercent(s.users / before, 0)} of the step before
+                      </span>
                     ) : null}
                   </span>
                 </div>
-                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-fill" aria-hidden>
-                  <div className="h-full rounded-full bg-accent-fill" style={{ width: `${(s.users / top) * 100}%` }} />
+                <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-accent" aria-hidden>
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${(s.users / top) * 100}%` }} />
                 </div>
               </li>
             );

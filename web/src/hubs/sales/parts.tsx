@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Badge, Button, Field, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { nameFor } from "@/lib/contact";
 import { formatDate } from "@/lib/format";
 import { Link, useNavigate } from "@/lib/nav";
 import { gpath, useAction, useApi } from "@/lib/queries";
@@ -27,7 +28,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -44,7 +45,7 @@ export function useGo(): (to: string, replace?: boolean) => void {
 
 export function Back({ bid, tab, children }: { bid: string; tab: string; children: ReactNode }) {
   return (
-    <Go to={tabPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-[14px]">
+    <Go to={tabPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-sm">
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
       {children}
     </Go>
@@ -65,8 +66,8 @@ export function Note({ tone, children, className }: { tone?: "warning"; children
   return (
     <div
       className={cn(
-        "rounded-[12px] px-3.5 py-2.5 text-[14px]",
-        tone === "warning" ? "bg-[var(--warning-soft)] text-text" : "bg-fill-2 text-text-2",
+        "rounded-xl px-3.5 py-2.5 text-sm",
+        tone === "warning" ? "bg-warning/12 text-foreground" : "bg-muted text-foreground/80",
         className,
       )}
     >
@@ -98,9 +99,9 @@ export function WaitingForYes({
 /** A thin bar: how much of something, beside the words that say the same. */
 export function Bar({ share }: { share: number }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill" aria-hidden>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-accent" aria-hidden>
       <div
-        className="h-full rounded-full bg-accent-fill"
+        className="h-full rounded-full bg-brand"
         style={{ width: `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` }}
       />
     </div>
@@ -139,7 +140,10 @@ export function SearchBox({ label, onSearch }: { label: string; onSearch: (q: st
   }, [text]);
   return (
     <div className="relative w-full sm:w-64">
-      <Search className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <Search
+        className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
       <Input
         type="search"
         className="ps-9"
@@ -158,13 +162,13 @@ export function NoteList({ notes, zone }: { notes: MeetingNote[]; zone?: string 
   return (
     <ul className="space-y-3">
       {notes.map((n) => (
-        <li key={n.id} className="rounded-[14px] bg-fill-2 px-4 py-3">
-          <p className="text-[12.5px] text-muted">
+        <li key={n.id} className="rounded-xl bg-muted px-4 py-3">
+          <p className="text-xs text-muted-foreground">
             {formatDate(n.created_at, { day: "numeric", month: "short", year: "numeric", timeZone: zone })}
           </p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{n.text}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm">{n.text}</p>
           {n.actions.length ? (
-            <p className="mt-2 text-[13px] text-text-2">
+            <p className="mt-2 text-[13px] text-foreground/80">
               {n.actions.length === 1
                 ? "1 reminder was made from this."
                 : `${n.actions.length} reminders were made from this.`}
@@ -178,8 +182,8 @@ export function NoteList({ notes, zone }: { notes: MeetingNote[]; zone?: string 
 
 /* ------------------------------------------------------------------ choosing a person */
 
-export const personName = (p: Pick<Person, "company" | "name" | "email">) =>
-  p.company || p.name || p.email || "Person without a name";
+export const personName = (p: Pick<Person, "company" | "name" | "email" | "handles" | "display">) =>
+  nameFor(p, "Person without a name");
 const under = (p: Person) => [p.company ? p.name : null, p.job_title, p.email].filter(Boolean).join(", ");
 
 /** The fields for a new person, and the call that adds them. Used inside a form and on its own. */
@@ -227,7 +231,7 @@ export function NewPerson({
     </Field>
   );
   return (
-    <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
+    <div className="space-y-3 rounded-xl bg-muted p-4">
       {field("name", "Their name")}
       {field("company", "Business")}
       {field("job_title", "Job")}
@@ -272,10 +276,10 @@ export function PersonPicker({
     return (
       <Field label={label} hint={hint}>
         {(id) => (
-          <div id={id} className="flex items-center justify-between gap-3 rounded-[10px] bg-fill-2 px-3 py-2">
+          <div id={id} className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-medium">{personName(value)}</p>
-              <p className="truncate text-[13px] text-muted">{under(value)}</p>
+              <p className="truncate text-sm font-medium">{personName(value)}</p>
+              <p className="truncate text-[13px] text-muted-foreground">{under(value)}</p>
             </div>
             <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
               Change
@@ -287,7 +291,7 @@ export function PersonPicker({
   if (adding)
     return (
       <div className="space-y-1.5">
-        <p className="text-[13px] font-medium text-text-2">{label}</p>
+        <p className="text-[13px] font-medium text-foreground/80">{label}</p>
         <NewPerson
           bid={bid}
           cancel="Back to search"
@@ -313,29 +317,29 @@ export function PersonPicker({
               if (e.key === "Enter") e.preventDefault();
             }}
           />
-          <ul className="mt-2 divide-y divide-hairline overflow-hidden rounded-[10px] ring-1 ring-hairline">
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg ring-1 ring-border">
             {(found.data?.items ?? []).map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="block w-full px-3 py-2 text-start hover:bg-fill-2 focus-visible:bg-fill-2"
+                  className="block w-full px-3 py-2 text-start hover:bg-muted focus-visible:bg-muted"
                   onClick={() => {
                     setText("");
                     onChange(p);
                   }}
                 >
-                  <span className="block truncate text-[14px] font-medium">{personName(p)}</span>
-                  <span className="block truncate text-[12.5px] text-muted">{under(p)}</span>
+                  <span className="block truncate text-sm font-medium">{personName(p)}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{under(p)}</span>
                 </button>
               </li>
             ))}
             {found.data && !found.data.items.length ? (
-              <li className="px-3 py-2 text-[13px] text-muted">Nobody by that name yet.</li>
+              <li className="px-3 py-2 text-[13px] text-muted-foreground">Nobody by that name yet.</li>
             ) : null}
             <li>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 px-3 py-2 text-start text-[14px] font-medium text-accent hover:bg-fill-2 focus-visible:bg-fill-2"
+                className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm font-medium text-link hover:bg-muted focus-visible:bg-muted"
                 onClick={() => setAdding(true)}
               >
                 <Plus className="size-4" aria-hidden />
@@ -395,12 +399,12 @@ export function WordsInput({
               {value.map((v) => (
                 <li
                   key={v}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-fill-2 py-1 ps-3 pe-1 text-[13px]"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 ps-3 pe-1 text-[13px]"
                 >
                   <span className="truncate">{v}</span>
                   <button
                     type="button"
-                    className="rounded-full p-1 text-muted hover:bg-fill hover:text-text"
+                    className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                     aria-label={`Remove ${v}`}
                     onClick={() => onChange(value.filter((x) => x !== v))}
                   >

@@ -66,11 +66,11 @@ export function WaysTab({ bid }: { bid: string }) {
                 />
               ) : (
                 <>
-                  <p className="text-[15px] font-medium">{STYLES.find((s) => s.value === style)?.label ?? style}</p>
+                  <p className="text-sm font-medium">{STYLES.find((s) => s.value === style)?.label ?? style}</p>
                   <OwnerOnly />
                 </>
               )}
-              <p className="mt-3 text-[14px] text-text-2">{STYLES.find((s) => s.value === style)?.says}</p>
+              <p className="mt-3 text-sm text-foreground/80">{STYLES.find((s) => s.value === style)?.says}</p>
             </Section>
             <Section
               title="Ways to get each job done"
@@ -78,8 +78,8 @@ export function WaysTab({ bid }: { bid: string }) {
               flush
             >
               {departments.map((m) => (
-                <div key={m} className="border-t border-hairline pt-3 pb-1">
-                  <h3 className="px-5 text-[13px] font-semibold text-text-2">{departmentWord(m)}</h3>
+                <div key={m} className="border-t border-border pt-3 pb-1">
+                  <h3 className="px-5 text-[13px] font-semibold text-foreground/80">{departmentWord(m)}</h3>
                   <ul>
                     {d.items
                       .filter((w) => w.department === m)
@@ -88,9 +88,9 @@ export function WaysTab({ bid }: { bid: string }) {
                         return (
                           <li key={w.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5">
                             <div className="min-w-0 flex-1 basis-60">
-                              <p className="text-[15px]">{w.title}</p>
+                              <p className="text-sm">{w.title}</p>
                               {first ? (
-                                <p className="text-[13px] text-muted">
+                                <p className="text-[13px] text-muted-foreground">
                                   Suggested: {first.title}. {first.cost}
                                 </p>
                               ) : null}
@@ -129,27 +129,27 @@ function WaySheet({ bid, job, onClose }: { bid: string; job: string; onClose: ()
         {(w) => (
           <div className="space-y-4">
             {w.options.map((o) => (
-              <div key={o.way} className="rounded-[14px] p-4 ring-1 ring-hairline">
+              <div key={o.way} className="rounded-xl p-4 ring-1 ring-border">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{o.title}</span>
                   {o.suggested ? <Badge tone="accent">Suggested for you</Badge> : null}
                   <Badge>{HOW[o.way] ?? o.way}</Badge>
                 </div>
-                <p className="mt-2 text-[14px] text-text-2">{o.what_you_get}</p>
-                <p className="mt-2 text-[14px]">
+                <p className="mt-2 text-sm text-foreground/80">{o.what_you_get}</p>
+                <p className="mt-2 text-sm">
                   {o.cost}
-                  {o.time ? <span className="text-muted">. {o.time}</span> : null}
+                  {o.time ? <span className="text-muted-foreground">. {o.time}</span> : null}
                 </p>
                 {o.way === "human" && asked ? (
-                  <p className="mt-2 text-[14px]">
+                  <p className="mt-2 text-sm">
                     <GoPath path={areaPath(bid, "experts", "ask")}>Ask for a price</GoPath>
                   </p>
                 ) : null}
               </div>
             ))}
-            {w.notes ? <p className="text-[14px] text-text-2">{w.notes}</p> : null}
+            {w.notes ? <p className="text-sm text-foreground/80">{w.notes}</p> : null}
             {place && areaById(place) ? (
-              <p className="text-[14px]">
+              <p className="text-sm">
                 <GoPath path={areaPath(bid, place, tab)}>Go to {areaById(place)?.title}</GoPath> to start the others.
               </p>
             ) : null}

@@ -38,8 +38,8 @@ function One({
   return (
     <Section title={title} subtitle={about} action={<Badge tone={v.tone}>{v.word}</Badge>}>
       {children}
-      <p className="mt-3 text-[13px] text-muted">{good}</p>
-      {verdict === "not_enough_data" ? <p className="mt-1 text-[13px] text-muted">{needs}</p> : null}
+      <p className="mt-3 text-[13px] text-muted-foreground">{good}</p>
+      {verdict === "not_enough_data" ? <p className="mt-1 text-[13px] text-muted-foreground">{needs}</p> : null}
     </Section>
   );
 }
@@ -111,12 +111,12 @@ export function QuestionsTab() {
             needs="It takes one country with an expert or a case."
           >
             {s.countries.length ? (
-              <ul className="divide-y divide-hairline text-[14px]">
+              <ul className="divide-y divide-border text-sm">
                 {s.countries.map((c) => (
                   <li key={c.country} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
                     <span className="min-w-0">
                       <span className="block font-medium">{countryName(c.country)}</span>
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-[13px] text-muted-foreground">
                         Experts: {formatNumber(c.verified_professionals)}. Cases so far: {formatNumber(c.engagements)}.
                       </span>
                     </span>
@@ -131,13 +131,13 @@ export function QuestionsTab() {
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-muted">No country has an expert yet.</p>
+              <p className="text-sm text-muted-foreground">No country has an expert yet.</p>
             )}
-            <p className="mt-3 text-[14px]">
+            <p className="mt-3 text-sm">
               <Link
                 to={"/desk/professionals" as string}
                 search={{ tab: "countries" } as never}
-                className="font-medium text-accent hover:underline"
+                className="font-medium text-link hover:underline"
               >
                 Write down what a lawyer said
               </Link>

@@ -118,17 +118,17 @@ function One({ bid, e }: { bid: string; e: Episode }) {
           {e.notes ? (
             <Reading>{e.notes}</Reading>
           ) : (
-            <p className="text-[14px] text-text-2">
+            <p className="text-sm text-foreground/80">
               {canRecord
                 ? "Add the words that were said, and we write the notes and the chapters."
                 : "This episode went out without notes."}
             </p>
           )}
           {e.chapters.length ? (
-            <ol className="mt-4 space-y-1.5 text-[14px]">
+            <ol className="mt-4 space-y-1.5 text-sm">
               {e.chapters.map((c) => (
                 <li key={`${c.at}-${c.title}`} className="flex gap-3">
-                  <span className="w-14 shrink-0 text-muted tabular">{clock(c.at)}</span>
+                  <span className="w-14 shrink-0 text-muted-foreground tabular">{clock(c.at)}</span>
                   <span className="min-w-0 break-words">{c.title}</span>
                 </li>
               ))}
@@ -155,8 +155,8 @@ function One({ bid, e }: { bid: string; e: Episode }) {
         </Section>
       </div>
       {e.transcript ? (
-        <details className="mb-5 rounded-card bg-surface p-5 ring-1 ring-hairline">
-          <summary className="cursor-pointer text-[15px] font-medium">Everything that was said</summary>
+        <details className="mb-5 rounded-xl bg-card p-5 ring-1 ring-border">
+          <summary className="cursor-pointer text-sm font-medium">Everything that was said</summary>
           <Reading className="mt-3 max-h-96 overflow-y-auto">{e.transcript}</Reading>
         </details>
       ) : null}

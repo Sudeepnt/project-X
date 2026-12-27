@@ -1,6 +1,24 @@
 /** Decision cards: the single place a founder says yes, no, or "yes, with this change". */
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Check, ChevronRight, Clock, RotateCcw, ShieldCheck, X } from "lucide-react";
+import {
+  AlertTriangle,
+  AppWindow,
+  Banknote,
+  Check,
+  ChevronRight,
+  Clock,
+  Compass,
+  type LucideIcon,
+  Mail,
+  Megaphone,
+  MousePointerClick,
+  Package,
+  RotateCcw,
+  Scale,
+  ShieldCheck,
+  Users,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   aiLabelText,
@@ -65,15 +83,15 @@ export function ChecksList({ checks }: { checks: Record<string, CheckT | string 
         return (
           <li key={key} className="flex items-start gap-2 text-[13px]">
             {tone === "good" ? (
-              <ShieldCheck className="mt-px size-4 shrink-0 text-good" />
+              <ShieldCheck className="mt-px size-4 shrink-0 text-success" />
             ) : (
               <AlertTriangle
-                className={cn("mt-px size-4 shrink-0", tone === "critical" ? "text-critical" : "text-warning")}
+                className={cn("mt-px size-4 shrink-0", tone === "critical" ? "text-destructive" : "text-warning")}
               />
             )}
             <span>
               <span className="font-medium capitalize">{key}</span>
-              <span className="text-muted">{c.issues.length ? `: ${c.issues.join("; ")}` : ": passed"}</span>
+              <span className="text-muted-foreground">{c.issues.length ? `: ${c.issues.join("; ")}` : ": passed"}</span>
             </span>
           </li>
         );
@@ -82,38 +100,60 @@ export function ChecksList({ checks }: { checks: Record<string, CheckT | string 
   );
 }
 
+/** What a card is about, by the part of the business that asks. An area we have no sign for yet gets a plain tick. */
+const ABOUT: [RegExp, LucideIcon, string][] = [
+  [/^gtm\..*(ad|ads|budget)(_|$)/, MousePointerClick, "bg-tone-orange-bg text-tone-orange-fg"],
+  [/^gtm\..*(send|newsletter|reply|message|outreach|pitch|sequence)/, Mail, "bg-tone-violet-bg text-tone-violet-fg"],
+  [/^gtm\./, Megaphone, "bg-tone-blue-bg text-tone-blue-fg"],
+  [/^finance\./, Banknote, "bg-tone-green-bg text-tone-green-fg"],
+  [/^people\./, Users, "bg-tone-orange-bg text-tone-orange-fg"],
+  [/^legal\./, Scale, "bg-tone-yellow-bg text-tone-yellow-fg"],
+  [/^ops\./, Package, "bg-tone-cyan-bg text-tone-cyan-fg"],
+  [/^product\./, AppWindow, "bg-tone-violet-bg text-tone-violet-fg"],
+  [/^strategy\./, Compass, "bg-tone-blue-bg text-tone-blue-fg"],
+];
+
+function About({ d }: { d: Decision }) {
+  const platforms = [...new Set(((d.preview?.variants as PreviewVariant[] | undefined) ?? []).map((v) => v.platform))];
+  const [, Icon, tone] = ABOUT.find(([re]) => re.test(d.action_type)) ?? [null, Check, "bg-muted text-foreground/80"];
+  return (
+    <span className="relative shrink-0 self-start">
+      <span aria-hidden className={cn("flex size-9 items-center justify-center rounded-lg", tone)}>
+        <Icon className="size-[18px]" />
+      </span>
+      {platforms[0] ? (
+        <span className="absolute -end-1 -bottom-1 rounded-[7px] bg-card p-px">
+          <PlatformMark platform={platforms[0]} size={16} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function DecisionRow({ d, onOpen, open = false }: { d: Decision; onOpen: () => void; open?: boolean }) {
-  const platform =
-    (d.preview?.variants as PreviewVariant[] | undefined)?.[0]?.platform ??
-    (d.action_type.includes("reply") ? undefined : undefined);
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-expanded={open}
-      className="group flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-fill-2"
+      className="group flex w-full items-center gap-3.5 px-4 py-3 text-start transition-colors hover:bg-muted/60 sm:px-5"
     >
-      <div className="flex -space-x-1.5">
-        {((d.preview?.variants as PreviewVariant[] | undefined) ?? []).slice(0, 3).map((v) => (
-          <PlatformMark key={v.id} platform={v.platform} size={24} />
-        ))}
-        {!platform ? (
-          <span className="flex size-6 items-center justify-center rounded-[6px] bg-fill text-muted">
-            <Check className="size-3.5" />
-          </span>
-        ) : null}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="line-clamp-2 text-[14px] leading-snug font-medium sm:line-clamp-1">{d.title}</div>
-        <div className="truncate text-[13px] text-muted">{d.why_now ?? d.summary}</div>
-      </div>
+      <About d={d} />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-sm leading-snug font-medium sm:line-clamp-1">{d.title}</span>
+        <span className="block truncate text-[13px] text-muted-foreground">{d.why_now ?? d.summary}</span>
+      </span>
       {d.cost_minor ? (
-        <span className="tabular text-[13px] text-text-2">{formatMoney(d.cost_minor, d.currency ?? "USD")}</span>
+        <span className="text-sm font-medium tabular">{formatMoney(d.cost_minor, d.currency ?? "USD")}</span>
       ) : null}
       {d.status === "pending" ? null : <StatusBadge status={d.status} />}
-      <span className="hidden text-[12px] text-faint sm:block">{timeAgo(d.created_at)}</span>
+      <span className="hidden w-20 text-end text-[13px] text-muted-foreground sm:block">{timeAgo(d.created_at)}</span>
       <ChevronRight
-        className={cn("size-4 text-faint transition-transform", open ? "rotate-90" : "group-hover:translate-x-0.5")}
+        aria-hidden
+        className={cn(
+          "size-4 shrink-0 text-muted-foreground transition-transform rtl:rotate-180",
+          open ? "rotate-90 rtl:rotate-90" : "group-hover:translate-x-0.5",
+        )}
       />
     </button>
   );
@@ -178,7 +218,9 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
 
   const footer: ReactNode =
     d && pending && looking ? (
-      <p className="me-auto text-[14px] text-muted">This waits for a yes from someone who can make changes here.</p>
+      <p className="me-auto text-sm text-muted-foreground">
+        This waits for a yes from someone who can make changes here.
+      </p>
     ) : d && pending ? (
       rejecting ? (
         <div className="w-full space-y-3">
@@ -221,7 +263,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
             <Link
               to={`/b/${bid}/experts` as never}
               search={{ tab: "ask", decision: d.id } as never}
-              className="me-auto self-center text-[13px] text-text-2 hover:text-accent"
+              className="me-auto self-center text-[13px] text-foreground/80 hover:text-link"
             >
               Ask an expert first
             </Link>
@@ -252,45 +294,45 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
     ) : null;
 
   return (
-    <div className="bg-fill-2/40 px-5 pt-1 pb-5">
+    <div className="bg-muted/40 px-5 pt-1 pb-5">
       {!d ? null : (
         <div className="space-y-6 pt-4">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
             <LevelBadge level={d.level} label={d.level_label} />
             <span>{sentence(d.action_type.split(".").pop() ?? "")}</span>
           </div>
           {d.summary ? (
-            <p className="text-[15px] leading-relaxed whitespace-pre-line text-text-2">{d.summary}</p>
+            <p className="text-sm leading-relaxed whitespace-pre-line text-foreground/80">{d.summary}</p>
           ) : null}
           <CardPreview preview={d.preview} payload={d.payload} currency={d.currency} replyShown={!!incoming} />
-          <dl className="grid grid-cols-1 gap-3 rounded-[14px] bg-fill-2 p-4 text-[13px] empty:hidden sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-3 rounded-xl bg-muted p-4 text-[13px] empty:hidden sm:grid-cols-2">
             {d.why_now ? (
               <div>
-                <dt className="text-muted">Why now</dt>
+                <dt className="text-muted-foreground">Why now</dt>
                 <dd className="mt-0.5 font-medium">{d.why_now}</dd>
               </div>
             ) : null}
             {d.cost_minor != null ? (
               <div>
-                <dt className="text-muted">Cost</dt>
+                <dt className="text-muted-foreground">Cost</dt>
                 <dd className="mt-0.5 font-medium tabular">{formatMoney(d.cost_minor, d.currency ?? "USD")}</dd>
               </div>
             ) : null}
             {d.if_no ? (
               <div>
-                <dt className="text-muted">If you say no</dt>
+                <dt className="text-muted-foreground">If you say no</dt>
                 <dd className="mt-0.5">{d.if_no}</dd>
               </div>
             ) : null}
             {d.undo ? (
               <div>
-                <dt className="text-muted">Undo</dt>
+                <dt className="text-muted-foreground">Undo</dt>
                 <dd className="mt-0.5">{d.undo}</dd>
               </div>
             ) : null}
             {d.expires_at ? (
               <div>
-                <dt className="text-muted">Expires</dt>
+                <dt className="text-muted-foreground">Expires</dt>
                 <dd className="mt-0.5 flex items-center gap-1">
                   <Clock className="size-3.5" />
                   {formatDateTime(d.expires_at)}
@@ -300,7 +342,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
             {d.forecast
               ? forecastRows(d.forecast, d.currency).map(([label, value]) => (
                   <div key={label}>
-                    <dt className="text-muted">{label}</dt>
+                    <dt className="text-muted-foreground">{label}</dt>
                     <dd className="mt-0.5 font-medium tabular">{value}</dd>
                   </div>
                 ))
@@ -309,7 +351,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
           {d.reasons.length ? (
             <div>
               <h3 className="mb-2 text-[13px] font-semibold">Why this needs you</h3>
-              <ul className="space-y-1 text-[13px] text-text-2">
+              <ul className="space-y-1 text-[13px] text-foreground/80">
                 {d.reasons.map((r) => (
                   <li key={r.code}>· {r.message}</li>
                 ))}
@@ -337,9 +379,9 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
 
           {incoming ? (
             <div className="space-y-3">
-              <div className="rounded-[14px] rounded-tl-[4px] bg-fill-2 px-4 py-3 text-[14px]">{incoming}</div>
+              <div className="rounded-xl rounded-tl-[4px] bg-muted px-4 py-3 text-sm">{incoming}</div>
               <div>
-                <label htmlFor="reply" className="mb-1.5 block text-[13px] font-medium text-text-2">
+                <label htmlFor="reply" className="mb-1.5 block text-[13px] font-medium text-foreground/80">
                   Your reply
                 </label>
                 <Textarea
@@ -360,18 +402,18 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
                 <Link
                   to={`/b/${bid}/content` as never}
                   search={{ item: d.subject_id } as never}
-                  className="inline-block text-[13px] font-medium text-accent hover:underline"
+                  className="inline-block text-[13px] font-medium text-link hover:underline"
                 >
                   Open the post: see how it looks, change its time
                 </Link>
               ) : null}
               {variants.map((v) => (
-                <div key={v.id} className="overflow-hidden rounded-[16px] ring-1 ring-hairline">
+                <div key={v.id} className="overflow-hidden rounded-2xl ring-1 ring-border">
                   <div className="flex items-center gap-2 px-4 py-2.5 hairline-b">
                     <PlatformMark platform={v.platform} />
                     <span className="text-[13px] font-medium">{platformLabel(v.platform)}</span>
                     {v.ab ? <Badge tone="accent">Version B · posts 2 days later</Badge> : null}
-                    <span className="text-[12px] text-muted">{sentence(v.format)}</span>
+                    <span className="text-xs text-muted-foreground">{sentence(v.format)}</span>
                     {aiLabelText(v.spec?.ai_label) ? (
                       <Badge className="ml-auto">{aiLabelText(v.spec?.ai_label)}</Badge>
                     ) : null}
@@ -385,11 +427,11 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
                     onChange={(e) => setEdits({ ...edits, [v.id]: e.target.value })}
                   />
                   {v.thread?.length ? (
-                    <ol className="space-y-2 px-4 pb-3 text-[14px]">
+                    <ol className="space-y-2 px-4 pb-3 text-sm">
                       {v.thread.map((part, i) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a thread only have their place
-                        <li key={i} dir="auto" className="rounded-[12px] bg-fill-2 px-3 py-2 break-words">
-                          <span className="block text-[12px] text-muted">
+                        <li key={i} dir="auto" className="rounded-xl bg-muted px-3 py-2 break-words">
+                          <span className="block text-xs text-muted-foreground">
                             Then, post {i + 2} of {(v.thread?.length ?? 0) + 1}
                           </span>
                           <span className="whitespace-pre-wrap">{part}</span>
@@ -413,17 +455,17 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
           ) : null}
 
           {!pending ? (
-            <div className="rounded-[14px] bg-fill-2 p-4 text-[13px]">
+            <div className="rounded-xl bg-muted p-4 text-[13px]">
               <div className="font-medium capitalize">
                 {d.status.replace(/_/g, " ")}
                 {d.decided_at ? ` · ${formatDateTime(d.decided_at)}` : ""}
               </div>
-              {d.reason_code ? <div className="text-muted">Reason: {sentence(d.reason_code)}</div> : null}
-              {d.note ? <div className="text-muted">Note: {d.note}</div> : null}
+              {d.reason_code ? <div className="text-muted-foreground">Reason: {sentence(d.reason_code)}</div> : null}
+              {d.note ? <div className="text-muted-foreground">Note: {d.note}</div> : null}
               {d.result && Object.keys(d.result).length ? (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-muted">What the system noted</summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] text-muted">
+                  <summary className="cursor-pointer text-muted-foreground">What the system noted</summary>
+                  <pre className="mt-1 overflow-x-auto font-mono text-xs text-muted-foreground">
                     {JSON.stringify(d.result, null, 2)}
                   </pre>
                 </details>
@@ -450,7 +492,7 @@ export function DecisionList({
   onToggle: (id: string | null) => void;
 }) {
   return (
-    <div className="divide-y divide-[var(--hairline)]">
+    <div className="divide-y divide-border">
       {items.map((d) => {
         const open = openId === d.id;
         return (

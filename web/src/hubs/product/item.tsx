@@ -111,9 +111,9 @@ function ItemView({ bid, i }: { bid: string; i: WholeItem }) {
         <div className="min-w-0">
           <Section title="What it is about">
             {i.description ? (
-              <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{i.description}</p>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{i.description}</p>
             ) : (
-              <p className="text-[14px] text-muted">
+              <p className="text-sm text-muted-foreground">
                 {i.kind === "bug"
                   ? "Nothing more is written here yet. Choose Change to say what goes wrong, and when."
                   : "Nothing more is written here yet. Choose Change to say what it is for and who it helps."}
@@ -123,17 +123,15 @@ function ItemView({ bid, i }: { bid: string; i: WholeItem }) {
           {open || i.spec || i.spec_status === "drafting" ? <WriteUp bid={bid} i={i} /> : null}
           <Section title="Who asked" subtitle="Questions customers sent you that this answers.">
             {i.asked_by.length ? (
-              <ul className="divide-y divide-hairline">
+              <ul className="divide-y divide-border">
                 {i.asked_by.map((a) => {
                   const question = questionPath(bid, a.ticket_id);
                   const person = a.contact_id ? contactPath(bid, a.contact_id) : null;
                   const who = a.customer_name ?? "Someone we have no name for";
                   return (
                     <li key={a.ticket_id} className="py-3 first:pt-0 last:pb-0">
-                      <p className="break-words text-[14px]">
-                        {question ? <Go to={question}>{a.subject}</Go> : a.subject}
-                      </p>
-                      <p className="mt-0.5 text-[13px] text-muted">
+                      <p className="break-words text-sm">{question ? <Go to={question}>{a.subject}</Go> : a.subject}</p>
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">
                         {person ? <Go to={person}>{who}</Go> : who} · {formatDate(a.at)}
                       </p>
                     </li>
@@ -141,7 +139,7 @@ function ItemView({ bid, i }: { bid: string; i: WholeItem }) {
                 })}
               </ul>
             ) : (
-              <p className="text-[14px] text-muted">
+              <p className="text-sm text-muted-foreground">
                 No customer has asked for this yet. When one does, their question is linked here by itself.
               </p>
             )}
@@ -268,7 +266,7 @@ function WriteUp({ bid, i }: { bid: string; i: WholeItem }) {
     >
       {drafting ? (
         <div className="space-y-3">
-          <p className="flex items-center gap-2 text-[14px] text-text-2" role="status">
+          <p className="flex items-center gap-2 text-sm text-foreground/80" role="status">
             <Spinner className="size-4" /> The AI is writing it up. This takes a moment.
           </p>
           {slow ? (
@@ -282,19 +280,21 @@ function WriteUp({ bid, i }: { bid: string; i: WholeItem }) {
         </div>
       ) : i.spec ? (
         <div className="space-y-1">
-          <p className="mb-3 text-[13px] text-muted">Written by the AI. Read it before anyone relies on it.</p>
+          <p className="mb-3 text-[13px] text-muted-foreground">
+            Written by the AI. Read it before anyone relies on it.
+          </p>
           {i.spec.split("\n").map((line, n) => {
             const heading = HEADINGS[line.trim()];
             const key = `${n}-${line.slice(0, 12)}`;
             if (heading)
               return (
-                <h3 key={key} className="pt-3 text-[14px] font-semibold first:pt-0">
+                <h3 key={key} className="pt-3 text-sm font-semibold first:pt-0">
                   {heading}
                 </h3>
               );
             if (!line.trim()) return null;
             return (
-              <p key={key} className="break-words text-[15px] leading-relaxed">
+              <p key={key} className="break-words text-sm leading-relaxed">
                 {line.startsWith("- ") ? `• ${line.slice(2)}` : line}
               </p>
             );
@@ -302,7 +302,7 @@ function WriteUp({ bid, i }: { bid: string; i: WholeItem }) {
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-md text-[14px] text-muted">
+          <p className="max-w-md text-sm text-muted-foreground">
             Not written up yet. The AI can turn what customers said into a short plan.
           </p>
           <Button loading={write.isPending} onClick={() => write.mutate()}>

@@ -26,7 +26,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -41,7 +41,7 @@ export function BackLink({ to, search, label }: { to: string; search?: Record<st
       <Go
         to={to}
         search={search}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {label}
@@ -145,11 +145,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)]",
-        tone === "critical" && "bg-[var(--critical-soft)]",
-        tone === "good" && "bg-[var(--good-soft)]",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12",
+        tone === "critical" && "bg-destructive/10",
+        tone === "good" && "bg-success/10",
       )}
     >
       {children}
@@ -159,7 +159,7 @@ export function Notice({
 
 export function MoreButton({ onMore, loading }: { onMore: () => void; loading?: boolean }) {
   return (
-    <div className="border-t border-hairline py-3 text-center">
+    <div className="border-t border-border py-3 text-center">
       <Button variant="ghost" size="sm" loading={loading} onClick={onMore}>
         Show more
       </Button>

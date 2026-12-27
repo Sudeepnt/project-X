@@ -33,9 +33,9 @@ export function FactSheetCard({ bid }: { bid: string }) {
         {(k) => (
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
-              {k.summary ? <p className="text-[14.5px]">{k.summary}</p> : null}
-              {k.audience ? <p className="mt-1 text-[14px] text-text-2">{k.audience}</p> : null}
-              <p className="mt-2 text-[13px] text-muted">
+              {k.summary ? <p className="text-sm">{k.summary}</p> : null}
+              {k.audience ? <p className="mt-1 text-sm text-foreground/80">{k.audience}</p> : null}
+              <p className="mt-2 text-[13px] text-muted-foreground">
                 The words come from <Go to={brandPath(bid)}>your brand</Go>.
               </p>
               <Facts
@@ -52,11 +52,11 @@ export function FactSheetCard({ bid }: { bid: string }) {
                 ]}
               />
             </div>
-            <div className="self-start rounded-[14px] bg-fill-2 p-4">
+            <div className="self-start rounded-xl bg-muted p-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-[14.5px] font-medium">Show it on a public page</p>
-                  <p className="text-[13px] text-text-2">
+                  <p className="text-sm font-medium">Show it on a public page</p>
+                  <p className="text-[13px] text-foreground/80">
                     {k.public ? "Anyone with the link can open it." : "Only your team can see it."}
                   </p>
                 </div>
@@ -69,7 +69,7 @@ export function FactSheetCard({ bid }: { bid: string }) {
               </div>
               {k.public && k.public_url ? (
                 <div className="mt-4 space-y-3">
-                  <code className="block truncate rounded-[8px] bg-surface px-3 py-2 text-[13px] text-text-2">
+                  <code className="block truncate rounded-md bg-card px-3 py-2 text-[13px] text-foreground/80">
                     {k.public_url}
                   </code>
                   <div className="flex flex-wrap items-center gap-3">
@@ -78,7 +78,7 @@ export function FactSheetCard({ bid }: { bid: string }) {
                       href={k.public_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[14px] font-medium text-accent underline-offset-4 hover:underline"
+                      className="text-sm font-medium text-link underline-offset-4 hover:underline"
                     >
                       See the page
                     </a>

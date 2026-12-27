@@ -64,9 +64,9 @@ export function Departments({ bid }: { bid: string }) {
     <Card>
       <CardHeader title="Your team" subtitle="What each department did lately, and what it needs from you." />
       {team.error ? (
-        <p className="px-5 pb-5 text-[14px] text-muted">
+        <p className="px-5 pb-5 text-sm text-muted-foreground">
           The team's report could not be loaded.{" "}
-          <button type="button" className="font-medium text-accent underline" onClick={() => team.refetch()}>
+          <button type="button" className="font-medium text-link underline" onClick={() => team.refetch()}>
             Try again
           </button>
         </p>
@@ -80,8 +80,8 @@ export function Departments({ bid }: { bid: string }) {
         <>
           <DepartmentRows bid={bid} items={busy} done={done} />
           {quiet.length ? (
-            <details className="group/quiet border-t border-hairline">
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[14px] text-muted hover:text-text [&::-webkit-details-marker]:hidden">
+            <details className="group/quiet border-t border-border">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
                 <ChevronRight
                   className="size-4 shrink-0 transition-transform group-open/quiet:rotate-90 rtl:rotate-180"
                   aria-hidden
@@ -99,7 +99,7 @@ export function Departments({ bid }: { bid: string }) {
           ) : null}
         </>
       ) : (
-        <p className="px-5 pb-5 text-[14px] text-muted">No departments are running yet.</p>
+        <p className="px-5 pb-5 text-sm text-muted-foreground">No departments are running yet.</p>
       )}
     </Card>
   );
@@ -107,7 +107,7 @@ export function Departments({ bid }: { bid: string }) {
 
 function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]; done: Record<string, Done> }) {
   return (
-    <ul className="divide-y divide-hairline border-t border-hairline">
+    <ul className="divide-y divide-border border-t border-border">
       {items.map((d) => {
         const status = STATUS[d.status];
         const areas = areasOfDepartment(d.module);
@@ -122,13 +122,13 @@ function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]
               {home ? (
                 <Link
                   to={`/b/${bid}/${home.id}` as string}
-                  className="group inline-flex min-w-0 items-center gap-1 text-[15px] font-semibold hover:text-accent"
+                  className="group inline-flex min-w-0 items-center gap-1 text-sm font-semibold hover:text-link"
                 >
                   <span className="truncate">{name}</span>
-                  <ChevronRight className="size-4 shrink-0 text-faint group-hover:text-accent" aria-hidden />
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-link" aria-hidden />
                 </Link>
               ) : (
-                <span className="text-[15px] font-semibold">{name}</span>
+                <span className="text-sm font-semibold">{name}</span>
               )}
               <Badge tone={status?.tone ?? "neutral"}>{status?.label ?? sentence(d.status)}</Badge>
               {waiting ? (
@@ -139,9 +139,9 @@ function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]
                 </Link>
               ) : null}
             </div>
-            {needs ? <p className="mt-1 text-[14px] text-text-2">{needs}</p> : null}
+            {needs ? <p className="mt-1 text-sm text-foreground/80">{needs}</p> : null}
             {did ? (
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 {/* A count only when the history read reaches back the whole week; else just the latest. */}
                 {did.atLeast ? null : <span>Done this week: {formatNumber(did.count)}</span>}
                 {did.latest ? (
@@ -152,7 +152,7 @@ function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]
                 ) : null}
               </p>
             ) : !needs && !waiting ? (
-              <p className="mt-1 text-[13px] text-muted">Nothing needed, nothing done this week.</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">Nothing needed, nothing done this week.</p>
             ) : null}
             {areas.length > 1 ? (
               <p className="mt-2 flex flex-wrap gap-1.5">
@@ -160,7 +160,7 @@ function DepartmentRows({ bid, items, done }: { bid: string; items: Department[]
                   <Link
                     key={a.id}
                     to={`/b/${bid}/${a.id}` as string}
-                    className="rounded-full bg-fill-2 px-2.5 py-0.5 text-[12.5px] font-medium text-text-2 hover:bg-accent-soft hover:text-accent"
+                    className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80 hover:bg-accent hover:text-link"
                   >
                     {a.title}
                   </Link>

@@ -175,7 +175,7 @@ export function HiringTab({ bid, team }: { bid: string; team: Employee[] }) {
       cell: (o) => (
         <span>
           <span className="font-medium">{o.title}</span>
-          <span className="block text-[13px] font-normal text-muted">{teamName(o.team)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{teamName(o.team)}</span>
         </span>
       ),
     },

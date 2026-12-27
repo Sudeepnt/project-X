@@ -53,6 +53,14 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "src/components/panelo/**"
+      ],
+      "linter": {
+        "enabled": false
+      }
     }
   ]
 }

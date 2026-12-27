@@ -107,17 +107,19 @@ export function ProposalSheet({
         ) : (
           <Note>{standing(p)}</Note>
         )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <Pill word={proposalWord(p)} />
           <span className="font-semibold tabular">
             {p.total_minor === null ? "" : formatMoney(p.total_minor, p.currency ?? undefined)}
           </span>
-          {p.valid_until ? <span className="text-muted">{`Good until ${formatDay(p.valid_until)}`}</span> : null}
+          {p.valid_until ? (
+            <span className="text-muted-foreground">{`Good until ${formatDay(p.valid_until)}`}</span>
+          ) : null}
         </div>
         {p.sections.map((s) => (
           <section key={s.title}>
-            <h3 className="text-[14px] font-semibold">{s.title}</h3>
-            <p className="mt-1 whitespace-pre-wrap break-words text-[14.5px] leading-relaxed text-text-2">{s.text}</p>
+            <h3 className="text-sm font-semibold">{s.title}</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/80">{s.text}</p>
           </section>
         ))}
         <Note>
@@ -126,7 +128,7 @@ export function ProposalSheet({
           {quote ? <Go to={quote}>{p.status === "draft" ? "Open the quote" : "Open the quote and its link"}</Go> : null}
         </Note>
         {here ? null : (
-          <p className="text-[14px]">
+          <p className="text-sm">
             <Go to={ownRecord(bid, p.deal_id)}>Open the deal</Go>
           </p>
         )}

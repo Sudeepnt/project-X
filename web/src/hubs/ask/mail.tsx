@@ -178,7 +178,7 @@ function BoxRow({
         <>
           {HOW[box.provider] ?? sentence(box.provider)} · {checked}
           {lost ? (
-            <span className="mt-1 block text-text-2">
+            <span className="mt-1 block text-foreground/80">
               {box.last_error ? `${box.last_error.replace(/\.$/, "")}. ` : ""}New mail isn't read and replies go out
               from the platform's address until you connect it again.
             </span>
@@ -238,7 +238,7 @@ function MailList({ bid, read }: { bid: string; read: string }) {
     >
       <div className="space-y-2 px-5 pb-3">
         <div className="relative max-w-md">
-          <Search className="pointer-events-none absolute top-3 start-3 size-4 text-muted" aria-hidden />
+          <Search className="pointer-events-none absolute top-3 start-3 size-4 text-muted-foreground" aria-hidden />
           <Input
             type="search"
             aria-label="Search mail"
@@ -280,12 +280,12 @@ function MailList({ bid, read }: { bid: string; read: string }) {
                       <span className="block min-w-0">
                         <span className="font-medium break-words">{m.subject || "No subject"}</span>
                         {m.attachments?.length ? (
-                          <span className="ms-2 inline-flex items-center gap-0.5 text-muted">
+                          <span className="ms-2 inline-flex items-center gap-0.5 text-muted-foreground">
                             <Paperclip className="size-3.5" aria-label="Attachments" />
                             {m.attachments.length}
                           </span>
                         ) : null}
-                        <span className="line-clamp-1 text-[13px] break-all text-muted">{m.snippet}</span>
+                        <span className="line-clamp-1 text-[13px] break-all text-muted-foreground">{m.snippet}</span>
                       </span>
                     ),
                   },
@@ -294,7 +294,7 @@ function MailList({ bid, read }: { bid: string; read: string }) {
                 ]}
               />
               {mail.first?.more_matches ? (
-                <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+                <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
                   These are the best matches. Add a word to narrow it down.
                 </p>
               ) : null}

@@ -36,9 +36,9 @@ export function WalletCard({ c }: { c: Client }) {
         ) : null
       }
     >
-      <div className="flex flex-wrap items-center gap-2 text-[14px]">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge tone={state.tone}>{state.word}</Badge>
-        <span className="text-text-2">{state.says}</span>
+        <span className="text-foreground/80">{state.says}</span>
       </div>
       {c.staff ? (
         <>
@@ -53,15 +53,15 @@ export function WalletCard({ c }: { c: Client }) {
               ]}
             />
           </div>
-          <h3 className="mt-4 mb-1 text-[13px] font-semibold text-text-2">Lately</h3>
+          <h3 className="mt-4 mb-1 text-[13px] font-semibold text-foreground/80">Lately</h3>
           {w.entries?.length ? (
-            <ul className="divide-y divide-hairline text-[14px]">
+            <ul className="divide-y divide-border text-sm">
               {w.entries.map((e) => (
                 <li key={e.id} className="flex items-baseline justify-between gap-4 py-2">
                   <span className="min-w-0">
                     <span className="block">{entryWord(e.kind)}</span>
-                    {e.note ? <span className="block text-[13px] break-words text-text-2">{e.note}</span> : null}
-                    <span className="block text-[12.5px] text-muted">{formatDateTime(e.at)}</span>
+                    {e.note ? <span className="block text-[13px] break-words text-foreground/80">{e.note}</span> : null}
+                    <span className="block text-xs text-muted-foreground">{formatDateTime(e.at)}</span>
                   </span>
                   <span className="tabular whitespace-nowrap">
                     {entrySign(e.kind)}
@@ -71,7 +71,7 @@ export function WalletCard({ c }: { c: Client }) {
               ))}
             </ul>
           ) : (
-            <p className="text-[14px] text-muted">Nothing has moved yet.</p>
+            <p className="text-sm text-muted-foreground">Nothing has moved yet.</p>
           )}
           <Correct c={c} currency={cur} open={open} onClose={() => setOpen(false)} />
         </>

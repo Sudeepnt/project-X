@@ -4,134 +4,239 @@
 @import "@fontsource-variable/newsreader/index.css";
 
 /* ------------------------------------------------------------------ design tokens
-   Warm paper, ink, one quiet green. Colour is kept for state and for charts; what can be pressed is ink.
-   Light and dark are each chosen, not flipped. Every text colour is at least 4.5:1 on every surface it sits on,
-   and the chart colours pass the dataviz palette checker on these exact surfaces. The rules: docs/DESIGN.md. */
+   Panelo UI's colours and names (the shadcn ones), so a Panelo part drops in as it is: src/components/panelo.
+   Neutral ground, white cards, ink for the main button, one blue for links, what is chosen, and the first chart line.
+   Where Panelo's own text colours fall under 4.5:1 on a tinted surface they are a step darker here; the chart colours
+   pass the dataviz palette checker on these cards, light and dark. The rules: docs/DESIGN.md. */
 :root {
   color-scheme: light;
-  --bg: #f5f4f0; /* the canvas the panels lie on */
-  --panel: #fcfbf9; /* the side panel */
-  --surface: #ffffff;
-  --surface-2: #faf9f6;
-  --elevated: #ffffff;
-  --text: #1b1b1d;
-  --text-2: #3b3b40;
-  --muted: #5f5f66;
-  --faint: #64646b;
-  --hairline: rgb(40 38 28 / 0.09);
-  --hairline-strong: rgb(40 38 28 / 0.15);
-  --fill: rgb(58 56 47 / 0.1);
-  --fill-2: rgb(58 56 47 / 0.055);
-  --accent: #1b1b1d; /* links and icons that can be pressed: ink, underlined */
-  --accent-soft: rgb(58 56 47 / 0.1); /* what is chosen or open */
-  --accent-fill: #202123; /* the main button */
-  --on-accent: #ffffff;
-  --info: #465463;
-  --info-soft: rgb(90 107 128 / 0.11);
-  --good: #2b6847;
-  --warning: #85540f;
-  --critical: #a5362d;
-  --critical-fill: #a83a32; /* behind white text */
-  --good-soft: rgb(43 104 71 / 0.1);
-  --warning-soft: rgb(192 138 53 / 0.18);
-  --critical-soft: rgb(165 54 45 / 0.09);
-  --series-1: #2a8259;
-  --series-2: #bd7f22;
-  --series-3: #4a7fb8;
-  --star: #b9771c; /* a rating, and nothing else */
-  --tick: #454644; /* the filled ticks of a meter */
-  --grid: rgb(40 38 28 / 0.07);
-  --shadow-sm: 0 1px 2px rgb(40 38 28 / 0.05);
-  --shadow-md: 0 6px 24px rgb(40 38 28 / 0.08), 0 1px 3px rgb(40 38 28 / 0.05);
-  --shadow-lg: 0 28px 70px rgb(40 38 28 / 0.2), 0 6px 18px rgb(40 38 28 / 0.08);
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.002 268); /* the sheet a page lies on */
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --muted: oklch(0 0 0 / 0.045); /* see-through, so it works on the sheet and on a card */
+  --muted-foreground: oklch(0.5 0 0);
+  --border: oklch(0 0 0 / 0.085);
+  --input: oklch(0 0 0 / 0.14);
+  --primary: oklch(0.205 0 0); /* the main button: ink */
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0 0 0 / 0.045);
+  --secondary-foreground: oklch(0.205 0 0);
+  --accent: oklch(0 0 0 / 0.075); /* what is open or under the pointer */
+  --accent-foreground: oklch(0.205 0 0);
+  --ring: oklch(0.545 0.196 268);
+  --link: oklch(0.5 0.19 268);
+  --brand-fill: var(--brand); /* the same behind white words */
+  --brand: oklch(0.545 0.196 268); /* chosen, switched on, how far along */
+  --destructive: oklch(0.52 0.2 27.3);
+  --destructive-solid: oklch(0.54 0.21 27.3); /* behind white text */
+  --success: oklch(0.49 0.12 150);
+  --success-solid: oklch(0.53 0.15 150);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.5 0.11 70);
+  --warning-solid: oklch(0.76 0.15 75);
+  --warning-foreground: oklch(0.25 0.04 75);
+  --info: oklch(0.49 0.14 245);
+  --info-solid: oklch(0.52 0.16 245);
+  --info-foreground: oklch(0.985 0 0);
+  --chart-1: oklch(0.52 0.19 268);
+  --chart-2: oklch(0.64 0.13 196);
+  --chart-3: oklch(0.48 0.19 310);
+  --chart-4: oklch(0.67 0.15 75);
+  --chart-5: oklch(0.58 0.2 18);
+  --star: oklch(0.67 0.15 75); /* a rating, and nothing else */
+  --sidebar: oklch(0.963 0 0); /* the ground under everything, and the menu on it */
+  --scrollbar: oklch(0 0 0 / 0.18);
+  /* Panelo's tonal pills: a tint, a step darker for the edge, a deep ink of the same hue. */
+  --tone-violet-bg: oklch(0.959 0.024 304.5);
+  --tone-violet-border: oklch(0.916 0.046 300.7);
+  --tone-violet-fg: oklch(0.405 0.227 284);
+  --tone-violet-solid: oklch(0.678 0.183 295.7);
+  --tone-green-bg: oklch(0.956 0.04 153.1);
+  --tone-green-border: oklch(0.927 0.064 153.2);
+  --tone-green-fg: oklch(0.414 0.092 159.4);
+  --tone-green-solid: oklch(0.718 0.165 158.1);
+  --tone-blue-bg: oklch(0.947 0.025 263.3);
+  --tone-blue-border: oklch(0.919 0.039 261.5);
+  --tone-blue-fg: oklch(0.373 0.124 261.7);
+  --tone-blue-solid: oklch(0.616 0.185 261.2);
+  --tone-cyan-bg: oklch(0.951 0.029 218.2);
+  --tone-cyan-border: oklch(0.92 0.046 217);
+  --tone-cyan-fg: oklch(0.435 0.078 222.9);
+  --tone-cyan-solid: oklch(0.655 0.121 222.8);
+  --tone-orange-bg: oklch(0.958 0.025 61.7);
+  --tone-orange-border: oklch(0.925 0.046 60.9);
+  --tone-orange-fg: oklch(0.408 0.106 50.9);
+  --tone-orange-solid: oklch(0.757 0.163 55.1);
+  --tone-yellow-bg: oklch(0.964 0.052 92.9);
+  --tone-yellow-border: oklch(0.942 0.082 92.3);
+  --tone-yellow-fg: oklch(0.465 0.095 87.2);
+  --tone-yellow-solid: oklch(0.763 0.157 84.4);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #131315;
-  --panel: #1b1b1d;
-  --surface: #232427;
-  --surface-2: #1e1f21;
-  --elevated: #28292c;
-  --text: #f4f3ef;
-  --text-2: #d5d4cf;
-  --muted: #a8a8ad;
-  --faint: #a4a4aa;
-  --hairline: rgb(255 255 255 / 0.09);
-  --hairline-strong: rgb(255 255 255 / 0.16);
-  --fill: rgb(255 255 255 / 0.11);
-  --fill-2: rgb(255 255 255 / 0.06);
-  --accent: #f4f3ef;
-  --accent-soft: rgb(255 255 255 / 0.11);
-  --accent-fill: #f6f5f1;
-  --on-accent: #1b1b1d;
-  --info: #b9c6d6;
-  --info-soft: rgb(150 172 200 / 0.15);
-  --good: #9ccab0;
-  --warning: #e0b77a;
-  --critical: #f0a199;
-  --critical-fill: #b0433a;
-  --good-soft: rgb(156 202 176 / 0.13);
-  --warning-soft: rgb(224 183 122 / 0.15);
-  --critical-soft: rgb(240 161 153 / 0.14);
-  --series-1: #4fa078;
-  --series-2: #bf8530;
-  --series-3: #5f93cc;
-  --star: #e0a94a;
-  --tick: #dcdbd6;
-  --grid: rgb(255 255 255 / 0.07);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-md: 0 6px 24px rgb(0 0 0 / 0.36);
-  --shadow-lg: 0 28px 70px rgb(0 0 0 / 0.6);
+  --background: oklch(0.176 0.004 268);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.216 0.003 268);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.235 0.003 268);
+  --popover-foreground: oklch(0.985 0 0);
+  --muted: oklch(1 0 0 / 0.06);
+  --muted-foreground: oklch(0.725 0 0);
+  --border: oklch(1 0 0 / 0.09);
+  --input: oklch(1 0 0 / 0.15);
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.18 0 0);
+  --secondary: oklch(1 0 0 / 0.06);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent: oklch(1 0 0 / 0.1);
+  --accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.7 0.16 268);
+  --link: oklch(0.78 0.11 268);
+  --brand: oklch(0.62 0.18 268);
+  --brand-fill: oklch(0.53 0.19 268);
+  --destructive: oklch(0.76 0.14 22);
+  --destructive-solid: oklch(0.53 0.2 25);
+  --success: oklch(0.8 0.14 152);
+  --success-solid: oklch(0.53 0.14 152);
+  --warning: oklch(0.83 0.13 80);
+  --warning-solid: oklch(0.75 0.15 78);
+  --warning-foreground: oklch(0.22 0.04 75);
+  --info: oklch(0.8 0.1 240);
+  --info-solid: oklch(0.52 0.16 245);
+  --chart-1: oklch(0.66 0.17 268);
+  --chart-2: oklch(0.7 0.11 196);
+  --chart-3: oklch(0.62 0.18 310);
+  --chart-4: oklch(0.7 0.14 75);
+  --chart-5: oklch(0.6 0.2 18);
+  --star: oklch(0.8 0.14 78);
+  --sidebar: oklch(0.145 0.004 268);
+  --scrollbar: oklch(1 0 0 / 0.22);
+  --tone-violet-bg: color-mix(in oklab, var(--tone-violet-solid) 14%, transparent);
+  --tone-violet-border: color-mix(in oklab, var(--tone-violet-solid) 28%, transparent);
+  --tone-violet-fg: oklch(0.86 0.09 295);
+  --tone-green-bg: color-mix(in oklab, var(--tone-green-solid) 14%, transparent);
+  --tone-green-border: color-mix(in oklab, var(--tone-green-solid) 28%, transparent);
+  --tone-green-fg: oklch(0.86 0.11 158);
+  --tone-blue-bg: color-mix(in oklab, var(--tone-blue-solid) 14%, transparent);
+  --tone-blue-border: color-mix(in oklab, var(--tone-blue-solid) 28%, transparent);
+  --tone-blue-fg: oklch(0.84 0.09 262);
+  --tone-cyan-bg: color-mix(in oklab, var(--tone-cyan-solid) 14%, transparent);
+  --tone-cyan-border: color-mix(in oklab, var(--tone-cyan-solid) 28%, transparent);
+  --tone-cyan-fg: oklch(0.86 0.08 222);
+  --tone-orange-bg: color-mix(in oklab, var(--tone-orange-solid) 14%, transparent);
+  --tone-orange-border: color-mix(in oklab, var(--tone-orange-solid) 28%, transparent);
+  --tone-orange-fg: oklch(0.86 0.09 58);
+  --tone-yellow-bg: color-mix(in oklab, var(--tone-yellow-solid) 14%, transparent);
+  --tone-yellow-border: color-mix(in oklab, var(--tone-yellow-solid) 28%, transparent);
+  --tone-yellow-fg: oklch(0.88 0.1 90);
 }
 
 /* Light or dark is the person's choice, kept on <html>; the device only decides when they left it to the device. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-elevated: var(--elevated);
-  --color-text: var(--text);
-  --color-text-2: var(--text-2);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
-  --color-faint: var(--faint);
-  --color-hairline: var(--hairline);
-  --color-hairline-strong: var(--hairline-strong);
-  --color-fill: var(--fill);
-  --color-fill-2: var(--fill-2);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
-  --color-accent-soft: var(--accent-soft);
-  --color-accent-fill: var(--accent-fill);
-  --color-on-accent: var(--on-accent);
-  --color-star: var(--star);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-  --color-good: var(--good);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-brand: var(--brand);
+  --color-brand-fill: var(--brand-fill);
+  --color-destructive: var(--destructive);
+  --color-destructive-solid: var(--destructive-solid);
+  --color-success: var(--success);
+  --color-success-solid: var(--success-solid);
+  --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
-  --color-critical: var(--critical);
-  --color-critical-fill: var(--critical-fill);
+  --color-warning-solid: var(--warning-solid);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-solid: var(--info-solid);
+  --color-info-foreground: var(--info-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-star: var(--star);
+  --color-sidebar: var(--sidebar);
+  --color-tone-blue-bg: var(--tone-blue-bg);
+  --color-tone-blue-border: var(--tone-blue-border);
+  --color-tone-blue-fg: var(--tone-blue-fg);
+  --color-tone-blue-solid: var(--tone-blue-solid);
+  --color-tone-cyan-bg: var(--tone-cyan-bg);
+  --color-tone-cyan-border: var(--tone-cyan-border);
+  --color-tone-cyan-fg: var(--tone-cyan-fg);
+  --color-tone-cyan-solid: var(--tone-cyan-solid);
+  --color-tone-green-bg: var(--tone-green-bg);
+  --color-tone-green-border: var(--tone-green-border);
+  --color-tone-green-fg: var(--tone-green-fg);
+  --color-tone-green-solid: var(--tone-green-solid);
+  --color-tone-orange-bg: var(--tone-orange-bg);
+  --color-tone-orange-border: var(--tone-orange-border);
+  --color-tone-orange-fg: var(--tone-orange-fg);
+  --color-tone-orange-solid: var(--tone-orange-solid);
+  --color-tone-violet-bg: var(--tone-violet-bg);
+  --color-tone-violet-border: var(--tone-violet-border);
+  --color-tone-violet-fg: var(--tone-violet-fg);
+  --color-tone-violet-solid: var(--tone-violet-solid);
+  --color-tone-yellow-bg: var(--tone-yellow-bg);
+  --color-tone-yellow-border: var(--tone-yellow-border);
+  --color-tone-yellow-fg: var(--tone-yellow-fg);
+  --color-tone-yellow-solid: var(--tone-yellow-solid);
   --font-sans:
     "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
-  --radius-control: 11px;
-  --radius-card: 16px;
+  /* One --radius drives every corner. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.16), 0 4px 14px rgb(0 0 0 / 0.07);
 }
 
-/* The small typewriter label above a group, a number or a column. A few words, never a sentence. */
-@utility caps {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.45;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
+/* The quiet name above a number or a group. A few words, never a sentence. */
+@utility eyebrow {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 450;
+}
+/* The faint diagonal lines that stand for "not yet" and "left over" in a bar. */
+@utility hatch {
+  background-image: repeating-linear-gradient(-45deg, var(--input) 0 1px, transparent 1px 5px);
 }
 
 @layer base {
+  * {
+    border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+  :where(button, [role="button"], summary, label:has(input)):not(:disabled) {
+    cursor: pointer;
+  }
   /* A grid with one column is never wider than the page, however long a word or a name in it is. */
   .grid {
     grid-auto-columns: minmax(0, 1fr);
@@ -142,16 +247,16 @@
   }
   /* Icons are drawn as thin as the letters beside them. */
   svg.lucide {
-    stroke-width: 1.65;
+    stroke-width: 1.75;
   }
-  /* Ink alone doesn't say "press me": a link written in ink is underlined, unless it sits in a filled shape. */
-  :where(a, button).text-accent:not([class*="bg-"]) {
+  /* A link in a line of words is not told by its colour alone: it is underlined, unless it sits in a filled shape. */
+  :where(a, button).text-link:not([class*="bg-"]) {
     text-decoration-line: underline;
-    text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-decoration-thickness: 1px;
     text-underline-offset: 3.5px;
   }
-  :where(a, button).text-accent:not([class*="bg-"]):hover {
+  :where(a, button).text-link:not([class*="bg-"]):hover {
     text-decoration-color: currentColor;
   }
 }
@@ -162,11 +267,11 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--sidebar);
+  color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.47;
+  font-size: 14px;
+  line-height: 1.5;
   letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -175,22 +280,22 @@ body {
   font-variant-numeric: tabular-nums;
 }
 ::selection {
-  background: var(--accent-soft);
+  background: color-mix(in oklab, var(--ring) 24%, transparent);
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 * {
   -webkit-tap-highlight-color: transparent;
 }
 .glass {
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  background: color-mix(in srgb, var(--background) 84%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
 .hairline-b {
-  box-shadow: inset 0 -1px 0 var(--hairline);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 @keyframes px-fade-in {
   from {

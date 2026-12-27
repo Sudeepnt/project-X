@@ -169,7 +169,7 @@ function EventBody({
                 {e.attendees.map((p) => (
                   <li key={p.email}>
                     {personName(p)}
-                    {p.name ? <span className="block text-[13px] text-muted">{p.email}</span> : null}
+                    {p.name ? <span className="block text-[13px] text-muted-foreground">{p.email}</span> : null}
                   </li>
                 ))}
               </ul>
@@ -267,13 +267,13 @@ function InviteCard({
       <p className="font-medium">{yours ? "Yours to do" : "Waiting for your yes"}</p>
       {card.data ? <p className="mt-0.5">{card.data.title}</p> : card.error ? null : <Skeleton className="mt-1 h-5" />}
       {yours ? (
-        <p className="mt-0.5 text-[13px] text-text-2">
+        <p className="mt-0.5 text-[13px] text-foreground/80">
           You chose to send calendar invitations yourself, so nobody is emailed from here. Tell them, then mark it done.
         </p>
       ) : card.data?.if_no ? (
-        <p className="mt-0.5 text-[13px] text-text-2">If you say no: {card.data.if_no}</p>
+        <p className="mt-0.5 text-[13px] text-foreground/80">If you say no: {card.data.if_no}</p>
       ) : (
-        <p className="mt-0.5 text-[13px] text-text-2">Nobody is emailed until you say yes.</p>
+        <p className="mt-0.5 text-[13px] text-foreground/80">Nobody is emailed until you say yes.</p>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
         {canEdit ? (
@@ -337,13 +337,13 @@ function MoveForm({
   return (
     <form
       ref={intoView}
-      className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+      className="space-y-3 rounded-xl bg-muted p-4"
       onSubmit={(ev) => {
         ev.preventDefault();
         if (!same && !badEnd && !move.isPending) move.mutate(false);
       }}
     >
-      <p className="text-[15px] font-semibold">Move to another time</p>
+      <p className="text-sm font-semibold">Move to another time</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="New day">
           {(id) => <Input id={id} type="date" required value={day} onChange={(ev) => setDay(ev.target.value)} />}
@@ -376,7 +376,7 @@ function MoveForm({
             {finding ? "Hide the free times" : "Find a free time"}
           </Button>
           {finding ? (
-            <div className="mt-2 rounded-[12px] bg-surface p-3 ring-1 ring-hairline">
+            <div className="mt-2 rounded-xl bg-card p-3 ring-1 ring-border">
               <FreeTimes
                 bid={bid}
                 zone={zone}

@@ -46,7 +46,7 @@ export function KnowsTab({ bid }: { bid: string }) {
       >
         <div className="space-y-2 px-5 pb-3">
           <div className="relative max-w-md">
-            <Search className="pointer-events-none absolute top-3 start-3 size-4 text-muted" aria-hidden />
+            <Search className="pointer-events-none absolute top-3 start-3 size-4 text-muted-foreground" aria-hidden />
             <Input
               type="search"
               aria-label="Search what it knows"
@@ -72,15 +72,15 @@ export function KnowsTab({ bid }: { bid: string }) {
                     <button
                       type="button"
                       onClick={() => setOpen(n.id)}
-                      className="block w-full px-5 py-3.5 text-start hover:bg-fill-2"
+                      className="block w-full px-5 py-3.5 text-start hover:bg-muted"
                     >
-                      <span className="flex items-start gap-2 text-[15px] font-medium">
+                      <span className="flex items-start gap-2 text-sm font-medium">
                         {n.pinned ? (
-                          <Pin className="mt-1 size-3.5 shrink-0 text-accent" aria-label="Always kept in mind" />
+                          <Pin className="mt-1 size-3.5 shrink-0 text-link" aria-label="Always kept in mind" />
                         ) : null}
                         <span className="min-w-0 break-words">{n.value}</span>
                       </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
                         <Badge>{noteKind(n.kind)}</Badge>
                         {n.user_id ? null : <Badge tone="accent">Whole business</Badge>}
                         {n.data?.due_at ? <Badge tone="warning">Due {dayOnly(n.data.due_at, zone)}</Badge> : null}
@@ -102,14 +102,14 @@ export function KnowsTab({ bid }: { bid: string }) {
           }
         </LoadedList>
         {notes.hasMore ? (
-          <div className="border-t border-hairline px-5 py-3 text-center">
+          <div className="border-t border-border px-5 py-3 text-center">
             <Button variant="ghost" size="sm" loading={notes.loadingMore} onClick={() => notes.more()}>
               Show more
             </Button>
           </div>
         ) : null}
       </Section>
-      <p className="mb-5 px-1 text-[13px] text-muted">
+      <p className="mb-5 px-1 text-[13px] text-muted-foreground">
         Passwords, card numbers and codes are never kept. Notes marked “Whole business” are seen by everyone in the
         business; the rest are only yours.
       </p>
@@ -177,7 +177,7 @@ function NoteSheet({
       footer={
         live ? (
           <>
-            <Button variant="ghost" className="text-critical" loading={forget.isPending} onClick={askForget}>
+            <Button variant="ghost" className="text-destructive" loading={forget.isPending} onClick={askForget}>
               Forget it
             </Button>
             <Button variant="primary" onClick={() => setChanging(true)}>
@@ -193,19 +193,21 @@ function NoteSheet({
         <div className="space-y-5">
           {live ? null : <Notice>This is an older note. It is no longer used.</Notice>}
           <p className="text-[17px] leading-snug font-medium break-words">{note.value}</p>
-          <div className="space-y-1 text-[14px] text-text-2">
+          <div className="space-y-1 text-sm text-foreground/80">
             <p className="break-words">{origin(note)}</p>
             <p>{note.user_id ? "Only you see this." : "Everyone in the business sees this."}</p>
             {note.data?.due_at ? <p>Due {dayOnly(note.data.due_at, zone)}. You get a reminder before it.</p> : null}
             {note.confirmed_at ? (
-              <p className="text-[13px] text-muted">Last confirmed {dayTime(note.confirmed_at, zone)}</p>
+              <p className="text-[13px] text-muted-foreground">Last confirmed {dayTime(note.confirmed_at, zone)}</p>
             ) : null}
           </div>
           {live ? (
-            <div className="flex items-center justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
+            <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3">
               <div>
-                <p className="text-[14px] font-medium">Always keep in mind</p>
-                <p className="text-[13px] text-muted">Used every time it helps you, not only when it seems to fit.</p>
+                <p className="text-sm font-medium">Always keep in mind</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Used every time it helps you, not only when it seems to fit.
+                </p>
               </div>
               <Switch
                 label="Always keep in mind"
@@ -216,12 +218,14 @@ function NoteSheet({
           ) : null}
           {older.length ? (
             <div>
-              <h3 className="mb-2 text-[14px] font-semibold">Earlier versions</h3>
+              <h3 className="mb-2 text-sm font-semibold">Earlier versions</h3>
               <ul className="space-y-3">
                 {older.map((o) => (
-                  <li key={o.id} className="text-[14px]">
+                  <li key={o.id} className="text-sm">
                     <p className="break-words">{o.value}</p>
-                    {o.ended_at ? <p className="text-[13px] text-muted">Until {dayTime(o.ended_at, zone)}</p> : null}
+                    {o.ended_at ? (
+                      <p className="text-[13px] text-muted-foreground">Until {dayTime(o.ended_at, zone)}</p>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -229,7 +233,7 @@ function NoteSheet({
           ) : null}
         </div>
       ) : (
-        <div className="h-24 animate-pulse rounded-[14px] bg-fill-2" aria-busy />
+        <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy />
       )}
     </Sheet>
   );

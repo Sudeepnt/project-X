@@ -35,14 +35,14 @@ function InvestorList({ bid }: { bid: string }) {
                 {d.emails.map((e) => (
                   <li
                     key={e}
-                    className="inline-flex items-center gap-1 rounded-full bg-fill-2 py-1 ps-3 pe-1 text-[13.5px]"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted py-1 ps-3 pe-1 text-[13px]"
                   >
                     <span className="break-all">{e}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${e}`}
                       disabled={save.isPending}
-                      className="rounded-full p-1 text-muted hover:bg-fill hover:text-text"
+                      className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                       onClick={() => save.mutate(d.emails.filter((x) => x !== e))}
                     >
                       <X className="size-3.5" aria-hidden />
@@ -51,7 +51,7 @@ function InvestorList({ bid }: { bid: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="mb-4 text-[14px] text-muted">
+              <p className="mb-4 text-sm text-muted-foreground">
                 Nobody yet. Add at least one address and an update is drafted when the next month is closed.
               </p>
             )}
@@ -110,7 +110,7 @@ function UpdateSheet({ bid, item, onClose }: { bid: string; item: InvestorUpdate
             {item.recipients === 1 ? "Sent to 1 investor" : `Sent to ${formatNumber(item.recipients)} investors`}
             {item.sent_at ? ` on ${formatDateTime(item.sent_at)}.` : "."}
           </Note>
-          <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed">{item.text}</p>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed">{item.text}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -123,7 +123,7 @@ function UpdateSheet({ bid, item, onClose }: { bid: string; item: InvestorUpdate
                 id={id}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                className="min-h-[22rem] text-[14px]"
+                className="min-h-[22rem] text-sm"
               />
             )}
           </Field>
@@ -192,7 +192,7 @@ function Updates({ bid }: { bid: string }) {
                   align: "right",
                   wide: true,
                   cell: (u) => (
-                    <span className="font-medium text-accent">{u.status === "draft" ? "Write and send" : "Read"}</span>
+                    <span className="font-medium text-link">{u.status === "draft" ? "Write and send" : "Read"}</span>
                   ),
                 },
               ]}

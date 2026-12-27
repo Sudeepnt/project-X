@@ -68,29 +68,29 @@ export function FoundTab({ bid }: { bid: string }) {
               action={check}
             >
               {todo.length ? (
-                <ul className="divide-y divide-hairline">
+                <ul className="divide-y divide-border">
                   {todo.map((c) => (
                     <li key={c.check} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
                       <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
                         <CircleDashed className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
-                        <p className="min-w-0 text-[15px] break-words">{c.fix ?? checkWord(c.check)}</p>
+                        <p className="min-w-0 text-sm break-words">{c.fix ?? checkWord(c.check)}</p>
                       </div>
-                      <span className="ps-8 text-[14px] sm:ps-0">
+                      <span className="ps-8 text-sm sm:ps-0">
                         <Fix bid={bid} check={c.check} />
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[14px] text-text-2">Every check passed. Keep your website up to date.</p>
+                <p className="text-sm text-foreground/80">Every check passed. Keep your website up to date.</p>
               )}
             </Section>
             {good.length ? (
               <Section title="Already good">
-                <ul className="grid gap-x-6 gap-y-2 text-[14px] sm:grid-cols-2">
+                <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                   {good.map((c) => (
                     <li key={c.check} className="flex items-start gap-2.5">
-                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />
+                      <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
                       <span className="min-w-0 break-words">{checkWord(c.check)}</span>
                     </li>
                   ))}
@@ -113,20 +113,20 @@ function Files({ files }: { files: NonNullable<Found["files"]> }) {
     ["Facts about you", "Name, website and contact details in a form machines understand.", files.facts],
   ];
   return (
-    <details className="mb-5 rounded-card bg-surface p-5 ring-1 ring-hairline">
-      <summary className="cursor-pointer text-[15px] font-medium">Files we keep ready for search engines</summary>
-      <p className="mt-2 text-[14px] text-text-2">
+    <details className="mb-5 rounded-xl bg-card p-5 ring-1 ring-border">
+      <summary className="cursor-pointer text-sm font-medium">Files we keep ready for search engines</summary>
+      <p className="mt-2 text-sm text-foreground/80">
         They are made from your details and your website, and stay up to date by themselves. You only need them if your
         website person asks.
       </p>
-      <ul className="mt-3 divide-y divide-hairline">
+      <ul className="mt-3 divide-y divide-border">
         {rows.map(([title, what, url]) => (
-          <li key={title} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[14px]">
+          <li key={title} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <div className="min-w-0 flex-1 basis-64">
               <p className="font-medium">
                 <Out href={url}>{title}</Out>
               </p>
-              <p className="text-muted">{what}</p>
+              <p className="text-muted-foreground">{what}</p>
             </div>
             <CopyButton text={url} label="Copy the link" done="Copied" />
           </li>

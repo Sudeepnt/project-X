@@ -51,7 +51,7 @@ export function MessagesTab({ bid, site }: { bid: string; site?: Site }) {
                 <span>
                   <span className="font-medium">{c.name || c.email || "Someone"}</span>
                   {c.name && c.email ? (
-                    <span className="block text-[12.5px] text-muted [overflow-wrap:anywhere]">{c.email}</span>
+                    <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{c.email}</span>
                   ) : null}
                 </span>
               ),
@@ -61,10 +61,10 @@ export function MessagesTab({ bid, site }: { bid: string; site?: Site }) {
               cell: (c) => (
                 <span className="block max-w-xl">
                   {c.attributes?.website_about ? (
-                    <span className="block text-[12.5px] text-muted">About: {c.attributes.website_about}</span>
+                    <span className="block text-xs text-muted-foreground">About: {c.attributes.website_about}</span>
                   ) : null}
                   <span className="line-clamp-3 whitespace-pre-wrap">
-                    {c.attributes?.website_message || <span className="text-muted">No message text.</span>}
+                    {c.attributes?.website_message || <span className="text-muted-foreground">No message text.</span>}
                   </span>
                 </span>
               ),
@@ -101,7 +101,7 @@ export function MessagesTab({ bid, site }: { bid: string; site?: Site }) {
           }
         />
       )}
-      <p className="border-t border-hairline px-5 py-3 text-[12.5px] text-muted">
+      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
         When a person writes again, their new message takes the place of the old one here.
       </p>
       {site ? (

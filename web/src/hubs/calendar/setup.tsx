@@ -128,7 +128,7 @@ function HoursForm({ bid, saved, canEdit }: { bid: string; saved: Hours; canEdit
           if (changed && numbersOk && problems.every((p) => !p) && !save.isPending) save.mutate();
         }}
       >
-        <ul className="divide-y divide-hairline">
+        <ul className="divide-y divide-border">
           {WEEK_KEYS.map((key, i) => {
             const windows = h.working_hours[key] ?? [];
             const name = dayWord(i);
@@ -141,13 +141,13 @@ function HoursForm({ bid, saved, canEdit }: { bid: string; saved: Hours; canEdit
                     disabled={!canEdit}
                     onCheckedChange={(on) => setDay(key, on ? [["09:00", "17:00"]] : [])}
                   />
-                  <span className="text-[14px] font-medium">{name}</span>
+                  <span className="text-sm font-medium">{name}</span>
                 </div>
                 <div className="min-w-0 flex-1 space-y-1.5">
                   {windows.length ? (
                     windows.map(([from, to], w) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: a day has one or two sets of hours, edited in place
-                      <div key={w} className="flex flex-wrap items-center gap-2 text-[14px]">
+                      <div key={w} className="flex flex-wrap items-center gap-2 text-sm">
                         <Input
                           type="time"
                           aria-label={w === 0 ? `${name} opens at` : `${name} opens again at`}
@@ -161,7 +161,7 @@ function HoursForm({ bid, saved, canEdit }: { bid: string; saved: Hours; canEdit
                             )
                           }
                         />
-                        <span className="text-muted">to</span>
+                        <span className="text-muted-foreground">to</span>
                         <Input
                           type="time"
                           aria-label={w === 0 ? `${name} closes at` : `${name} closes again at`}
@@ -205,10 +205,10 @@ function HoursForm({ bid, saved, canEdit }: { bid: string; saved: Hours; canEdit
                       </div>
                     ))
                   ) : (
-                    <p className="text-[14px] text-muted sm:pt-1.5">Closed</p>
+                    <p className="text-sm text-muted-foreground sm:pt-1.5">Closed</p>
                   )}
                   {problems[i] ? (
-                    <p className="text-[13px] text-critical" role="alert">
+                    <p className="text-[13px] text-destructive" role="alert">
                       {problems[i]}
                     </p>
                   ) : null}
@@ -398,14 +398,14 @@ function Calendars({ bid, canEdit, isOwner }: { bid: string; canEdit: boolean; i
         {(data) => (
           <>
             {data.items.length ? (
-              <ul className="mb-4 divide-y divide-hairline">
+              <ul className="mb-4 divide-y divide-border">
                 {data.items.map((c) => {
                   const broken = c.status !== "connected";
                   return (
                     <li key={c.id} className="space-y-2 py-3">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-[15px] font-medium">{providerLabel(c.provider)}</span>
-                        <span className="min-w-0 truncate text-[14px] text-text-2">{c.label}</span>
+                        <span className="text-sm font-medium">{providerLabel(c.provider)}</span>
+                        <span className="min-w-0 truncate text-sm text-foreground/80">{c.label}</span>
                         <Pill
                           word={
                             broken
@@ -415,16 +415,16 @@ function Calendars({ bid, canEdit, isOwner }: { bid: string; canEdit: boolean; i
                         />
                       </div>
                       {broken ? (
-                        <p className="text-[14px] text-critical">
+                        <p className="text-sm text-destructive">
                           {c.last_error ?? "This calendar can no longer be read."} Connect it again to carry on.
                         </p>
                       ) : (
-                        <p className="text-[13px] text-muted">
+                        <p className="text-[13px] text-muted-foreground">
                           {c.last_synced_at ? `Last checked ${timeAgo(c.last_synced_at)}.` : "Not checked yet."}
                         </p>
                       )}
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <span className="flex items-center gap-2 text-[14px]">
+                        <span className="flex items-center gap-2 text-sm">
                           <Switch
                             label={`Also put our events on ${c.label || providerLabel(c.provider)}`}
                             checked={c.push_events}
@@ -488,7 +488,7 @@ function Calendars({ bid, canEdit, isOwner }: { bid: string; canEdit: boolean; i
             )}
             {data.items.length && isOwner ? buttons : null}
             {!isOwner ? (
-              <p className="text-center text-[13px] text-muted">Only the owner can connect a calendar.</p>
+              <p className="text-center text-[13px] text-muted-foreground">Only the owner can connect a calendar.</p>
             ) : null}
             {unavailable ? (
               <Notice className="mt-3">

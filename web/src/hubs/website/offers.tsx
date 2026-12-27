@@ -72,14 +72,14 @@ export function OffersTab({ bid, site }: { bid: string; site?: Site }) {
                       <span>
                         <span className="font-medium">{o.name}</span>
                         {o.description ? (
-                          <span className="block max-w-md truncate text-[12.5px] text-muted">{o.description}</span>
+                          <span className="block max-w-md truncate text-xs text-muted-foreground">{o.description}</span>
                         ) : null}
                       </span>
                     ),
                   },
                   {
                     header: "Price, as shown",
-                    cell: (o) => price(o) || <span className="text-muted">None shown</span>,
+                    cell: (o) => price(o) || <span className="text-muted-foreground">None shown</span>,
                   },
                   { header: "Kind", cell: (o) => kindWord(o.kind), wide: true },
                   { header: "How people buy it", cell: (o) => buyLabel(o.buy) },
@@ -101,7 +101,7 @@ export function OffersTab({ bid, site }: { bid: string; site?: Site }) {
               />
             </Section>
             {data.items.length ? (
-              <p className="px-1 text-[12.5px] text-muted">
+              <p className="px-1 text-xs text-muted-foreground">
                 To change a name or a price, change it on your website's pages and put the change live. It is read again
                 each time you go live.
               </p>
@@ -218,7 +218,7 @@ function OfferSheet({
       disabled={badUrl || !Object.keys(changes).length}
       onSubmit={() => save.mutate()}
     >
-      {offer.description ? <p className="text-[14px] text-text-2">{offer.description}</p> : null}
+      {offer.description ? <p className="text-sm text-foreground/80">{offer.description}</p> : null}
       <Notice>
         The name and the price come from your website. Change them on your website's pages; this list follows when you
         put the change live.
@@ -264,10 +264,10 @@ function OfferSheet({
           </Select>
         )}
       </Field>
-      <div className="flex items-start justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-4 rounded-xl bg-muted px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">Use this in the living site, quotes and what-ifs</p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm font-medium">Use this in the living site, quotes and what-ifs</p>
+          <p className="text-[13px] text-muted-foreground">
             Switch off to leave it out, for example something you no longer sell. It stays on your pages until you
             remove it there.
           </p>

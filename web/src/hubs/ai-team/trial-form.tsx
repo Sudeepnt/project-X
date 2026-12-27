@@ -99,30 +99,32 @@ export function ChangeSheet({
       onSubmit={() => save.mutate()}
     >
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">How it works</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">How it works</legend>
         {MODES.map((m) => (
           <label
             key={m.value}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-[12px] px-3.5 py-2.5 ring-1",
-              mode === m.value ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+              "flex cursor-pointer items-start gap-3 rounded-xl px-3.5 py-2.5 ring-1",
+              mode === m.value ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
             )}
           >
             <input
               type="radio"
               name="mode"
-              className="mt-1 size-4 accent-[var(--accent)]"
+              className="mt-1 size-4 accent-primary"
               checked={mode === m.value}
               onChange={() => setMode(m.value)}
             />
             <span>
-              <span className="block text-[14px] font-medium">{m.label}</span>
-              <span className="block text-[13px] text-text-2">{m.hint}</span>
+              <span className="block text-sm font-medium">{m.label}</span>
+              <span className="block text-[13px] text-foreground/80">{m.hint}</span>
             </span>
           </label>
         ))}
         {skill.earned_by_exception === false && mode !== "exception" ? (
-          <p className="text-[13px] text-muted">It has not earned working alone yet. You will be asked when it has.</p>
+          <p className="text-[13px] text-muted-foreground">
+            It has not earned working alone yet. You will be asked when it has.
+          </p>
         ) : null}
       </fieldset>
       {live ? (
@@ -134,7 +136,7 @@ export function ChangeSheet({
           </Field>
           {skill.actions.length > 1 ? (
             <details>
-              <summary className="cursor-pointer text-[14px] font-medium text-accent">
+              <summary className="cursor-pointer text-sm font-medium text-link">
                 Other limits for single kinds of work
               </summary>
               <div className="mt-3 space-y-3">
@@ -158,7 +160,7 @@ export function ChangeSheet({
             </details>
           ) : null}
           <div className="flex items-center justify-between gap-4">
-            <span className="text-[14px]">Ask before writing to someone who has never paid you</span>
+            <span className="text-sm">Ask before writing to someone who has never paid you</span>
             <Switch
               checked={newAsks}
               onCheckedChange={setNewAsks}

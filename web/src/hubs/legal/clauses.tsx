@@ -42,12 +42,12 @@ export function ClausesTab({ bid }: { bid: string }) {
         <Loaded query={list} rows={3}>
           {(d) =>
             d.items.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {d.items.map((c) => (
                   <li key={c.key} className="px-5 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                       <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                           <span className="break-words">{c.title}</span>
                           {c.must_have ? (
                             <Badge tone="accent">In every contract</Badge>
@@ -55,7 +55,7 @@ export function ClausesTab({ bid }: { bid: string }) {
                             <Badge>Not always needed</Badge>
                           )}
                         </p>
-                        <p className="mt-0.5 font-mono text-[12.5px] text-muted break-all">{tag(c.key)}</p>
+                        <p className="mt-0.5 font-mono text-xs text-muted-foreground break-all">{tag(c.key)}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <CopyButton
@@ -68,11 +68,11 @@ export function ClausesTab({ bid }: { bid: string }) {
                         </Button>
                       </div>
                     </div>
-                    <p className="mt-2 line-clamp-3 text-[14px] text-text-2 whitespace-pre-wrap break-words">
+                    <p className="mt-2 line-clamp-3 text-sm text-foreground/80 whitespace-pre-wrap break-words">
                       {c.preferred}
                     </p>
                     {others(c.acceptable.length) ? (
-                      <p className="mt-1.5 text-[13px] text-muted">{others(c.acceptable.length)}</p>
+                      <p className="mt-1.5 text-[13px] text-muted-foreground">{others(c.acceptable.length)}</p>
                     ) : null}
                   </li>
                 ))}
@@ -189,7 +189,7 @@ function ClauseForm({
         {(id) => (
           <Input
             id={id}
-            className="font-mono text-[14px]"
+            className="font-mono text-sm"
             maxLength={60}
             disabled={!!existing}
             value={name}
@@ -217,8 +217,8 @@ function ClauseForm({
         )}
       </Field>
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">Other wordings you can accept</legend>
-        <p className="text-[13px] text-muted">
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">Other wordings you can accept</legend>
+        <p className="text-[13px] text-muted-foreground">
           If the other side changes yours to one of these, it reads as fine instead of being flagged.
         </p>
         {alts.map((a, i) => (
@@ -250,10 +250,10 @@ function ClauseForm({
           </Button>
         ) : null}
       </fieldset>
-      <div className="flex items-center justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">Must be in every contract</p>
-          <p className="text-[13px] text-muted">If a version leaves it out, that is shown as taken out.</p>
+          <p className="text-sm font-medium">Must be in every contract</p>
+          <p className="text-[13px] text-muted-foreground">If a version leaves it out, that is shown as taken out.</p>
         </div>
         <Switch label="Must be in every contract" checked={must} onCheckedChange={setMust} />
       </div>

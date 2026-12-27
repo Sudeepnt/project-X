@@ -40,7 +40,7 @@ export function RecordPage({ bid, id }: { bid: string; id: string }) {
         title="This isn't here"
         body="It may have been removed, or the link is incomplete."
         action={
-          <p className="text-[14px]">
+          <p className="text-sm">
             <Go to={tabPath(bid, "reviews")}>See what people say</Go>
           </p>
         }

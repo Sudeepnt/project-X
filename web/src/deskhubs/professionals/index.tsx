@@ -94,7 +94,7 @@ function People() {
                 cell: (p) => (
                   <span className="block">
                     <span className="block font-medium">{p.name}</span>
-                    <span className="block text-[13px] text-muted">{kindWord(p.kind)}</span>
+                    <span className="block text-[13px] text-muted-foreground">{kindWord(p.kind)}</span>
                   </span>
                 ),
               },
@@ -103,7 +103,7 @@ function People() {
                 cell: (p) => (
                   <span className="block">
                     <span className="block font-mono text-[13px] break-all select-all">{p.licence_no}</span>
-                    <span className="block text-[13px] text-muted">{countryName(p.country)}</span>
+                    <span className="block text-[13px] text-muted-foreground">{countryName(p.country)}</span>
                   </span>
                 ),
               },

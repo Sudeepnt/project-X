@@ -58,7 +58,7 @@ export function Decisions() {
           <DecisionList bid={bid} items={[one.data]} openId={one.data.id} onToggle={open} />
         </Card>
       ) : elsewhere && one.error ? (
-        <p role="status" className="mb-5 text-[14px] text-text-2">
+        <p role="status" className="mb-5 text-sm text-foreground/80">
           That card is not here any more. Everything that waits for you is below.
         </p>
       ) : null}

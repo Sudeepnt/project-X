@@ -56,14 +56,14 @@ export function ChangeWhen({
   const past = !!value && new Date(value).getTime() < Date.now() - 60_000;
   return (
     <form
-      className="mt-3 space-y-3 rounded-[14px] bg-surface p-3 ring-1 ring-hairline"
+      className="mt-3 space-y-3 rounded-xl bg-card p-3 ring-1 ring-border"
       onSubmit={(e) => {
         e.preventDefault();
         if (value && !past) onSave(new Date(value).toISOString());
       }}
     >
       <WhenBox value={value} onChange={setValue} />
-      {past ? <p className="text-[13px] text-critical">That time has passed. Pick a later one.</p> : null}
+      {past ? <p className="text-[13px] text-destructive">That time has passed. Pick a later one.</p> : null}
       <div className="flex justify-end gap-2">
         <Button size="sm" type="button" variant="ghost" onClick={onCancel}>
           Cancel

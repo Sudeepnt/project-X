@@ -1,19 +1,44 @@
-/** The design system: small, accessible primitives built on Radix where behaviour is non-trivial. */
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import * as SwitchPrimitive from "@radix-ui/react-switch";
-import * as TabsPrimitive from "@radix-ui/react-tabs";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
-import { Loader2, X } from "lucide-react";
+/**
+ * What every page is built from. The looks and the behaviour are Panelo's (components/panelo); this file says which of
+ * them we use, under the names our pages know. docs/DESIGN.md has the rules.
+ */
+import { ArrowDownRight, ArrowUpRight, Loader2, X } from "lucide-react";
 import {
   type ButtonHTMLAttributes,
+  type ComponentProps,
   forwardRef,
   type HTMLAttributes,
   type InputHTMLAttributes,
+  type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useId,
 } from "react";
+import { Switch as SwitchBase, SwitchThumb } from "@/components/panelo/base/switch";
+import { Tabs as TabsBase, TabsList as TabsListBase, TabsPanel, TabsTab } from "@/components/panelo/base/tabs";
+import { buttonVariants } from "@/components/panelo/ui/button";
+import {
+  DialogDescription,
+  DialogTitle,
+  Dialog as PanelDialog,
+  DialogClose as PanelDialogClose,
+  DialogContent as PanelDialogContent,
+  DialogTrigger as PanelDialogTrigger,
+} from "@/components/panelo/ui/dialog";
+import {
+  Sheet as PanelSheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/panelo/ui/sheet";
+import {
+  TooltipProvider as PanelTooltipProvider,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/panelo/ui/tooltip";
 import { cn } from "@/lib/cn";
 
 /* ------------------------------------------------------------------ Button */
@@ -22,20 +47,24 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "plain";
 type Size = "sm" | "md" | "lg" | "icon";
 
 const variants: Record<Variant, string> = {
-  primary:
-    "bg-accent-fill text-on-accent hover:bg-[color-mix(in_srgb,var(--accent-fill)_86%,var(--bg))] active:scale-[0.985] shadow-[0_1px_2px_rgb(0_0_0/0.16)]",
-  secondary:
-    "bg-elevated text-text ring-1 ring-inset ring-hairline-strong shadow-[var(--shadow-sm)] hover:bg-[color-mix(in_srgb,var(--elevated)_94%,var(--text))] active:scale-[0.985]",
-  ghost: "text-text-2 hover:bg-fill-2 hover:text-text",
-  danger: "bg-critical-fill text-white hover:brightness-110 active:scale-[0.985]",
-  plain: "text-accent px-0 h-auto",
+  primary: buttonVariants({ variant: "default", size: null }),
+  secondary: cn(
+    buttonVariants({ variant: "outline", size: null }),
+    "border-input bg-card shadow-xs hover:bg-[color-mix(in_oklab,var(--card),var(--foreground)_4%)] dark:bg-muted dark:hover:bg-accent",
+  ),
+  ghost: cn(buttonVariants({ variant: "ghost", size: null }), "text-foreground/80"),
+  danger: cn(
+    buttonVariants({ variant: "default", size: null }),
+    "bg-destructive-solid text-white hover:bg-destructive-solid/85",
+  ),
+  plain: cn(buttonVariants({ variant: "link", size: null }), "h-auto px-0 text-link"),
 };
 const sizes: Record<Size, string> = {
   // A finger needs more room than a mouse, so every size grows on a touch screen.
-  sm: "h-8 px-3 text-[13px] gap-1.5 rounded-[9px] pointer-coarse:h-10",
-  md: "h-[38px] px-4 text-[14px] gap-2 rounded-control pointer-coarse:h-11",
-  lg: "h-12 px-5 text-[15px] gap-2.5 rounded-[13px]",
-  icon: "size-[38px] rounded-control justify-center pointer-coarse:size-11",
+  sm: "h-8 gap-1.5 px-2.5 text-[13px] pointer-coarse:h-10",
+  md: "h-9 gap-2 px-3.5 pointer-coarse:h-11",
+  lg: "h-11 gap-2 px-5 text-[15px]",
+  icon: "size-9 pointer-coarse:size-11",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -54,12 +83,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={props.type ?? "button"}
       disabled={disabled || loading}
-      className={cn(
-        "inline-flex select-none items-center font-medium whitespace-nowrap transition-[background,filter,transform,color] duration-150 disabled:pointer-events-none disabled:opacity-45",
-        variants[variant],
-        sizes[size],
-        className,
-      )}
+      className={cn("select-none", variants[variant], variant === "plain" ? "gap-1.5" : sizes[size], className)}
       {...props}
     >
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
@@ -71,22 +95,23 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 /* ------------------------------------------------------------------ Form fields */
 
 const fieldBase =
-  "w-full rounded-control border border-hairline-strong bg-surface px-3.5 text-[15px] text-text placeholder:text-faint outline-none transition-[border,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--text)_30%,transparent)] focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)] disabled:opacity-60";
+  "w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-foreground shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-muted";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(fieldBase, "h-[42px]", className)} {...props} />;
+  return <input ref={ref} className={cn(fieldBase, "h-9 pointer-coarse:h-11", className)} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
   { className, ...props },
   ref,
 ) {
-  return <textarea ref={ref} className={cn(fieldBase, "min-h-24 py-2.5 leading-relaxed", className)} {...props} />;
+  return <textarea ref={ref} className={cn(fieldBase, "min-h-24 py-2 leading-relaxed", className)} {...props} />;
 });
 
+/** The device's own list opens (best on a phone and for a screen reader); closed, it looks like Panelo's. */
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
   { className, children, ...props },
   ref,
@@ -94,12 +119,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   return (
     <select
       ref={ref}
-      className={cn(fieldBase, "h-[42px] appearance-none bg-no-repeat pr-9", className)}
+      className={cn(fieldBase, "h-9 appearance-none bg-no-repeat pe-8 pointer-coarse:h-11", className)}
       {...props}
       style={{
         backgroundImage:
-          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2377777d' stroke-width='1.4'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E\")",
-        backgroundPosition: "right 12px center",
+          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5M7 9l5-5 5 5'/%3E%3C/svg%3E\")",
+        backgroundPosition: "right 10px center",
       }}
     >
       {children}
@@ -123,16 +148,16 @@ export function Field({
   const id = useId();
   return (
     <div className={cn("space-y-1.5", className)}>
-      <label htmlFor={id} className="block text-[13px] font-medium text-text-2">
+      <label htmlFor={id} className="block text-[13px] font-medium text-foreground/80">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p className="text-[13px] text-critical" role="alert">
+        <p className="text-[13px] text-destructive" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[13px] text-muted">{hint}</p>
+        <p className="text-[13px] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
   );
@@ -141,30 +166,31 @@ export function Field({
 /* ------------------------------------------------------------------ Surfaces */
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("rounded-card bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("rounded-xl bg-card ring-1 ring-border", className)} {...props} />;
 }
 
 export function CardHeader({
   title,
   subtitle,
   action,
+  icon,
   className,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   action?: ReactNode;
+  /** A small sign before the title, for a card on a dashboard. */
+  icon?: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 px-5 pt-5 pb-3", className)}>
+    <div className={cn("flex items-start justify-between gap-4 px-4 pt-4 pb-3 sm:px-5", className)}>
       <div className="min-w-0">
-        <h2 className="text-[16px] font-semibold tracking-[-0.018em]">{title}</h2>
-        {subtitle ? <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p> : null}
+        <h2 className="flex items-center gap-2 text-[15px] leading-6 font-semibold tracking-[-0.01em]">
+          {icon ? <span className="text-muted-foreground [&_svg]:size-4">{icon}</span> : null}
+          <span className="min-w-0">{title}</span>
+        </h2>
+        {subtitle ? <p className="mt-0.5 text-[13px] text-muted-foreground">{subtitle}</p> : null}
       </div>
       {action}
     </div>
@@ -181,10 +207,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.032em] sm:text-[30px]">{title}</h1>
-        {subtitle ? <p className="mt-1.5 max-w-[72ch] text-[15px] text-pretty text-muted">{subtitle}</p> : null}
+        <h1 className="text-2xl leading-8 font-semibold tracking-[-0.02em]">{title}</h1>
+        {subtitle ? <p className="mt-1 max-w-[72ch] text-sm text-pretty text-muted-foreground">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -195,7 +221,7 @@ export function PageHeader({
 export function ScrollX({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: without it nobody can scroll here with a keyboard
-    <section aria-label={label} tabIndex={0} className={cn("overflow-x-auto rounded-[6px]", className)}>
+    <section aria-label={label} tabIndex={0} className={cn("overflow-x-auto rounded-md", className)}>
       {children}
     </section>
   );
@@ -204,19 +230,17 @@ export function ScrollX({ label, className, children }: { label: string; classNa
 /* ------------------------------------------------------------------ Badges & status */
 
 type Tone = "neutral" | "accent" | "good" | "warning" | "critical";
-const chips: Record<"neutral" | "accent", string> = {
-  neutral: "bg-fill-2 text-text-2",
-  accent: "bg-info-soft text-info",
-};
-const states: Record<"good" | "warning" | "critical", string> = {
-  good: "text-good",
-  warning: "text-warning",
-  critical: "text-critical",
+const tones: Record<Tone, string> = {
+  neutral: "bg-muted text-foreground/80",
+  accent: "bg-info/10 text-info",
+  good: "bg-success/10 text-success",
+  warning: "bg-warning-solid/20 text-warning",
+  critical: "bg-destructive/10 text-destructive",
 };
 
 /**
- * A word about a thing. How it is doing (good, a warning, a problem) is a dot and the word in its colour; anything
- * else is a small quiet chip. The word always says it: the colour never stands alone.
+ * A word about a thing, in a small pill. How it is doing (good, a warning, a problem) also gets a dot. The word
+ * always says it: the colour never stands alone.
  */
 export function Badge({
   tone = "neutral",
@@ -227,39 +251,57 @@ export function Badge({
   className?: string;
   children: ReactNode;
 }) {
-  if (tone === "neutral" || tone === "accent")
-    return (
-      <span
-        className={cn(
-          "inline-flex items-center gap-1 whitespace-nowrap rounded-[7px] px-2 py-0.5 text-[12px] font-medium",
-          chips[tone],
-          className,
-        )}
-      >
-        {children}
-      </span>
-    );
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium",
-        states[tone],
+        "inline-flex h-[22px] w-fit shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium whitespace-nowrap",
+        tones[tone],
         className,
       )}
     >
-      <span aria-hidden className="size-[7px] shrink-0 rounded-full bg-current" />
+      {tone === "neutral" || tone === "accent" ? null : (
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />
+      )}
       {children}
     </span>
   );
 }
 
-/** How many: a small square chip, as in the menu. */
+/** Up or down against the time before, with the arrow that says it without the colour. */
+export function Delta({
+  up,
+  good = up,
+  children,
+  className,
+}: {
+  up: boolean;
+  /** Less of a bad thing is good news. */
+  good?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const Arrow = up ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center gap-0.5 rounded-full px-1.5 text-xs font-medium tabular",
+        good ? tones.good : tones.critical,
+        className,
+      )}
+    >
+      <Arrow className="size-3" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+/** How many. The ones that wait for this person stand out. */
 export function Count({ children, strong, className }: { children: ReactNode; strong?: boolean; className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 min-w-6 items-center justify-center rounded-[7px] px-1.5 text-[12.5px] font-medium tabular",
-        strong ? "bg-info-soft text-info" : "text-muted",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[12px] font-medium tabular",
+        strong ? "bg-primary text-primary-foreground" : "text-muted-foreground",
         className,
       )}
     >
@@ -420,19 +462,11 @@ export function LevelBadge({ level, label }: { level: string; label?: string }) 
 /* ------------------------------------------------------------------ Feedback */
 
 export function Skeleton({ className }: { className?: string }) {
-  return (
-    <div
-      className={cn(
-        "rounded-[10px] bg-[linear-gradient(90deg,var(--fill-2)_0%,var(--fill)_50%,var(--fill-2)_100%)] bg-[length:200%_100%] [animation:px-shimmer_1.6s_linear_infinite]",
-        className,
-      )}
-      aria-hidden
-    />
-  );
+  return <div className={cn("animate-pulse rounded-lg bg-muted", className)} aria-hidden />;
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn("size-5 animate-spin text-muted", className)} aria-label="Loading" />;
+  return <Loader2 className={cn("size-5 animate-spin text-muted-foreground", className)} aria-label="Loading" />;
 }
 
 export function EmptyState({
@@ -449,12 +483,12 @@ export function EmptyState({
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
       {icon ? (
-        <div className="mb-4 flex size-12 items-center justify-center rounded-[14px] bg-surface text-muted shadow-[var(--shadow-sm)] ring-1 ring-hairline">
+        <div className="mb-3 flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-xs [&_svg]:size-[18px]">
           {icon}
         </div>
       ) : null}
-      <p className="text-[16px] font-semibold tracking-[-0.018em]">{title}</p>
-      {body ? <p className="mt-1 max-w-md text-[14px] text-balance text-muted">{body}</p> : null}
+      <p className="text-[15px] font-semibold tracking-[-0.01em]">{title}</p>
+      {body ? <p className="mt-1 max-w-md text-sm text-balance text-muted-foreground">{body}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -462,7 +496,7 @@ export function EmptyState({
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-[6px] border border-hairline bg-surface px-1.5 py-px font-mono text-[11.5px] text-muted">
+    <kbd className="rounded-md border border-border bg-card px-1.5 py-px font-mono text-xs text-muted-foreground">
       {children}
     </kbd>
   );
@@ -470,11 +504,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 
 /* ------------------------------------------------------------------ Segmented control & tabs */
 
-/** One of a few choices in a grey track; the chosen one is a white key. Page tabs and small switches look the same. */
-export const segment =
-  "shrink-0 rounded-[9px] font-medium whitespace-nowrap text-muted transition-[background,color,box-shadow] duration-150 hover:text-text";
-export const segmentOn = "bg-surface text-text shadow-[0_1px_3px_rgb(40_38_28/0.12)] ring-1 ring-hairline";
-
+/** One of a few choices in a grey track; the chosen one is a white key. For small switches inside a page. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -492,7 +522,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "inline-flex max-w-full overflow-x-auto rounded-[12px] bg-fill-2 p-1 [scrollbar-width:none]",
+        "inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-[3px] [scrollbar-width:none]",
         className,
       )}
     >
@@ -504,9 +534,9 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            segment,
-            size === "sm" ? "px-2.5 py-1 text-[12.5px]" : "px-3.5 py-1.5 text-[13.5px]",
-            value === o.value && segmentOn,
+            "shrink-0 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-[background-color,color,box-shadow] duration-150 hover:text-foreground",
+            size === "sm" ? "h-[26px] pointer-coarse:h-8" : "h-[30px] px-3 pointer-coarse:h-9",
+            value === o.value && "bg-card text-foreground shadow-xs ring-1 ring-border dark:bg-accent",
           )}
         >
           {o.label}
@@ -516,31 +546,31 @@ export function Segmented<T extends string>({
   );
 }
 
-export const Tabs = TabsPrimitive.Root;
-export function TabsList({ className, ...props }: TabsPrimitive.TabsListProps) {
+/** The tabs of a page: words on a line, the open one underlined. */
+export const tabLine =
+  "mb-5 flex max-w-full gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none]";
+export const tabWord =
+  "relative flex h-10 shrink-0 items-center gap-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-offset-[-3px] transition-colors hover:text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full pointer-coarse:h-11";
+export const tabWordOn = "text-foreground after:bg-foreground";
+
+export function Tabs({
+  onValueChange,
+  ...props
+}: Omit<ComponentProps<typeof TabsBase>, "onValueChange"> & { onValueChange?: (value: string) => void }) {
+  return <TabsBase {...props} onValueChange={(v: string | null) => v !== null && onValueChange?.(v)} />;
+}
+export function TabsList({ className, ...props }: { className?: string; children: ReactNode; "aria-label"?: string }) {
+  return <TabsListBase className={cn(tabLine, className)} {...props} />;
+}
+export function TabsTrigger({ className, ...props }: { value: string; className?: string; children: ReactNode }) {
   return (
-    <TabsPrimitive.List
-      className={cn(
-        "mb-6 flex w-fit max-w-full overflow-x-auto rounded-[12px] bg-fill-2 p-1 [scrollbar-width:none]",
-        className,
-      )}
+    <TabsTab
+      className={cn(tabWord, "data-selected:text-foreground data-selected:after:bg-foreground", className)}
       {...props}
     />
   );
 }
-export function TabsTrigger({ className, ...props }: TabsPrimitive.TabsTriggerProps) {
-  return (
-    <TabsPrimitive.Trigger
-      className={cn(
-        segment,
-        "px-3.5 py-1.5 text-[13.5px] data-[state=active]:bg-surface data-[state=active]:text-text data-[state=active]:shadow-[0_1px_3px_rgb(40_38_28/0.12)] data-[state=active]:ring-1 data-[state=active]:ring-hairline",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-export const TabsContent = TabsPrimitive.Content;
+export const TabsContent = TabsPanel;
 
 /* ------------------------------------------------------------------ Switch */
 
@@ -556,26 +586,37 @@ export function Switch({
   disabled?: boolean;
 }) {
   return (
-    <SwitchPrimitive.Root
+    <SwitchBase
       checked={checked}
-      onCheckedChange={onCheckedChange}
+      onCheckedChange={(v) => onCheckedChange(v)}
       disabled={disabled}
       aria-label={label}
-      className="relative h-[24px] w-[40px] shrink-0 rounded-full bg-[color-mix(in_srgb,var(--text)_26%,transparent)] transition-colors data-[state=checked]:bg-accent-fill disabled:opacity-50"
+      className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors after:absolute after:-inset-2 data-checked:bg-brand data-disabled:opacity-50 data-unchecked:bg-foreground/45 dark:data-unchecked:bg-foreground/35"
     >
-      <SwitchPrimitive.Thumb className="block size-[18px] translate-x-[3px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-200 data-[state=checked]:translate-x-[19px] data-[state=checked]:bg-on-accent" />
-    </SwitchPrimitive.Root>
+      <SwitchThumb className="block size-4 rounded-full bg-white shadow-sm transition-transform duration-200 data-checked:translate-x-4" />
+    </SwitchBase>
   );
 }
 
 /* ------------------------------------------------------------------ Dialog & sheet */
 
 const closeButton =
-  "-mt-1 -me-1.5 flex size-8 shrink-0 items-center justify-center rounded-[9px] text-muted hover:bg-fill-2 hover:text-text pointer-coarse:size-10";
+  "-mt-1 -me-1.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:size-10";
+const dim = "bg-black/25 supports-backdrop-filter:backdrop-blur-[2px] dark:bg-black/50";
 
-export const Dialog = DialogPrimitive.Root;
-export const DialogTrigger = DialogPrimitive.Trigger;
-export const DialogClose = DialogPrimitive.Close;
+export function Dialog({
+  onOpenChange,
+  ...props
+}: {
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return <PanelDialog {...props} onOpenChange={(o) => onOpenChange?.(o)} />;
+}
+export const DialogTrigger = PanelDialogTrigger;
+export const DialogClose = PanelDialogClose;
 
 export function DialogContent({
   title,
@@ -591,34 +632,21 @@ export function DialogContent({
   wide?: boolean;
 }) {
   return (
-    <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(28_27_22/0.38)] backdrop-blur-[3px] animate-in" />
-      <DialogPrimitive.Content
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] bg-elevated p-6 shadow-[var(--shadow-lg)] ring-1 ring-hairline [animation:px-scale-in_0.2s_cubic-bezier(0.2,0.8,0.2,1)]",
-          "-translate-x-1/2 -translate-y-1/2",
-          wide ? "max-w-2xl" : "max-w-md",
-          className,
-        )}
-      >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <DialogPrimitive.Title className="text-[18px] font-semibold tracking-[-0.022em]">
-              {title}
-            </DialogPrimitive.Title>
-            {description ? (
-              <DialogPrimitive.Description className="mt-1 text-[14px] text-muted">
-                {description}
-              </DialogPrimitive.Description>
-            ) : null}
-          </div>
-          <DialogPrimitive.Close className={closeButton} aria-label="Close">
-            <X className="size-4" />
-          </DialogPrimitive.Close>
+    <PanelDialogContent
+      overlayClassName={dim}
+      className={cn("block rounded-2xl p-5 shadow-lg sm:p-6", wide ? "sm:max-w-2xl" : "sm:max-w-md", className)}
+    >
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <DialogTitle className="text-[17px] leading-6 font-semibold tracking-[-0.015em]">{title}</DialogTitle>
+          {description ? <DialogDescription className="mt-1">{description}</DialogDescription> : null}
         </div>
-        {children}
-      </DialogPrimitive.Content>
-    </DialogPrimitive.Portal>
+        <PanelDialogClose className={closeButton} aria-label="Close">
+          <X className="size-4" />
+        </PanelDialogClose>
+      </div>
+      {children}
+    </PanelDialogContent>
   );
 }
 
@@ -638,34 +666,28 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[rgb(28_27_22/0.32)] backdrop-blur-[2px] animate-in" />
-        <DialogPrimitive.Content className="fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col overflow-hidden bg-panel shadow-[var(--shadow-lg)] ring-1 ring-hairline sm:inset-y-3 sm:right-3 sm:rounded-[22px] [animation:px-slide-in_0.28s_cubic-bezier(0.2,0.8,0.2,1)]">
-          <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 hairline-b">
-            <div className="min-w-0">
-              <DialogPrimitive.Title className="text-[18px] font-semibold tracking-[-0.022em]">
-                {title}
-              </DialogPrimitive.Title>
-              {subtitle ? (
-                <DialogPrimitive.Description className="mt-1 text-[13px] text-muted">
-                  {subtitle}
-                </DialogPrimitive.Description>
-              ) : null}
-            </div>
-            <DialogPrimitive.Close className={closeButton} aria-label="Close">
-              <X className="size-4" />
-            </DialogPrimitive.Close>
+    <PanelSheet open={open} onOpenChange={(o) => onOpenChange(o)}>
+      <SheetContent
+        overlayClassName={dim}
+        className="h-auto w-full max-w-xl overflow-hidden ring-1 ring-foreground/10 sm:m-3 sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-4 hairline-b sm:px-6">
+          <div className="min-w-0">
+            <SheetTitle className="text-[17px] leading-6 font-semibold tracking-[-0.015em]">{title}</SheetTitle>
+            {subtitle ? <SheetDescription className="mt-1 text-[13px]">{subtitle}</SheetDescription> : null}
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-          {footer ? (
-            <div className="flex flex-wrap justify-end gap-2 px-6 py-4 shadow-[inset_0_1px_0_var(--hairline)]">
-              {footer}
-            </div>
-          ) : null}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+          <SheetClose className={closeButton} aria-label="Close">
+            <X className="size-4" />
+          </SheetClose>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        {footer ? (
+          <div className="flex flex-wrap justify-end gap-2 px-5 py-4 shadow-[inset_0_1px_0_var(--border)] sm:px-6">
+            {footer}
+          </div>
+        ) : null}
+      </SheetContent>
+    </PanelSheet>
   );
 }
 
@@ -694,7 +716,7 @@ export function Meter({ value, label, className }: { value: number; label: strin
           className={cn(
             "min-w-0 flex-1 rounded-[1.5px]",
             i % 5 === 0 ? "h-full" : "h-[70%]",
-            i < on ? "bg-[var(--tick)]" : "bg-fill",
+            i < on ? "bg-brand" : "bg-accent",
           )}
         />
       ))}
@@ -710,22 +732,18 @@ export function Tip({
   side,
 }: {
   content: ReactNode;
-  children: ReactNode;
+  children: ReactElement;
   side?: "top" | "right" | "bottom" | "left";
 }) {
   return (
-    <TooltipPrimitive.Root delayDuration={250}>
-      <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content
-          side={side}
-          sideOffset={8}
-          className="z-50 max-w-xs rounded-[9px] bg-[#202123] px-2.5 py-1.5 text-[12.5px] text-white shadow-[var(--shadow-md)] animate-in"
-        >
-          {content}
-        </TooltipPrimitive.Content>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} sideOffset={8} className="max-w-xs shadow-md">
+        {content}
+      </TooltipContent>
+    </Tooltip>
   );
 }
-export const TooltipProvider = TooltipPrimitive.Provider;
+export function TooltipProvider({ children }: { children: ReactNode }) {
+  return <PanelTooltipProvider delayDuration={250}>{children}</PanelTooltipProvider>;
+}

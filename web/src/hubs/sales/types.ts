@@ -9,7 +9,17 @@ export interface Overview {
   boards: number;
   open_deals: number;
   open_value: { currency: string; value_minor: number }[];
-  stages: { pipeline: string; stage: string; currency: string; count: number; value_minor: number }[];
+  stages: {
+    pipeline: string;
+    pipeline_id: string;
+    key: string;
+    stage: string;
+    /** How often a deal at this step is won, 0 to 1. */
+    probability: number;
+    currency: string;
+    count: number;
+    value_minor: number;
+  }[];
   closing_this_month: number;
   need_a_look: number;
   waiting_for_yes: number;
@@ -58,6 +68,7 @@ export interface Stage {
   key: string;
   label: string;
   kind: string;
+  probability?: number;
 }
 export interface Board {
   id: string;
@@ -73,6 +84,8 @@ export interface Person {
   company: string | null;
   job_title: string | null;
   email: string | null;
+  /** What they are called where they wrote to you, by platform. */
+  handles?: Record<string, string>;
   /** How to name them in a list. */
   display?: string | null;
   source: string | null;

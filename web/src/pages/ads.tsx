@@ -69,14 +69,14 @@ function CapMeter({ a }: { a: AdAccount }) {
   return (
     <div>
       <div className="mb-1.5 flex justify-between text-[13px]">
-        <span className="text-text-2">Spent this month</span>
+        <span className="text-foreground/80">Spent this month</span>
         <span className="tabular font-medium">
           {formatMoney(a.spent_this_month_minor, a.currency)}{" "}
-          <span className="text-muted">of {formatMoney(a.monthly_cap_minor, a.currency)}</span>
+          <span className="text-muted-foreground">of {formatMoney(a.monthly_cap_minor, a.currency)}</span>
         </span>
       </div>
       <div
-        className="h-2 overflow-hidden rounded-full bg-fill-2"
+        className="h-2 overflow-hidden rounded-full bg-muted"
         role="progressbar"
         aria-valuenow={Math.round(pct * 100)}
         aria-valuemin={0}
@@ -84,7 +84,7 @@ function CapMeter({ a }: { a: AdAccount }) {
         aria-label="Monthly cap used"
       >
         <div
-          className={cn("h-full rounded-full", pct >= 1 ? "bg-critical" : pct > 0.8 ? "bg-warning" : "bg-accent-fill")}
+          className={cn("h-full rounded-full", pct >= 1 ? "bg-destructive" : pct > 0.8 ? "bg-warning" : "bg-primary")}
           style={{ width: `${pct * 100}%` }}
         />
       </div>
@@ -108,22 +108,22 @@ function AccountCard({ bid, a }: { bid: string; a: AdAccount }) {
       <div className="mb-4 flex items-start gap-3">
         <PlatformMark platform={a.platform === "meta" ? "facebook" : "youtube"} size={32} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold">{a.name}</div>
-          <div className="text-[12px] text-muted">
+          <div className="truncate text-sm font-semibold">{a.name}</div>
+          <div className="text-xs text-muted-foreground">
             {a.platform === "meta" ? "Meta" : "Google"} · {a.external_id}
           </div>
         </div>
         <StatusBadge status={a.status} />
       </div>
       <CapMeter a={a} />
-      <div className="mt-3 flex items-center gap-2 text-[12px] text-muted">
-        <ShieldCheck className="size-3.5 text-good" />
+      <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+        <ShieldCheck className="size-3.5 text-success" />
         {a.platform_spend_limit_minor != null
           ? "Cap mirrored to the platform's own spending limit"
           : "Enforced by daily checks (platform has no account limit)"}
       </div>
       {a.cap_mirror_error ? (
-        <p className="mt-1 text-[12px] text-critical">Couldn't mirror the cap: {a.cap_mirror_error}</p>
+        <p className="mt-1 text-xs text-destructive">Couldn't mirror the cap: {a.cap_mirror_error}</p>
       ) : null}
       {editing ? (
         <div className="mt-4 flex items-end gap-2">
@@ -395,7 +395,7 @@ function NewCampaign({
           </div>
           {account?.platform === "meta" ? (
             <div>
-              <div className="mb-2 text-[13px] font-medium text-text-2">Posts to back</div>
+              <div className="mb-2 text-[13px] font-medium text-foreground/80">Posts to back</div>
               {candidates?.items.length ? (
                 <ul className="max-h-48 space-y-1 overflow-y-auto">
                   {candidates.items.map((c) => {
@@ -414,27 +414,27 @@ function NewCampaign({
                             })
                           }
                           className={cn(
-                            "flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[13px] ring-1",
-                            on ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+                            "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] ring-1",
+                            on ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
                           )}
                         >
                           <PlatformMark platform={c.platform} size={20} />
                           <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                          <span className="tabular text-muted">score {c.score.toFixed(2)}</span>
+                          <span className="tabular text-muted-foreground">score {c.score.toFixed(2)}</span>
                         </button>
                       </li>
                     );
                   })}
                 </ul>
               ) : (
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-muted-foreground">
                   No published posts with results yet. Ads work best on posts that already did well.
                 </p>
               )}
             </div>
           ) : null}
           {f.special_category === "politics" ? (
-            <p className="rounded-[10px] bg-[var(--critical-soft)] px-3 py-2 text-[13px] text-critical">
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-[13px] text-destructive">
               Political and issue ads need platform authorisation and disclaimers. They're never automated here.
             </p>
           ) : null}
@@ -490,21 +490,21 @@ function CampaignRow({ bid, c, currency }: { bid: string; c: AdCampaign; currenc
     <li className="grid grid-cols-1 gap-3 px-5 py-4 md:grid-cols-[1.6fr_1fr_1fr_1fr_120px_auto] md:items-center">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[14px] font-medium">{c.name}</span>
+          <span className="truncate text-sm font-medium">{c.name}</span>
           <StatusBadge status={c.status} />
         </div>
-        <div className="text-[12px] text-muted">
+        <div className="text-xs text-muted-foreground">
           {sentence(c.objective)} · {sentence(c.audience_kind)}
           {c.special_category ? ` · ${sentence(c.special_category)}` : ""}
         </div>
-        {c.paused_reason ? <div className="mt-0.5 text-[12px] text-warning">{c.paused_reason}</div> : null}
+        {c.paused_reason ? <div className="mt-0.5 text-xs text-warning">{c.paused_reason}</div> : null}
       </div>
       <div className="text-[13px]">
-        <div className="text-muted">Daily</div>
+        <div className="text-muted-foreground">Daily</div>
         {budget == null ? (
           <button
             type="button"
-            className="tabular font-medium hover:text-accent"
+            className="tabular font-medium hover:text-link"
             onClick={() => setBudget(fromMinor(c.daily_budget_minor, currency))}
           >
             {formatMoney(c.daily_budget_minor, currency)}
@@ -525,11 +525,11 @@ function CampaignRow({ bid, c, currency }: { bid: string; c: AdCampaign; currenc
         )}
       </div>
       <div className="text-[13px]">
-        <div className="text-muted">Spent</div>
+        <div className="text-muted-foreground">Spent</div>
         <div className="tabular font-medium">{formatMoney(c.totals.spend_minor, currency)}</div>
       </div>
       <div className="text-[13px]">
-        <div className="text-muted">Leads · CPL</div>
+        <div className="text-muted-foreground">Leads · CPL</div>
         <div className="tabular font-medium">
           {formatNumber(c.totals.leads)} ·{" "}
           {c.totals.cpl_minor != null ? formatMoney(c.totals.cpl_minor, currency) : "—"}
@@ -539,7 +539,7 @@ function CampaignRow({ bid, c, currency }: { bid: string; c: AdCampaign; currenc
         {c.series.length > 1 ? (
           <Sparkline values={c.series.map((s) => s.spend_minor)} height={30} />
         ) : (
-          <span className="text-[12px] text-faint">No data yet</span>
+          <span className="text-xs text-muted-foreground">No data yet</span>
         )}
       </div>
       <div className="flex justify-end gap-1">
@@ -630,7 +630,7 @@ export function Ads() {
             <button
               type="button"
               onClick={() => setConnect(d.practice_mode ? "practice" : "real")}
-              className="flex min-h-40 items-center justify-center gap-2 rounded-card border border-dashed border-[var(--hairline-strong)] text-[14px] text-muted hover:bg-fill-2"
+              className="flex min-h-40 items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm text-muted-foreground hover:bg-muted"
             >
               <Plus className="size-4" /> Add account
             </button>
@@ -641,18 +641,18 @@ export function Ads() {
               subtitle="Click a daily budget to change it. Lowering applies now; raising asks you first."
             />
             {d.campaigns.length ? (
-              <ul className="divide-y divide-[var(--hairline)] pb-1">
+              <ul className="divide-y divide-border pb-1">
                 {d.campaigns.map((c) => (
                   <CampaignRow key={c.id} bid={bid} c={c} currency={currencyOf(c.ad_account_id)} />
                 ))}
               </ul>
             ) : (
-              <p className="px-5 pb-5 text-[14px] text-muted">
+              <p className="px-5 pb-5 text-sm text-muted-foreground">
                 No campaigns yet. Start with a small daily budget behind your best post.
               </p>
             )}
           </Card>
-          <p className="flex items-center gap-2 text-[12px] text-muted">
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Badge tone="good">
               <ShieldCheck className="size-3" />
               Stop rules

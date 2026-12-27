@@ -38,7 +38,7 @@ export function ShortLinksTab({ bid }: { bid: string }) {
                   cell: (l) => (
                     <span>
                       <span className="font-medium">{l.label || "No note"}</span>
-                      <span className="flex flex-wrap items-center gap-x-1 text-[12.5px] text-muted">
+                      <span className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                         <span className="break-all">{l.short_url.replace(/^https?:\/\//, "")}</span>
                         <CopyButton text={l.short_url} what="the short link" />
                       </span>
@@ -48,7 +48,7 @@ export function ShortLinksTab({ bid }: { bid: string }) {
                 {
                   header: "Leads to",
                   cell: (l) => (
-                    <span className="block max-w-xs truncate text-text-2" title={l.destination}>
+                    <span className="block max-w-xs truncate text-foreground/80" title={l.destination}>
                       {l.destination.replace(/^https?:\/\//, "")}
                     </span>
                   ),
@@ -68,7 +68,7 @@ export function ShortLinksTab({ bid }: { bid: string }) {
             />
           </Section>
           {data.items.length ? (
-            <p className="px-1 text-[12.5px] text-muted">A short link cannot be changed or removed once made.</p>
+            <p className="px-1 text-xs text-muted-foreground">A short link cannot be changed or removed once made.</p>
           ) : null}
           <NewLink bid={bid} open={adding} onClose={() => setAdding(false)} />
         </>

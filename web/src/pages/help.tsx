@@ -197,20 +197,20 @@ function ItemSheet({
             {item.status === "done" ? "Done" : item.status === "cancelled" ? "Dropped" : where(item, people)}
           </Badge>
           {item.returned_reason ? (
-            <div className="rounded-[12px] bg-[var(--warning-soft)] p-3.5 text-[14px]">
+            <div className="rounded-xl bg-warning/12 p-3.5 text-sm">
               <p className="font-medium">Handed back to you</p>
               <p className="mt-0.5">{item.returned_reason}</p>
             </div>
           ) : null}
-          {item.details ? <p className="text-[15px] whitespace-pre-wrap">{item.details}</p> : null}
+          {item.details ? <p className="text-sm whitespace-pre-wrap">{item.details}</p> : null}
           {item.note ? (
             <div>
-              <p className="text-[13px] font-medium text-text-2">What was done</p>
-              <p className="mt-1 text-[14px] whitespace-pre-wrap">{item.note}</p>
+              <p className="text-[13px] font-medium text-foreground/80">What was done</p>
+              <p className="mt-1 text-sm whitespace-pre-wrap">{item.note}</p>
             </div>
           ) : null}
           {open ? (
-            <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
+            <div className="space-y-3 rounded-xl bg-muted p-4">
               <Field label="Who should do this?">
                 {(fid) => (
                   <Select id={fid} value={to} onChange={(e) => setTo(e.target.value)}>
@@ -224,7 +224,7 @@ function ItemSheet({
                   </Select>
                 )}
               </Field>
-              <label className="flex items-center gap-2 text-[14px]">
+              <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
                 Always send this kind of work there
               </label>
@@ -284,9 +284,9 @@ export function Help() {
           </Button>
         }
       />
-      <p className="mb-5 text-[14px] text-text-2">
+      <p className="mb-5 text-sm text-foreground/80">
         Need an accountant, a lawyer or another licensed expert?{" "}
-        <Link to={areaPath(bid, "experts") as string} className="font-medium text-accent hover:underline">
+        <Link to={areaPath(bid, "experts") as string} className="font-medium text-link hover:underline">
           Ask an expert
         </Link>
       </p>
@@ -318,11 +318,11 @@ export function Help() {
                     <button
                       type="button"
                       onClick={() => open(i.id)}
-                      className="flex w-full items-center gap-4 rounded-[12px] px-3 py-3 text-left hover:bg-fill-2"
+                      className="flex w-full items-center gap-4 rounded-xl px-3 py-3 text-left hover:bg-muted"
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium">{i.title}</span>
-                        <span className="block truncate text-[13px] text-muted">
+                        <span className="block truncate text-sm font-medium">{i.title}</span>
+                        <span className="block truncate text-[13px] text-muted-foreground">
                           {show === "done"
                             ? formatDateTime(i.finished_at)
                             : `${where(i, people)}, ${timeAgo(i.created_at)}`}
@@ -330,7 +330,7 @@ export function Help() {
                       </span>
                       {i.returned_reason && i.status === "open" ? <Badge tone="warning">Back with you</Badge> : null}
                       {i.charge_minor ? (
-                        <span className="tabular text-[13px] text-muted">
+                        <span className="tabular text-[13px] text-muted-foreground">
                           {formatMoney(i.charge_minor, i.currency ?? "USD")}
                         </span>
                       ) : null}
@@ -348,11 +348,11 @@ export function Help() {
           </Card>
           <div className="space-y-5">
             <Card className="p-5">
-              <p className="text-[13px] font-medium text-text-2">Your balance for help</p>
+              <p className="text-[13px] font-medium text-foreground/80">Your balance for help</p>
               <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
                 {formatMoney(w.available_minor, w.currency)}
               </p>
-              <p className="mt-0.5 text-[13px] text-muted">
+              <p className="mt-0.5 text-[13px] text-muted-foreground">
                 {w.touches_left == null
                   ? ""
                   : w.touches_left
@@ -371,12 +371,12 @@ export function Help() {
                   ))}
                 </div>
               ) : (
-                <p className="mt-3 text-[13px] text-muted">Adding money isn't switched on yet.</p>
+                <p className="mt-3 text-[13px] text-muted-foreground">Adding money isn't switched on yet.</p>
               )}
             </Card>
             {minutes ? (
               <Card className="p-5">
-                <p className="text-[13px] font-medium text-text-2">People's time on your business this month</p>
+                <p className="text-[13px] font-medium text-foreground/80">People's time on your business this month</p>
                 <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
                   {Math.round(minutes.human_minutes)} min
                 </p>
@@ -388,14 +388,14 @@ export function Help() {
             ) : null}
             {rules?.rules.length ? (
               <Card className="p-5">
-                <p className="mb-1 text-[13px] font-medium text-text-2">Sent on without asking you</p>
+                <p className="mb-1 text-[13px] font-medium text-foreground/80">Sent on without asking you</p>
                 {rules.rules.map((r) => (
-                  <div key={r.scope} className="flex items-center justify-between gap-2 py-1.5 text-[14px]">
+                  <div key={r.scope} className="flex items-center justify-between gap-2 py-1.5 text-sm">
                     <span className="min-w-0">
                       <span className="block truncate">
                         {r.scope === "*" ? "Everything" : sentence(r.scope.replace(/\./g, ": "))}
                       </span>
-                      <span className="block text-[12.5px] text-muted">
+                      <span className="block text-xs text-muted-foreground">
                         to{" "}
                         {r.to === "projectx"
                           ? "Project X"

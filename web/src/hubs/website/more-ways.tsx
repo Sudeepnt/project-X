@@ -63,7 +63,7 @@ function AgencyRequest({ bid, id }: { bid: string; id: string }) {
   return (
     <Notice>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium text-text">You asked an agency: {data.title}</span>
+        <span className="font-medium text-foreground">You asked an agency: {data.title}</span>
         <Pill word={deskWord(data.status)} />
       </div>
       <p className="mt-1">
@@ -139,25 +139,25 @@ function AiSheet({
       {option ? (
         <Notice>
           <p>
-            <span className="font-medium text-text">Cost: </span>
+            <span className="font-medium text-foreground">Cost: </span>
             {option.cost}
           </p>
           <p className="mt-1">
-            <span className="font-medium text-text">Time: </span>
+            <span className="font-medium text-foreground">Time: </span>
             {option.time}
           </p>
         </Notice>
       ) : null}
-      <label className="flex items-start gap-2.5 text-[14px]">
+      <label className="flex items-start gap-2.5 text-sm">
         <input
           type="checkbox"
           checked={agreed}
           onChange={(e) => setAgreed(e.target.checked)}
-          className="mt-0.5 size-4 accent-[var(--accent)]"
+          className="mt-0.5 size-4 accent-primary"
         />
         <span>{upTo ? `I agree to spend up to ${upTo} on this.` : "I agree to the cost shown above."}</span>
       </label>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         It replaces every page in your draft with new ones. The website visitors see stays as it is.
       </p>
       {build.isPending ? (

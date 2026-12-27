@@ -45,7 +45,7 @@ export function MessagesTab({ bid }: { bid: string }) {
                   cell: (t) => (
                     <span className="block max-w-md min-w-0">
                       <span className="block font-medium">{t.remote_agent}</span>
-                      <span className="block truncate text-[13px] text-muted">
+                      <span className="block truncate text-[13px] text-muted-foreground">
                         {t.history.find((h) => h.role === "user")?.text || "Sent an offer"}
                       </span>
                     </span>
@@ -88,7 +88,7 @@ export function MessagesTab({ bid }: { bid: string }) {
               rowKey={(o) => o.id}
               onRowClick={(o) => open(o.id, "out")}
               empty={
-                <p className="border-t border-hairline px-5 py-4 text-[14px] text-muted">
+                <p className="border-t border-border px-5 py-4 text-sm text-muted-foreground">
                   Nothing sent yet. You need the web address where their AI answers.
                 </p>
               }
@@ -183,12 +183,12 @@ function WriteSheet({ bid, address, onClose }: { bid: string; address: string; o
       <Field label="Your message">
         {(id) => <Textarea id={id} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
-      <label className="flex items-center gap-2.5 text-[14.5px]">
+      <label className="flex items-center gap-2.5 text-sm">
         <input type="checkbox" checked={offer} onChange={(e) => setOffer(e.target.checked)} />
         Send an offer with it
       </label>
       {offer ? (
-        <div className="space-y-4 rounded-[14px] bg-fill-2 p-4">
+        <div className="space-y-4 rounded-xl bg-muted p-4">
           <Field label="What you offer">
             {(id) => <Input id={id} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />}
           </Field>

@@ -13,7 +13,7 @@ export function Go({ to, search, children }: { to: string; search?: Record<strin
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className="font-medium text-accent underline-offset-4 hover:underline"
+      className="font-medium text-link underline-offset-4 hover:underline"
     >
       {children}
     </Link>
@@ -34,7 +34,7 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="font-medium text-accent underline-offset-4 hover:underline"
+      className="font-medium text-link underline-offset-4 hover:underline"
     >
       {children}
     </a>
@@ -64,11 +64,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -81,8 +81,8 @@ export function Notice({
 export function Reach({ sees, does, never }: { sees: ReactNode[]; does: ReactNode[]; never?: ReactNode }) {
   const list = (title: string, items: ReactNode[]) => (
     <div>
-      <h3 className="mb-1.5 text-[13px] font-semibold text-text-2">{title}</h3>
-      <ul className="list-disc space-y-1.5 ps-5 text-[14px]">
+      <h3 className="mb-1.5 text-[13px] font-semibold text-foreground/80">{title}</h3>
+      <ul className="list-disc space-y-1.5 ps-5 text-sm">
         {items.map((x, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that is only read
           <li key={i}>{x}</li>
@@ -91,10 +91,10 @@ export function Reach({ sees, does, never }: { sees: ReactNode[]; does: ReactNod
     </div>
   );
   return (
-    <div className="space-y-4 rounded-[14px] p-4 ring-1 ring-hairline">
+    <div className="space-y-4 rounded-xl p-4 ring-1 ring-border">
       {list("What it may see", sees)}
       {list("What it may do", does)}
-      {never ? <p className="text-[14px] text-text-2">{never}</p> : null}
+      {never ? <p className="text-sm text-foreground/80">{never}</p> : null}
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function useIsOwner(bid: string): boolean {
   return me.data?.businesses.find((b) => b.id === bid)?.role === "owner";
 }
 export const OwnerOnly = () => (
-  <p className="text-[13px] text-muted">Only the owner can change this. You can look at everything here.</p>
+  <p className="text-[13px] text-muted-foreground">Only the owner can change this. You can look at everything here.</p>
 );
 
 /** What a change here can touch. */

@@ -55,7 +55,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
   if (!data)
     return (
       <Panel side="right" title="Work" onClose={onClose}>
-        {error ? <p className="text-[14px] text-muted">{error.message}</p> : <Skeleton className="h-40" />}
+        {error ? <p className="text-sm text-muted-foreground">{error.message}</p> : <Skeleton className="h-40" />}
       </Panel>
     );
   const d = data.decision;
@@ -157,14 +157,14 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
       }
     >
       {data.item.details && data.item.details !== d?.summary ? (
-        <p className="text-[14px] whitespace-pre-wrap text-text-2">{data.item.details}</p>
+        <p className="text-sm whitespace-pre-wrap text-foreground/80">{data.item.details}</p>
       ) : null}
       {d ? (
         <>
           <Heading>{d.title}</Heading>
-          <p className="text-[14px] whitespace-pre-wrap">{d.summary}</p>
+          <p className="text-sm whitespace-pre-wrap">{d.summary}</p>
           <div className="mt-2">
-            {d.why_now ? <p className="text-[13px] text-text-2">{d.why_now}</p> : null}
+            {d.why_now ? <p className="text-[13px] text-foreground/80">{d.why_now}</p> : null}
             {d.cost_minor ? <Line label="Costs">{formatMoney(d.cost_minor, d.currency ?? "USD")}</Line> : null}
             {d.if_no ? <Line label="If not">{d.if_no}</Line> : null}
             {d.undo ? <Line label="Undo">{d.undo}</Line> : null}
@@ -190,7 +190,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
                   {(id) => (
                     <Textarea
                       id={id}
-                      className="min-h-12 text-[14px]"
+                      className="min-h-12 text-sm"
                       value={edits[k] ?? (v as string)}
                       onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
                     />
@@ -204,7 +204,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
       {data.how_its_done?.steps?.length ? (
         <>
           <Heading>How it's done</Heading>
-          <ol className="list-decimal space-y-1 pl-4 text-[13.5px] text-text-2">
+          <ol className="list-decimal space-y-1 pl-4 text-[13px] text-foreground/80">
             {data.how_its_done.steps.map((s) => (
               <li key={s}>{s}</li>
             ))}

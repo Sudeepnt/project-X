@@ -16,16 +16,20 @@ import { authorWord, verdictMeans, verdictWord, versionWord } from "./words";
 function Changes({ lines }: { lines: string[] }) {
   const shown = lines.filter((l) => !l.startsWith("---") && !l.startsWith("+++"));
   if (!shown.some((l) => l.startsWith("-") || l.startsWith("+")))
-    return <p className="text-[14px] text-muted">The words are the same as the version before.</p>;
+    return <p className="text-sm text-muted-foreground">The words are the same as the version before.</p>;
   return (
-    <ul className="overflow-hidden rounded-[14px] text-[13.5px] leading-relaxed ring-1 ring-hairline">
+    <ul className="overflow-hidden rounded-xl text-[13px] leading-relaxed ring-1 ring-border">
       {shown.map((l, i) => {
         const out = l.startsWith("-");
         const put = l.startsWith("+");
         if (l.startsWith("@@"))
           return i === 0 ? null : (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a saved comparison never move
-            <li key={i} aria-hidden className="border-t border-hairline bg-fill-2 px-3 py-0.5 text-center text-muted">
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a saved comparison never move
+              key={i}
+              aria-hidden
+              className="border-t border-border bg-muted px-3 py-0.5 text-center text-muted-foreground"
+            >
               ⋯
             </li>
           );
@@ -35,15 +39,15 @@ function Changes({ lines }: { lines: string[] }) {
             key={i}
             className={cn(
               "flex gap-2 px-3 py-1 break-words whitespace-pre-wrap",
-              out && "bg-[var(--critical-soft)]",
-              put && "bg-[var(--good-soft)]",
-              !out && !put && "text-text-2",
+              out && "bg-destructive/10",
+              put && "bg-success/10",
+              !out && !put && "text-foreground/80",
             )}
           >
-            <span className="w-16 shrink-0 text-[12px] font-medium text-text-2">
+            <span className="w-16 shrink-0 text-xs font-medium text-foreground/80">
               {out ? "Taken out" : put ? "Put in" : ""}
             </span>
-            <span className={cn("min-w-0 flex-1", out && "line-through decoration-[color:var(--critical)]/50")}>
+            <span className={cn("min-w-0 flex-1", out && "line-through decoration-[color:var(--destructive)]/50")}>
               {l.slice(1) || " "}
             </span>
           </li>
@@ -64,10 +68,12 @@ function OneVersion({ bid, v, canAccept }: { bid: string; v: Version; canAccept:
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[15px] font-semibold">Version {v.version}</span>
-          <span className="text-[14px] text-text-2">{authorWord(v.author)}</span>
+          <span className="text-sm font-semibold">Version {v.version}</span>
+          <span className="text-sm text-foreground/80">{authorWord(v.author)}</span>
           <Pill word={versionWord(v.status)} />
-          {v.created_at ? <span className="text-[13px] text-muted">{formatDateTime(v.created_at)}</span> : null}
+          {v.created_at ? (
+            <span className="text-[13px] text-muted-foreground">{formatDateTime(v.created_at)}</span>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {v.body ? (
@@ -99,27 +105,27 @@ function OneVersion({ bid, v, canAccept }: { bid: string; v: Version; canAccept:
       </div>
       {v.version > 1 ? (
         <div className="mt-3">
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">What changed</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">What changed</p>
           <Changes lines={v.diff} />
         </div>
       ) : (
-        <p className="mt-2 text-[14px] text-muted">The draft as it was first written.</p>
+        <p className="mt-2 text-sm text-muted-foreground">The draft as it was first written.</p>
       )}
       {v.review.length ? (
         <div className="mt-4">
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">Against your standard wording</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Against your standard wording</p>
           <ul className="space-y-1.5">
             {v.review.map((r) => (
-              <li key={r.clause} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[14px]">
+              <li key={r.clause} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
                 <Pill word={verdictWord(r.verdict)} />
                 <span className="font-medium">{r.title}</span>
                 {verdictMeans(r.verdict) ? (
-                  <span className="text-[13px] text-muted">{verdictMeans(r.verdict)}</span>
+                  <span className="text-[13px] text-muted-foreground">{verdictMeans(r.verdict)}</span>
                 ) : null}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[13px] text-muted">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             This compares words, not meaning. A changed number or date can still read as kept, so always read what
             changed above.
           </p>
@@ -154,7 +160,7 @@ export function Versions({ bid, c }: { bid: string; c: Contract }) {
         <Loaded query={versions} rows={2}>
           {(d) =>
             d.items.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {[...d.items].reverse().map((v) => (
                   <OneVersion key={v.id} bid={bid} v={v} canAccept={draft} />
                 ))}
@@ -215,7 +221,7 @@ function AddVersion({ bid, c, open, onClose }: { bid: string; c: Contract; open:
       onSubmit={() => save.mutate()}
     >
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">Who wrote this version</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Who wrote this version</p>
         <Segmented
           value={author}
           onChange={setAuthor}
@@ -247,14 +253,14 @@ function AddVersion({ bid, c, open, onClose }: { bid: string; c: Contract; open:
           />
         )}
       </Field>
-      <div className="rounded-[14px] bg-fill-2 px-4 py-3 text-[13px] text-text-2">
+      <div className="rounded-xl bg-muted px-4 py-3 text-[13px] text-foreground/80">
         {clauses.data?.items.length ? (
           <>
             <p>To drop in your standard wording, type its short name where it belongs:</p>
             <ul className="mt-1.5 space-y-0.5">
               {clauses.data.items.map((cl) => (
                 <li key={cl.key}>
-                  <code className="font-mono text-[12.5px] text-text">{`{{clause:${cl.key}}}`}</code> {cl.title}
+                  <code className="font-mono text-xs text-foreground">{`{{clause:${cl.key}}}`}</code> {cl.title}
                 </li>
               ))}
             </ul>
@@ -278,7 +284,7 @@ function AddVersion({ bid, c, open, onClose }: { bid: string; c: Contract; open:
       </div>
       {preview !== null ? (
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">How it will read</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">How it will read</p>
           <Reading text={preview} />
         </div>
       ) : null}

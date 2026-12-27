@@ -131,7 +131,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path as string}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -154,7 +154,7 @@ export function useGo(): (to: string, replace?: boolean) => void {
 /** Something that has not happened yet because it waits for the founder: said plainly, with the way to the card. */
 export function WaitingForYes({ bid, decisionId, children }: { bid: string; decisionId: string; children: ReactNode }) {
   return (
-    <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]">
+    <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
       <span className="font-medium">Waiting for your yes.</span> {children}{" "}
       <Go to={`/b/${bid}/decisions/${decisionId}`}>Open the decision</Go>
     </p>
@@ -163,16 +163,16 @@ export function WaitingForYes({ bid, decisionId, children }: { bid: string; deci
 
 /** A quiet note inside a card. */
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2", className)}>{children}</p>;
+  return <p className={cn("rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80", className)}>{children}</p>;
 }
 
 /** A bar: how much of something is used. Over the top turns it red; the words beside it say the same. */
 export function Bar({ value, of, over }: { value: number; of: number; over?: boolean }) {
   const share = of > 0 ? Math.min(1, Math.max(0, value / of)) : value > 0 ? 1 : 0;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-fill" aria-hidden>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-accent" aria-hidden>
       <div
-        className={cn("h-full rounded-full", over ? "bg-critical" : "bg-accent-fill")}
+        className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-primary")}
         style={{ width: `${Math.round(share * 100)}%` }}
       />
     </div>
@@ -182,7 +182,7 @@ export function Bar({ value, of, over }: { value: number; of: number; over?: boo
 /** "Back to …" above one record. */
 export function Back({ bid, tab, children }: { bid: string; tab: string; children: ReactNode }) {
   return (
-    <Go to={workPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-[14px]">
+    <Go to={workPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-sm">
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
       {children}
     </Go>

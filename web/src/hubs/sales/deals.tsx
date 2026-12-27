@@ -2,7 +2,8 @@
 import { CircleAlert, Handshake, Plus } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, Loaded, LoadedList, Section } from "@/components/kit";
-import { Button, EmptyState, Segmented } from "@/components/ui";
+import { Badge, Button, EmptyState, Segmented } from "@/components/ui";
+import { Ring, StepDot, Tile } from "@/components/ui/marks";
 import { api } from "@/lib/api";
 import { formatDay, formatMoney } from "@/lib/format";
 import { gpath, useAction, useApi, useList } from "@/lib/queries";
@@ -10,6 +11,7 @@ import { spath, touched } from "./data";
 import { FIX_FOR, type Fix, FixSheet, NewDeal, useCloseDeal } from "./deal-forms";
 import { boardPath, ownRecord } from "./links";
 import { Go, Pill, SearchBox, useGo } from "./parts";
+import { PipelineTop, useSteps } from "./pipeline";
 import { WriteProposal } from "./proposal-form";
 import type { Deal, FoundIssue, Issue, Overview } from "./types";
 import { adviceFor, dealWord, when } from "./words";
@@ -38,6 +40,7 @@ export function DealsTab({ bid, info }: { bid: string; info: Overview }) {
     );
   return (
     <>
+      <PipelineTop bid={bid} info={info} />
       <Slipping bid={bid} info={info} onAdd={() => setAdding(true)} />
       <AllDeals bid={bid} info={info} onAdd={() => setAdding(true)} />
       <NewDeal
@@ -105,7 +108,7 @@ function Slipping({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: ()
         {() =>
           groups.length ? (
             <>
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {groups.slice(0, shown).map((g) => (
                   <SlippingRow
                     key={g.deal.id}
@@ -120,7 +123,7 @@ function Slipping({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: ()
                 ))}
               </ul>
               {groups.length > shown ? (
-                <div className="border-t border-hairline px-5 py-3 text-center">
+                <div className="border-t border-border px-5 py-3 text-center">
                   <Button variant="ghost" size="sm" onClick={() => setShown(shown + 10)}>
                     Show more
                   </Button>
@@ -128,13 +131,13 @@ function Slipping({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: ()
               ) : null}
             </>
           ) : (
-            <div className="px-5 pb-5 text-[14px] text-text-2">
+            <div className="px-5 pb-5 text-sm text-foreground/80">
               {info.open_deals ? (
                 <p>Every open deal has a next step, a value and a date that is still ahead.</p>
               ) : (
                 <p>
                   You have no open deals.{" "}
-                  <button type="button" className="font-medium text-accent hover:underline" onClick={onAdd}>
+                  <button type="button" className="font-medium text-link hover:underline" onClick={onAdd}>
                     Add the first one
                   </button>{" "}
                   and you'll be told here when it needs a push.
@@ -179,10 +182,10 @@ function SlippingRow({
     <li className="px-5 py-4">
       <div className="flex items-baseline justify-between gap-4">
         <div className="min-w-0">
-          <Go to={ownRecord(bid, deal.id)} className="text-[15.5px] break-words">
+          <Go to={ownRecord(bid, deal.id)} className="text-[15px] break-words">
             {deal.title}
           </Go>
-          <p className="mt-0.5 text-[13px] text-muted">
+          <p className="mt-0.5 text-[13px] text-muted-foreground">
             {[deal.customer_name ?? "No customer on it yet", deal.stage_label].join(" · ")}
           </p>
         </div>
@@ -196,13 +199,13 @@ function SlippingRow({
           return (
             <li
               key={i.kind}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[12px] bg-fill-2 px-3.5 py-2.5"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-muted px-3.5 py-2.5"
             >
               <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                 <div className="min-w-0">
-                  <p className="text-[14px] font-medium">{i.detail}</p>
-                  <p className="text-[13px] text-text-2">{adviceFor(i.kind)}</p>
+                  <p className="text-sm font-medium">{i.detail}</p>
+                  <p className="text-[13px] text-foreground/80">{adviceFor(i.kind)}</p>
                 </div>
               </div>
               {how ? (
@@ -235,6 +238,7 @@ type Show = "open" | "won" | "lost";
 
 function AllDeals({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: () => void }) {
   const go = useGo();
+  const step = useSteps(bid);
   const [show, setShow] = useState<Show>("open");
   const [q, setQ] = useState("");
   const list = useList<Deal>(spath(bid, `/deals?status=${show}&limit=25${q ? `&q=${encodeURIComponent(q)}` : ""}`));
@@ -243,14 +247,12 @@ function AllDeals({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: ()
       ? {
           header: "Closes",
           cell: (d) =>
-            d.expected_close ? (
-              <span className={d.expected_close < info.today ? "text-critical" : undefined}>
-                {d.expected_close < info.today
-                  ? `Was due ${formatDay(d.expected_close, { year: undefined })}`
-                  : formatDay(d.expected_close, { year: undefined })}
-              </span>
+            !d.expected_close ? (
+              <span className="text-muted-foreground">No date</span>
+            ) : d.expected_close < info.today ? (
+              <Badge tone="critical">Was due {formatDay(d.expected_close, { year: undefined })}</Badge>
             ) : (
-              "No date"
+              <span className="whitespace-nowrap">{formatDay(d.expected_close, { year: undefined })}</span>
             ),
         }
       : show === "won"
@@ -260,23 +262,48 @@ function AllDeals({ bid, info, onAdd }: { bid: string; info: Overview; onAdd: ()
     {
       header: "Deal",
       cell: (d) => (
-        <span>
-          <span className="font-medium">{d.title}</span>
-          <span className="block text-[13px] font-normal text-muted">{d.customer_name ?? "No customer on it yet"}</span>
+        <span className="flex min-w-0 items-center gap-3">
+          <Tile name={d.customer_name ?? d.title} />
+          <span className="min-w-0">
+            <span className="line-clamp-2 font-medium break-words">{d.title}</span>
+            <span className="block text-[13px] font-normal text-muted-foreground">
+              {d.customer_name ?? "No customer on it yet"}
+            </span>
+          </span>
         </span>
       ),
     },
     {
       header: "Value",
       align: "right",
-      cell: (d) => (d.value_minor ? formatMoney(d.value_minor, d.currency) : "Not set"),
+      cell: (d) =>
+        d.value_minor ? (
+          <span className="font-medium">{formatMoney(d.value_minor, d.currency)}</span>
+        ) : (
+          <span className="text-muted-foreground">Not set</span>
+        ),
     },
-    show === "open"
-      ? { header: "Stage", cell: (d) => d.stage_label }
-      : { header: "Result", cell: (d) => <Pill word={dealWord(d.status)} /> },
-    ...(show === "open"
-      ? [{ header: "Next step", cell: (d: Deal) => d.next_action ?? "None", className: "max-w-56" } as Column<Deal>]
-      : []),
+    ...((show === "open"
+      ? [
+          {
+            header: "Stage",
+            cell: (d) => <StepDot tone={step(d.pipeline_id, d.stage_key).tone}>{d.stage_label}</StepDot>,
+          },
+          {
+            header: "Chance",
+            wide: true,
+            cell: (d) => {
+              const { chance, tone } = step(d.pipeline_id, d.stage_key);
+              return chance === undefined ? "—" : <Ring share={chance} tone={tone} />;
+            },
+          },
+          {
+            header: "Next step",
+            cell: (d) => d.next_action ?? <span className="text-muted-foreground">None</span>,
+            className: "max-w-56",
+          },
+        ]
+      : [{ header: "Result", cell: (d) => <Pill word={dealWord(d.status)} /> }]) as Column<Deal>[]),
     last,
   ];
   return (

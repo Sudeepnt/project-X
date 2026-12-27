@@ -182,9 +182,9 @@ export function AccountantApp({ bid }: { bid: string }) {
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[14.5px]">
+                <p className="text-sm">
                   <Badge>Not connected</Badge>{" "}
-                  <span className="text-text-2">
+                  <span className="text-foreground/80">
                     Connect your accounting program in Tools first, with changes allowed. Then come back here to start
                     copying.
                   </span>
@@ -225,16 +225,16 @@ export function AccountantApp({ bid }: { bid: string }) {
               ) : null}
               {s.problems?.length ? (
                 <div>
-                  <h3 className="mb-1 text-[13px] font-medium text-text-2">Could not be copied</h3>
-                  <ul className="divide-y divide-hairline">
+                  <h3 className="mb-1 text-[13px] font-medium text-foreground/80">Could not be copied</h3>
+                  <ul className="divide-y divide-border">
                     {s.problems.map((p) => (
                       <li
                         key={p.id}
-                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-[14px]"
+                        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm"
                       >
                         <span className="min-w-0">
                           <span className="font-medium">{p.what}</span>
-                          <span className="block text-[13px] text-muted">
+                          <span className="block text-[13px] text-muted-foreground">
                             {p.why}
                             {p.in_the_app ? " It is in the program, but not the same as here." : ""}
                           </span>
@@ -249,8 +249,8 @@ export function AccountantApp({ bid }: { bid: string }) {
               ) : null}
               {s.by_hand?.length ? (
                 <div>
-                  <h3 className="mb-1 text-[13px] font-medium text-text-2">To enter in the program by hand</h3>
-                  <ul className="list-disc space-y-1 ps-5 text-[14px] text-text-2">
+                  <h3 className="mb-1 text-[13px] font-medium text-foreground/80">To enter in the program by hand</h3>
+                  <ul className="list-disc space-y-1 ps-5 text-sm text-foreground/80">
                     {s.by_hand.map((line) => (
                       <li key={line}>{line}</li>
                     ))}

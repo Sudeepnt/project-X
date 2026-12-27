@@ -135,7 +135,7 @@ function BillSheet({
       {one.error && !bill ? (
         <Note tone="critical">This bill could not be found. It may have been removed.</Note>
       ) : !bill ? (
-        <p className="text-[14px] text-muted">Reading the bill…</p>
+        <p className="text-sm text-muted-foreground">Reading the bill…</p>
       ) : (
         <div className="space-y-5">
           <Facts
@@ -149,7 +149,7 @@ function BillSheet({
               ["Amount", formatMoney(bill.amount_minor, bill.currency)],
               [
                 "Due on",
-                <span key="d" className={cn(late(bill) && "text-critical")}>
+                <span key="d" className={cn(late(bill) && "text-destructive")}>
                   {late(bill) ? `${day(bill.due_date, true)}, overdue` : day(bill.due_date, true)}
                 </span>,
               ],
@@ -172,7 +172,7 @@ function BillSheet({
                 >
                   I have paid this
                 </Button>
-                <p className="mt-2 text-[13px] text-muted">
+                <p className="mt-2 text-[13px] text-muted-foreground">
                   Pay it from your bank yourself. This only marks it paid in your books. If you upload the bank
                   statement instead, the bill is marked paid by itself.
                 </p>
@@ -239,7 +239,7 @@ export function BillsTab({ bid }: { bid: string }) {
             </Note>
           </div>
         ) : bills.rows === undefined ? (
-          <p className="px-5 pb-5 text-[14px] text-muted">Reading the bills…</p>
+          <p className="px-5 pb-5 text-sm text-muted-foreground">Reading the bills…</p>
         ) : (
           <DataTable
             label="Bills"
@@ -256,7 +256,7 @@ export function BillsTab({ bid }: { bid: string }) {
               {
                 header: "Due",
                 cell: (b) => (
-                  <span className={cn(late(b) && "text-critical")}>
+                  <span className={cn(late(b) && "text-destructive")}>
                     {late(b) ? `${day(b.due_date, true)}, overdue` : day(b.due_date, true)}
                   </span>
                 ),

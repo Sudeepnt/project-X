@@ -42,17 +42,17 @@ export function WebTasksTab({ bid }: { bid: string }) {
         <Loaded query={jobs} rows={3}>
           {(d) =>
             d.items.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {d.items.map((j) => (
                   <li key={j.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                     <div className="min-w-0 flex-1 basis-64">
-                      <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                         {j.name}
                         <Badge tone={j.read_only ? "neutral" : "warning"} className="tracking-normal">
                           {j.read_only ? "Only reads" : "Changes something there"}
                         </Badge>
                       </p>
-                      <p className="mt-0.5 text-[14px] text-text-2">
+                      <p className="mt-0.5 text-sm text-foreground/80">
                         {j.steps.length === 1 ? "1 step" : `${j.steps.length} steps`} on {j.allowed_hosts.join(", ")}
                       </p>
                     </div>
@@ -72,7 +72,7 @@ export function WebTasksTab({ bid }: { bid: string }) {
             )
           }
         </Loaded>
-        <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+        <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
           Would you rather have someone set this up?{" "}
           <GoPath path={areaPath(bid, "experts")}>Ask a professional for a price</GoPath>.
         </p>
@@ -86,25 +86,25 @@ export function WebTasksTab({ bid }: { bid: string }) {
           {(rows) =>
             rows.length ? (
               <>
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {rows.map((r) => (
                     <li key={r.id}>
                       <button
                         type="button"
-                        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-start hover:bg-fill-2"
+                        className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-start hover:bg-muted"
                         onClick={() => setRun(r.id)}
                       >
-                        <span className="min-w-0 flex-1 basis-52 text-[15px]">
+                        <span className="min-w-0 flex-1 basis-52 text-sm">
                           {r.script_name ?? "A job that was removed"}
                         </span>
                         <Pill word={runWord(r)} />
-                        <span className="text-[13px] text-muted">{timeAgo(r.created_at)}</span>
+                        <span className="text-[13px] text-muted-foreground">{timeAgo(r.created_at)}</span>
                       </button>
                     </li>
                   ))}
                 </ul>
                 {runs.hasMore ? (
-                  <div className="border-t border-hairline px-5 py-3 text-center">
+                  <div className="border-t border-border px-5 py-3 text-center">
                     <Button variant="ghost" size="sm" loading={runs.loadingMore} onClick={() => runs.more()}>
                       Show more
                     </Button>
@@ -162,7 +162,7 @@ export function JobReach({ job }: { job: Pick<Job, "allowed_hosts" | "steps" | "
 
 export function StepList({ steps }: { steps: Job["steps"] }) {
   return (
-    <ol className="list-decimal space-y-1.5 ps-6 text-[14px]">
+    <ol className="list-decimal space-y-1.5 ps-6 text-sm">
       {steps.map((s, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the steps have a fixed order
         <li key={i} className="break-words">
@@ -216,7 +216,7 @@ function JobSheet({
         <div className="space-y-6">
           <JobReach job={job} />
           <div>
-            <h3 className="mb-2 text-[13px] font-semibold text-text-2">The steps</h3>
+            <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">The steps</h3>
             <StepList steps={job.steps} />
           </div>
           <div className="flex flex-wrap gap-2">
@@ -247,7 +247,7 @@ function JobSheet({
           {owner ? null : <OwnerOnly />}
         </div>
       ) : (
-        <p className="text-[14px] text-muted">{ready ? "This job was removed." : "Loading"}</p>
+        <p className="text-sm text-muted-foreground">{ready ? "This job was removed." : "Loading"}</p>
       )}
     </Sheet>
   );
@@ -329,12 +329,12 @@ function RunSheet({
               ) : null}
               {outputs.length ? (
                 <div>
-                  <h3 className="mb-2 text-[13px] font-semibold text-text-2">What it wrote down</h3>
-                  <dl className="divide-y divide-hairline rounded-[14px] ring-1 ring-hairline">
+                  <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">What it wrote down</h3>
+                  <dl className="divide-y divide-border rounded-xl ring-1 ring-border">
                     {outputs.map(([k, v]) => (
                       <div key={k} className="px-4 py-3">
-                        <dt className="text-[13px] text-muted">{k}</dt>
-                        <dd className="text-[15px] break-words whitespace-pre-wrap">{v || "Nothing was there"}</dd>
+                        <dt className="text-[13px] text-muted-foreground">{k}</dt>
+                        <dd className="text-sm break-words whitespace-pre-wrap">{v || "Nothing was there"}</dd>
                       </div>
                     ))}
                   </dl>
@@ -342,18 +342,14 @@ function RunSheet({
               ) : null}
               {pictures.length ? (
                 <div>
-                  <h3 className="mb-2 text-[13px] font-semibold text-text-2">Pictures of the page</h3>
+                  <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">Pictures of the page</h3>
                   <div className="space-y-4">
                     {pictures.map(([k, src]) => (
                       <figure key={k}>
                         <a href={src} target="_blank" rel="noreferrer">
-                          <img
-                            src={src}
-                            alt={`The page, ${k}`}
-                            className="w-full rounded-[10px] ring-1 ring-hairline"
-                          />
+                          <img src={src} alt={`The page, ${k}`} className="w-full rounded-lg ring-1 ring-border" />
                         </a>
-                        <figcaption className="mt-1 text-[13px] text-muted">{k}</figcaption>
+                        <figcaption className="mt-1 text-[13px] text-muted-foreground">{k}</figcaption>
                       </figure>
                     ))}
                   </div>
@@ -361,8 +357,8 @@ function RunSheet({
               ) : null}
               {r.log.length ? (
                 <div>
-                  <h3 className="mb-2 text-[13px] font-semibold text-text-2">Step by step</h3>
-                  <ol className="space-y-2 text-[14px]">
+                  <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">Step by step</h3>
+                  <ol className="space-y-2 text-sm">
                     {r.log.map((l) => {
                       const s = job?.steps[l.step - 1];
                       return (
@@ -370,7 +366,7 @@ function RunSheet({
                           <span className="min-w-0 break-words">
                             {l.step}. {s && s.do === l.do ? stepSentence(s) : didWord(l.do)}
                           </span>
-                          <span className={l.ok ? "shrink-0 text-good" : "shrink-0 text-critical"}>
+                          <span className={l.ok ? "shrink-0 text-success" : "shrink-0 text-destructive"}>
                             {l.ok ? "Done" : "Didn't work"}
                           </span>
                         </li>
@@ -380,7 +376,7 @@ function RunSheet({
                 </div>
               ) : job ? (
                 <div>
-                  <h3 className="mb-2 text-[13px] font-semibold text-text-2">The steps</h3>
+                  <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">The steps</h3>
                   <StepList steps={job.steps} />
                 </div>
               ) : null}

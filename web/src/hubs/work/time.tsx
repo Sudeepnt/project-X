@@ -56,7 +56,7 @@ export function TimeTab({ bid }: { bid: string }) {
         <Loaded query={capacity}>
           {(c) =>
             c.people.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {c.people.map((p) => (
                   <PersonRow
                     key={p.employee_id}
@@ -126,11 +126,11 @@ function PersonRow({ person: p, onPlan }: { person: Person; onPlan: (jobId?: str
   return (
     <li className="flex flex-wrap items-start gap-x-6 gap-y-3 px-5 py-4">
       <div className="min-w-0 flex-1 basis-56">
-        <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {p.name}
           {p.overbooked ? <Badge tone="critical">Overbooked</Badge> : null}
         </p>
-        <p className={p.overbooked ? "text-[13px] text-critical" : "text-[13px] text-muted"}>
+        <p className={p.overbooked ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>
           {p.overbooked
             ? `${hours(-p.free_hours)} more planned than they have`
             : p.planned_hours
@@ -140,12 +140,12 @@ function PersonRow({ person: p, onPlan }: { person: Person; onPlan: (jobId?: str
         {p.plans?.length ? (
           <ul className="mt-2 space-y-1">
             {p.plans.map((plan) => (
-              <li key={plan.project_id} className="flex flex-wrap items-center gap-x-2 text-[13px] text-text-2">
+              <li key={plan.project_id} className="flex flex-wrap items-center gap-x-2 text-[13px] text-foreground/80">
                 <span className="min-w-0">{plan.project_name ?? "A job that is no longer listed"}</span>
-                <span className="tabular text-muted">{hours(plan.hours)}</span>
+                <span className="tabular text-muted-foreground">{hours(plan.hours)}</span>
                 <button
                   type="button"
-                  className="font-medium text-accent hover:underline"
+                  className="font-medium text-link hover:underline"
                   onClick={() => onPlan(plan.project_id)}
                   aria-label={`Change the hours planned for ${p.name} on ${plan.project_name ?? "this job"}`}
                 >
@@ -157,7 +157,7 @@ function PersonRow({ person: p, onPlan }: { person: Person; onPlan: (jobId?: str
         ) : null}
       </div>
       <div className="w-full max-w-64 sm:w-64">
-        <p className="mb-1 text-[13px] text-text-2">
+        <p className="mb-1 text-[13px] text-foreground/80">
           {hours(p.planned_hours)} planned of {hours(p.available_hours)}
         </p>
         <Bar value={p.planned_hours} of={p.available_hours} over={p.overbooked} />

@@ -3,9 +3,9 @@
  * what each department did and needs, the simulation's opinion, and one box to ask for anything.
  * Everything else is one step away (the menu's "Everything", search, and the links on these cards).
  */
-import { CheckCircle2 } from "lucide-react";
-import { useState } from "react";
-import { Sparkline } from "@/components/charts";
+import { ChartNoAxesColumn, CheckCircle2, HeartHandshake, Landmark, TrendingUp, Users } from "lucide-react";
+import { type ComponentProps, useState } from "react";
+import { NumberCard } from "@/components/charts";
 import { DecisionList } from "@/components/decision";
 import { fromMinor, toMinor } from "@/components/kit";
 import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
@@ -25,10 +25,6 @@ import { Setup } from "./Setup";
 import type { Agenda, CockpitData } from "./types";
 import { Briefing, ComingUp, ThisWeek } from "./Week";
 
-interface Overview {
-  series: { revenue_minor: number }[];
-}
-
 function greeting(): string {
   const h = new Date().getHours();
   return h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -36,27 +32,8 @@ function greeting(): string {
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-function Tile({ label, value, hint, spark }: { label: string; value: string; hint?: string; spark?: number[] }) {
-  return (
-    <div className="flex h-full flex-col rounded-card bg-surface p-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline sm:p-5">
-      <span className="caps text-muted">{label}</span>
-      <span className="mt-2.5 text-[22px] font-semibold leading-none tracking-[-0.04em] tabular sm:text-[27px]">
-        {value}
-      </span>
-      {hint ? <span className="mt-2 text-[12.5px] text-muted">{hint}</span> : null}
-      {spark && spark.length > 1 ? (
-        <div className="mt-auto pt-3">
-          <Sparkline values={spark} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 /** The few numbers that matter, in whole units. Each opens the area that explains it. */
 function Numbers({ bid, c }: { bid: string; c: CockpitData }) {
-  const overview = useApi<Overview>(gpath(bid, "/analytics/overview?days=30"));
-  const series = overview.data?.series ?? [];
   const three = c.three_numbers ?? {};
   const currency = three.currency ?? c.business.currency;
   // A headline figure reads better without the small change: round to the whole unit of the currency.
@@ -73,58 +50,55 @@ function Numbers({ bid, c }: { bid: string; c: CockpitData }) {
   const customersPlace = areasOfDepartment("gtm").some((a) => a.id === "sales")
     ? departmentPlace(bid, "gtm", ["customers", "health", "people"], "audience")
     : `/b/${bid}/audience`;
-  const tiles = [
+  const period = three.period ? sentence(String(three.period).split(";")[0] ?? "") : "This month";
+  const tiles: { to: string; card: ComponentProps<typeof NumberCard> }[] = [
     {
-      key: "revenue",
       to: reports,
-      tile: <Tile label="Revenue" value={money(num(three.revenue_minor))} spark={series.map((s) => s.revenue_minor)} />,
+      card: {
+        label: "Revenue",
+        value: money(num(three.revenue_minor)),
+        icon: <TrendingUp />,
+        foot: period,
+      },
     },
     {
-      key: "profit",
       to: reports,
-      tile: (
-        <Tile
-          label="Profit"
-          value={money(profit)}
-          hint={profit !== null && profit < 0 ? "More went out than came in" : undefined}
-        />
-      ),
+      card: {
+        label: "Profit",
+        value: money(profit),
+        icon: <ChartNoAxesColumn />,
+        foot: profit !== null && profit < 0 ? "More went out than came in" : period,
+      },
     },
     {
-      key: "churn",
       to: customersPlace,
-      tile: (
-        <Tile
-          label="Customers leaving"
-          value={customers ? formatPercent(num(three.churn_rate), 1) : "—"}
-          hint={
-            customers
-              ? customers === 1
-                ? "Of 1 customer"
-                : `Of ${formatNumber(customers)} customers`
-              : "No customers on record yet"
-          }
-        />
-      ),
+      card: {
+        label: "Customers leaving",
+        value: customers ? formatPercent(num(three.churn_rate), 1) : "—",
+        icon: <HeartHandshake />,
+        foot: customers
+          ? customers === 1
+            ? "Of 1, in 30 days"
+            : `Of ${formatNumber(customers)}, in 30 days`
+          : "No customers on record yet",
+      },
     },
     cash !== null
-      ? { key: "cash", to: bank, tile: <Tile label="Cash in the bank" value={money(cash)} /> }
-      : { key: "customers", to: customersPlace, tile: <Tile label="Customers" value={formatNumber(customers ?? 0)} /> },
+      ? { to: bank, card: { label: "Cash in the bank", value: money(cash), icon: <Landmark />, foot: "Today" } }
+      : {
+          to: customersPlace,
+          card: { label: "Customers", value: formatNumber(customers ?? 0), icon: <Users />, foot: "Today" },
+        },
   ];
   return (
-    <section aria-label="Key numbers" className="mb-6">
+    <section aria-label="Key numbers" className="mb-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (
-          <Link
-            key={t.key}
-            {...(target(t.to) as { to: string })}
-            className="block min-w-0 rounded-card transition-shadow hover:shadow-[var(--shadow-md)]"
-          >
-            {t.tile}
+          <Link key={t.card.label} {...(target(t.to) as { to: string })} className="block min-w-0 rounded-[14px]">
+            <NumberCard {...t.card} leads />
           </Link>
         ))}
       </div>
-      {three.period ? <p className="mt-2 px-1 text-[12.5px] text-muted">{sentence(three.period)}</p> : null}
     </section>
   );
 }
@@ -177,14 +151,14 @@ export function Hello({ c }: { c: CockpitData }) {
   // Someone who may only look has nothing to decide.
   const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
   return (
-    <header className="mb-6">
-      <p className="caps text-muted">
+    <header className="mb-5">
+      <p className="eyebrow text-muted-foreground">
         {formatDate(new Date().toISOString(), { weekday: "long", day: "numeric", month: "long" })}
       </p>
-      <h1 className="mt-2 font-display text-[32px] leading-[1.1] font-semibold tracking-[-0.022em] sm:text-[38px]">
+      <h1 className="mt-1 font-display text-[30px] leading-[1.15] font-medium tracking-[-0.02em] sm:text-[34px]">
         {greeting()}, {c.user.name.split(" ")[0]}.
       </h1>
-      <p className="mt-2 text-[15px] text-muted">
+      <p className="mt-1.5 text-sm text-muted-foreground">
         {c.decisions.count === 0
           ? "Nothing needs you right now. Everything is running."
           : looking
@@ -207,14 +181,14 @@ function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
       <AskBox bid={bid} className="mb-6" />
       <Numbers bid={bid} c={c} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
           <Setup bid={bid} />
           <Waiting bid={bid} c={c} />
           <SimOpinions bid={bid} />
           <Departments bid={bid} />
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4">
           {goals.data?.active ? <GoalSummary goal={goals.data.active} bid={bid} /> : null}
           <ThisWeek bid={bid} agenda={agenda.error ? { items: [] } : agenda.data} />
           <ComingUp bid={bid} currency={c.business.currency} />

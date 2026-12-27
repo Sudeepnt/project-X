@@ -262,7 +262,7 @@ export function BillingBlock({ bid, contactId }: { bid: string; contactId: strin
           return (
             <>
               {empty ? (
-                <p className="text-[14px] text-muted">
+                <p className="text-sm text-muted-foreground">
                   Nothing saved yet, so invoices carry only the customer's everyday name.
                 </p>
               ) : (

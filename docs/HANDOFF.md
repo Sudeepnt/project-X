@@ -29,9 +29,10 @@ owner must be told) and add the day's entry to the status log in `docs/PLAN.md`.
    marketing, sales, campaigns, data analytics, the simulation (how to run one), and connecting the business's tools
    together. Work there. Don't spend sessions on the accounting-app sync (Zoho Books, QuickBooks, Xero) or payroll;
    touch them only if the owner asks. Project X has nothing to do with any other project on the machine.
-11. **The look (the owner, 2026-12-27).** Every screen, old and new, follows the pictures of side panels the owner
-   sent: that feel, those distances, and the usual rules for good screens. The rules are in `docs/DESIGN.md`. More
-   pictures will come: change the shared pieces first, then look at every page again.
+11. **The look (the owner, 2026-12-27).** Panelo UI (github.com/raycanvas-ai/paneloui, MIT) is the base of every
+   screen, old and new: use its real parts, already copied into `web/src/components/panelo`. Keep the distances from
+   the pictures the owner sent before, and the usual rules for good screens. The rules are in `docs/DESIGN.md`. For
+   another wish, change the shared pieces first, then look at every page again.
 
 ## The source: what Project X is and how it is built
 
@@ -92,7 +93,12 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
-- 2026-12-27 **A new look for everything** (`docs/DESIGN.md`): warm paper, white sheets, ink for the words and the one
+- 2026-12-27 **Panelo UI under every screen** (`docs/DESIGN.md`): the owner chose it as our base. Its real code is in
+  `web/src/components/panelo` with its licence; buttons, fields, menus, dialogs, tabs, tables and charts are built on it
+  and the earlier library (Radix) is gone. The frame is now a menu on a grey ground with the page as one rounded sheet.
+  Rebuilt on its pages with our own numbers: Home, Analytics (against the days before), Sales (the pipeline strip),
+  Posts (the week), Inbox (list, conversation, who it is), Audience, Waiting for you, Sign in. No made-up figures.
+- 2026-12-27 **A new look for everything** (the colours and the frame are now Panelo's, see above): warm paper, white sheets, ink for the words and the one
   main button, colour only for state and charts, a floating side panel. It covers the client side, our employees' desk,
   sign-in and first run, the village on both sides, the pages people without an account open, and the pages and emails
   the server makes. One panel for both faces (`web/src/components/layout/side.tsx`): search and "Ask anything" for a
@@ -279,7 +285,10 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
-**The look (2026-12-27):** ink is the colour of every button (no blue) · a business with no colour of its own gets ink
+**The base (2026-12-27):** Panelo's Base UI edition, not its own library, which is still a beta · its kit that lets AI agents
+operate a screen is on that beta too, so it is left out for now · our names and colours for platforms, no logos of
+others · the "chance" of a deal is the one its step has in the pipeline settings · the paid Panelo templates were not used.
+**The look (2026-12-27):** ink is the colour of the main button · a business with no colour of its own gets ink
 on its pages, pictures and emails, where it used to get a blue; one that chose a colour keeps it, and nothing already
 saved was changed · a client's own website keeps its theme; only its links turn to plain underlined text when the
 business's colour can't be read as words · the serif is for names and welcomes, not for page titles inside the app ·

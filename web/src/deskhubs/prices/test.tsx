@@ -97,7 +97,7 @@ export function TestCard({ t, plan, name }: { t: PriceTest; plan: Plan | undefin
               <span className="block">
                 <span className="block font-medium">{armName(a)}</span>
                 {a.name === today?.name ? (
-                  <span className="block text-[13px] font-normal text-muted">The price when it started</span>
+                  <span className="block text-[13px] font-normal text-muted-foreground">The price when it started</span>
                 ) : a.charges_this_price ? null : (
                   <span className="block text-[13px] font-normal text-warning">Shown, but not charged</span>
                 )}
@@ -118,8 +118,8 @@ export function TestCard({ t, plan, name }: { t: PriceTest; plan: Plan | undefin
           },
         ]}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-4">
-        <p className="min-w-0 text-[14px]">{says(t)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+        <p className="min-w-0 text-sm">{says(t)}</p>
         {running ? (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={end.isPending} onClick={keep}>
@@ -137,7 +137,7 @@ export function TestCard({ t, plan, name }: { t: PriceTest; plan: Plan | undefin
               Use this price
             </Button>
           ) : (
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               It can't be used: it has no product at the payments company, so nobody would be charged it. Test it again
               with one.
             </p>

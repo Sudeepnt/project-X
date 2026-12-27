@@ -14,17 +14,17 @@ function Card({ bid, v }: { bid: string; v: Lessons }) {
   return (
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Go to={hubPath(bid, v.pack)} className="text-[15px] font-medium hover:underline">
+        <Go to={hubPath(bid, v.pack)} className="text-sm font-medium hover:underline">
           {v.pack_title}
         </Go>
         <Pill word={lessonsWord(v.status)} />
       </div>
-      <ul className="mt-1.5 list-disc space-y-1 ps-5 text-[14px]">
+      <ul className="mt-1.5 list-disc space-y-1 ps-5 text-sm">
         {v.lessons.map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
-      <p className="mt-1.5 text-[13px] text-muted">
+      <p className="mt-1.5 text-[13px] text-muted-foreground">
         {v.tested.decisions ? `Drawn from ${formatNumber(v.tested.decisions)} pieces of past work. ` : ""}
         {v.shipped_at ? `In use from ${formatDate(v.shipped_at)}. ` : ""}
         {v.status === "proposed" && v.decision_id ? <Go to={decisionPath(bid, v.decision_id)}>Say yes or no</Go> : null}
@@ -61,7 +61,7 @@ export function LearnedTab({ bid }: { bid: string }) {
           {({ in_force, waiting_for_a_yes }) => {
             const all = [...waiting_for_a_yes, ...in_force];
             return all.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {all.map((v) => (
                   <Card key={v.id} bid={bid} v={v} />
                 ))}
@@ -93,7 +93,7 @@ function Sharing({ bid, owner }: { bid: string; owner: boolean }) {
       <Loaded query={q} rows={1}>
         {(d) => (
           <div className="flex items-start justify-between gap-5">
-            <p className="max-w-xl text-[14px] text-text-2">
+            <p className="max-w-xl text-sm text-foreground/80">
               Let us learn from the AI's work here, so it gets better for everyone. This is off unless you switch it on,
               and you can switch it off again at any time.
               {owner ? "" : " Only an owner can change this."}

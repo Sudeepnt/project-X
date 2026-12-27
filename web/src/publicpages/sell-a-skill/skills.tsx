@@ -51,7 +51,7 @@ export function SkillsTab({ mine, onOpen }: { mine: Mine; onOpen: (id: string) =
                     {l.live_version ? <Badge tone="good">On offer</Badge> : null}
                     {s && v?.status !== "approved" ? <Badge tone={s.tone}>{s.word}</Badge> : null}
                   </h2>
-                  <p className="mt-0.5 text-[13.5px] text-muted">
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {priceWord(l)}.{" "}
                     {l.live_version
                       ? `Used by ${formatNumber(l.installs)}. ${l.rating == null ? "Not rated yet." : `Rated ${formatNumber(l.rating)} of 5.`}`
@@ -72,14 +72,14 @@ export function SkillsTab({ mine, onOpen }: { mine: Mine; onOpen: (id: string) =
                 </div>
               </div>
               {v?.status === "rejected" ? (
-                <p className="mt-3 rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]">
+                <p className="mt-3 rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
                   <span className="font-medium">What has to change:</span> {v.review_note || "We gave no reason."}
                 </p>
               ) : null}
               {v?.status === "draft" && !v.ok ? (
-                <div className="mt-3 text-[14px]">
+                <div className="mt-3 text-sm">
                   <p className="font-medium">Before you can send it:</p>
-                  <ul className="mt-1 list-disc space-y-0.5 ps-5 text-text-2">
+                  <ul className="mt-1 list-disc space-y-0.5 ps-5 text-foreground/80">
                     {v.problems.slice(0, 5).map((p) => (
                       <li key={p} className="break-words">
                         {problemWord(p)}
@@ -87,7 +87,7 @@ export function SkillsTab({ mine, onOpen }: { mine: Mine; onOpen: (id: string) =
                     ))}
                   </ul>
                   {v.problems.length > 5 ? (
-                    <p className="mt-1 text-muted">And {formatNumber(v.problems.length - 5)} more.</p>
+                    <p className="mt-1 text-muted-foreground">And {formatNumber(v.problems.length - 5)} more.</p>
                   ) : null}
                 </div>
               ) : null}

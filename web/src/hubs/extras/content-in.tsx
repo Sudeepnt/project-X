@@ -27,7 +27,7 @@ export function ContentIn({ bid }: { bid: string }) {
         <Loaded query={meta} rows={2}>
           {(d) => <Feeds bid={bid} feeds={d.feeds} />}
         </Loaded>
-        <p className="mt-4 text-[13px] text-muted">
+        <p className="mt-4 text-[13px] text-muted-foreground">
           The posts appear under <GoPath path={areaPath(bid, "content")}>Content</GoPath> a few minutes later.
         </p>
       </Section>
@@ -47,9 +47,9 @@ function Feeds({ bid, feeds }: { bid: string; feeds: string[] }) {
   return (
     <div className="space-y-4">
       {feeds.length ? (
-        <ul className="divide-y divide-hairline rounded-[14px] ring-1 ring-hairline">
+        <ul className="divide-y divide-border rounded-xl ring-1 ring-border">
           {feeds.map((f) => (
-            <li key={f} className="flex items-center gap-3 px-4 py-2.5 text-[14px]">
+            <li key={f} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <span className="min-w-0 flex-1 break-all">{f}</span>
               <Button
                 variant="ghost"
@@ -96,7 +96,7 @@ function Feeds({ bid, feeds }: { bid: string; feeds: string[] }) {
           </Field>
         </form>
       ) : (
-        <p className="text-[13px] text-muted">Five is the most. Stop following one to add another.</p>
+        <p className="text-[13px] text-muted-foreground">Five is the most. Stop following one to add another.</p>
       )}
     </div>
   );

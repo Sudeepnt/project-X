@@ -1,4 +1,4 @@
-"""The plain look of the pages and emails we make for a business: warm paper and ink, until it has a colour of its own.
+"""The plain look of the pages and emails we make for a business: quiet grey paper and ink, until it has a colour of its own.
 
 One place, so the day the look changes nothing is missed. The screens' own look is in web/src/styles.css, and the
 rules behind both are in docs/DESIGN.md.
@@ -14,7 +14,9 @@ from fastapi import Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-INK, PAPER = "#202123", "#f5f4f0"
+INK, PAPER = "#171717", "#f4f4f5"
+# What ink and paper were before. A business that never chose a colour may still have one of these saved.
+EARLIER = ("#202123", "#f5f4f0")
 
 
 def _rgb(colour: str) -> tuple[float, float, float] | None:
@@ -58,7 +60,7 @@ def reads_on(colour: str, *backgrounds: str) -> bool:
 
 def is_plain(colour: str | None) -> bool:
     """Nobody chose a colour: it is our ink or paper, so it may turn over with light and dark."""
-    return not colour or colour.strip().lower() in (INK, PAPER)
+    return not colour or colour.strip().lower() in (INK, PAPER, *EARLIER)
 
 
 def ink_on(background: str) -> str:

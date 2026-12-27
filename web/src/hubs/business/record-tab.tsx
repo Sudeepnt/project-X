@@ -88,7 +88,7 @@ export function RecordTab({ bid }: { bid: string }) {
           <ThingLink bid={bid} kind={about ?? "client"} id={aboutId}>
             Open it
           </ThingLink>{" "}
-          <Button variant="plain" className="ms-3 text-[14px]" onClick={() => show({ department, event })}>
+          <Button variant="plain" className="ms-3 text-sm" onClick={() => show({ department, event })}>
             Show everything
           </Button>
         </Notice>
@@ -150,10 +150,12 @@ function EntryPage({
           onMore={() => d.next_before_seq && onMore?.(d.next_before_seq)}
           columns={[
             { header: "What happened", cell: (e) => <span className="font-medium">{words.event(e.type)}</span> },
-            { header: "Who", cell: (e) => <span className="text-text-2">{who(e)}</span> },
+            { header: "Who", cell: (e) => <span className="text-foreground/80">{who(e)}</span> },
             {
               header: "When",
-              cell: (e) => <span className="whitespace-nowrap text-text-2">{formatDateTime(e.occurred_at)}</span>,
+              cell: (e) => (
+                <span className="whitespace-nowrap text-foreground/80">{formatDateTime(e.occurred_at)}</span>
+              ),
             },
           ]}
           empty={
@@ -223,7 +225,7 @@ function EntrySheet({ bid, entry, onClose }: { bid: string; entry: Entry | null;
           ],
         ]}
       />
-      <p className="mt-4 text-[13px] text-muted">
+      <p className="mt-4 text-[13px] text-muted-foreground">
         Each entry is sealed together with the one before it. If anyone changed or removed one, every seal after it
         would stop matching.
       </p>
@@ -249,23 +251,23 @@ function Verify({ bid }: { bid: string }) {
         </Button>
       }
     >
-      <div aria-live="polite" className="text-[14px]">
+      <div aria-live="polite" className="text-sm">
         {check.error ? (
-          <p className="text-critical">{errorMessage(check.error)}</p>
+          <p className="text-destructive">{errorMessage(check.error)}</p>
         ) : r ? (
           r.ok ? (
-            <p className="text-good">
+            <p className="text-success">
               Checked just now, from the first entry to the last: {formatNumber(r.checked)}. Nothing was changed or
               removed.
             </p>
           ) : (
-            <p className="text-critical">
+            <p className="text-destructive">
               Something does not match{r.first_broken_seq ? `, first at entry ${formatNumber(r.first_broken_seq)}` : ""}
               . {r.problem ?? ""} Please tell us at once.
             </p>
           )
         ) : (
-          <p className="text-text-2">Choose what to look at below, and open an entry to read it.</p>
+          <p className="text-foreground/80">Choose what to look at below, and open an entry to read it.</p>
         )}
       </div>
     </Section>

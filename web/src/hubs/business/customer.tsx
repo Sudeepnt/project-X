@@ -2,6 +2,7 @@
 import { type ReactNode, useState } from "react";
 import { Facts, Loaded, Section, Stat, Stats } from "@/components/kit";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { nameFor } from "@/lib/contact";
 import { formatDate, formatDay, formatMoney, sentence } from "@/lib/format";
 import { bpath, useApi } from "@/lib/queries";
 import { BackLink, Go, homeOf, hubPath, MoreButton, Status } from "./parts";
@@ -14,9 +15,7 @@ function Rows<T>({ title, rows, row }: { title: string; rows: T[]; row: (r: T) =
   if (!rows.length) return null;
   return (
     <Section title={title} flush className="mb-0">
-      <ul className="divide-y divide-hairline border-t border-hairline">
-        {(all ? rows : rows.slice(0, FIRST)).map(row)}
-      </ul>
+      <ul className="divide-y divide-border border-t border-border">{(all ? rows : rows.slice(0, FIRST)).map(row)}</ul>
       {!all && rows.length > FIRST ? <MoreButton onMore={() => setAll(true)} /> : null}
     </Section>
   );
@@ -53,7 +52,7 @@ export function CustomerPage({ bid, id }: { bid: string; id: string }) {
           return (
             <>
               <PageHeader
-                title={c.name || c.email || "Someone without a name"}
+                title={nameFor({ ...c, company: null })}
                 subtitle={[c.company, c.name ? c.email : null].filter(Boolean).join(", ")}
                 actions={
                   <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +79,7 @@ export function CustomerPage({ bid, id }: { bid: string; id: string }) {
                 <Stat label="Open questions" value={n.open_tickets} tone={n.open_tickets ? "warning" : undefined} />
               </Stats>
               {n.next_date ? (
-                <p className="mb-5 rounded-[14px] bg-fill-2 px-4 py-3 text-[14px]">
+                <p className="mb-5 rounded-xl bg-muted px-4 py-3 text-sm">
                   Next date: <span className="font-medium">{formatDay(n.next_date.date)}</span>. {n.next_date.what}
                 </p>
               ) : null}
@@ -225,12 +224,12 @@ export function CustomerPage({ bid, id }: { bid: string; id: string }) {
                     <Group title="Last times you were in touch">
                       {s.recent_touches.map((t, i) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: two touches of one day can read the same
-                        <li key={i} className="flex justify-between gap-4 px-5 py-2.5 text-[14px]">
+                        <li key={i} className="flex justify-between gap-4 px-5 py-2.5 text-sm">
                           <span>
                             {sentence(t.kind)}
-                            {t.channel ? <span className="text-muted"> ({sentence(t.channel)})</span> : null}
+                            {t.channel ? <span className="text-muted-foreground"> ({sentence(t.channel)})</span> : null}
                           </span>
-                          <span className="text-[13px] text-text-2">{t.on ? formatDay(t.on) : ""}</span>
+                          <span className="text-[13px] text-foreground/80">{t.on ? formatDay(t.on) : ""}</span>
                         </li>
                       ))}
                     </Group>

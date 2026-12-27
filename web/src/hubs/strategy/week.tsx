@@ -31,17 +31,17 @@ function carried(weeks: number): string {
 
 export function AgendaList({ bid, items }: { bid: string; items: AgendaItem[] }) {
   return (
-    <ol className="divide-y divide-hairline">
+    <ol className="divide-y divide-border">
       {items.map((item) => {
         const go = next(bid, item);
         return (
           <li key={item.key} className="flex gap-3.5 px-5 py-4">
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-fill-2 text-[13px] font-semibold tabular text-text-2">
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-semibold tabular text-foreground/80">
               {item.rank}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-medium break-words">{item.title}</p>
-              {item.why ? <p className="mt-0.5 text-[14px] text-text-2 break-words">{item.why}</p> : null}
+              <p className="text-sm font-medium break-words">{item.title}</p>
+              {item.why ? <p className="mt-0.5 text-sm text-foreground/80 break-words">{item.why}</p> : null}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {item.needs_founder ? <Badge tone="warning">Needs you</Badge> : null}
                 <Badge>{partName(item.owner)}</Badge>
@@ -49,7 +49,7 @@ export function AgendaList({ bid, items }: { bid: string; items: AgendaItem[] })
                 {item.carried_weeks ? <Badge tone="warning">{carried(item.carried_weeks)}</Badge> : null}
               </div>
               {go ? (
-                <p className="mt-2 text-[14px]">
+                <p className="mt-2 text-sm">
                   <Go to={go.to}>{go.label}</Go>
                 </p>
               ) : null}
@@ -94,25 +94,25 @@ export function WeekTab({ bid }: { bid: string }) {
         <Loaded query={coach} rows={2}>
           {(c) => (
             <Section title="Your week, in short" subtitle="Written from the week's records">
-              <ul className="space-y-2 text-[14px]">
+              <ul className="space-y-2 text-sm">
                 {c.lines.map((l) => (
                   <li key={l}>{l}</li>
                 ))}
               </ul>
               {c.meaning.length ? (
-                <div className="mt-4 rounded-[14px] bg-fill-2 px-4 py-3">
-                  <p className="flex items-center gap-1.5 text-[13px] font-medium text-text-2">
+                <div className="mt-4 rounded-xl bg-muted px-4 py-3">
+                  <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground/80">
                     <Coffee className="size-4" aria-hidden />
                     What it means
                   </p>
-                  <ul className="mt-1.5 space-y-1.5 text-[14px]">
+                  <ul className="mt-1.5 space-y-1.5 text-sm">
                     {c.meaning.map((l) => (
                       <li key={l}>{l}</li>
                     ))}
                   </ul>
                 </div>
               ) : null}
-              <p className="mt-4 text-[14px]">
+              <p className="mt-4 text-sm">
                 <Go to={hubPath(bid, "weeks")}>See past weeks</Go>
               </p>
             </Section>

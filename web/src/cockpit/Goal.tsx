@@ -25,11 +25,11 @@ export function GoalSummary({ goal, bid }: { goal: Goal; bid: string }) {
   return (
     <Link
       to={`/b/${bid}/goals/${goal.id}` as string}
-      className="block rounded-card bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
+      className="block rounded-xl bg-card p-5 shadow-xs ring-1 ring-border transition-shadow hover:shadow-md"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="caps text-muted">Main goal</div>
+          <div className="eyebrow text-muted-foreground">Main goal</div>
           <div className="mt-1.5 truncate text-[17px] font-semibold tracking-[-0.02em]">{goal.title}</div>
         </div>
         {pace ? (
@@ -42,14 +42,14 @@ export function GoalSummary({ goal, bid }: { goal: Goal; bid: string }) {
         <span className="text-[34px] font-semibold leading-none tracking-[-0.045em] tabular">
           {formatNumber(goal.current_value)}
         </span>
-        <span className="pb-1 text-[14px] text-muted">
+        <span className="pb-1 text-sm text-muted-foreground">
           of {formatNumber(goal.target_value)} {goal.metric_label.toLowerCase()}
         </span>
       </div>
       <div className="mt-4">
         <Meter value={progress} label={`${goal.metric_label} progress`} />
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
         <span>{daysLeft === 1 ? "1 day left" : `${formatNumber(daysLeft)} days left`}</span>
         {forecast ? (
           <span>

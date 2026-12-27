@@ -90,8 +90,8 @@ export function ConnectSheet({ bid, onClose }: { bid: string; onClose: () => voi
                 Send it from your server, not from the page in the visitor's browser: calls from a browser are refused.
                 Up to 500 things can go in one call.
               </Note>
-              <div className="border-t border-hairline pt-4">
-                <p className="mb-2 text-[13px] text-muted">If the address got out, make a new one.</p>
+              <div className="border-t border-border pt-4">
+                <p className="mb-2 text-[13px] text-muted-foreground">If the address got out, make a new one.</p>
                 <Button loading={renew.isPending} onClick={askRenew}>
                   Make a new address
                 </Button>
@@ -186,7 +186,7 @@ export function StepsSheet({ bid, usage, onClose }: { bid: string; usage: Usage;
         ))}
       </ol>
       {twice ? (
-        <p className="text-[13px] text-critical" role="alert">
+        <p className="text-[13px] text-destructive" role="alert">
           The same step is there twice.
         </p>
       ) : null}

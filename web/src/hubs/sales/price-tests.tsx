@@ -66,15 +66,15 @@ export function PriceTests({
       <Loaded query={tests} rows={2}>
         {({ items }) =>
           items.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {items.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
-                  <div className="min-w-0 flex-1 basis-56 text-[14px]">
+                  <div className="min-w-0 flex-1 basis-56 text-sm">
                     <p className="font-medium break-words">{t.line}</p>
                     <p className="tabular">
                       {`${formatMoney(t.current_minor, currency)} against ${formatMoney(t.test_minor, currency)}`}
                     </p>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-[13px] text-muted-foreground">
                       {t.status === "running"
                         ? needed(t.min_deals)
                         : t.status === "done"

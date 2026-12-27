@@ -110,7 +110,7 @@ export function LimitsTab({ bid }: { bid: string }) {
             live ? (
               <div className="space-y-4">
                 {limits.data && outOfDate(live.claims, limits.data) ? (
-                  <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]">
+                  <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
                     Your limits have changed since you signed this. Sign a new one so others see the right limits.
                   </p>
                 ) : null}
@@ -135,16 +135,16 @@ export function LimitsTab({ bid }: { bid: string }) {
                 </div>
               </div>
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 You have none in force. Your AI can still talk to others, but it can't prove what it may agree to.
               </p>
             )
           }
         </LoadedList>
         {old.length ? (
-          <details className="mt-4 text-[14px]">
-            <summary className="cursor-pointer font-medium text-text-2">Earlier ones</summary>
-            <ul className="mt-2 divide-y divide-hairline">
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-medium text-foreground/80">Earlier ones</summary>
+            <ul className="mt-2 divide-y divide-border">
               {old.map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 py-2">
                   <span>Signed {fullDate(p.created_at)}</span>
@@ -281,7 +281,9 @@ function Payments({
                 cell: (p) => (
                   <span className="block max-w-sm">
                     <span className="block font-medium">{actionWord(p.claims.action)}</span>
-                    {p.claims.payee ? <span className="block text-[13px] text-muted">To {p.claims.payee}</span> : null}
+                    {p.claims.payee ? (
+                      <span className="block text-[13px] text-muted-foreground">To {p.claims.payee}</span>
+                    ) : null}
                   </span>
                 ),
               },
@@ -372,13 +374,13 @@ function CheckOne() {
       </form>
       <div role="status" className="mt-4 empty:hidden">
         {bad ? (
-          <p className="rounded-[12px] bg-[var(--critical-soft)] px-3.5 py-2.5 text-[14px]">
+          <p className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm">
             <span className="font-medium">Don't rely on it.</span> {bad}.
           </p>
         ) : null}
         {good ? (
           <div>
-            <p className="rounded-[12px] bg-[var(--good-soft)] px-3.5 py-2.5 text-[14px]">
+            <p className="rounded-xl bg-success/10 px-3.5 py-2.5 text-sm">
               <span className="font-medium">It is real and in force.</span> This is all their AI may agree to:
             </p>
             <Facts

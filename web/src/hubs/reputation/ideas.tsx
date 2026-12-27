@@ -51,7 +51,7 @@ function Costs({ bid }: { bid: string }) {
           const nothing = !e.ad_spend_minor && !e.customers_won;
           if (nothing)
             return (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 No ad money was spent and no customer was won in this time, so there is nothing to work out yet.
               </p>
             );
@@ -79,7 +79,7 @@ function Costs({ bid }: { bid: string }) {
                   hint="For a customer who pays every month"
                 />
               </Stats>
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 {e.paid_customers_won > 0 && e.cost_to_win_paid_minor != null
                   ? `${e.paid_customers_won === 1 ? "1 customer" : `${formatNumber(e.paid_customers_won)} customers`} came straight from ads, at ${formatMoney(e.cost_to_win_paid_minor, e.currency)} each.`
                   : e.ad_spend_minor > 0
@@ -158,7 +158,7 @@ function Library({ bid }: { bid: string }) {
                 cell: (i) => (
                   <span className="block max-w-md">
                     <span className="block font-medium break-words">{i.name}</span>
-                    <span className="block text-[13px] break-words text-muted">{i.choose_when}</span>
+                    <span className="block text-[13px] break-words text-muted-foreground">{i.choose_when}</span>
                   </span>
                 ),
               },
@@ -192,13 +192,13 @@ function Library({ bid }: { bid: string }) {
 }
 
 const Title = ({ children }: { children: string }) => (
-  <h3 className="mb-1.5 text-[13px] font-medium text-text-2">{children}</h3>
+  <h3 className="mb-1.5 text-[13px] font-medium text-foreground/80">{children}</h3>
 );
 
 function Detail({ bid, i, start }: { bid: string; i: Idea; start: Start | null }) {
   const often = Object.entries(i.frequency ?? {});
   return (
-    <div className="space-y-5 text-[14px]">
+    <div className="space-y-5 text-sm">
       {start && !start.ok ? (
         <Note>
           {start.why === "running" ? (
@@ -214,7 +214,7 @@ function Detail({ bid, i, start }: { bid: string; i: Idea; start: Start | null }
       ) : null}
       <div>
         <Title>Choose it when</Title>
-        <p className="text-[15px]">{i.choose_when}</p>
+        <p className="text-sm">{i.choose_when}</p>
       </div>
       <div>
         <Title>What happens</Title>
@@ -227,7 +227,7 @@ function Detail({ bid, i, start }: { bid: string; i: Idea; start: Start | null }
       <div>
         <Title>Your part</Title>
         <p>{runsWord(i.runs)}.</p>
-        {i.approval_note ? <p className="mt-1 text-text-2">{i.approval_note}</p> : null}
+        {i.approval_note ? <p className="mt-1 text-foreground/80">{i.approval_note}</p> : null}
       </div>
       {i.channels.length ? (
         <div>
@@ -238,7 +238,7 @@ function Detail({ bid, i, start }: { bid: string; i: Idea; start: Start | null }
               return (
                 <li key={c} className="flex justify-between gap-3">
                   <span>{platformLabel(c)}</span>
-                  <span className="text-muted">{f ? howOften(f) : "As needed"}</span>
+                  <span className="text-muted-foreground">{f ? howOften(f) : "As needed"}</span>
                 </li>
               );
             })}
@@ -270,35 +270,35 @@ function Dates({ bid }: { bid: string }) {
         {(d) => (
           <div className="space-y-5">
             {d.moments.length ? (
-              <ul className="divide-y divide-hairline text-[14px]">
+              <ul className="divide-y divide-border text-sm">
                 {d.moments.slice(0, 6).map((m) => (
                   <li key={`${m.date}-${m.name}`} className="flex flex-wrap justify-between gap-x-4 py-2">
                     <span className="min-w-0 break-words">{m.name}</span>
-                    <span className="text-muted">{formatDay(m.date)}</span>
+                    <span className="text-muted-foreground">{formatDay(m.date)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">No special dates in the next weeks.</p>
+              <p className="text-sm text-foreground/80">No special dates in the next weeks.</p>
             )}
             <details>
-              <summary className="cursor-pointer text-[14px] font-medium">
+              <summary className="cursor-pointer text-sm font-medium">
                 Ways to open a post that make people read on
               </summary>
-              <ul className="mt-3 divide-y divide-hairline">
+              <ul className="mt-3 divide-y divide-border">
                 {d.hooks.map((h) => (
-                  <li key={h.key} className="flex flex-wrap items-start justify-between gap-3 py-3 text-[14px]">
+                  <li key={h.key} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
                     <div className="min-w-0 flex-1 basis-64">
                       <p className="font-medium">{h.label}</p>
-                      <p className="text-text-2">{h.pattern}</p>
-                      <p className="mt-1 text-muted">{h.example.replace("{topic}", "your topic")}</p>
+                      <p className="text-foreground/80">{h.pattern}</p>
+                      <p className="mt-1 text-muted-foreground">{h.example.replace("{topic}", "your topic")}</p>
                     </div>
                     <CopyButton text={h.example.replace("{topic}", "your topic")} label="Copy" done="Copied" />
                   </li>
                 ))}
               </ul>
             </details>
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               <Go to={contentPath(bid)}>Write a post</Go>
             </p>
           </div>

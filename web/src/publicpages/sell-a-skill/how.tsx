@@ -12,7 +12,7 @@ export function HowTab() {
   return (
     <div>
       <Section title="What a skill is">
-        <div className="space-y-2 text-[14px]">
+        <div className="space-y-2 text-sm">
           <p>
             A skill waits for something to happen in a business, such as a new support question, and then suggests one
             action the product already knows how to do. The owner's own rules decide whether it needs their yes.
@@ -28,12 +28,12 @@ export function HowTab() {
         </div>
       </Section>
       <Section title="If you have a system of your own" subtitle="Optional. It can tell a business how work is going.">
-        <div className="space-y-2 text-[14px]">
+        <div className="space-y-2 text-sm">
           <p>
             When a business adds your skill, its owner gets an address and a secret once, to pass on to you. Your system
             posts a short message to that address:
           </p>
-          <pre className="overflow-x-auto rounded-[12px] bg-fill-2 px-4 py-3 font-mono text-[12.5px]">
+          <pre className="overflow-x-auto rounded-xl bg-muted px-4 py-3 font-mono text-xs">
             {'{"kind": "filing", "ref": "2026-12", "status": "accepted", "data": {}}'}
           </pre>
           <p>
@@ -107,7 +107,7 @@ function Reference({ kit }: { kit: Kit }) {
         label="What a skill can refer to"
         rows={rows.slice(0, max)}
         rowKey={(r) => r.key}
-        empty={<p className="px-5 py-6 text-[14px] text-muted">Nothing by that name. Try another word.</p>}
+        empty={<p className="px-5 py-6 text-sm text-muted-foreground">Nothing by that name. Try another word.</p>}
         hasMore={rows.length > max}
         onMore={() => setMax(max + 50)}
         columns={[
@@ -116,7 +116,7 @@ function Reference({ kit }: { kit: Kit }) {
             cell: (r) => (
               <span className="block">
                 <span className="block font-medium">{r.title}</span>
-                <span className="block font-mono text-[12.5px] font-normal break-all text-muted">{r.key}</span>
+                <span className="block font-mono text-xs font-normal break-all text-muted-foreground">{r.key}</span>
               </span>
             ),
           },

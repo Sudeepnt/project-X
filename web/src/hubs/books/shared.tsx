@@ -58,11 +58,11 @@ export function Note({
   return (
     <div
       className={cn(
-        "rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-warning",
-        tone === "critical" && "bg-[var(--critical-soft)] text-critical",
-        tone === "good" && "bg-[var(--good-soft)] text-good",
+        "rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-warning",
+        tone === "critical" && "bg-destructive/10 text-destructive",
+        tone === "good" && "bg-success/10 text-success",
         className,
       )}
     >
@@ -86,7 +86,7 @@ export function Waiting({ bid, id, children }: { bid: string; id: string; childr
 /** A link written like the text around it. */
 export function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to as never} className="font-medium text-accent underline-offset-4 hover:underline">
+    <Link to={to as never} className="font-medium text-link underline-offset-4 hover:underline">
       {children}
     </Link>
   );
@@ -104,7 +104,7 @@ export function MonthPicker({ value, onChange }: { value: string; onChange: (per
       </Button>
       <Select
         aria-label="Month"
-        className="h-9 w-auto min-w-[11rem] text-[14px]"
+        className="h-9 w-auto min-w-[11rem] text-sm"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -129,7 +129,7 @@ export function MonthPicker({ value, onChange }: { value: string; onChange: (per
 
 /** A line of help under a section's heading, full width (a heading with a button beside it has no room for one). */
 export function Help({ children, flush }: { children: ReactNode; flush?: boolean }) {
-  return <p className={cn("-mt-1 mb-3 text-[13px] text-muted", flush && "px-5")}>{children}</p>;
+  return <p className={cn("-mt-1 mb-3 text-[13px] text-muted-foreground", flush && "px-5")}>{children}</p>;
 }
 
 /** A label and an amount on one line, for report tables. */
@@ -145,9 +145,11 @@ export function Row({
   tone?: "critical" | "good";
 }) {
   return (
-    <div className={cn("flex items-baseline justify-between gap-4 py-2 text-[14px]", strong && "font-semibold")}>
-      <span className={cn("min-w-0", !strong && "text-text-2")}>{label}</span>
-      <span className={cn("shrink-0 tabular", tone === "critical" && "text-critical", tone === "good" && "text-good")}>
+    <div className={cn("flex items-baseline justify-between gap-4 py-2 text-sm", strong && "font-semibold")}>
+      <span className={cn("min-w-0", !strong && "text-foreground/80")}>{label}</span>
+      <span
+        className={cn("shrink-0 tabular", tone === "critical" && "text-destructive", tone === "good" && "text-success")}
+      >
         {value}
       </span>
     </div>

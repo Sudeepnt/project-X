@@ -17,7 +17,7 @@ export function Words({ text }: { text: string }): ReactNode {
     const name = /^\{([a-z_]+)\}$/.exec(part)?.[1];
     return name ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one line never reorder
-      <span key={i} className="rounded-[6px] bg-accent-soft px-1.5 py-0.5 text-[0.92em] text-accent">
+      <span key={i} className="rounded-md bg-accent px-1.5 py-0.5 text-[0.92em] text-link">
         {placeholderLabel(name).toLowerCase()}
       </span>
     ) : (
@@ -67,7 +67,7 @@ export function WordsSection({ bid, site, state }: { bid: string; site: Site; st
       }
       flush
     >
-      <ul className="divide-y divide-hairline border-t border-hairline">
+      <ul className="divide-y divide-border border-t border-border">
         {state.nudges.map((n) => (
           <NudgeRow
             key={n.key}
@@ -79,9 +79,9 @@ export function WordsSection({ bid, site, state }: { bid: string; site: Site; st
           />
         ))}
       </ul>
-      {!state.nudges.length ? <p className="px-5 py-6 text-[14px] text-muted">Nothing to choose yet.</p> : null}
+      {!state.nudges.length ? <p className="px-5 py-6 text-sm text-muted-foreground">Nothing to choose yet.</p> : null}
 
-      <div className="border-t border-hairline px-5 py-4">
+      <div className="border-t border-border px-5 py-4">
         {waiting ? (
           <WaitingNote bid={bid} id={waiting}>
             Visitors keep seeing the words you approved before until you say yes to the new ones.
@@ -100,7 +100,7 @@ export function WordsSection({ bid, site, state }: { bid: string; site: Site; st
           <Button variant="primary" loading={send.isPending} disabled={!canSend} onClick={() => send.mutate()}>
             Send the words for your yes
           </Button>
-          <span className="text-[13px] text-muted">
+          <span className="text-[13px] text-muted-foreground">
             {waiting
               ? "Already sent. It waits for the owner."
               : notLive
@@ -115,7 +115,7 @@ export function WordsSection({ bid, site, state }: { bid: string; site: Site; st
             title="What every visitor is told"
             hint="The fixed lines about remembering and forgetting. They cannot be changed."
           >
-            <ul className="list-disc space-y-1 ps-5 text-[13.5px] text-text-2">
+            <ul className="list-disc space-y-1 ps-5 text-[13px] text-foreground/80">
               {state.always_says.map((l) => (
                 <li key={l.key}>
                   <Words text={l.text} />
@@ -152,11 +152,11 @@ function NudgeRow({
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-medium">{n.title}</h3>
+            <h3 className="text-sm font-medium">{n.title}</h3>
             <Pill word={nudgeWord(n.status, sent)} />
           </div>
-          <p className="mt-0.5 text-[13.5px] text-text-2">{n.what}</p>
-          <p className="mt-1 text-[12.5px] text-muted">
+          <p className="mt-0.5 text-[13px] text-foreground/80">{n.what}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
             {whereWord(n.where)} · {whoWord(n.who)}
           </p>
         </div>
@@ -169,15 +169,15 @@ function NudgeRow({
             <Quote key={w.id ?? i} wording={w} tag={draft.length > 1 ? `Wording ${i + 1}` : undefined} />
           ))}
           {changed && n.approved?.length ? (
-            <div className="rounded-[12px] bg-fill-2 px-3.5 py-2.5">
-              <p className="text-[12.5px] font-medium text-text-2">Visitors still see</p>
+            <div className="rounded-xl bg-muted px-3.5 py-2.5">
+              <p className="text-xs font-medium text-foreground/80">Visitors still see</p>
               {n.approved.map((w, i) => (
-                <p key={w.id ?? i} className="mt-0.5 text-[13.5px] text-text-2">
+                <p key={w.id ?? i} className="mt-0.5 text-[13px] text-foreground/80">
                   <Words text={w.text || w.button} />
                   {w.text && w.button ? (
                     <>
                       {" "}
-                      <span className="text-muted">
+                      <span className="text-muted-foreground">
                         (button: <Words text={w.button} />)
                       </span>
                     </>
@@ -189,16 +189,18 @@ function NudgeRow({
         </div>
       ) : null}
 
-      {n.fact?.say ? <p className="mt-2 text-[13px] text-muted">{n.fact.say}</p> : null}
+      {n.fact?.say ? <p className="mt-2 text-[13px] text-muted-foreground">{n.fact.say}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         {n.has_words ? (
           <Button size="sm" onClick={onEdit}>
             Change the words
           </Button>
         ) : (
-          <span className="text-[12.5px] text-muted">It moves what is already on your page. No words of its own.</span>
+          <span className="text-xs text-muted-foreground">
+            It moves what is already on your page. No words of its own.
+          </span>
         )}
-        {often ? <span className="text-[12.5px] text-muted">{often}</span> : null}
+        {often ? <span className="text-xs text-muted-foreground">{often}</span> : null}
       </div>
     </li>
   );
@@ -206,19 +208,21 @@ function NudgeRow({
 
 function Quote({ wording, tag }: { wording: Wording; tag?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] px-3.5 py-2.5 ring-1 ring-hairline">
-      {tag ? <span className="text-[12.5px] text-muted">{tag}</span> : null}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3.5 py-2.5 ring-1 ring-border">
+      {tag ? <span className="text-xs text-muted-foreground">{tag}</span> : null}
       {wording.text ? (
-        <span className="min-w-0 text-[14px]">
+        <span className="min-w-0 text-sm">
           <Words text={wording.text} />
         </span>
       ) : null}
       {wording.button ? (
-        <span className="inline-block max-w-full rounded-[9px] bg-fill px-3 py-1 text-[13px] font-medium">
+        <span className="inline-block max-w-full rounded-lg bg-accent px-3 py-1 text-[13px] font-medium">
           <Words text={wording.button} />
         </span>
       ) : null}
-      {!wording.text && !wording.button ? <span className="text-[13.5px] text-muted">Nothing written yet.</span> : null}
+      {!wording.text && !wording.button ? (
+        <span className="text-[13px] text-muted-foreground">Nothing written yet.</span>
+      ) : null}
     </div>
   );
 }
@@ -273,13 +277,13 @@ function WordsBox({
           )}
           {placeholders.length ? (
             <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-[12.5px] text-muted">Drop in:</span>
+              <span className="text-xs text-muted-foreground">Drop in:</span>
               {placeholders.map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => insert(p)}
-                  className="rounded-full bg-accent-soft px-2.5 py-1 text-[12.5px] font-medium text-accent hover:brightness-95"
+                  className="rounded-full bg-accent px-2.5 py-1 text-xs font-medium text-link hover:brightness-95"
                 >
                   {placeholderLabel(p)}
                 </button>
@@ -358,10 +362,10 @@ function WordsSheet({
         </Notice>
         {rows.map((r, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a wording has no id until it is saved
-          <div key={i} className="space-y-3 rounded-[14px] p-4 ring-1 ring-hairline">
+          <div key={i} className="space-y-3 rounded-xl p-4 ring-1 ring-border">
             {rows.length > 1 ? (
               <div className="flex items-center justify-between">
-                <p className="text-[13px] font-medium text-text-2">Wording {i + 1}</p>
+                <p className="text-[13px] font-medium text-foreground/80">Wording {i + 1}</p>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -397,7 +401,7 @@ function WordsSheet({
               />
             ) : null}
             <div>
-              <p className="mb-1 text-[12.5px] text-muted">How it reads</p>
+              <p className="mb-1 text-xs text-muted-foreground">How it reads</p>
               <Quote wording={r} />
             </div>
           </div>
@@ -411,7 +415,7 @@ function WordsSheet({
             >
               Add another wording
             </Button>
-            <p className="mt-1.5 text-[12.5px] text-muted">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               With more than one wording, each visitor stays on one of them, and Results shows which is followed by more
               enquiries.
             </p>

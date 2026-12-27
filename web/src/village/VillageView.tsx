@@ -18,11 +18,11 @@ export interface Mark extends Landmark {
 }
 
 const DOT: Record<Tone, string> = {
-  accent: "bg-accent-fill text-on-accent",
+  accent: "bg-primary text-primary-foreground",
   good: "bg-[#2b6847] text-white",
   warning: "bg-[#85540f] text-white",
-  critical: "bg-critical-fill text-white",
-  quiet: "bg-fill text-text-2",
+  critical: "bg-destructive-solid text-white",
+  quiet: "bg-accent text-foreground/80",
 };
 
 const isNight = () => document.documentElement.dataset.theme === "dark";
@@ -172,7 +172,7 @@ export function VillageView({
       {drawable ? (
         <canvas ref={canvas} className="absolute inset-0 size-full touch-none outline-none" aria-hidden />
       ) : (
-        <p className="absolute inset-x-0 top-1/3 mx-auto max-w-sm text-center text-[14px] text-muted">
+        <p className="absolute inset-x-0 top-1/3 mx-auto max-w-sm text-center text-sm text-muted-foreground">
           This browser can't draw the village in 3D. Everything in it is in the list.
         </p>
       )}
@@ -192,12 +192,12 @@ export function VillageView({
                 aria-label={place?.note ? `${p.name}, ${place.note}` : p.name}
                 style={{ visibility: "hidden" }}
                 className={cn(
-                  "pointer-events-auto absolute top-0 left-0 inline-flex h-[26px] max-w-[190px] items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium shadow-[var(--shadow-sm)]",
+                  "pointer-events-auto absolute top-0 left-0 inline-flex h-[26px] max-w-[190px] items-center gap-1.5 rounded-full px-2.5 text-xs font-medium shadow-xs",
                   p.id === selected
-                    ? "bg-accent-fill text-on-accent"
+                    ? "bg-primary text-primary-foreground"
                     : place
-                      ? "bg-surface/92 text-text ring-1 ring-hairline"
-                      : "bg-text text-bg",
+                      ? "bg-card/92 text-foreground ring-1 ring-border"
+                      : "bg-foreground text-background",
                   place?.dim && p.id !== selected && "opacity-60",
                 )}
               >
@@ -205,7 +205,7 @@ export function VillageView({
                 {place?.count ? (
                   <span
                     className={cn(
-                      "tabular -mr-1 rounded-full px-1.5 text-[12px] leading-[18px]",
+                      "tabular -mr-1 rounded-full px-1.5 text-xs leading-[18px]",
                       DOT[place.signal ?? "quiet"],
                     )}
                   >
@@ -220,7 +220,7 @@ export function VillageView({
       {children}
       {drawable ? (
         <div
-          className="absolute z-10 flex flex-col overflow-hidden rounded-[14px] bg-panel shadow-[var(--shadow-md)] ring-1 ring-hairline"
+          className="absolute z-10 flex flex-col overflow-hidden rounded-xl bg-card shadow-md ring-1 ring-border"
           style={{ right: right + 16, bottom: bottom + 16 }}
         >
           {(
@@ -240,7 +240,7 @@ export function VillageView({
               onClick={go}
               title={name}
               aria-label={name}
-              className="p-2.5 text-text-2 hover:bg-fill-2 hover:text-text"
+              className="p-2.5 text-foreground/80 hover:bg-muted hover:text-foreground"
             >
               {icon}
             </button>

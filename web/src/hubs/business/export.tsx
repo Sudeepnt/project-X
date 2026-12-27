@@ -32,7 +32,7 @@ export function ExportTab({ bid }: { bid: string }) {
   };
   return (
     <Section title="Take all your data with you" subtitle="It is yours. Take a copy whenever you like, for any reason.">
-      <ul className="mb-5 list-disc space-y-1.5 ps-5 text-[14px] text-text-2">
+      <ul className="mb-5 list-disc space-y-1.5 ps-5 text-sm text-foreground/80">
         <li>Your customers, deals, invoices, payments, books, contracts, jobs, team, content and settings.</li>
         <li>Every decision and the whole permanent record, in order.</li>
         <li>One file (a zip). Inside is a list of what is in it, what is left out and why, and how to read it.</li>
@@ -43,9 +43,9 @@ export function ExportTab({ bid }: { bid: string }) {
           Download everything
         </Button>
       ) : (
-        <p className="text-[14px] text-text-2">Only an owner can take a copy of everything.</p>
+        <p className="text-sm text-foreground/80">Only an owner can take a copy of everything.</p>
       )}
-      <p aria-live="polite" className="mt-3 text-[14px] text-good">
+      <p aria-live="polite" className="mt-3 text-sm text-success">
         {got ? `Saved as ${got}. Keep it somewhere safe: it holds people's details.` : ""}
       </p>
     </Section>

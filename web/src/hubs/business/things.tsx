@@ -36,26 +36,26 @@ function Kinds({ bid }: { bid: string }) {
                     .map((k) => (
                       <li
                         key={k.kind}
-                        className="flex items-baseline justify-between gap-3 border-b border-hairline py-2"
+                        className="flex items-baseline justify-between gap-3 border-b border-border py-2"
                       >
                         <Go
                           to={hubPath(bid)}
                           search={{ tab: "things", kind: k.kind }}
-                          className="text-[14px] font-medium hover:underline"
+                          className="text-sm font-medium hover:underline"
                         >
                           {manyCalled(k.kind, k.title)}
                         </Go>
-                        <span className="text-[14px] text-muted tabular">{formatNumber(k.count)}</span>
+                        <span className="text-sm text-muted-foreground tabular">{formatNumber(k.count)}</span>
                       </li>
                     ))}
                 </ul>
               </Section>
             ))}
             {shown.length ? null : <EmptyState icon={<Shapes className="size-5" />} title="Nothing here yet" />}
-            <label className="flex items-center gap-2 text-[14px] text-text-2">
+            <label className="flex items-center gap-2 text-sm text-foreground/80">
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={empty}
                 onChange={(e) => setEmpty(e.target.checked)}
               />
@@ -106,13 +106,13 @@ function OneKind({ bid, kind }: { bid: string; kind: string }) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[19px] font-semibold tracking-[-0.02em]">{title}</h2>
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {only ? `Linked to ${owner?.name ?? "one record"}` : ((list.first?.what as string | undefined) ?? "")}
           </p>
         </div>
         <div className="relative w-full sm:w-72">
           <Search
-            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
           <Input
@@ -153,7 +153,9 @@ function OneKind({ bid, kind }: { bid: string; kind: string }) {
                   : []),
                 {
                   header: "Added",
-                  cell: (r) => <span className="whitespace-nowrap text-text-2">{r.at ? formatDate(r.at) : ""}</span>,
+                  cell: (r) => (
+                    <span className="whitespace-nowrap text-foreground/80">{r.at ? formatDate(r.at) : ""}</span>
+                  ),
                 },
               ]}
               empty={<EmptyState title={typed ? "Nothing by that name" : "Nothing here yet"} />}

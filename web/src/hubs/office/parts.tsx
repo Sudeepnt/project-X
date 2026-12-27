@@ -13,7 +13,7 @@ export function Go({ to, search, children }: { to: string; search?: Record<strin
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className="font-medium text-accent underline-offset-4 hover:underline"
+      className="font-medium text-link underline-offset-4 hover:underline"
     >
       {children}
     </Link>
@@ -35,7 +35,7 @@ export function Out({ href, children, download }: { href: string; children: Reac
       target={download ? undefined : "_blank"}
       rel="noreferrer"
       download={download || undefined}
-      className="font-medium text-accent underline-offset-4 hover:underline"
+      className="font-medium text-link underline-offset-4 hover:underline"
     >
       {children}
     </a>
@@ -65,11 +65,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >

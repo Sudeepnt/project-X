@@ -167,7 +167,7 @@ function RecordInvoice({
       </Field>
       {f?.rate_minor ? (
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">The invoice is for</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">The invoice is for</p>
           <Segmented
             value={by}
             onChange={setBy}
@@ -209,12 +209,12 @@ function RecordInvoice({
 
 function InvoiceRows({ bid, rows }: { bid: string; rows: FreelancerInvoice[] }) {
   return (
-    <ul className="divide-y divide-hairline text-[14px]">
+    <ul className="divide-y divide-border text-sm">
       {rows.map((i) => (
         <li key={i.bill_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
           <span>
             {i.reference || "Invoice"}
-            <span className="text-muted">
+            <span className="text-muted-foreground">
               {" "}
               · {formatMoney(i.amount_minor, i.currency)}, due {day(i.due_date)}
             </span>
@@ -308,11 +308,11 @@ function FreelancerSheet({
           <section>
             <Sub>Their invoices</Sub>
             {invoices.rows === undefined ? (
-              <p className="text-[14px] text-muted">Reading their invoices…</p>
+              <p className="text-sm text-muted-foreground">Reading their invoices…</p>
             ) : invoices.rows.length ? (
               <InvoiceRows bid={bid} rows={invoices.rows} />
             ) : (
-              <p className="text-[14px] text-muted">No invoices recorded yet.</p>
+              <p className="text-sm text-muted-foreground">No invoices recorded yet.</p>
             )}
           </section>
           <FreelancerForm bid={bid} edit={f} open={editing} onClose={() => setEditing(false)} />
@@ -343,7 +343,7 @@ export function FreelancersTab({ bid }: { bid: string }) {
       cell: (f) => (
         <span>
           <span className="font-medium">{f.name}</span>
-          <span className="block text-[13px] font-normal text-muted">{f.email || "No email"}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{f.email || "No email"}</span>
         </span>
       ),
     },
@@ -360,7 +360,7 @@ export function FreelancersTab({ bid }: { bid: string }) {
       cell: (i) => (
         <span>
           <span className="font-medium">{i.contractor_name}</span>
-          <span className="block text-[13px] font-normal text-muted">{i.reference}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{i.reference}</span>
         </span>
       ),
     },

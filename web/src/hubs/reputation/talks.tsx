@@ -86,7 +86,7 @@ export function Talks({ bid }: { bid: string }) {
                 ).map(([label, text]) => (
                   <div key={label} className="space-y-2">
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-[13px] font-medium text-text-2">{label}</h3>
+                      <h3 className="text-[13px] font-medium text-foreground/80">{label}</h3>
                       <CopyButton text={text} label={`Copy ${label.toLowerCase()} text`} done="Copied" />
                     </div>
                     <Reading>{text}</Reading>
@@ -94,7 +94,7 @@ export function Talks({ bid }: { bid: string }) {
                 ))}
               </div>
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 Tell us who speaks for the business and what they know about. We write a short and a long version.
               </p>
             )

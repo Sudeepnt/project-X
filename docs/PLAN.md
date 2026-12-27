@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-27 — Panelo UI (MIT) is the base of every screen, the owner's choice: its code copied into
+  `web/src/components/panelo`, our shared parts rebuilt on it (Base UI instead of Radix), its frame, and its dashboards
+  for Home, Analytics, Sales, Posts, Inbox, Audience, Waiting for you and Sign in, with our data only.
+  `/gtm/analytics/overview` also returns the days before; `/gtm/sales/overview` names each step and how often it is won;
+  a lead known only by a handle shows it. Pages and emails the server makes moved from cream to the same quiet grey.
+  Checked: 160 client pages in light, dark and on a phone, 13 desk pages the same way, sign-in, with axe.
 - 2026-12-27 — One command to see the whole product: `make look` (`infra/scripts/look.sh`). Its own database, port and
   folder, four sign-ins, no real key, every email caught. Tried from a fresh copy as an ordinary user on Linux.
 - 2026-12-27 — A new look for every screen, page and email, from the owner's pictures (`docs/DESIGN.md`): paper, white

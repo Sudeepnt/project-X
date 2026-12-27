@@ -52,9 +52,9 @@ function Top({ bid }: { bid: string }) {
         tone={missed > 0 ? "critical" : due > 0 ? "warning" : undefined}
         hint={
           missed > 1 ? (
-            <span className="text-critical">{missed} were missed</span>
+            <span className="text-destructive">{missed} were missed</span>
           ) : missed === 1 ? (
-            <span className="text-critical">1 was missed</span>
+            <span className="text-destructive">1 was missed</span>
           ) : due > 0 ? (
             <Go to={hubPath(bid)} search={{ tab: "deadlines" }}>
               See what is due

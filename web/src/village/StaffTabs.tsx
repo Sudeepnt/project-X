@@ -14,13 +14,14 @@ export function Checks({ checks }: { checks: OwnCard[] }) {
     (v: { id: string; approve: boolean }) => api.post(`/api/v1/village/members/${v.id}/verify`, { approve: v.approve }),
     { invalidate: [DESK], success: "They've been told" },
   );
-  if (!checks.length) return <p className="py-6 text-center text-[14px] text-muted">Nobody is waiting to join.</p>;
+  if (!checks.length)
+    return <p className="py-6 text-center text-sm text-muted-foreground">Nobody is waiting to join.</p>;
   return (
     <ul className="space-y-3">
       {checks.map((c) => (
-        <li key={c.id} className="rounded-[14px] p-3.5 ring-1 ring-hairline">
-          <p className="text-[15px] font-medium">{c.name}</p>
-          <p className="mt-0.5 text-[13px] text-text-2">{c.summary}</p>
+        <li key={c.id} className="rounded-xl p-3.5 ring-1 ring-border">
+          <p className="text-sm font-medium">{c.name}</p>
+          <p className="mt-0.5 text-[13px] text-foreground/80">{c.summary}</p>
           <Line label="Registration">
             <span className="font-mono text-[13px]">{c.registration_ref}</span>
           </Line>
@@ -60,7 +61,7 @@ export function Checks({ checks }: { checks: OwnCard[] }) {
 }
 
 export function Disputes({ rows, onOpen }: { rows: DisputeRow[]; onOpen: (ref: string) => void }) {
-  if (!rows.length) return <p className="py-6 text-center text-[14px] text-muted">No open disputes.</p>;
+  if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">No open disputes.</p>;
   return (
     <ul className="-mx-2">
       {rows.map((d) => (
@@ -68,12 +69,12 @@ export function Disputes({ rows, onOpen }: { rows: DisputeRow[]; onOpen: (ref: s
           <button
             type="button"
             onClick={() => onOpen(d.ref)}
-            className="w-full rounded-[12px] px-2 py-2.5 text-left hover:bg-fill-2"
+            className="w-full rounded-xl px-2 py-2.5 text-left hover:bg-muted"
           >
-            <span className="block text-[14px] font-medium">
+            <span className="block text-sm font-medium">
               {d.buyer ?? "A buyer"} and {d.seller ?? "a seller"}
             </span>
-            <span className="block text-[12.5px] text-muted">
+            <span className="block text-xs text-muted-foreground">
               {d.price_minor && d.currency ? `${formatMoney(d.price_minor, d.currency)}, ` : ""}
               {d.paid ? "already paid" : "not paid yet"}
             </span>
@@ -99,7 +100,7 @@ export function DisputePanel({ id, onClose }: { id: string; onClose: () => void 
   if (!data)
     return (
       <Panel side="right" title="Dispute" onClose={onClose}>
-        {error ? <p className="text-[14px] text-muted">{error.message}</p> : <Skeleton className="h-40" />}
+        {error ? <p className="text-sm text-muted-foreground">{error.message}</p> : <Skeleton className="h-40" />}
       </Panel>
     );
   const terms = data.buyer.deal.terms;
@@ -132,7 +133,7 @@ export function DisputePanel({ id, onClose }: { id: string; onClose: () => void 
       }
     >
       {opened ? (
-        <div className="rounded-[12px] bg-[var(--critical-soft)] p-3 text-[13.5px]">
+        <div className="rounded-xl bg-destructive/10 p-3 text-[13px]">
           <p className="font-medium">The {opened.opened_by} says</p>
           <p className="mt-0.5">{opened.reason}</p>
         </div>
@@ -150,8 +151,8 @@ export function DisputePanel({ id, onClose }: { id: string; onClose: () => void 
       <Heading>What was said</Heading>
       <ul className="space-y-2.5">
         {data.buyer.messages.map((m) => (
-          <li key={m.id} className="text-[13.5px]">
-            <span className="text-[12px] text-muted">{m.label}</span>
+          <li key={m.id} className="text-[13px]">
+            <span className="text-xs text-muted-foreground">{m.label}</span>
             <p className="whitespace-pre-wrap">{m.body}</p>
           </li>
         ))}

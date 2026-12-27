@@ -19,7 +19,7 @@ function Runs({ l }: { l: Licence }) {
       {over ? (
         <Badge tone="critical">Expired</Badge>
       ) : (
-        <span className="text-[13px] text-muted">({fromNow(l.expires_on)})</span>
+        <span className="text-[13px] text-muted-foreground">({fromNow(l.expires_on)})</span>
       )}
     </span>
   );
@@ -33,9 +33,11 @@ export function LicencesTab({ bid }: { bid: string }) {
     {
       header: "Licence",
       cell: (l) => (
-        <span className={l.id === open ? "rounded-[6px] bg-accent-soft px-1.5 py-0.5" : undefined}>
+        <span className={l.id === open ? "rounded-md bg-accent px-1.5 py-0.5" : undefined}>
           <span className="font-medium break-words">{l.name}</span>
-          {l.status !== "active" ? <span className="ms-2 text-[13px] text-muted">{sentence(l.status)}</span> : null}
+          {l.status !== "active" ? (
+            <span className="ms-2 text-[13px] text-muted-foreground">{sentence(l.status)}</span>
+          ) : null}
         </span>
       ),
     },
@@ -88,7 +90,7 @@ export function LicencesTab({ bid }: { bid: string }) {
                 }
               />
               {d.items.length ? (
-                <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+                <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
                   Renewed one?{" "}
                   <Go to={hubPath(bid)} search={{ tab: "deadlines" }}>
                     Mark it done under Deadlines

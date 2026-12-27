@@ -29,7 +29,7 @@ async def test_the_api_still_answers_programs_in_json(client: Any) -> None:
 
 
 def test_the_plain_look_can_always_be_read() -> None:
-    assert is_plain(None) and is_plain(INK) and not is_plain("#7a1f2b")
+    assert is_plain(None) and is_plain(INK) and is_plain("#202123") and not is_plain("#7a1f2b")
     for paper in ("#ffffff", PAPER, "#0b0b0c", "#18181b"):
         assert (contrast(ink_on(paper), paper) or 0) >= 4.5
     for colour in (INK, PAPER, "#ffd400", "#7a1f2b", "#2a8259"):

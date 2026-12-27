@@ -31,7 +31,7 @@ function Thumb({ a, className }: { a: Asset; className?: string }) {
       <img src={a.url} alt={a.alt_text ?? ""} loading="lazy" className={cn("size-full object-cover", className)} />
     );
   return (
-    <div className={cn("flex size-full items-center justify-center bg-fill-2 text-muted", className)}>
+    <div className={cn("flex size-full items-center justify-center bg-muted text-muted-foreground", className)}>
       {a.kind === "video" ? <Video className="size-8" /> : <FileText className="size-8" />}
     </div>
   );
@@ -87,14 +87,14 @@ function DropZone({ bid, onDone, compact }: { bid: string; onDone?: (a: Asset) =
           upload(Array.from(e.dataTransfer.files));
         }}
         className={cn(
-          "flex w-full flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed text-center transition-colors",
+          "flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-center transition-colors",
           compact ? "py-4" : "py-8",
-          over ? "border-accent bg-accent-soft" : "border-[var(--hairline-strong)] hover:bg-fill-2",
+          over ? "border-ring bg-accent" : "border-input hover:bg-muted",
         )}
       >
-        <Upload className="size-5 text-muted" />
-        <span className="text-[14px] font-medium">{busy ? "Uploading…" : "Drop files or click to upload"}</span>
-        <span className="text-[12px] text-muted">
+        <Upload className="size-5 text-muted-foreground" />
+        <span className="text-sm font-medium">{busy ? "Uploading…" : "Drop files or click to upload"}</span>
+        <span className="text-xs text-muted-foreground">
           Images up to 20 MB, video up to 200 MB, PDF. Photo location data is removed.
         </span>
       </button>
@@ -135,15 +135,15 @@ function AssetEditor({ bid, a, onClose }: { bid: string; a: Asset; onClose: () =
   });
   return (
     <div className="space-y-4">
-      <div className="aspect-video overflow-hidden rounded-[12px] bg-fill-2">
+      <div className="aspect-video overflow-hidden rounded-xl bg-muted">
         <Thumb a={a} className="object-contain" />
       </div>
-      <div className="text-[12px] text-muted">
+      <div className="text-xs text-muted-foreground">
         {a.mime} · {kb(a.size_bytes)}
         {a.width ? ` · ${a.width}×${a.height}` : ""}
       </div>
-      <label className="block text-[13px] font-medium text-text-2" htmlFor="alt">
-        Alt text <span className="font-normal text-muted">(read aloud to people who can't see it)</span>
+      <label className="block text-[13px] font-medium text-foreground/80" htmlFor="alt">
+        Alt text <span className="font-normal text-muted-foreground">(read aloud to people who can't see it)</span>
       </label>
       <Input
         id="alt"
@@ -151,14 +151,14 @@ function AssetEditor({ bid, a, onClose }: { bid: string; a: Asset; onClose: () =
         onChange={(e) => setAlt(e.target.value)}
         placeholder="Describe what's in the picture"
       />
-      <label className="block text-[13px] font-medium text-text-2" htmlFor="tags">
+      <label className="block text-[13px] font-medium text-foreground/80" htmlFor="tags">
         Tags
       </label>
       <Input id="tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="team, product, event" />
       <div className="flex justify-between">
         <Button
           variant="ghost"
-          className="text-critical"
+          className="text-destructive"
           icon={<Trash2 className="size-4" />}
           loading={remove.isPending}
           onClick={async () =>
@@ -191,7 +191,7 @@ export function AssetGrid({
     <div className="space-y-4">
       <DropZone bid={bid} onDone={onPick} compact={!!onPick} />
       <div className="relative">
-        <Search className="absolute top-3 left-3 size-4 text-faint" />
+        <Search className="absolute top-3 left-3 size-4 text-muted-foreground" />
         <Input
           className="pl-9"
           placeholder="Search name, alt text or tag"
@@ -210,16 +210,16 @@ export function AssetGrid({
                   onClick={() => (onPick ? onPick(a) : setEditing(a))}
                   aria-pressed={onPick ? on : undefined}
                   className={cn(
-                    "group block w-full overflow-hidden rounded-[14px] bg-surface text-left ring-1 transition-shadow hover:shadow-[var(--shadow-md)]",
-                    on ? "ring-2 ring-accent" : "ring-hairline",
+                    "group block w-full overflow-hidden rounded-xl bg-card text-left ring-1 transition-shadow hover:shadow-md",
+                    on ? "ring-2 ring-ring" : "ring-border",
                   )}
                 >
                   <div className="aspect-square overflow-hidden">
                     <Thumb a={a} className="transition-transform group-hover:scale-[1.02]" />
                   </div>
                   <div className="px-2.5 py-2">
-                    <div className="truncate text-[12px] font-medium">{a.name}</div>
-                    <div className="flex items-center gap-1 text-[12px] text-muted">
+                    <div className="truncate text-xs font-medium">{a.name}</div>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
                       {kb(a.size_bytes)}
                       {!a.alt_text && a.kind === "image" ? <Badge tone="warning">No alt text</Badge> : null}
                     </div>

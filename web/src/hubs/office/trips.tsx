@@ -29,7 +29,7 @@ export function TripsTab({ bid, currency, onOpen }: { bid: string; currency: str
       cell: (t) => (
         <span>
           <span className="block font-medium break-words">{t.destination}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {t.employee_name ?? "Someone no longer listed"}
           </span>
         </span>
@@ -43,7 +43,7 @@ export function TripsTab({ bid, currency, onOpen }: { bid: string; currency: str
         t.spent_minor == null ? (
           "—"
         ) : (
-          <span className={t.spent_minor > t.budget_minor ? "text-critical tabular" : "tabular"}>
+          <span className={t.spent_minor > t.budget_minor ? "text-destructive tabular" : "tabular"}>
             {formatMoney(t.spent_minor, t.currency)}
           </span>
         ),

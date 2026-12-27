@@ -38,14 +38,14 @@ function Steps({ step }: { step: number }) {
         <li key={label} className="flex items-center gap-2">
           <span
             className={cn(
-              "flex size-6 items-center justify-center rounded-full font-mono text-[12px] font-medium",
-              i <= step ? "bg-accent-fill text-on-accent" : "bg-fill text-text-2",
+              "flex size-6 items-center justify-center rounded-full font-mono text-xs font-medium",
+              i <= step ? "bg-primary text-primary-foreground" : "bg-accent text-foreground/80",
             )}
           >
             {i < step ? <Check className="size-3.5" /> : i + 1}
           </span>
-          <span className={i === step ? "font-medium text-text" : "text-muted"}>{label}</span>
-          {i < labels.length - 1 ? <span className="mx-1 h-px w-8 bg-hairline" /> : null}
+          <span className={i === step ? "font-medium text-foreground" : "text-muted-foreground"}>{label}</span>
+          {i < labels.length - 1 ? <span className="mx-1 h-px w-8 bg-border" /> : null}
         </li>
       ))}
     </ol>
@@ -124,23 +124,20 @@ export function Onboarding() {
       <Halftone className="fixed inset-x-0 bottom-0 -z-10 h-[46dvh] w-full opacity-[0.16] [mask-image:linear-gradient(transparent,#000_45%)]" />
       <div className="mx-auto max-w-[580px]">
         <Steps step={step} />
-        <div
-          className="rounded-[22px] bg-surface p-7 shadow-[var(--shadow-md)] ring-1 ring-hairline sm:p-9 animate-in"
-          key={step}
-        >
+        <div className="rounded-2xl bg-card p-7 shadow-md ring-1 ring-border sm:p-9 animate-in" key={step}>
           {step === 0 ? (
             <form onSubmit={create} className="space-y-5">
               <div>
                 <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
                   Tell us about your business
                 </h1>
-                <p className="mt-1 text-[14px] text-muted">Two minutes. Everything can be changed later.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Two minutes. Everything can be changed later.</p>
               </div>
               <Field label="Business name">
                 {(id) => <Input id={id} required autoFocus value={form.name} onChange={set("name")} />}
               </Field>
               <div>
-                <span className="mb-1.5 block text-[13px] font-medium text-text-2">What kind of business?</span>
+                <span className="mb-1.5 block text-[13px] font-medium text-foreground/80">What kind of business?</span>
                 <div className="grid grid-cols-2 gap-2">
                   {MODELS.map((m) => (
                     <button
@@ -149,14 +146,12 @@ export function Onboarding() {
                       aria-pressed={form.business_model === m.value}
                       onClick={() => setForm({ ...form, business_model: m.value })}
                       className={cn(
-                        "rounded-control px-3.5 py-3 text-left ring-1 ring-inset transition-colors",
-                        form.business_model === m.value
-                          ? "bg-accent-soft ring-2 ring-accent"
-                          : "ring-hairline hover:bg-fill-2",
+                        "rounded-lg px-3.5 py-3 text-left ring-1 ring-inset transition-colors",
+                        form.business_model === m.value ? "bg-accent ring-2 ring-ring" : "ring-border hover:bg-muted",
                       )}
                     >
-                      <span className="block text-[14px] font-medium">{m.label}</span>
-                      <span className="block text-[12px] text-muted">{m.hint}</span>
+                      <span className="block text-sm font-medium">{m.label}</span>
+                      <span className="block text-xs text-muted-foreground">{m.hint}</span>
                     </button>
                   ))}
                 </div>
@@ -193,10 +188,10 @@ export function Onboarding() {
                   )}
                 </Field>
               </div>
-              <div className="flex items-center justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
+              <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3">
                 <div>
-                  <div className="text-[14px] font-medium">Start in practice mode</div>
-                  <div className="text-[12px] text-muted">
+                  <div className="text-sm font-medium">Start in practice mode</div>
+                  <div className="text-xs text-muted-foreground">
                     Simulated platforms, so you can see everything work before going live.
                   </div>
                 </div>
@@ -207,16 +202,16 @@ export function Onboarding() {
                 />
               </div>
               {error ? (
-                <p role="alert" className="text-[13px] text-critical">
+                <p role="alert" className="text-[13px] text-destructive">
                   {error}
                 </p>
               ) : null}
               <Button type="submit" variant="primary" size="lg" className="w-full justify-center" loading={busy}>
                 Continue <ArrowRight className="size-4" />
               </Button>
-              <p className="text-center text-[13px] text-muted">
+              <p className="text-center text-[13px] text-muted-foreground">
                 An accountant, a lawyer or another licensed expert?{" "}
-                <Link to="/desk/cases" className="font-medium text-accent hover:underline">
+                <Link to="/desk/cases" className="font-medium text-link hover:underline">
                   Join to take cases
                 </Link>
               </p>
@@ -224,13 +219,13 @@ export function Onboarding() {
           ) : step === 1 ? (
             <form onSubmit={draftBrand} className="space-y-5">
               <div>
-                <div className="mb-3 flex size-11 items-center justify-center rounded-[13px] bg-accent-soft text-accent">
+                <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-accent text-link">
                   <Sparkles className="size-5" />
                 </div>
                 <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
                   Draft your brand book
                 </h1>
-                <p className="mt-1 text-[14px] text-muted">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Your voice, audience and positioning. Every post is checked against it. You'll review and approve it
                   before anything goes out.
                 </p>
@@ -238,7 +233,7 @@ export function Onboarding() {
               <Field label="Website to read">
                 {(id) => (
                   <div className="relative">
-                    <Globe className="absolute top-3 left-3 size-4 text-faint" />
+                    <Globe className="absolute top-3 left-3 size-4 text-muted-foreground" />
                     <Input
                       id={id}
                       type="url"
@@ -264,7 +259,7 @@ export function Onboarding() {
                 )}
               </Field>
               {error ? (
-                <p role="alert" className="text-[13px] text-critical">
+                <p role="alert" className="text-[13px] text-destructive">
                   {error}
                 </p>
               ) : null}
@@ -279,13 +274,13 @@ export function Onboarding() {
             </form>
           ) : (
             <div className="space-y-5 text-center">
-              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[var(--good-soft)] text-good">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-success/10 text-success">
                 <Check className="size-7" />
               </div>
               <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
                 {business?.name} is set up
               </h1>
-              <p className="text-[14px] text-muted">
+              <p className="text-sm text-muted-foreground">
                 Next: approve your brand book, connect channels, and set one main goal. Your home walks you through it.
               </p>
               <Button

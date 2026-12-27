@@ -27,7 +27,7 @@ export function CreditsTab({ bid }: { bid: string }) {
       cell: (c) => (
         <span>
           <Go to={hubPath(bid, c.invoice_id)}>{c.number}</Go>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {c.invoice_number
               ? `On ${c.invoice_number}${c.customer_name ? ` · ${c.customer_name}` : ""}`
               : (c.customer_name ?? "")}
@@ -41,7 +41,7 @@ export function CreditsTab({ bid }: { bid: string }) {
     {
       header: "What happened",
       cell: (c) => (
-        <span className="text-text-2">
+        <span className="text-foreground/80">
           {outcome(c)}{" "}
           {c.decision_id ? (
             <Go to={decisionPath(bid, c.decision_id)}>Open the card</Go>

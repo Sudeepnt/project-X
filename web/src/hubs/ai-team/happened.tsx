@@ -14,7 +14,7 @@ export function HappenedTab({ bid }: { bid: string }) {
   const navigate = useNavigate();
   return (
     <>
-      <p className="mb-4 max-w-2xl text-[14px] text-text-2">
+      <p className="mb-4 max-w-2xl text-sm text-foreground/80">
         Each time the AI worked something out, what it read, did and asked you is kept. Open one to follow it from the
         start.
       </p>
@@ -31,7 +31,10 @@ export function HappenedTab({ bid }: { bid: string }) {
               loadingMore={list.loadingMore}
               columns={[
                 { header: "What", cell: (r) => <span className="font-medium">{pieceTitle(r)}</span> },
-                { header: "When", cell: (r) => <span className="text-text-2">{formatDateTime(r.started_at)}</span> },
+                {
+                  header: "When",
+                  cell: (r) => <span className="text-foreground/80">{formatDateTime(r.started_at)}</span>,
+                },
                 { header: "Cost", cell: (r) => aiCost(r.cost_usd) ?? "Free", wide: true },
                 { header: "", cell: (r) => (r.status ? <Pill word={pieceWord(r.status)} /> : null) },
               ]}

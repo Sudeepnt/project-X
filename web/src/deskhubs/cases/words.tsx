@@ -52,14 +52,14 @@ export function countryName(code: string): string {
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2", className)}>{children}</p>;
+  return <p className={cn("rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80", className)}>{children}</p>;
 }
 
 export function Written({ label, children }: { label: string; children: string }) {
   return (
     <div className="mb-4 last:mb-0">
-      <p className="text-[13px] font-medium text-text-2">{label}</p>
-      <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">{children}</p>
+      <p className="text-[13px] font-medium text-foreground/80">{label}</p>
+      <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap">{children}</p>
     </div>
   );
 }

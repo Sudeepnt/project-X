@@ -60,9 +60,10 @@ export function SuppliersTab({ bid }: { bid: string }) {
                   cell: (o) => (
                     <span className="block min-w-0 max-w-md">
                       <span className="block font-medium">
-                        {o.vendor_name ?? "A supplier"} <span className="font-normal text-muted">{o.number}</span>
+                        {o.vendor_name ?? "A supplier"}{" "}
+                        <span className="font-normal text-muted-foreground">{o.number}</span>
                       </span>
-                      <span className="block truncate text-[13px] text-muted">{o.description}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">{o.description}</span>
                     </span>
                   ),
                 },
@@ -76,13 +77,13 @@ export function SuppliersTab({ bid }: { bid: string }) {
                   header: "Needed by",
                   className: "whitespace-nowrap",
                   cell: (o) =>
-                    isLate(o) ? <span className="text-critical">Late: was {day(o.due_on)}</span> : day(o.due_on),
+                    isLate(o) ? <span className="text-destructive">Late: was {day(o.due_on)}</span> : day(o.due_on),
                 },
                 { header: "Status", cell: (o) => <OrderBadge value={o.status} /> },
                 {
                   header: "For the job",
                   wide: true,
-                  cell: (o) => o.project_name ?? <span className="text-muted">—</span>,
+                  cell: (o) => o.project_name ?? <span className="text-muted-foreground">—</span>,
                 },
               ]}
             />
@@ -118,10 +119,11 @@ export function SuppliersTab({ bid }: { bid: string }) {
               }
               columns={[
                 { header: "Supplier", cell: (s) => <span className="font-medium">{s.name}</span> },
-                { header: "Supplies", cell: (s) => s.service || <span className="text-muted">—</span> },
+                { header: "Supplies", cell: (s) => s.service || <span className="text-muted-foreground">—</span> },
                 {
                   header: "Orders go to",
-                  cell: (s) => s.email || <span className="text-muted">No email: orders are only recorded</span>,
+                  cell: (s) =>
+                    s.email || <span className="text-muted-foreground">No email: orders are only recorded</span>,
                 },
                 { header: "Bills in", wide: true, cell: (s) => s.currency },
               ]}
@@ -222,7 +224,7 @@ function OrderView({ bid, o }: { bid: string; o: Order }) {
         ) : null}
       </div>
       <Section title="The order">
-        <p className="mb-4 whitespace-pre-wrap break-words text-[15px] leading-relaxed">{o.description}</p>
+        <p className="mb-4 whitespace-pre-wrap break-words text-sm leading-relaxed">{o.description}</p>
         <Facts
           rows={[
             ["Supplier", o.vendor_name],

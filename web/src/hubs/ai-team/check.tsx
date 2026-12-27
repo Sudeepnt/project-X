@@ -33,7 +33,7 @@ export function CheckTab({ bid }: { bid: string }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-[14px] text-text-2">
+        <p className="max-w-xl text-sm text-foreground/80">
           What the AI would have done while on trial. Nothing here was sent. Say whether it was right.
         </p>
         <Segmented
@@ -52,24 +52,24 @@ export function CheckTab({ bid }: { bid: string }) {
             <div className="space-y-4">
               {rows.map((d) => (
                 <Card key={d.id} className="p-5">
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[13px] text-muted-foreground">
                     {words.action(d.action_type)}, {formatDateTime(d.at)}
                   </p>
                   <h2 className="mt-0.5 text-[16px] font-semibold break-words">{d.title}</h2>
-                  {d.summary ? <p className="mt-1 text-[14px] text-text-2 break-words">{d.summary}</p> : null}
-                  {d.why_now ? <p className="mt-1 text-[13px] text-muted">Why now: {d.why_now}</p> : null}
+                  {d.summary ? <p className="mt-1 text-sm text-foreground/80 break-words">{d.summary}</p> : null}
+                  {d.why_now ? <p className="mt-1 text-[13px] text-muted-foreground">Why now: {d.why_now}</p> : null}
                   <div className="mt-3">
                     <Preview data={d.preview ?? d.payload} currency={currency} />
                   </div>
                   {d.graded ? (
-                    <p className="mt-3 text-[14px]">
-                      <span className={d.graded.right ? "font-medium text-good" : "font-medium text-critical"}>
+                    <p className="mt-3 text-sm">
+                      <span className={d.graded.right ? "font-medium text-success" : "font-medium text-destructive"}>
                         {d.graded.right ? "Right" : "Wrong"}
                       </span>
-                      <span className="text-muted">
+                      <span className="text-muted-foreground">
                         {d.graded.by === "match" ? ", read from what you did yourself" : ", you said"}
                       </span>
-                      {d.note ? <span className="block text-text-2">{d.note}</span> : null}
+                      {d.note ? <span className="block text-foreground/80">{d.note}</span> : null}
                     </p>
                   ) : edits ? (
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -181,7 +181,7 @@ function Wrong({
       </Field>
       {fields.length ? (
         <div className="space-y-3">
-          <p className="text-[13px] text-muted">If the facts were wrong, correct them here.</p>
+          <p className="text-[13px] text-muted-foreground">If the facts were wrong, correct them here.</p>
           {fields.map(([k, was]) => (
             <Field key={k} label={fieldLabel(k)}>
               {(id) =>

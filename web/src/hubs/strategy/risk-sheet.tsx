@@ -207,7 +207,7 @@ export function RiskSheet({
       <div className="flex flex-wrap items-center gap-2">
         <Pill word={riskWord(risk)} />
         <Pill word={severityWord(risk.severity)} />
-        <span className="text-[13px] text-muted">
+        <span className="text-[13px] text-muted-foreground">
           {risk.score} of 25: how likely ({risk.likelihood}) times how bad ({risk.impact})
         </span>
       </div>
@@ -237,7 +237,7 @@ export function RiskSheet({
       </div>
       {living ? (
         <form
-          className="mt-3 flex flex-wrap items-end gap-3 rounded-[14px] bg-fill-2 p-4"
+          className="mt-3 flex flex-wrap items-end gap-3 rounded-xl bg-muted p-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (wait >= 1 && wait <= 365) move.mutate({ status: "accepted", review_days: wait });

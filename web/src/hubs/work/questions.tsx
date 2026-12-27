@@ -87,7 +87,7 @@ export function QuestionsTab({ bid }: { bid: string }) {
                   cell: (t) => (
                     <span className="block min-w-0 max-w-xl">
                       <span className="block font-medium">{t.subject}</span>
-                      <span className="block truncate text-[13px] text-muted">
+                      <span className="block truncate text-[13px] text-muted-foreground">
                         {t.customer_name ?? "No customer attached"}
                       </span>
                     </span>
@@ -110,7 +110,7 @@ export function QuestionsTab({ bid }: { bid: string }) {
                     t.status !== "open" ? (
                       <TicketBadge value={t.status} />
                     ) : isLate(t) ? (
-                      <span className="text-critical">Late: was {formatDateTime(t.sla_due_at)}</span>
+                      <span className="text-destructive">Late: was {formatDateTime(t.sla_due_at)}</span>
                     ) : (
                       formatDateTime(t.sla_due_at)
                     ),
@@ -153,10 +153,10 @@ function CustomerPicker({
   const label = (c: Contact) => c.name ?? c.company ?? c.email ?? "No name";
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-[10px] bg-fill-2 px-3 py-2 text-[14px]">
+      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-sm">
         <span className="min-w-0 truncate">
           <span className="font-medium">{label(value)}</span>
-          {value.email && value.name ? <span className="text-muted"> {value.email}</span> : null}
+          {value.email && value.name ? <span className="text-muted-foreground"> {value.email}</span> : null}
         </span>
         <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
           Change
@@ -174,26 +174,28 @@ function CustomerPicker({
         onChange={(e) => setQ(e.target.value)}
       />
       {term.length >= 2 ? (
-        <ul className="mt-1.5 overflow-hidden rounded-[10px] ring-1 ring-hairline" aria-label="People found">
+        <ul className="mt-1.5 overflow-hidden rounded-lg ring-1 ring-border" aria-label="People found">
           {(found.data?.items ?? []).map((c) => (
             <li key={c.id}>
               <button
                 type="button"
-                className="block w-full px-3 py-2 text-start text-[14px] hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none"
+                className="block w-full px-3 py-2 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 onClick={() => {
                   onChange(c);
                   setQ("");
                 }}
               >
                 <span className="font-medium">{label(c)}</span>
-                {c.email && c.name ? <span className="text-muted"> {c.email}</span> : null}
+                {c.email && c.name ? <span className="text-muted-foreground"> {c.email}</span> : null}
               </button>
             </li>
           ))}
           {found.data && !found.data.items.length ? (
-            <li className="px-3 py-2 text-[13px] text-muted">Nobody found with that name.</li>
+            <li className="px-3 py-2 text-[13px] text-muted-foreground">Nobody found with that name.</li>
           ) : null}
-          {!found.data && !found.error ? <li className="px-3 py-2 text-[13px] text-muted">Looking…</li> : null}
+          {!found.data && !found.error ? (
+            <li className="px-3 py-2 text-[13px] text-muted-foreground">Looking…</li>
+          ) : null}
         </ul>
       ) : null}
     </div>

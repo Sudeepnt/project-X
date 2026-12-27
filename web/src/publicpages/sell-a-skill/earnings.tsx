@@ -10,9 +10,9 @@ export function EarningsTab({ mine }: { mine: Mine }) {
   return (
     <>
       <Card className="mb-5 px-5 py-5">
-        <p className="text-[13px] text-muted">We owe you</p>
+        <p className="text-[13px] text-muted-foreground">We owe you</p>
         <p className="mt-1 text-[28px] font-semibold tracking-[-0.04em]">{formatMoney(owed_minor, currency)}</p>
-        <p className="mt-1.5 max-w-prose text-[14px] text-text-2">
+        <p className="mt-1.5 max-w-prose text-sm text-foreground/80">
           Your share is {formatPercent(mine.partner.share_bp / 10_000, 0)} of what businesses pay. We send it by hand
           for now, and write to you when we do.
         </p>

@@ -67,7 +67,7 @@ export function PlaceTab({ bid }: { bid: string }) {
                   ["There it is now", zoneNow(b.timezone)],
                 ]}
               />
-              <p className="mt-4 text-[14px]">
+              <p className="mt-4 text-sm">
                 <GoPath path={areaPath(bid, "settings", "business")}>Change the country, currency or time zone</GoPath>
               </p>
             </>
@@ -77,9 +77,9 @@ export function PlaceTab({ bid }: { bid: string }) {
       <Section title="Where your data is kept">
         <Loaded query={region} rows={2}>
           {(r) => (
-            <div className="space-y-2 text-[14px]">
-              <p className="text-[15px] font-medium">{REGIONS[r.region] ?? r.region.toUpperCase()}</p>
-              <p className="text-text-2">
+            <div className="space-y-2 text-sm">
+              <p className="text-sm font-medium">{REGIONS[r.region] ?? r.region.toUpperCase()}</p>
+              <p className="text-foreground/80">
                 {r.can_change
                   ? "You can still choose another region."
                   : "This was fixed when the business was made, and it can't be switched with a button. To move, you download everything, make the business again in the other region, and bring your records in there."}

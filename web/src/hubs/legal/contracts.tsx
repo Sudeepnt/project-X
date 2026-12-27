@@ -37,7 +37,7 @@ export function ContractsTab({ bid, currency }: { bid: string; currency: string 
       cell: (c) => (
         <span>
           <span className="font-medium break-words">{c.title}</span>
-          <span className="block text-[13px] font-normal text-muted">With {c.counterparty}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">With {c.counterparty}</span>
         </span>
       ),
     },
@@ -245,10 +245,10 @@ function AddContract({
           {(id) => <Input id={id} type="date" value={f.end_date} onChange={(e) => set({ end_date: e.target.value })} />}
         </Field>
       </div>
-      <div className="flex items-center justify-between gap-4 rounded-[14px] bg-fill-2 px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">Renews by itself</p>
-          <p className="text-[13px] text-muted">It rolls over at the end unless someone gives notice.</p>
+          <p className="text-sm font-medium">Renews by itself</p>
+          <p className="text-[13px] text-muted-foreground">It rolls over at the end unless someone gives notice.</p>
         </div>
         <Switch label="Renews by itself" checked={f.auto_renews} onCheckedChange={(v) => set({ auto_renews: v })} />
       </div>

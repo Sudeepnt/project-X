@@ -88,7 +88,7 @@ function AddCourse({
         {(id) => <Input id={id} type="url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={500} />}
       </Field>
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">Who it is for</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Who it is for</p>
         <Segmented
           value={who}
           onChange={setWho}
@@ -102,16 +102,16 @@ function AddCourse({
         <>
           {teams.length ? (
             <fieldset>
-              <legend className="mb-1.5 block text-[13px] font-medium text-text-2">Teams</legend>
+              <legend className="mb-1.5 block text-[13px] font-medium text-foreground/80">Teams</legend>
               <div className="flex flex-wrap gap-2">
                 {teams.map((t) => (
                   <label
                     key={t}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-fill-2 px-3 py-1.5 text-[13.5px] has-[:checked]:bg-accent-soft has-[:checked]:text-accent"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-[13px] has-[:checked]:bg-accent has-[:checked]:text-link"
                   >
                     <input
                       type="checkbox"
-                      className="accent-[var(--accent)]"
+                      className="accent-primary"
                       checked={picked.includes(t)}
                       onChange={() => toggle(t)}
                     />
@@ -154,7 +154,7 @@ function CourseCard({ bid, course, rows }: { bid: string; course: Course; rows: 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{course.title}</h2>
-          <p className="mt-0.5 text-[13px] text-muted">{forWhom(course)}</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{forWhom(course)}</p>
         </div>
         <Badge tone={course.enrolled && course.done === course.enrolled ? "good" : "neutral"}>{doneLine(course)}</Badge>
       </div>
@@ -163,14 +163,14 @@ function CourseCard({ bid, course, rows }: { bid: string; course: Course; rows: 
           href={course.url}
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex max-w-full items-center gap-1 text-[13.5px] font-medium text-accent underline-offset-4 hover:underline"
+          className="mt-2 inline-flex max-w-full items-center gap-1 text-[13px] font-medium text-link underline-offset-4 hover:underline"
         >
           <span className="truncate">Open the course</span>
           <ExternalLink className="size-3.5 shrink-0" aria-hidden />
         </a>
       ) : null}
       {rows.length ? (
-        <ul className="mt-3 divide-y divide-hairline border-t border-hairline text-[14px]">
+        <ul className="mt-3 divide-y divide-border border-t border-border text-sm">
           {rows.map((e) => {
             const late = !e.done && e.due_date < today();
             return (
@@ -178,7 +178,7 @@ function CourseCard({ bid, course, rows }: { bid: string; course: Course; rows: 
                 <span>
                   {e.employee_name ?? "Someone no longer listed"}
                   {e.done ? null : (
-                    <span className={cn("text-muted", late && "text-critical")}>
+                    <span className={cn("text-muted-foreground", late && "text-destructive")}>
                       {late ? ` · was due ${day(e.due_date)}` : ` · due ${day(e.due_date)}`}
                     </span>
                   )}
@@ -200,7 +200,7 @@ function CourseCard({ bid, course, rows }: { bid: string; course: Course; rows: 
           })}
         </ul>
       ) : (
-        <p className="mt-3 text-[13.5px] text-muted">People on the teams it is for get it when they join.</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">People on the teams it is for get it when they join.</p>
       )}
     </Card>
   );
@@ -213,7 +213,7 @@ export function TrainingTab({ bid, teams }: { bid: string; teams: string[] }) {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-[14px] text-muted">
+        <p className="max-w-2xl text-sm text-muted-foreground">
           Courses people are asked to finish. New people get the ones for them on their first day. Mark someone as done
           when they tell you they finished; it can't be undone.
         </p>

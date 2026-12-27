@@ -29,7 +29,7 @@ export function ThingsTab({ bid, currency, onOpen }: { bid: string; currency: st
       cell: (a) => (
         <span>
           <span className="block font-medium break-words">{a.name}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {a.vendor ? `${assetKind(a.kind)}, from ${a.vendor}` : assetKind(a.kind)}
           </span>
         </span>
@@ -40,7 +40,7 @@ export function ThingsTab({ bid, currency, onOpen }: { bid: string; currency: st
       cell: (a) =>
         a.cost_minor ? (
           <span className="tabular">
-            {formatMoney(a.cost_minor, a.currency)} <span className="text-muted">{perWord(a.billing)}</span>
+            {formatMoney(a.cost_minor, a.currency)} <span className="text-muted-foreground">{perWord(a.billing)}</span>
           </span>
         ) : (
           "—"
@@ -66,7 +66,7 @@ export function ThingsTab({ bid, currency, onOpen }: { bid: string; currency: st
             {a.owner_name} {a.owner_left ? <Badge tone="critical">Has left or is leaving</Badge> : null}
           </span>
         ) : (
-          <span className="text-muted">Nobody yet</span>
+          <span className="text-muted-foreground">Nobody yet</span>
         ),
     },
   ];

@@ -67,12 +67,12 @@ function MustSign({
       action={rules.length ? add : null}
     >
       {rules.length ? (
-        <ul className="divide-y divide-hairline border-t border-hairline">
+        <ul className="divide-y divide-border border-t border-border">
           {rules.map(([action, kind]) => (
             <li key={action} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
               <span className="min-w-0">
-                <span className="block text-[14.5px] font-medium">{title(action)}</span>
-                <span className="block text-[13px] text-text-2">Signed by: {kindWord(kind)}</span>
+                <span className="block text-sm font-medium">{title(action)}</span>
+                <span className="block text-[13px] text-foreground/80">Signed by: {kindWord(kind)}</span>
               </span>
               <Button
                 size="sm"
@@ -98,8 +98,8 @@ function MustSign({
         />
       )}
       {ideas.length ? (
-        <div className="border-t border-hairline px-5 py-4">
-          <p className="mb-2 text-[13px] text-text-2">Businesses often choose these:</p>
+        <div className="border-t border-border px-5 py-4">
+          <p className="mb-2 text-[13px] text-foreground/80">Businesses often choose these:</p>
           <div className="flex flex-wrap gap-2">
             {ideas.map(([action, kind]) => (
               <Button

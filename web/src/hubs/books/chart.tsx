@@ -44,14 +44,14 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
 
   return (
     <div>
-      <p className="mb-3 min-h-10 text-[13px] text-text-2" aria-live="polite">
-        <span className="font-medium text-text">Week of {day(shown.week_start)}:</span> cash at the end{" "}
-        <span className={cn("font-medium tabular", shown.closing < 0 ? "text-critical" : "text-text")}>
+      <p className="mb-3 min-h-10 text-[13px] text-foreground/80" aria-live="polite">
+        <span className="font-medium text-foreground">Week of {day(shown.week_start)}:</span> cash at the end{" "}
+        <span className={cn("font-medium tabular", shown.closing < 0 ? "text-destructive" : "text-foreground")}>
           {money(shown.closing)}
         </span>
         , money in <span className="tabular">{money(shown.inflow)}</span>, money out{" "}
         <span className="tabular">{money(shown.outflow)}</span>
-        {active === null ? <span className="text-muted"> (the lowest week)</span> : null}
+        {active === null ? <span className="text-muted-foreground"> (the lowest week)</span> : null}
       </p>
       <div className="relative">
         <svg
@@ -65,7 +65,7 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
             x2={W}
             y1={y(0)}
             y2={y(0)}
-            stroke="var(--hairline-strong)"
+            stroke="var(--input)"
             strokeWidth="1"
             vectorEffect="non-scaling-stroke"
           />
@@ -75,16 +75,16 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
               x2={W}
               y1={y(top)}
               y2={y(top)}
-              stroke="var(--grid)"
+              stroke="var(--border)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />
           ) : null}
-          <path d={area} fill="var(--series-1)" opacity="0.08" />
+          <path d={area} fill="var(--chart-1)" opacity="0.08" />
           <path
             d={line}
             fill="none"
-            stroke="var(--series-1)"
+            stroke="var(--chart-1)"
             strokeWidth="2"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -95,7 +95,7 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
             x2={x(active ?? lowest)}
             y1="0"
             y2={LINE_H}
-            stroke="var(--hairline-strong)"
+            stroke="var(--input)"
             strokeWidth="1"
             vectorEffect="non-scaling-stroke"
           />
@@ -103,8 +103,8 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
             cx={x(active ?? lowest)}
             cy={y(shown.closing)}
             r="5"
-            fill={shown.closing < 0 ? "var(--critical)" : "var(--series-1)"}
-            stroke="var(--surface)"
+            fill={shown.closing < 0 ? "var(--destructive)" : "var(--chart-1)"}
+            stroke="var(--card)"
             strokeWidth="2"
           />
         </svg>
@@ -114,7 +114,7 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
             x2={W}
             y1={BAR_H - 1}
             y2={BAR_H - 1}
-            stroke="var(--hairline-strong)"
+            stroke="var(--input)"
             strokeWidth="1"
             vectorEffect="non-scaling-stroke"
           />
@@ -126,7 +126,7 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
                 width={bw}
                 height={bar(w.inflow)}
                 rx="3"
-                fill="var(--series-1)"
+                fill="var(--chart-1)"
               />
               <rect
                 x={x(i) + 1}
@@ -134,7 +134,7 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
                 width={bw}
                 height={bar(w.outflow)}
                 rx="3"
-                fill="var(--series-2)"
+                fill="var(--chart-2)"
               />
             </g>
           ))}
@@ -147,8 +147,8 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
               type="button"
               aria-label={`Week of ${day(w.week_start)}: cash ${money(w.closing)}, money in ${money(w.inflow)}, money out ${money(w.outflow)}`}
               className={cn(
-                "h-full flex-1 rounded-[6px] focus-visible:outline-2 focus-visible:outline-accent",
-                active === i && "bg-fill-2",
+                "h-full flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-ring",
+                active === i && "bg-muted",
               )}
               onMouseEnter={() => setActive(i)}
               onMouseLeave={() => setActive(null)}
@@ -159,21 +159,21 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
           ))}
         </div>
       </div>
-      <div className="mt-1.5 flex justify-between text-[12px] text-muted">
+      <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
         {labels.map((i) => (
           <span key={i}>{day(weeks[i]?.week_start)}</span>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-text-2">
-        <Swatch color="var(--series-1)" label="Cash at the end of the week (line), money in (bars)" />
-        <Swatch color="var(--series-2)" label="Money out" />
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground/80">
+        <Swatch color="var(--chart-1)" label="Cash at the end of the week (line), money in (bars)" />
+        <Swatch color="var(--chart-2)" label="Money out" />
       </div>
-      <details className="mt-4 text-[13.5px]">
-        <summary className="cursor-pointer font-medium text-accent">Week by week, as numbers</summary>
+      <details className="mt-4 text-[13px]">
+        <summary className="cursor-pointer font-medium text-link">Week by week, as numbers</summary>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-[12.5px] tabular sm:text-[13.5px]" aria-label="The next weeks of cash">
+          <table className="w-full text-xs tabular sm:text-[13px]" aria-label="The next weeks of cash">
             <thead>
-              <tr className="caps text-muted">
+              <tr className="eyebrow text-muted-foreground">
                 <th scope="col" className="py-1.5 text-start font-normal">
                   Week of
                 </th>
@@ -188,13 +188,15 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline border-t border-hairline">
+            <tbody className="divide-y divide-border border-t border-border">
               {weeks.map((w) => (
                 <tr key={w.week_start}>
                   <td className="py-1.5">{day(w.week_start)}</td>
                   <td className="py-1.5 ps-2 text-end">{money(w.inflow)}</td>
                   <td className="py-1.5 ps-2 text-end">{money(w.outflow)}</td>
-                  <td className={cn("py-1.5 ps-2 text-end", w.closing < 0 && "text-critical")}>{money(w.closing)}</td>
+                  <td className={cn("py-1.5 ps-2 text-end", w.closing < 0 && "text-destructive")}>
+                    {money(w.closing)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -217,19 +219,19 @@ export function Bars({
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
-        <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-[13.5px]">
-          <span className="truncate text-text-2">{r.label}</span>
-          <span className="h-2.5 rounded-full bg-fill-2" aria-hidden>
+        <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-[13px]">
+          <span className="truncate text-foreground/80">{r.label}</span>
+          <span className="h-2.5 rounded-full bg-muted" aria-hidden>
             <span
               className="block h-full rounded-full"
               style={{
                 width: `${Math.max(r.value ? 2 : 0, (Math.abs(r.value) / biggest) * 100)}%`,
-                background: r.tone === "muted" ? "var(--muted)" : "var(--series-1)",
+                background: r.tone === "muted" ? "var(--muted-foreground)" : "var(--chart-1)",
                 opacity: r.tone === "muted" ? 0.45 : 1,
               }}
             />
           </span>
-          <span className={cn("tabular", r.value < 0 && "text-critical")}>{formatMoney(r.value, currency)}</span>
+          <span className={cn("tabular", r.value < 0 && "text-destructive")}>{formatMoney(r.value, currency)}</span>
         </li>
       ))}
     </ul>

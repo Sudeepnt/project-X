@@ -84,13 +84,13 @@ export function FreeTab({
         <Field label="To" error={problem && span >= 0 ? problem : null}>
           {(id) => <Input id={id} type="date" value={to} onChange={(e) => setTo(e.target.value)} />}
         </Field>
-        <div className="col-span-2 flex items-center gap-2 text-[14px] lg:col-span-1 lg:pt-6">
+        <div className="col-span-2 flex items-center gap-2 text-sm lg:col-span-1 lg:pt-6">
           <Switch label="Show up to three choices a day" checked={few} onCheckedChange={setFew} />
           <span>Up to three choices a day</span>
         </div>
       </div>
       {hours.data ? (
-        <p className="mt-3 text-[13px] text-muted">
+        <p className="mt-3 text-[13px] text-muted-foreground">
           {rules(hours.data)}{" "}
           <Button size="sm" variant="plain" className="text-[13px]" onClick={() => setTab("setup")}>
             Change your hours
@@ -114,7 +114,7 @@ export function FreeTab({
                     }}
                   />
                   {f.slots.length >= 100 ? (
-                    <p className="mt-3 text-[13px] text-muted">
+                    <p className="mt-3 text-[13px] text-muted-foreground">
                       These are the first hundred. Choose a shorter period to see the later ones.
                     </p>
                   ) : null}

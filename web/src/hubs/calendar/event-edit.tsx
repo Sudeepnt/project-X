@@ -36,13 +36,13 @@ export function EditForm({ bid, e, onClose }: { bid: string; e: CalEvent; onClos
   );
   return (
     <form
-      className="space-y-3 rounded-[14px] bg-fill-2 p-4"
+      className="space-y-3 rounded-xl bg-muted p-4"
       onSubmit={(ev) => {
         ev.preventDefault();
         if (f.title.trim() && !save.isPending) save.mutate();
       }}
     >
-      <p className="text-[15px] font-semibold">Change the details</p>
+      <p className="text-sm font-semibold">Change the details</p>
       <Field label="What it is">
         {(id) => (
           <Input
@@ -71,7 +71,7 @@ export function EditForm({ bid, e, onClose }: { bid: string; e: CalEvent; onClos
         )}
       </Field>
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-text-2">Who is coming</legend>
+        <legend className="text-[13px] font-medium text-foreground/80">Who is coming</legend>
         <PeopleRows people={people} onChange={setPeople} />
         <Button
           size="sm"

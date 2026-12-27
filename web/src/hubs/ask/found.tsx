@@ -65,12 +65,12 @@ export function Found({
   return (
     <>
       {failed ? (
-        <p className="text-[13.5px] font-medium text-warning">
+        <p className="text-[13px] font-medium text-warning">
           {results.some((r) => r.ok) ? "Part of this didn't go through." : "This didn't go through."}
         </p>
       ) : null}
       {agenda.length ? (
-        <ul className="space-y-1 text-[14px] text-text-2">
+        <ul className="space-y-1 text-sm text-foreground/80">
           {agenda.slice(0, AGENDA_SHOWN).map((l, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: two meetings may read the same; the list never reorders
             <li key={`${i}-${l}`} className="break-words">
@@ -91,7 +91,7 @@ export function Found({
               key={s.starts_at}
               type="button"
               onClick={() => onSlot(s)}
-              className="rounded-full bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent hover:brightness-95"
+              className="rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-link hover:brightness-95"
             >
               {dayTime(s.starts_at, zone)}
             </button>
@@ -102,8 +102,8 @@ export function Found({
         <ul className="space-y-2">
           {found.map((h, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: what was found has no id of its own; the list never reorders
-            <li key={`${i}-${h.title ?? ""}`} className="rounded-[12px] bg-fill-2 px-3.5 py-2.5">
-              <p className="text-[14px] font-medium break-words">
+            <li key={`${i}-${h.title ?? ""}`} className="rounded-xl bg-muted px-3.5 py-2.5">
+              <p className="text-sm font-medium break-words">
                 {h.mail_id ? (
                   <Go to={mailPath(bid, h.mail_id)} className="inline-flex items-start gap-1.5">
                     <Mail className="mt-1 size-3.5 shrink-0" aria-hidden />
@@ -114,9 +114,9 @@ export function Found({
                 )}
               </p>
               {h.snippet ? (
-                <p className="mt-0.5 line-clamp-2 text-[13px] break-words text-text-2">{h.snippet}</p>
+                <p className="mt-0.5 line-clamp-2 text-[13px] break-words text-foreground/80">{h.snippet}</p>
               ) : null}
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {h.app ? sentence(h.app) : "Elsewhere"}
                 {h.at ? ` · ${timeAgo(h.at)}` : ""}
               </p>

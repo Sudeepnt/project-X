@@ -23,9 +23,10 @@ import { rateText } from "./words";
 
 /** What the server adds on top of the lines, said in words: the screen does not work the tax out itself. */
 export function TaxLine({ info }: { info: Receivables }) {
-  if (info.tax_rate_bp <= 0) return <p className="text-[13px] text-muted">No tax is added: none is set up.</p>;
+  if (info.tax_rate_bp <= 0)
+    return <p className="text-[13px] text-muted-foreground">No tax is added: none is set up.</p>;
   return (
-    <p className="text-[13px] text-muted">
+    <p className="text-[13px] text-muted-foreground">
       {info.tax_name} at {rateText(info.tax_rate_bp)} is added when you save.
     </p>
   );
@@ -110,12 +111,12 @@ export function NewInvoice({
         ) : (
           <div className="mt-6 space-y-4">
             {card ? (
-              <p className="rounded-[14px] bg-[var(--warning-soft)] px-4 py-3 text-[14px]">
+              <p className="rounded-xl bg-warning/12 px-4 py-3 text-sm">
                 <span className="font-medium">Waiting for your yes. </span>
                 It goes to the customer once you approve it. <Go to={decisionPath(bid, card)}>Open the card</Go>
               </p>
             ) : (
-              <p className="rounded-[14px] bg-fill-2 px-4 py-3 text-[14px]">
+              <p className="rounded-xl bg-muted px-4 py-3 text-sm">
                 You let invoices go out by themselves, so this one is on its way.
               </p>
             )}
@@ -148,7 +149,7 @@ export function NewInvoice({
         hint="You can leave this empty, but then nothing is emailed: you send the PDF yourself."
       />
       <LinesEditor lines={lines} onChange={setLines} currency={info.currency} />
-      <div className="rounded-[14px] bg-fill-2 px-4 py-3">
+      <div className="rounded-xl bg-muted px-4 py-3">
         <SumRow label="Before tax" value={formatMoney(linesTotal(lines), info.currency)} strong />
         <TaxLine info={info} />
       </div>

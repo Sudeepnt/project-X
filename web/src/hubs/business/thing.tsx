@@ -24,8 +24,8 @@ export function ThingFacts({ view }: { view: ObjectView }) {
       <Facts rows={short.map(([k, v]) => [propertyWord(k), v])} />
       {long.map(([k, v]) => (
         <div key={k} className="mt-4">
-          <p className="mb-1 text-[13px] text-muted">{propertyWord(k)}</p>
-          <div className="max-h-72 overflow-y-auto rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] leading-relaxed break-words whitespace-pre-wrap">
+          <p className="mb-1 text-[13px] text-muted-foreground">{propertyWord(k)}</p>
+          <div className="max-h-72 overflow-y-auto rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap">
             {v}
           </div>
         </div>

@@ -67,7 +67,7 @@ function Profit({ bid }: { bid: string }) {
         <Loaded query={pnl} rows={2}>
           {(p) => (
             <>
-              <p className="mb-4 text-[13px] text-muted">
+              <p className="mb-4 text-[13px] text-muted-foreground">
                 From {day(p.start, true)} to {day(dayBefore(p.end), true)}.
               </p>
               <ProfitTable pnl={p} currency={currency} />
@@ -126,7 +126,7 @@ function Monthly({ bid }: { bid: string }) {
               </Note>
             ) : null}
             <MonthlyReportView report={r} />
-            <p className="mt-5 text-[13px] text-muted">
+            <p className="mt-5 text-[13px] text-muted-foreground">
               Profit and the plan are for the month. Cash, what customers owe and what the business owns and owes are as
               the books stand today.
             </p>

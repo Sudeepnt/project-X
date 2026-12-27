@@ -70,7 +70,7 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
     <Card className="mb-5 overflow-hidden">
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-link">
             <Sparkles className="size-6" aria-hidden />
           </span>
           <div className="min-w-0 flex-1 basis-64">
@@ -78,7 +78,7 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
               <h2 className="text-[19px] font-semibold tracking-[-0.02em]">A website that remembers each visitor</h2>
               <Pill word={liveWord(state.state)} />
             </div>
-            <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+            <p className="mt-1 max-w-2xl text-sm text-foreground/80">
               It notices which of your services a visitor reads about. When they come back it welcomes them, puts that
               service first and offers one button to ask about it. After they write to you, it stops asking and says
               thank you.
@@ -86,15 +86,15 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[14px] bg-fill-2 px-4 py-3.5">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl bg-muted px-4 py-3.5">
           <div className="min-w-0 flex-1 basis-64">
-            <p className="text-[15px] font-medium">Remember visitors and lead them back to what they looked at</p>
-            <p className="mt-0.5 text-[13px] text-text-2" aria-live="polite">
+            <p className="text-sm font-medium">Remember visitors and lead them back to what they looked at</p>
+            <p className="mt-0.5 text-[13px] text-foreground/80" aria-live="polite">
               {state.say}
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-[13px] font-medium text-text-2">{state.on ? "On" : "Off"}</span>
+            <span className="text-[13px] font-medium text-foreground/80">{state.on ? "On" : "Off"}</span>
             <Switch
               checked={state.on}
               onCheckedChange={turn}
@@ -109,7 +109,9 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
             <Button variant="primary" onClick={() => setTab("site")}>
               Put your website live first
             </Button>
-            <span className="text-[13px] text-muted">The living site works on the pages you have put live.</span>
+            <span className="text-[13px] text-muted-foreground">
+              The living site works on the pages you have put live.
+            </span>
           </div>
         ) : null}
         {waiting ? (
@@ -124,14 +126,14 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
         {!notLive && address ? (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <OutButton href={address}>Open your website</OutButton>
-            <span className="text-[13px] text-muted">
+            <span className="text-[13px] text-muted-foreground">
               Read about a service there, then come back to it: you will see it greet you.
             </span>
           </div>
         ) : null}
       </div>
 
-      <div className="grid gap-px border-t border-hairline bg-[var(--hairline)] sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-px border-t border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
         <Pledge icon={<Clock className="size-4" aria-hidden />} title="Never rushes anyone">
           No countdowns, no "only two left", no "five people are looking".
         </Pledge>
@@ -151,12 +153,12 @@ function TopCard({ bid, site, state }: { bid: string; site: Site; state: LiveSta
 
 function Pledge({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <div className="bg-surface px-5 py-4">
-      <p className="flex items-center gap-2 text-[13.5px] font-medium">
-        <span className="text-good">{icon}</span>
+    <div className="bg-card px-5 py-4">
+      <p className="flex items-center gap-2 text-[13px] font-medium">
+        <span className="text-success">{icon}</span>
         {title}
       </p>
-      <p className="mt-1 text-[13px] text-muted">{children}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">{children}</p>
     </div>
   );
 }
@@ -174,7 +176,7 @@ function Glance({ bid, site }: { bid: string; site: Site }) {
         <Stat label="Wrote to you" value={formatNumber(t?.enquiries)} tone={t?.enquiries ? "good" : undefined} />
         <Stat label="Remembered right now" value={formatNumber(data?.remembered_now)} />
       </Stats>
-      <p className="px-1 text-[12.5px] text-muted">
+      <p className="px-1 text-xs text-muted-foreground">
         Counts only browsers that let the site remember them. People who said no are not counted as visitors.
       </p>
     </div>

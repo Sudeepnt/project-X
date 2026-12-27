@@ -148,7 +148,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -165,13 +165,13 @@ export function useGo(): (to: string, replace?: boolean) => void {
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2", className)}>{children}</p>;
+  return <p className={cn("rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80", className)}>{children}</p>;
 }
 
 /** "Back to …" above one record. */
 export function Back({ bid, tab, children }: { bid: string; tab: string; children: ReactNode }) {
   return (
-    <Go to={productPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-[14px]">
+    <Go to={productPath(bid, tab)} className="mb-3 inline-flex items-center gap-1.5 text-sm">
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
       {children}
     </Go>
@@ -183,7 +183,7 @@ export function RowTitle({ title, under }: { title: string; under?: ReactNode })
   return (
     <span className="block min-w-0 max-w-xl">
       <span className="line-clamp-2 break-words font-medium">{title}</span>
-      {under ? <span className="mt-0.5 block text-[13px] font-normal text-muted">{under}</span> : null}
+      {under ? <span className="mt-0.5 block text-[13px] font-normal text-muted-foreground">{under}</span> : null}
     </span>
   );
 }

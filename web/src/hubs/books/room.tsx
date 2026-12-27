@@ -51,7 +51,7 @@ function AddDocument({ bid, open, onClose }: { bid: string; open: boolean; onClo
             id={id}
             type="file"
             accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg"
-            className="block w-full text-[14px] file:me-3 file:rounded-[8px] file:border-0 file:bg-fill file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-text"
+            className="block w-full text-sm file:me-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-foreground"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         )}
@@ -120,13 +120,13 @@ function ShareSheet({
         {(id) => <Input id={id} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={200} required />}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">Folders they can open</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">Folders they can open</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {FOLDER_KEYS.map((f) => (
-            <label key={f} className="inline-flex items-center gap-2 text-[14.5px]">
+            <label key={f} className="inline-flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={folders.includes(f)}
                 onChange={(e) => setFolders(e.target.checked ? [...folders, f] : folders.filter((x) => x !== f))}
               />
@@ -178,17 +178,17 @@ function Documents({ bid, docs }: { bid: string; docs: RoomDocument[] }) {
     <div className="grid gap-x-10 gap-y-5 px-5 pb-5 sm:grid-cols-2">
       {folders.map((f) => (
         <div key={f}>
-          <h3 className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-text-2">
-            <FolderOpen className="size-4 text-muted" aria-hidden />
+          <h3 className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-foreground/80">
+            <FolderOpen className="size-4 text-muted-foreground" aria-hidden />
             {folderName(f)}
           </h3>
-          <ul className="divide-y divide-hairline">
+          <ul className="divide-y divide-border">
             {docs
               .filter((d) => d.folder === f)
               .map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-[14px]">
+                <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="flex min-w-0 items-center gap-2">
-                    <FileText className="size-4 shrink-0 text-muted" aria-hidden />
+                    <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">{d.title}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
@@ -197,7 +197,7 @@ function Documents({ bid, docs }: { bid: string; docs: RoomDocument[] }) {
                       type="button"
                       aria-label={`Remove ${d.title}`}
                       disabled={remove.isPending}
-                      className="rounded-full p-1.5 text-muted hover:bg-fill-2 hover:text-critical"
+                      className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
                       onClick={async () => {
                         const sure = await ask({
                           title: `Remove ${d.title}?`,
@@ -271,7 +271,7 @@ export function DataRoom({ bid }: { bid: string }) {
             <Note tone="good">
               <p>The link for {made.label} is ready. Send it to them yourself.</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 basis-64 break-all rounded-[8px] bg-surface px-2.5 py-1.5 text-[12.5px] text-text">
+                <code className="min-w-0 flex-1 basis-64 break-all rounded-md bg-card px-2.5 py-1.5 text-xs text-foreground">
                   {made.url}
                 </code>
                 <Button size="sm" onClick={() => copy(made.url)}>
@@ -326,7 +326,7 @@ export function DataRoom({ bid }: { bid: string }) {
                         </Button>
                       </span>
                     ) : (
-                      <span className="text-muted">No longer works</span>
+                      <span className="text-muted-foreground">No longer works</span>
                     ),
                 },
               ]}

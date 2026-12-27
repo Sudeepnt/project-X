@@ -21,9 +21,9 @@ export function Group({
 }) {
   return (
     <Section title={title} flush className="mb-0">
-      <ul className="divide-y divide-hairline border-t border-hairline">{children}</ul>
+      <ul className="divide-y divide-border border-t border-border">{children}</ul>
       {all ? (
-        <p className="border-t border-hairline px-5 py-2.5 text-[14px]">
+        <p className="border-t border-border px-5 py-2.5 text-sm">
           <Go {...all}>See all of them</Go>
         </p>
       ) : null}
@@ -48,11 +48,11 @@ export function LinkRow({
 }) {
   return (
     <li>
-      <ThingLink bid={bid} kind={kind} id={id} className="flex items-center gap-3 px-5 py-2.5 hover:bg-fill-2">
-        <span className="min-w-0 flex-1 text-[14px] font-medium break-words">{name}</span>
-        {right ? <span className="text-end text-[13px] text-text-2 tabular">{right}</span> : null}
+      <ThingLink bid={bid} kind={kind} id={id} className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted">
+        <span className="min-w-0 flex-1 text-sm font-medium break-words">{name}</span>
+        {right ? <span className="text-end text-[13px] text-foreground/80 tabular">{right}</span> : null}
         <Status value={status} />
-        <ChevronRight className="size-4 shrink-0 text-muted rtl:rotate-180" aria-hidden />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
       </ThingLink>
     </li>
   );
@@ -126,16 +126,16 @@ export function MoneyPath({ bid, view }: { bid: string; view: ObjectView }) {
           const name = oneCalled(kind, words.kind(kind));
           return (
             <li key={kind} className="flex items-center gap-1.5">
-              {i ? <ChevronRight className="size-3.5 text-muted rtl:rotate-180" aria-hidden /> : null}
+              {i ? <ChevronRight className="size-3.5 text-muted-foreground rtl:rotate-180" aria-hidden /> : null}
               <span
                 aria-current={here ? "step" : undefined}
                 className={cn(
                   "rounded-full px-3 py-1",
-                  here ? "bg-accent-soft font-medium text-accent" : "bg-fill-2 text-text-2",
+                  here ? "bg-accent font-medium text-link" : "bg-muted text-foreground/80",
                 )}
               >
                 {link ? (
-                  <ThingLink bid={bid} kind={kind} id={link.id} className="font-medium text-text hover:underline">
+                  <ThingLink bid={bid} kind={kind} id={link.id} className="font-medium text-foreground hover:underline">
                     {name}
                   </ThingLink>
                 ) : (
@@ -172,14 +172,14 @@ export function Happened({
     <>
       {trace.decisions.length ? (
         <Section title={person ? "Decisions about them" : "Decisions about it"} flush>
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {trace.decisions.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                 <div className="min-w-0 flex-1 basis-56">
-                  <Go to={decisionPath(bid, d.id)} className="text-[14px] font-medium break-words hover:underline">
+                  <Go to={decisionPath(bid, d.id)} className="text-sm font-medium break-words hover:underline">
                     {d.title}
                   </Go>
-                  <p className="text-[13px] text-muted">{formatDateTime(d.at)}</p>
+                  <p className="text-[13px] text-muted-foreground">{formatDateTime(d.at)}</p>
                 </div>
                 <Status value={d.status} />
               </li>
@@ -189,12 +189,12 @@ export function Happened({
       ) : null}
       {trace.events.length ? (
         <Section title={person ? "What happened" : "What happened to it"} subtitle="Newest first" flush>
-          <ol className="divide-y divide-hairline border-t border-hairline">
+          <ol className="divide-y divide-border border-t border-border">
             {events.map((e, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: two events of one kind can share a moment
-              <li key={`${e.type}${e.at}${i}`} className="px-5 py-2.5 text-[14px]">
+              <li key={`${e.type}${e.at}${i}`} className="px-5 py-2.5 text-sm">
                 {words.event(e.type)}
-                <span className="block text-[13px] text-muted">
+                <span className="block text-[13px] text-muted-foreground">
                   {formatDateTime(e.at)}
                   {e.actor === "agent" ? ", by the AI" : ""}
                 </span>
@@ -203,7 +203,7 @@ export function Happened({
           </ol>
           {trace.events.length > events.length ? <MoreButton onMore={() => setAll(true)} /> : null}
           {trace.events_total > trace.events.length || all ? (
-            <p className="border-t border-hairline px-5 py-2.5 text-[14px]">
+            <p className="border-t border-border px-5 py-2.5 text-sm">
               <Go to={hubPath(bid)} search={{ tab: "record", about: kind, about_id: id }}>
                 See all of it in the permanent record
               </Go>
@@ -221,10 +221,10 @@ export function LooksAfter({ bid, view, person }: { bid: string; view: ObjectVie
   const says = [...new Set(view.owner_and_rules.map((o) => o.says))];
   return (
     <Section title={person ? "Who looks after them" : "Who looks after it"} className="mb-0">
-      <ul className="space-y-3 text-[14px]">
+      <ul className="space-y-3 text-sm">
         {says.map((text) => (
           <li key={text}>
-            <span className="block text-text-2">{text}</span>
+            <span className="block text-foreground/80">{text}</span>
             <span className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1">
               {view.owner_and_rules
                 .filter((o) => o.says === text)
@@ -238,16 +238,18 @@ export function LooksAfter({ bid, view, person }: { bid: string; view: ObjectVie
         ))}
       </ul>
       {view.actions.length ? (
-        <details className="mt-4 text-[14px]">
-          <summary className="cursor-pointer font-medium text-accent">
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-medium text-link">
             {person ? "What can be done" : "What can be done with it"}
           </summary>
-          <ul className="mt-2 divide-y divide-hairline">
+          <ul className="mt-2 divide-y divide-border">
             {view.actions.map((a) => (
               <li key={a.key} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
                 <span>{a.title}</span>
                 {a.level ? (
-                  <span className="text-[13px] text-muted">{AI[a.level.slug] ?? sentence(a.level.label)}</span>
+                  <span className="text-[13px] text-muted-foreground">
+                    {AI[a.level.slug] ?? sentence(a.level.label)}
+                  </span>
                 ) : null}
               </li>
             ))}

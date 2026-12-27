@@ -104,6 +104,9 @@ async def test_full_loop_in_practice_mode(services: Services, founder: Any, busi
 
     overview = (await founder.get(gtm(business, "/analytics/overview"))).json()
     assert sum(c["posts"] for c in overview["channels"]) >= len(posts)
+    # As many days just before, so the page can say more or less than last time.
+    days, before = overview["series"], overview["before"]
+    assert len(before) == len(days) and before[-1]["date"] < days[0]["date"]
     content = (await founder.get(gtm(business, "/analytics/content"))).json()
     assert content["leaderboard"]
 

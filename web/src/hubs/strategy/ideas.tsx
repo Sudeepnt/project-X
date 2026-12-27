@@ -125,7 +125,7 @@ function NewIdea({ bid, onClose }: { bid: string; onClose: () => void }) {
           {(id) => <Input id={id} inputMode="numeric" value={days} onChange={(e) => setDays(whole(e.target.value))} />}
         </Field>
       </div>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         It passes when both are reached, and fails when the days run out first. You are told either way.
       </p>
     </FormSheet>
@@ -142,7 +142,7 @@ function Progress({ idea }: { idea: Idea }) {
     <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
       {lines.map((l) => (
         <div key={l.key}>
-          <p className="mb-1 text-[13px] text-text-2 tabular">
+          <p className="mb-1 text-[13px] text-foreground/80 tabular">
             {formatNumber(l.have)} of {formatNumber(l.want)} {l.text}
           </p>
           <Bar share={l.want ? l.have / l.want : 1} tone={l.have >= l.want ? "good" : "accent"} />
@@ -167,7 +167,9 @@ export function IdeasTab({ bid }: { bid: string }) {
         <Notice tone={entry.admitted ? "neutral" : "warning"}>
           {entry.admitted ? (
             <>
-              <span className="font-medium text-text">Your business has shown that people want what it sells.</span>{" "}
+              <span className="font-medium text-foreground">
+                Your business has shown that people want what it sells.
+              </span>{" "}
               {entry.why}
             </>
           ) : (
@@ -187,18 +189,18 @@ export function IdeasTab({ bid }: { bid: string }) {
         <LoadedList list={list}>
           {(rows) =>
             rows.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {rows.map((i) => (
                   <li key={i.id} className="px-5 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <p className="min-w-0 text-[15px] font-medium break-words">
+                      <p className="min-w-0 text-sm font-medium break-words">
                         <Go to={herePath(bid, i.id)}>{i.idea}</Go>
                       </p>
                       <Pill word={ideaWord(i.status)} />
                     </div>
-                    <p className="mt-0.5 text-[14px] text-text-2 break-words">“{i.promise}”</p>
+                    <p className="mt-0.5 text-sm text-foreground/80 break-words">“{i.promise}”</p>
                     <Progress idea={i} />
-                    <p className="mt-2 text-[13px] text-muted">{leftText(i)}</p>
+                    <p className="mt-2 text-[13px] text-muted-foreground">{leftText(i)}</p>
                     {i.status === "running" && !i.landing_page_id ? (
                       <p className="mt-1 text-[13px] text-warning">
                         No sign-up page is linked, so sign-ups can't be counted and this can't pass yet.
@@ -218,7 +220,7 @@ export function IdeasTab({ bid }: { bid: string }) {
           }
         </LoadedList>
         {list.hasMore ? (
-          <div className="border-t border-hairline px-5 py-3 text-center">
+          <div className="border-t border-border px-5 py-3 text-center">
             <Button variant="ghost" size="sm" loading={list.loadingMore} onClick={() => list.more()}>
               Show more
             </Button>
@@ -266,7 +268,7 @@ function LogTalk({ bid, id, onClose }: { bid: string; id: string; onClose: () =>
         )}
       </Field>
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">How did it go?</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">How did it go?</p>
         <div className="max-w-full overflow-x-auto">
           <Segmented
             value={outcome}
@@ -340,8 +342,8 @@ export function IdeaPage({ bid, id }: { bid: string; id: string }) {
             <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] break-words">{i.idea}</h1>
-                <p className="mt-1 text-[15px] text-text-2 break-words">“{i.promise}”</p>
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-muted">
+                <p className="mt-1 text-sm text-foreground/80 break-words">“{i.promise}”</p>
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Pill word={ideaWord(i.status)} />
                   {leftText(i)}
                 </p>
@@ -400,7 +402,7 @@ export function IdeaPage({ bid, id }: { bid: string; id: string }) {
               }
             >
               {i.landing_page_id ? (
-                <p className="flex flex-wrap items-center gap-2 text-[14px]">
+                <p className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium">{page?.title ?? "Linked"}</span>
                   {page && page.status !== "published" ? <Badge tone="warning">Not published yet</Badge> : null}
                   {page?.public_url && page.status === "published" ? (
@@ -408,7 +410,7 @@ export function IdeaPage({ bid, id }: { bid: string; id: string }) {
                       href={page.public_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline"
+                      className="inline-flex items-center gap-1 font-medium text-link underline-offset-4 hover:underline"
                     >
                       See it as a visitor
                       <ExternalLink className="size-3.5" aria-hidden />
@@ -416,22 +418,22 @@ export function IdeaPage({ bid, id }: { bid: string; id: string }) {
                   ) : null}
                 </p>
               ) : (
-                <p className="text-[14px] text-text-2">
+                <p className="text-sm text-foreground/80">
                   No page is linked, so sign-ups can't be counted and the test can't pass.
                 </p>
               )}
             </Section>
             <Section title="Conversations" subtitle="Real ones, with people who might buy." flush>
               {i.conversations.length ? (
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {[...i.conversations].reverse().map((c) => (
                     <li key={`${c.at}${c.who}`} className="px-5 py-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                        <p className="min-w-0 text-[14px] font-medium break-words">{c.who}</p>
+                        <p className="min-w-0 text-sm font-medium break-words">{c.who}</p>
                         <Pill word={outcomeWord(c.outcome)} />
                       </div>
-                      {c.note ? <p className="mt-0.5 text-[14px] text-text-2 break-words">{c.note}</p> : null}
-                      <p className="mt-0.5 text-[13px] text-muted">{formatDateTime(c.at)}</p>
+                      {c.note ? <p className="mt-0.5 text-sm text-foreground/80 break-words">{c.note}</p> : null}
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">{formatDateTime(c.at)}</p>
                     </li>
                   ))}
                 </ul>

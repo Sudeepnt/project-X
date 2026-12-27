@@ -107,10 +107,10 @@ export function PlanMeeting({
         {(id) => <Input id={id} maxLength={300} value={place} onChange={(e) => setPlace(e.target.value)} />}
       </Field>
       {who?.email ? (
-        <div className="flex items-center justify-between gap-4 rounded-[12px] bg-fill-2 px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-3.5 py-2.5">
           <div>
-            <p className="text-[14px] font-medium">Send them an invitation</p>
-            <p className="text-[13px] text-muted">It waits for your yes before it goes out.</p>
+            <p className="text-sm font-medium">Send them an invitation</p>
+            <p className="text-[13px] text-muted-foreground">It waits for your yes before it goes out.</p>
           </div>
           <Switch checked={invite} onCheckedChange={setInvite} label="Send them an invitation" />
         </div>
@@ -118,7 +118,7 @@ export function PlanMeeting({
       {taken ? (
         <Note tone="warning">
           You already have something at that time.{" "}
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => save.mutate(true)}>
+          <button type="button" className="font-medium text-link hover:underline" onClick={() => save.mutate(true)}>
             Plan it anyway
           </button>
         </Note>
@@ -180,7 +180,7 @@ export function NotesForm({
           </Button>
         }
       >
-        <div className="space-y-4 text-[14.5px]">
+        <div className="space-y-4 text-sm">
           {saved.actions.length ? (
             <>
               <p>

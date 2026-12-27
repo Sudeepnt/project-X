@@ -20,7 +20,7 @@ function Month({ n }: { n: Numbers }) {
   );
   return (
     <div>
-      <p className="mb-4 text-[14px] text-text-2">
+      <p className="mb-4 text-sm text-foreground/80">
         {formatDay(`${n.month}-01`, { day: undefined, month: "long", year: "numeric" })} so far, for real businesses.
         Practice ones are left out.
       </p>
@@ -103,7 +103,7 @@ function Month({ n }: { n: Numbers }) {
           ]}
         />
       </Section>
-      <p className="text-[12.5px] text-muted">Read from the records on {formatDateTime(n.as_of)}.</p>
+      <p className="text-xs text-muted-foreground">Read from the records on {formatDateTime(n.as_of)}.</p>
     </div>
   );
 }

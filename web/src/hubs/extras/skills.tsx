@@ -30,12 +30,12 @@ export function SkillsTab({ bid }: { bid: string }) {
     <>
       {active.length ? (
         <Section title="In use here" flush>
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {active.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
                 <div className="min-w-0 flex-1 basis-60">
-                  <p className="text-[15px] font-medium">{i.title ?? "A skill that is no longer offered"}</p>
-                  <p className="text-[14px] text-text-2">
+                  <p className="text-sm font-medium">{i.title ?? "A skill that is no longer offered"}</p>
+                  <p className="text-sm text-foreground/80">
                     {i.proposed === 0
                       ? "Hasn't suggested anything yet"
                       : i.proposed === 1
@@ -94,14 +94,14 @@ export function SkillsTab({ bid }: { bid: string }) {
                           <span className="font-medium">{s.title}</span>
                           {here ? <Badge tone="good">In use</Badge> : null}
                         </div>
-                        <p className="text-[13px] text-muted">
+                        <p className="text-[13px] text-muted-foreground">
                           {departmentWord(s.module)}
                           {s.partner ? `, by ${s.partner}` : ""}
                         </p>
-                        <p className="line-clamp-3 flex-1 text-[14px] text-text-2">{s.description}</p>
-                        <p className="text-[14px]">
+                        <p className="line-clamp-3 flex-1 text-sm text-foreground/80">{s.description}</p>
+                        <p className="text-sm">
                           {price(s)}
-                          {s.rating ? <span className="text-muted">, {stars(s.rating)}</span> : null}
+                          {s.rating ? <span className="text-muted-foreground">, {stars(s.rating)}</span> : null}
                         </p>
                         <div>
                           <Button size="sm" onClick={() => setOpen(s.id)} aria-label={`See what it does: ${s.title}`}>
@@ -116,9 +116,9 @@ export function SkillsTab({ bid }: { bid: string }) {
             );
           }}
         </Loaded>
-        <p className="mt-4 text-[13px] text-muted">
+        <p className="mt-4 text-[13px] text-muted-foreground">
           Do you make something other businesses could use?{" "}
-          <Link to={"/sell-a-skill" as never} className="text-accent">
+          <Link to={"/sell-a-skill" as never} className="text-link">
             Sell a skill here
           </Link>
         </p>
@@ -200,13 +200,13 @@ function SkillSheet({
         <Loaded query={skill} rows={4}>
           {(s) => (
             <div className="space-y-6">
-              <p className="text-[15px]">{s.description}</p>
+              <p className="text-sm">{s.description}</p>
               <Reach
                 sees={s.may_see.map((x) => (
                   <span key={x.key}>
                     Each time this happens: {x.what.charAt(0).toLowerCase() + x.what.slice(1)}
                     {x.details.length ? (
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-[13px] text-muted-foreground">
                         With it: {x.details.map((d) => sentence(d.replace(/_id$/, "")).toLowerCase()).join(", ")}
                       </span>
                     ) : null}
@@ -215,7 +215,7 @@ function SkillSheet({
                 does={s.may_do.map((x) => (
                   <span key={x.key}>
                     {x.title}
-                    <span className="block text-[13px] text-text-2">
+                    <span className="block text-[13px] text-foreground/80">
                       {[
                         x.description,
                         mostWord(x.most),
@@ -243,11 +243,9 @@ function SkillSheet({
                 ]}
               />
               {s.playbook.length ? (
-                <details className="rounded-[14px] p-4 ring-1 ring-hairline">
-                  <summary className="cursor-pointer text-[14px] font-medium">
-                    How it works, in its maker's words
-                  </summary>
-                  <ol className="mt-3 list-decimal space-y-1.5 ps-5 text-[14px] text-text-2">
+                <details className="rounded-xl p-4 ring-1 ring-border">
+                  <summary className="cursor-pointer text-sm font-medium">How it works, in its maker's words</summary>
+                  <ol className="mt-3 list-decimal space-y-1.5 ps-5 text-sm text-foreground/80">
                     {s.playbook.map((line) => (
                       <li key={line}>{line}</li>
                     ))}
@@ -266,7 +264,7 @@ function SkillSheet({
         </Loaded>
       )}
       {install ? (
-        <div className="mt-6 space-y-6 border-t border-hairline pt-6">
+        <div className="mt-6 space-y-6 border-t border-border pt-6">
           <InUse bid={bid} i={install} title={title} owner={owner} onGone={onClose} />
         </div>
       ) : null}
@@ -310,7 +308,7 @@ function InUse({
       />
       {owner ? (
         <div>
-          <h3 className="mb-2 text-[13px] font-semibold text-text-2">How good is it?</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">How good is it?</h3>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
@@ -319,7 +317,7 @@ function InUse({
                 aria-label={n === 1 ? "1 star" : `${n} stars`}
                 aria-pressed={i.rating === n}
                 disabled={rate.isPending}
-                className="grid size-10 place-items-center rounded-[10px] text-warning hover:bg-fill-2"
+                className="grid size-10 place-items-center rounded-lg text-warning hover:bg-muted"
                 onClick={() => rate.mutate(n)}
               >
                 <Star className="size-5" fill={(i.rating ?? 0) >= n ? "currentColor" : "none"} aria-hidden />
@@ -329,31 +327,31 @@ function InUse({
         </div>
       ) : null}
       <div>
-        <h3 className="mb-2 text-[13px] font-semibold text-text-2">News it received from its maker</h3>
+        <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">News it received from its maker</h3>
         <Loaded query={news} rows={1}>
           {(d) =>
             d.items.length ? (
-              <ul className="space-y-2 text-[14px]">
+              <ul className="space-y-2 text-sm">
                 {d.items.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span className="min-w-0 break-words">
                       {sentence(s.kind)}
-                      {s.ref ? <span className="text-muted">, {s.ref}</span> : null}
+                      {s.ref ? <span className="text-muted-foreground">, {s.ref}</span> : null}
                     </span>
                     <span className="flex items-center gap-2">
                       <Pill word={{ label: sentence(s.status), tone: "neutral" }} />
-                      <span className="text-[13px] text-muted">{formatDateTime(s.at)}</span>
+                      <span className="text-[13px] text-muted-foreground">{formatDateTime(s.at)}</span>
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-muted">None yet. Most skills don't need any.</p>
+              <p className="text-sm text-muted-foreground">None yet. Most skills don't need any.</p>
             )
           }
         </Loaded>
       </div>
-      <p className="text-[14px] text-text-2">
+      <p className="text-sm text-foreground/80">
         What it suggests waits for you like everything else. How far each kind of action may go is set under{" "}
         <GoPath path={areaPath(bid, "settings", "autonomy")}>Settings</GoPath>.
       </p>

@@ -79,7 +79,7 @@ export function ForecastPanel({ f, target, currency }: { f: Forecast; target: nu
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-[13px] text-muted">Chance of hitting it</div>
+          <div className="text-[13px] text-muted-foreground">Chance of hitting it</div>
           <div className="text-[34px] font-semibold leading-none tracking-[-0.03em] tabular">
             {formatPercent(f.probability, 0)}
           </div>
@@ -92,24 +92,24 @@ export function ForecastPanel({ f, target, currency }: { f: Forecast; target: nu
           role="img"
           aria-label={`Likely range ${formatNumber(f.p10)} to ${formatNumber(f.p90)}, target ${formatNumber(target)}`}
         >
-          <div className="absolute inset-x-0 top-4 h-2 rounded-full bg-fill-2" />
+          <div className="absolute inset-x-0 top-4 h-2 rounded-full bg-muted" />
           <div
-            className="absolute top-4 h-2 rounded-full bg-[var(--series-1)] opacity-30"
+            className="absolute top-4 h-2 rounded-full bg-[var(--chart-1)] opacity-30"
             style={{ left: pct(f.p10), width: `calc(${pct(f.p90)} - ${pct(f.p10)})` }}
           />
           <div
-            className="absolute top-2.5 size-5 -translate-x-1/2 rounded-full border-[3px] border-[var(--surface)] bg-[var(--series-1)] shadow"
+            className="absolute top-2.5 size-5 -translate-x-1/2 rounded-full border-[3px] border-card bg-[var(--chart-1)] shadow"
             style={{ left: pct(f.p50) }}
             title={`Most likely ${formatNumber(f.p50)}`}
           />
-          <div className="absolute top-0 h-10 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(target) }} />
+          <div className="absolute top-0 h-10 w-0.5 -translate-x-1/2 bg-foreground" style={{ left: pct(target) }} />
         </div>
-        <div className="mt-1 flex justify-between text-[12px] text-muted tabular">
+        <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular">
           <span>Low {formatNumber(f.p10)}</span>
-          <span className="font-medium text-text">Likely {formatNumber(f.p50)}</span>
+          <span className="font-medium text-foreground">Likely {formatNumber(f.p50)}</span>
           <span>High {formatNumber(f.p90)}</span>
         </div>
-        <div className="mt-0.5 text-[12px] text-muted">
+        <div className="mt-0.5 text-xs text-muted-foreground">
           Black line: your target ({formatNumber(target)}). Shaded: 80% likely range.
         </div>
       </div>
@@ -132,9 +132,9 @@ export function ForecastPanel({ f, target, currency }: { f: Forecast; target: nu
         </div>
       ) : null}
       {f.suggestions.length ? (
-        <div className="rounded-[14px] bg-[var(--warning-soft)] p-3.5 text-[13px]">
+        <div className="rounded-xl bg-warning/12 p-3.5 text-[13px]">
           <div className="mb-1 font-medium">To make it more likely</div>
-          <ul className="space-y-0.5 text-text-2">
+          <ul className="space-y-0.5 text-foreground/80">
             {f.suggestions.map((s) => (
               <li key={s.label}>
                 · {s.label}
@@ -144,7 +144,7 @@ export function ForecastPanel({ f, target, currency }: { f: Forecast; target: nu
           </ul>
         </div>
       ) : null}
-      <details className="text-[12px] text-muted">
+      <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">How we worked this out</summary>
         <ul className="mt-2 space-y-1">
           {f.assumptions.map((a) => (
@@ -194,16 +194,16 @@ export function Goals() {
       {past.length ? (
         <Card className="mt-6">
           <CardHeader title="Other goals" />
-          <ul className="divide-y divide-[var(--hairline)] pb-2">
+          <ul className="divide-y divide-border pb-2">
             {past.map((g) => (
               <li key={g.id}>
                 <Link
                   to={`/b/${bid}/goals/${g.id}` as string}
-                  className="flex items-center gap-4 px-5 py-3 hover:bg-fill-2"
+                  className="flex items-center gap-4 px-5 py-3 hover:bg-muted"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-medium">{g.title}</div>
-                    <div className="text-[12px] text-muted">
+                    <div className="truncate text-sm font-medium">{g.title}</div>
+                    <div className="text-xs text-muted-foreground">
                       {formatDate(g.start_date)} – {formatDate(g.deadline)} · {formatNumber(g.current_value)} /{" "}
                       {formatNumber(g.target_value)}
                     </div>
@@ -222,10 +222,10 @@ export function Goals() {
 function GoalHero({ goal, bid }: { goal: Goal; bid: string }) {
   return (
     <Link to={`/b/${bid}/goals/${goal.id}` as string} className="block">
-      <Card className="p-6 transition-shadow hover:shadow-[var(--shadow-md)]">
+      <Card className="p-6 transition-shadow hover:shadow-md">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-[13px] text-muted">
+            <div className="text-[13px] text-muted-foreground">
               Active · ends {formatDate(goal.deadline, { day: "numeric", month: "long" })}
             </div>
             <div className="mt-1 text-[22px] font-semibold tracking-[-0.02em]">{goal.title}</div>
@@ -238,15 +238,15 @@ function GoalHero({ goal, bid }: { goal: Goal; bid: string }) {
         </div>
         <div className="mt-5 grid gap-6 sm:grid-cols-3">
           <div>
-            <div className="text-[13px] text-muted">So far</div>
+            <div className="text-[13px] text-muted-foreground">So far</div>
             <div className="text-[28px] font-semibold tabular">{formatNumber(goal.current_value)}</div>
           </div>
           <div>
-            <div className="text-[13px] text-muted">Target</div>
+            <div className="text-[13px] text-muted-foreground">Target</div>
             <div className="text-[28px] font-semibold tabular">{formatNumber(goal.target_value)}</div>
           </div>
           <div>
-            <div className="text-[13px] text-muted">Forecast</div>
+            <div className="text-[13px] text-muted-foreground">Forecast</div>
             <div className="text-[28px] font-semibold tabular">
               {goal.forecast ? formatNumber(goal.forecast.p50) : "—"}
             </div>
@@ -291,18 +291,18 @@ function BudgetPlanner({
     },
   );
   return (
-    <div className="mt-6 border-t border-hairline pt-5">
+    <div className="mt-6 border-t border-border pt-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[14px] font-semibold">Budget planner</h3>
+        <h3 className="text-sm font-semibold">Budget planner</h3>
         <Button size="sm" onClick={() => run.mutate()} loading={run.isPending}>
           {plan ? "Recalculate" : "Compare budgets"}
         </Button>
       </div>
       {plan ? (
         <div className="mt-3 space-y-3">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-xs">
             <thead>
-              <tr className="caps text-start text-muted">
+              <tr className="eyebrow text-start text-muted-foreground">
                 <th className="py-1 font-normal">Budget</th>
                 <th className="py-1 text-end font-normal">Likely</th>
                 <th className="py-1 text-end font-normal">Each extra</th>
@@ -312,7 +312,7 @@ function BudgetPlanner({
               {plan.levels.map((lv) => (
                 <tr
                   key={lv.budget_minor}
-                  className={cn(lv.budget_minor === plan.recommended_budget_minor && "font-semibold text-accent")}
+                  className={cn(lv.budget_minor === plan.recommended_budget_minor && "font-semibold text-link")}
                 >
                   <td className="py-1">
                     <button
@@ -326,7 +326,7 @@ function BudgetPlanner({
                   </td>
                   <td className="py-1 text-right">
                     {formatNumber(lv.p50)}{" "}
-                    <span className="font-normal text-faint">
+                    <span className="font-normal text-muted-foreground">
                       ({formatNumber(lv.p10)}–{formatNumber(lv.p90)})
                     </span>
                   </td>
@@ -337,7 +337,7 @@ function BudgetPlanner({
               ))}
             </tbody>
           </table>
-          <p className="text-[12px] text-muted">
+          <p className="text-xs text-muted-foreground">
             Highlighted: the most we'd spend before each extra result costs more than twice the first ones. Click a row
             to use it.
             {plan.channels[0]?.cost_per_result_minor
@@ -346,7 +346,7 @@ function BudgetPlanner({
           </p>
         </div>
       ) : (
-        <p className="mt-2 text-[12px] text-muted">
+        <p className="mt-2 text-xs text-muted-foreground">
           See what more or less budget is likely to buy, from the same model as the forecast.
         </p>
       )}
@@ -434,7 +434,7 @@ export function NewGoal() {
 
   return (
     <div>
-      <Link to={`/b/${bid}/goals` as string} className="mb-4 inline-flex items-center gap-1 text-[14px] text-accent">
+      <Link to={`/b/${bid}/goals` as string} className="mb-4 inline-flex items-center gap-1 text-sm text-link">
         <ArrowLeft className="size-4" />
         Goals
       </Link>
@@ -443,12 +443,12 @@ export function NewGoal() {
         subtitle="Pick what matters most for the next few weeks. You'll see the odds before you commit."
       />
       {diagnosis ? (
-        <div className="mb-6 flex gap-3 rounded-[16px] bg-accent-soft p-4 text-[14px]">
-          <Sparkles className="mt-0.5 size-5 shrink-0 text-accent" />
+        <div className="mb-6 flex gap-3 rounded-2xl bg-accent p-4 text-sm">
+          <Sparkles className="mt-0.5 size-5 shrink-0 text-link" />
           <div>
             <span className="font-medium">Our suggestion: </span>
             {diagnosis.goal.why}{" "}
-            <span className="text-muted">
+            <span className="text-muted-foreground">
               Approach: {diagnosis.growth_approach.label}. {diagnosis.growth_approach.why}
             </span>
           </div>
@@ -457,7 +457,7 @@ export function NewGoal() {
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Card className="space-y-6 p-6">
           <div>
-            <div className="mb-2 text-[13px] font-medium text-text-2">What do you want more of?</div>
+            <div className="mb-2 text-[13px] font-medium text-foreground/80">What do you want more of?</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {GOAL_TYPES.map((t) => (
                 <button
@@ -465,12 +465,12 @@ export function NewGoal() {
                   type="button"
                   onClick={() => setForm({ ...form, type: t.key, metric: meta?.defaults[t.key] ?? "" })}
                   className={cn(
-                    "rounded-[12px] px-3.5 py-3 text-left ring-1 transition-all",
-                    form.type === t.key ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+                    "rounded-xl px-3.5 py-3 text-left ring-1 transition-all",
+                    form.type === t.key ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
                   )}
                 >
-                  <span className="block text-[14px] font-medium">{t.label}</span>
-                  <span className="block text-[12px] text-muted">{t.body}</span>
+                  <span className="block text-sm font-medium">{t.label}</span>
+                  <span className="block text-xs text-muted-foreground">{t.body}</span>
                 </button>
               ))}
             </div>
@@ -573,11 +573,11 @@ export function NewGoal() {
         <Card className="h-fit p-6 lg:sticky lg:top-20">
           <h2 className="mb-4 text-[17px] font-semibold">Forecast</h2>
           {forecastError ? (
-            <p className="text-[13px] text-critical">{forecastError}</p>
+            <p className="text-[13px] text-destructive">{forecastError}</p>
           ) : forecast ? (
             <ForecastPanel f={forecast} target={Number(form.target)} currency={currency} />
           ) : (
-            <p className="text-[14px] text-muted">
+            <p className="text-sm text-muted-foreground">
               Enter a target to see how likely it is, given your channels and history.
             </p>
           )}
@@ -759,7 +759,7 @@ export function GoalDetail() {
 
   return (
     <div>
-      <Link to={`/b/${bid}/goals` as string} className="mb-4 inline-flex items-center gap-1 text-[14px] text-accent">
+      <Link to={`/b/${bid}/goals` as string} className="mb-4 inline-flex items-center gap-1 text-sm text-link">
         <ArrowLeft className="size-4" />
         Goals
       </Link>
@@ -831,13 +831,21 @@ export function GoalDetail() {
                   format={(v) => formatNumber(v)}
                   target={{ value: g.target_value, label: `Target ${formatNumber(g.target_value)}` }}
                   series={[
-                    { key: "actual", label: "Actual", values: actualLine, color: "var(--series-1)", area: true },
-                    { key: "expected", label: "Expected", values: expectedLine, color: "var(--muted)", dashed: true },
-                    { key: "projected", label: "Projected", values: projectedLine, color: "var(--series-2)" },
+                    { key: "actual", label: "Actual", values: actualLine, color: "var(--chart-1)", area: true },
+                    {
+                      key: "expected",
+                      label: "Expected",
+                      values: expectedLine,
+                      color: "var(--muted-foreground)",
+                      dashed: true,
+                    },
+                    { key: "projected", label: "Projected", values: projectedLine, color: "var(--chart-2)" },
                   ]}
                 />
               ) : (
-                <p className="py-10 text-center text-[14px] text-muted">The pace chart fills in as daily checks run.</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">
+                  The pace chart fills in as daily checks run.
+                </p>
               )}
             </div>
           </Card>
@@ -852,13 +860,14 @@ export function GoalDetail() {
                 </Link>
               }
             />
-            <ul className="divide-y divide-[var(--hairline)] pb-2">
+            <ul className="divide-y divide-border pb-2">
               {g.campaigns?.length ? (
                 g.campaigns.map((c) => (
                   <li key={c.id} className="flex items-center gap-3 px-5 py-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-[14px] font-medium">
-                        {c.name} <span className="text-[12px] font-normal text-muted capitalize">· {c.role}</span>
+                      <div className="text-sm font-medium">
+                        {c.name}{" "}
+                        <span className="text-xs font-normal text-muted-foreground capitalize">· {c.role}</span>
                       </div>
                       <div className="flex gap-1 pt-1">
                         {c.channels.map((p) => (
@@ -870,7 +879,7 @@ export function GoalDetail() {
                   </li>
                 ))
               ) : (
-                <li className="px-5 py-4 text-[14px] text-muted">No campaigns yet.</li>
+                <li className="px-5 py-4 text-sm text-muted-foreground">No campaigns yet.</li>
               )}
             </ul>
           </Card>
@@ -891,29 +900,31 @@ export function GoalDetail() {
             <ul className="px-2 pb-3">
               {g.restrictions?.length ? (
                 g.restrictions.map((r) => (
-                  <li key={r.id} className="group flex items-center gap-2 rounded-[10px] px-3 py-2 hover:bg-fill-2">
+                  <li key={r.id} className="group flex items-center gap-2 rounded-lg px-3 py-2 hover:bg-muted">
                     <div className="min-w-0 flex-1 text-[13px]">
                       <div className="font-medium">{r.label}</div>
-                      <div className="truncate text-muted">{describeRestriction(r)}</div>
+                      <div className="truncate text-muted-foreground">{describeRestriction(r)}</div>
                     </div>
                     <button
                       type="button"
                       aria-label="Remove"
                       onClick={() => remove.mutate(r.id)}
-                      className="rounded p-1 text-faint opacity-0 hover:text-critical group-hover:opacity-100 focus:opacity-100"
+                      className="rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus:opacity-100"
                     >
                       <Trash2 className="size-4" />
                     </button>
                   </li>
                 ))
               ) : (
-                <li className="px-3 py-2 text-[13px] text-muted">None yet. Budgets, blackout dates, banned words…</li>
+                <li className="px-3 py-2 text-[13px] text-muted-foreground">
+                  None yet. Budgets, blackout dates, banned words…
+                </li>
               )}
             </ul>
           </Card>
           <Card className="p-5 text-[13px]">
             <div className="mb-2 font-semibold">Stop rules</div>
-            <ul className="space-y-1 text-text-2">
+            <ul className="space-y-1 text-foreground/80">
               {((g as unknown as { stop_rules: { kind: string; action: string }[] }).stop_rules ?? []).map((r) => (
                 <li key={r.kind}>
                   · {sentence(r.kind)} → {sentence(r.action)}

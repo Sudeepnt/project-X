@@ -29,7 +29,7 @@ function Thumb({ v }: { v: Version }) {
   const first = v.media[0];
   if (!first?.url || broken || first.kind === "video" || first.kind === "document")
     return (
-      <span className="flex aspect-square w-full items-center justify-center rounded-[12px] bg-fill-2 px-3 text-center text-[13px] text-muted">
+      <span className="flex aspect-square w-full items-center justify-center rounded-xl bg-muted px-3 text-center text-[13px] text-muted-foreground">
         {!first?.url
           ? "No picture yet"
           : first.kind === "video"
@@ -45,7 +45,7 @@ function Thumb({ v }: { v: Version }) {
       alt={first.alt_text || "The picture of this post"}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="aspect-square w-full rounded-[12px] bg-fill-2 object-contain ring-1 ring-hairline"
+      className="aspect-square w-full rounded-xl bg-muted object-contain ring-1 ring-border"
     />
   );
 }
@@ -73,7 +73,7 @@ function Redraw({ bid }: { bid: string }) {
                 title="No post needs a picture"
                 body="Posts with a picture that are not out yet show here."
                 action={
-                  <p className="text-[14px]">
+                  <p className="text-sm">
                     <Go to={contentPath(bid)}>Write a post</Go>
                   </p>
                 }
@@ -86,8 +86,8 @@ function Redraw({ bid }: { bid: string }) {
                   <li key={x.v.id} className="flex min-w-0 flex-col gap-2">
                     <Thumb key={x.v.media[0]?.url ?? "none"} v={x.v} />
                     <div className="min-w-0 flex-1">
-                      <p className="line-clamp-2 text-[14px] font-medium break-words">{x.idea.title}</p>
-                      <p className="text-[13px] text-muted">
+                      <p className="line-clamp-2 text-sm font-medium break-words">{x.idea.title}</p>
+                      <p className="text-[13px] text-muted-foreground">
                         {x.v.platform_label}, {x.v.format_label.toLowerCase()}
                       </p>
                       <p className="mt-1">
@@ -156,7 +156,7 @@ function Draw({ bid, x, onClose }: { bid: string; x: Drawable | null; onClose: (
       {own
         ? slides.map((s, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: pictures are only added or removed at the end
-            <div key={i} className="space-y-3 rounded-[14px] bg-fill-2 p-4">
+            <div key={i} className="space-y-3 rounded-xl bg-muted p-4">
               <Field label={many ? `Picture ${i + 1}: large words` : "Large words"}>
                 {(id) => (
                   <Input
@@ -224,12 +224,12 @@ function Unsure({ bid }: { bid: string }) {
       title="Did these go out?"
       subtitle="The connection dropped while posting. Look at your account, then tell us."
     >
-      <ul className="divide-y divide-hairline">
+      <ul className="divide-y divide-border">
         {unsure.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[14px]">
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <span className="min-w-0">
               <span className="font-medium">{platformLabel(p.platform)}</span>
-              <span className="block text-muted">Planned for {formatDateTime(p.scheduled_at)}</span>
+              <span className="block text-muted-foreground">Planned for {formatDateTime(p.scheduled_at)}</span>
             </span>
             <span className="flex flex-wrap gap-2">
               <Button
@@ -295,7 +295,7 @@ function Boards({ bid }: { bid: string }) {
           <Board key={a.id} bid={bid} a={a} />
         ))}
       </div>
-      <p className="mt-3 text-[13px] text-muted">
+      <p className="mt-3 text-[13px] text-muted-foreground">
         <Go to={channelsPath(bid)}>All your accounts</Go>
       </p>
     </Section>
@@ -333,7 +333,7 @@ function Board({ bid, a }: { bid: string; a: Account }) {
             )}
           </Field>
         ) : (
-          <p className="text-[14px] text-text-2">This account has no boards yet. Make one there first.</p>
+          <p className="text-sm text-foreground/80">This account has no boards yet. Make one there first.</p>
         )
       }
     </Loaded>

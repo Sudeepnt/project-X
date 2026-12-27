@@ -157,7 +157,7 @@ function ChannelRow({ bid, channel, onCode }: { bid: string; channel: Channel; o
   return (
     <Row
       title={
-        <span className="flex flex-wrap items-center gap-2 ps-4 text-[14px]">
+        <span className="flex flex-wrap items-center gap-2 ps-4 text-sm">
           {channel.label}
           {channel.verified ? <Badge tone="good">Connected</Badge> : <Badge tone="warning">Waiting for the code</Badge>}
         </span>

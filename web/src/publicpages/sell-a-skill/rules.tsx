@@ -39,7 +39,7 @@ export function Rules({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[]
   return (
     <div className="mt-5">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-[14px] font-semibold">Dates</h3>
+        <h3 className="text-sm font-semibold">Dates</h3>
         <Button
           size="sm"
           icon={<Plus className="size-4" aria-hidden />}
@@ -59,7 +59,7 @@ export function Rules({ rules, onChange }: { rules: Rule[]; onChange: (r: Rule[]
           const [month, day] = r.yearly?.[0] ?? [3, 31];
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: every field is held above, so a row carries nothing of its own
-            <li key={i} className="grid gap-3 rounded-[14px] bg-fill-2 p-4 sm:grid-cols-2">
+            <li key={i} className="grid gap-3 rounded-xl bg-muted p-4 sm:grid-cols-2">
               <Field label="What is due">
                 {(id) => (
                   <Input

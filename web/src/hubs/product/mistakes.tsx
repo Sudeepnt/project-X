@@ -136,12 +136,14 @@ function ShareSwitch({ bid }: { bid: string }) {
     <Section title="Share what you learn">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">Turn each closed mistake into a draft post</p>
-          <p className="mt-0.5 max-w-xl text-[13px] text-muted">
+          <p className="text-sm font-medium">Turn each closed mistake into a draft post</p>
+          <p className="mt-0.5 max-w-xl text-[13px] text-muted-foreground">
             An honest note about what went wrong and what you changed. It is always a draft: nothing is posted without
             your yes.
           </p>
-          {me.data && !owner ? <p className="mt-1 text-[13px] text-muted">Only the owner can change this.</p> : null}
+          {me.data && !owner ? (
+            <p className="mt-1 text-[13px] text-muted-foreground">Only the owner can change this.</p>
+          ) : null}
         </div>
         <Switch
           checked={on}
@@ -221,8 +223,8 @@ export function HandSwitch({ on, set }: { on: boolean; set: (v: boolean) => void
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-[14px] font-medium">Someone had to finish the work by hand</p>
-        <p className="text-[13px] text-muted">Counted, so you can see where the AI still needs help.</p>
+        <p className="text-sm font-medium">Someone had to finish the work by hand</p>
+        <p className="text-[13px] text-muted-foreground">Counted, so you can see where the AI still needs help.</p>
       </div>
       <Switch checked={on} onCheckedChange={set} label="Someone had to finish the work by hand" />
     </div>

@@ -82,12 +82,12 @@ function PriceList({ bid, s, onTest }: { bid: string; s: SalesSettings; onTest: 
       flush
     >
       {s.price_list.length ? (
-        <ul className="divide-y divide-hairline border-t border-hairline">
+        <ul className="divide-y divide-border border-t border-border">
           {s.price_list.map((l) => (
             <li key={l.line} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
               <div className="min-w-0 flex-1 basis-52">
-                <p className="text-[14.5px] font-medium break-words">{l.line}</p>
-                <p className="text-[14px] tabular">{formatMoney(l.price_minor, s.currency)}</p>
+                <p className="text-sm font-medium break-words">{l.line}</p>
+                <p className="text-sm tabular">{formatMoney(l.price_minor, s.currency)}</p>
                 {l.waiting ? (
                   <p className="mt-0.5 text-[13px] text-warning">
                     {`A change to ${formatMoney(l.waiting.new_minor, s.currency)} waits for your yes.`}{" "}
@@ -272,7 +272,7 @@ function Limits({ bid, s }: { bid: string; s: SalesSettings }) {
         </Button>
       }
     >
-      <ul className="space-y-1.5 text-[14px] text-text-2">
+      <ul className="space-y-1.5 text-sm text-foreground/80">
         <li>{`Anyone on your team can give up to ${share(s.max_discount_bp)} off. Above that only the owner can.`}</li>
         <li>
           {s.stale_days === 1

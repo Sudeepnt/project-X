@@ -41,8 +41,8 @@ export function PublicTab({ bid }: { bid: string }) {
       <Section title="Pages of your campaigns">
         <Loaded query={profile} rows={1}>
           {(d) => (
-            <div className="space-y-3 text-[14px]">
-              <p className="text-text-2">
+            <div className="space-y-3 text-sm">
+              <p className="text-foreground/80">
                 Every page you make for a campaign has an address that starts with this. The start by itself isn't a
                 page.
               </p>
@@ -60,7 +60,7 @@ export function PublicTab({ bid }: { bid: string }) {
 
 function Address({ url, on }: { url: string; on: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-[14px]">
+    <div className="flex flex-wrap items-center gap-3 text-sm">
       <span className="min-w-0 break-all">{url}</span>
       {on ? (
         <>
@@ -95,19 +95,19 @@ function Chosen({ bid, d, owner }: { bid: string; d: ChosenNumbers; owner: boole
     <div className="space-y-4">
       <OnOff on={d.enabled} />
       <fieldset disabled={!owner}>
-        <legend className="mb-2 text-[14px] font-medium">What the page shows</legend>
-        <ul className="divide-y divide-hairline rounded-[14px] ring-1 ring-hairline">
+        <legend className="mb-2 text-sm font-medium">What the page shows</legend>
+        <ul className="divide-y divide-border rounded-xl ring-1 ring-border">
           {d.choices.map((c) => (
             <li key={c.key}>
-              <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-[14px]">
+              <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm">
                 <input
                   type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
+                  className="size-4 accent-primary"
                   checked={picked.includes(c.key)}
                   onChange={(e) => setPicked(e.target.checked ? [...picked, c.key] : picked.filter((k) => k !== c.key))}
                 />
                 <span className="flex-1">{c.label}</span>
-                <span className="tabular text-text-2">{c.value}</span>
+                <span className="tabular text-foreground/80">{c.value}</span>
               </label>
             </li>
           ))}

@@ -81,8 +81,8 @@ export function SectionCard({
     <Card className="p-4 sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold">{name}</h3>
-          <p className="text-[12.5px] text-muted">
+          <h3 className="text-sm font-semibold">{name}</h3>
+          <p className="text-xs text-muted-foreground">
             {known ? sectionHint(s.type) : "A newer kind of section. Its heading and text can be changed here."}
           </p>
         </div>
@@ -144,7 +144,7 @@ export function SectionCard({
           <div className="space-y-2.5">
             {items.map((it, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: cards have no id; the boxes are controlled
-              <div key={i} className="rounded-[12px] bg-fill-2 p-3">
+              <div key={i} className="rounded-xl bg-muted p-3">
                 <div className="flex items-start gap-2">
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
                     <Field label={labels.title} error={it.title.trim() ? null : "Needed"}>
@@ -199,7 +199,7 @@ export function SectionCard({
               >
                 {labels.add}
               </Button>
-              <span className="text-[12.5px] text-muted">{count(items.length, MAX.items)}</span>
+              <span className="text-xs text-muted-foreground">{count(items.length, MAX.items)}</span>
             </div>
           </div>
         ) : null}

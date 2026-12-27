@@ -17,7 +17,7 @@ import { ageName, byAge, monthName, monthShort, sheetGroup, shiftMonth } from ".
 function Block({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
     <section className={className}>
-      <h3 className="caps mb-1.5 text-muted">{title}</h3>
+      <h3 className="eyebrow mb-1.5 text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -30,26 +30,26 @@ export function ProfitTable({ pnl, currency }: { pnl: Pnl; currency: string }) {
   return (
     <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
       <Block title="Money in">
-        <div className="divide-y divide-hairline">
+        <div className="divide-y divide-border">
           {income.length ? (
             income.map(([name, v]) => <Row key={name} label={name} value={money(v)} />)
           ) : (
-            <p className="py-2 text-[14px] text-muted">Nothing came in over these days.</p>
+            <p className="py-2 text-sm text-muted-foreground">Nothing came in over these days.</p>
           )}
           <Row label="All money in" value={money(pnl.total_income_minor)} strong />
         </div>
       </Block>
       <Block title="Costs">
-        <div className="divide-y divide-hairline">
+        <div className="divide-y divide-border">
           {costs.length ? (
             costs.map(([name, v]) => <Row key={name} label={name} value={money(v)} />)
           ) : (
-            <p className="py-2 text-[14px] text-muted">No costs over these days.</p>
+            <p className="py-2 text-sm text-muted-foreground">No costs over these days.</p>
           )}
           <Row label="All costs" value={money(pnl.total_expenses_minor)} strong />
         </div>
       </Block>
-      <div className="rounded-[14px] bg-fill-2 px-4 md:col-span-2">
+      <div className="rounded-xl bg-muted px-4 md:col-span-2">
         <Row
           label={pnl.net_minor < 0 ? "Loss (costs were more than money in)" : "Profit (money in less costs)"}
           value={money(pnl.net_minor)}
@@ -75,7 +75,7 @@ export function OwnOwe({ sheet, currency }: { sheet: BalanceSheet; currency: str
       <div className="grid gap-x-10 gap-y-6 md:grid-cols-3">
         {["asset", "liability", "equity"].map((kind) => (
           <Block key={kind} title={sheetGroup(kind)}>
-            <div className="divide-y divide-hairline">
+            <div className="divide-y divide-border">
               {of(kind).map((l) => (
                 <Row key={l.code} label={l.name} value={money(l.amount_minor)} />
               ))}
@@ -90,7 +90,12 @@ export function OwnOwe({ sheet, currency }: { sheet: BalanceSheet; currency: str
           </Block>
         ))}
       </div>
-      <p className={cn("mt-4 flex items-center gap-1.5 text-[13px]", sheet.balanced ? "text-good" : "text-critical")}>
+      <p
+        className={cn(
+          "mt-4 flex items-center gap-1.5 text-[13px]",
+          sheet.balanced ? "text-success" : "text-destructive",
+        )}
+      >
         {sheet.balanced ? <Check className="size-4" aria-hidden /> : <TriangleAlert className="size-4" aria-hidden />}
         {sheet.balanced
           ? "It adds up: what the business owns equals what it owes plus the owners' part."
@@ -115,10 +120,10 @@ function difference(l: PlanLine, currency: string): { text: string; tone?: "good
 export function PlanTable({ lines, currency }: { lines: PlanLine[]; currency: string }) {
   const money = (n: number) => formatMoney(n, currency);
   const tone = (d: { tone?: "good" | "critical" }) =>
-    cn(d.tone === "good" && "text-good", d.tone === "critical" && "text-critical");
+    cn(d.tone === "good" && "text-success", d.tone === "critical" && "text-destructive");
   return (
     <>
-      <ul className="divide-y divide-hairline text-[14px] sm:hidden" aria-label="Plan against actual">
+      <ul className="divide-y divide-border text-sm sm:hidden" aria-label="Plan against actual">
         {lines.map((l) => {
           const d = difference(l, currency);
           return (
@@ -127,13 +132,13 @@ export function PlanTable({ lines, currency }: { lines: PlanLine[]; currency: st
                 <span className="font-medium">{l.account}</span>
                 <span className={cn("shrink-0 tabular", tone(d))}>{d.text}</span>
               </span>
-              <span className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] text-text-2 tabular">
+              <span className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] text-foreground/80 tabular">
                 <span>
-                  <span className="text-muted">Plan: </span>
+                  <span className="text-muted-foreground">Plan: </span>
                   {money(l.budget_minor)}
                 </span>
                 <span>
-                  <span className="text-muted">Actual: </span>
+                  <span className="text-muted-foreground">Actual: </span>
                   {money(l.actual_minor)}
                 </span>
               </span>
@@ -141,9 +146,9 @@ export function PlanTable({ lines, currency }: { lines: PlanLine[]; currency: st
           );
         })}
       </ul>
-      <table className="hidden w-full text-[14px] sm:table" aria-label="Plan against actual">
+      <table className="hidden w-full text-sm sm:table" aria-label="Plan against actual">
         <thead>
-          <tr className="caps text-muted">
+          <tr className="eyebrow text-muted-foreground">
             <th scope="col" className="py-2 text-start font-normal">
               Line
             </th>
@@ -158,7 +163,7 @@ export function PlanTable({ lines, currency }: { lines: PlanLine[]; currency: st
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-hairline border-t border-hairline tabular">
+        <tbody className="divide-y divide-border border-t border-border tabular">
           {lines.map((l) => {
             const d = difference(l, currency);
             return (
@@ -190,21 +195,18 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
   const owed = ages.reduce((sum, [, v]) => sum + v, 0);
   const two = (label: string, a: number, b: number, strong?: boolean, key?: string) => (
     <tr key={key ?? label} className={cn(strong && "font-semibold")}>
-      <td className={cn("py-2", !strong && "text-text-2")}>{label}</td>
-      <td className={cn("py-2 ps-3 text-end", a < 0 && "text-critical")}>{money(a)}</td>
-      <td className="py-2 ps-3 text-end text-text-2">{money(b)}</td>
+      <td className={cn("py-2", !strong && "text-foreground/80")}>{label}</td>
+      <td className={cn("py-2 ps-3 text-end", a < 0 && "text-destructive")}>{money(a)}</td>
+      <td className="py-2 ps-3 text-end text-foreground/80">{money(b)}</td>
     </tr>
   );
   return (
     <div className="space-y-8">
       <Block title="Profit">
         <ScrollX label="The report">
-          <table
-            className="w-full text-[13.5px] tabular sm:text-[14px]"
-            aria-label="Profit this month and the month before"
-          >
+          <table className="w-full text-[13px] tabular sm:text-sm" aria-label="Profit this month and the month before">
             <thead>
-              <tr className="caps text-muted">
+              <tr className="eyebrow text-muted-foreground">
                 <th scope="col" className="py-2 text-start font-normal">
                   Line
                 </th>
@@ -216,7 +218,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-hairline border-t border-hairline">
+            <tbody className="divide-y divide-border border-t border-border">
               {names.map((n) => two(n, now.income[n] ?? 0, before.income[n] ?? 0, false, `in-${n}`))}
               {two("All money in", now.total_income_minor, before.total_income_minor, true)}
               {costNames.map((n) => two(n, now.expenses[n] ?? 0, before.expenses[n] ?? 0, false, `out-${n}`))}
@@ -227,7 +229,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
         </ScrollX>
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <div>
-            <p className="mb-2 text-[13px] text-muted">Money in</p>
+            <p className="mb-2 text-[13px] text-muted-foreground">Money in</p>
             <Bars
               currency={cur}
               rows={[
@@ -237,7 +239,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
             />
           </div>
           <div>
-            <p className="mb-2 text-[13px] text-muted">Costs</p>
+            <p className="mb-2 text-[13px] text-muted-foreground">Costs</p>
             <Bars
               currency={cur}
               rows={[
@@ -251,7 +253,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
 
       <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
         <Block title="Cash">
-          <div className="divide-y divide-hairline">
+          <div className="divide-y divide-border">
             <Row label="Cash in the bank" value={money(report.runway.cash_minor)} strong />
             <Row
               label="Cash lost a month, on average"
@@ -270,7 +272,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
           </div>
         </Block>
         <Block title="Customers owe, by how late">
-          <div className="divide-y divide-hairline">
+          <div className="divide-y divide-border">
             {ages.map(([key, v]) => (
               <Row key={key} label={ageName(key)} value={money(v)} />
             ))}
@@ -283,7 +285,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
         {report.budget_variance.length ? (
           <PlanTable lines={report.budget_variance} currency={cur} />
         ) : (
-          <p className="py-2 text-[14px] text-muted">No plan was set for this month.</p>
+          <p className="py-2 text-sm text-muted-foreground">No plan was set for this month.</p>
         )}
       </Block>
 

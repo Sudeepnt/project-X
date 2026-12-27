@@ -43,26 +43,24 @@ export function AnswerCard({ answer, quiet }: { answer: AskAnswer; quiet?: boole
   // An earlier answer is a reminder of what was said; the links belong to the answer just given.
   const links = quiet ? [] : answer.links;
   return (
-    <div className={cn("rounded-card bg-fill-2 px-4 py-3.5", quiet && "bg-transparent px-0 py-0")}>
-      <p className="flex items-start gap-2 text-[13px] text-muted">
+    <div className={cn("rounded-xl bg-muted px-4 py-3.5", quiet && "bg-transparent px-0 py-0")}>
+      <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
         <CornerDownRight className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 break-words">
           <span className="sr-only">You asked: </span>
           {answer.asked}
-          {answer.at ? <span className="text-faint"> · {timeAgo(answer.at)}</span> : null}
+          {answer.at ? <span className="text-muted-foreground"> · {timeAgo(answer.at)}</span> : null}
         </span>
       </p>
-      <p className={cn("mt-1.5 break-words leading-snug", quiet ? "line-clamp-3 text-[14px]" : "text-[15.5px]")}>
-        {say}
-      </p>
+      <p className={cn("mt-1.5 break-words leading-snug", quiet ? "line-clamp-3 text-sm" : "text-[15px]")}>{say}</p>
       {lines.length ? (
-        <ul className={cn("mt-2 space-y-1 text-text-2", quiet ? "text-[13px]" : "text-[13.5px]")}>
+        <ul className={cn("mt-2 space-y-1 text-foreground/80", quiet ? "text-[13px]" : "text-[13px]")}>
           {lines.map((l) => (
             <li key={l} className="break-words">
               {l}
             </li>
           ))}
-          {more ? <li className="text-muted">{more === 1 ? "And 1 more." : `And ${more} more.`}</li> : null}
+          {more ? <li className="text-muted-foreground">{more === 1 ? "And 1 more." : `And ${more} more.`}</li> : null}
         </ul>
       ) : null}
       {trust || links.length ? (
@@ -72,7 +70,7 @@ export function AnswerCard({ answer, quiet }: { answer: AskAnswer; quiet?: boole
             <Link
               key={l.to + l.label}
               {...(target(l.to) as { to: string })}
-              className="rounded-full bg-surface px-3 py-1 text-[13px] font-medium text-accent ring-1 ring-hairline hover:bg-accent-soft"
+              className="rounded-full bg-card px-3 py-1 text-[13px] font-medium text-link ring-1 ring-border hover:bg-accent"
             >
               {l.label}
             </Link>
@@ -136,9 +134,9 @@ export function AskBox({
     <section aria-label="Ask" className={className}>
       <form
         onSubmit={submit}
-        className="flex items-center gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-center gap-2 rounded-xl bg-card p-2 ps-4 shadow-xs ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
       >
-        <Sparkles className="size-[18px] shrink-0 text-accent" aria-hidden />
+        <Sparkles className="size-[18px] shrink-0 text-link" aria-hidden />
         <label htmlFor={id} className="sr-only">
           Ask anything, or say what you want done
         </label>
@@ -153,7 +151,7 @@ export function AskBox({
           autoComplete="off"
           enterKeyHint="send"
           placeholder="Ask anything, or say what you want done"
-          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ellipsis placeholder:text-faint focus-visible:outline-none!"
+          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ellipsis placeholder:text-muted-foreground focus-visible:outline-none!"
         />
         <Button
           type="submit"
@@ -182,7 +180,7 @@ export function AskBox({
                 send(idea);
               }
             }}
-            className="rounded-full bg-fill-2 px-3 py-1 text-[13px] text-text-2 hover:bg-fill disabled:opacity-50"
+            className="rounded-full bg-muted px-3 py-1 text-[13px] text-foreground/80 hover:bg-accent disabled:opacity-50"
           >
             {idea.endsWith(" ") ? `${idea}…` : idea}
           </button>
@@ -191,7 +189,7 @@ export function AskBox({
           type="button"
           aria-expanded={earlier}
           onClick={() => setEarlier((v) => !v)}
-          className="ms-auto rounded-full px-3 py-1 text-[13px] text-muted hover:bg-fill-2"
+          className="ms-auto rounded-full px-3 py-1 text-[13px] text-muted-foreground hover:bg-muted"
         >
           {earlier ? "Hide earlier" : "Earlier"}
         </button>
@@ -199,7 +197,7 @@ export function AskBox({
 
       <div aria-live="polite" className="mt-3 empty:mt-0">
         {ask.isPending ? (
-          <p className="flex items-center gap-2 rounded-card bg-fill-2 px-4 py-3.5 text-[14px] text-muted">
+          <p className="flex items-center gap-2 rounded-xl bg-muted px-4 py-3.5 text-sm text-muted-foreground">
             <Spinner className="size-4" /> Working on it
           </p>
         ) : answer ? (
@@ -208,11 +206,11 @@ export function AskBox({
       </div>
 
       {earlier ? (
-        <div className="mt-3 rounded-[14px] px-1">
+        <div className="mt-3 rounded-xl px-1">
           {turns.error ? (
-            <p className="text-[13px] text-muted">The earlier conversation could not be loaded.</p>
+            <p className="text-[13px] text-muted-foreground">The earlier conversation could not be loaded.</p>
           ) : !turns.data ? (
-            <p className="flex items-center gap-2 text-[13px] text-muted">
+            <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
               <Spinner className="size-4" /> Loading
             </p>
           ) : older.length ? (
@@ -224,7 +222,7 @@ export function AskBox({
               ))}
             </ul>
           ) : (
-            <p className="text-[13px] text-muted">Nothing asked before this. What you ask is kept here.</p>
+            <p className="text-[13px] text-muted-foreground">Nothing asked before this. What you ask is kept here.</p>
           )}
         </div>
       ) : null}
@@ -257,7 +255,7 @@ export function AskSheet({
       <AskBox bid={bid} draft={draft} autoFocus />
       {more ? (
         <p className="mt-6 text-[13px]">
-          <Link to={more.to as string} onClick={() => onOpenChange(false)} className="font-medium text-accent">
+          <Link to={more.to as string} onClick={() => onOpenChange(false)} className="font-medium text-link">
             {more.label}
           </Link>
         </p>

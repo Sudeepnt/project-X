@@ -39,7 +39,7 @@ export default defineConfig({
           if (!id.includes("node_modules")) return undefined;
           if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
           if (id.includes("@tanstack")) return "tanstack";
-          if (id.includes("@radix-ui") || id.includes("cmdk")) return "radix";
+          if (id.includes("@base-ui") || id.includes("@radix-ui") || id.includes("cmdk")) return "parts";
           if (id.includes("lucide-react")) return "icons";
           // Only the village needs it, so only the village loads it.
           if (/node_modules[\\/]three[\\/]/.test(id)) return "three";

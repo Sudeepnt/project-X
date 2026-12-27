@@ -45,7 +45,7 @@ function PostList({ bid, view, onOpen }: { bid: string; view: string; onOpen: (i
     );
   return (
     <>
-      <Card className="divide-y divide-[var(--hairline)] overflow-hidden">
+      <Card className="divide-y divide-border overflow-hidden">
         {data.items.map((it) => (
           <PostRow key={it.id} item={it} onOpen={() => onOpen(it.id)} />
         ))}
@@ -114,7 +114,7 @@ function Repurpose({ bid, open, setOpen }: { bid: string; open: boolean; setOpen
             )}
           </Field>
           <div className="flex items-center justify-between gap-4">
-            <label className="flex items-center gap-3 text-[14px]" htmlFor="count">
+            <label className="flex items-center gap-3 text-sm" htmlFor="count">
               Make
               <input
                 id="count"
@@ -123,7 +123,7 @@ function Repurpose({ bid, open, setOpen }: { bid: string; open: boolean; setOpen
                 max={10}
                 value={f.count}
                 onChange={(e) => setF({ ...f, count: Number(e.target.value) })}
-                className="accent-[var(--accent)]"
+                className="accent-primary"
               />
               <span className="w-16 tabular font-medium">{f.count} posts</span>
             </label>

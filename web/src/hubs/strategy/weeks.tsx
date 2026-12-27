@@ -60,7 +60,7 @@ export function WeeksTab({ bid }: { bid: string }) {
           {
             header: "In short",
             wide: true,
-            cell: (k: Kept) => <span className="text-text-2">{k.note?.summary ?? "—"}</span>,
+            cell: (k: Kept) => <span className="text-foreground/80">{k.note?.summary ?? "—"}</span>,
           },
         ]
       : []),
@@ -126,8 +126,8 @@ function Review({ bid, r }: { bid: string; r: WeekReview }) {
   const line = (x: (typeof items)[number]) => (
     <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
       <span className="min-w-0">
-        <span className="block text-[14px] break-words">{x.title}</span>
-        <span className="block text-[13px] text-muted">{partName(x.module)}</span>
+        <span className="block text-sm break-words">{x.title}</span>
+        <span className="block text-[13px] text-muted-foreground">{partName(x.module)}</span>
       </span>
       {x.status === "closed" ? <Badge tone="good">Closed</Badge> : <Go to={mistakePath(bid, x.id)}>Still open</Go>}
     </li>
@@ -151,14 +151,14 @@ function Review({ bid, r }: { bid: string; r: WeekReview }) {
       <Section title="What went wrong" subtitle={r.incidents ? mistakesText(r.incidents) : undefined} flush>
         {items.length ? (
           <>
-            <ul className="divide-y divide-hairline border-t border-hairline">{items.slice(0, 5).map(line)}</ul>
+            <ul className="divide-y divide-border border-t border-border">{items.slice(0, 5).map(line)}</ul>
             {items.length > 5 ? (
-              <div className="border-t border-hairline py-4">
+              <div className="border-t border-border py-4">
                 <details>
-                  <summary className="cursor-pointer px-5 text-[14px] font-medium text-accent">
+                  <summary className="cursor-pointer px-5 text-sm font-medium text-link">
                     Show the other {items.length - 5}
                   </summary>
-                  <ul className="mt-3 divide-y divide-hairline border-t border-hairline">{items.slice(5).map(line)}</ul>
+                  <ul className="mt-3 divide-y divide-border border-t border-border">{items.slice(5).map(line)}</ul>
                 </details>
               </div>
             ) : null}
@@ -171,12 +171,12 @@ function Review({ bid, r }: { bid: string; r: WeekReview }) {
         </Section>
       ) : null}
       <Section title="You and the AI" subtitle={i?.compute_rule}>
-        <ul className="space-y-1.5 text-[14px]">
+        <ul className="space-y-1.5 text-sm">
           <li>
             You changed or said no to {formatPercent(i?.founder_override_rate_30d, 0)} of what was put to you in 30
             days.
           </li>
-          <li className={i?.compute_within_rule === false ? "text-critical" : undefined}>
+          <li className={i?.compute_within_rule === false ? "text-destructive" : undefined}>
             {i?.compute_within_rule === false
               ? `The AI cost ${aiCost(i?.compute_usd_30d)} in 30 days, over that limit.`
               : `The AI cost ${aiCost(i?.compute_usd_30d)} in 30 days, inside that limit.`}
@@ -196,7 +196,7 @@ function Note({ note }: { note: MondayNote }) {
   return (
     <Section title="The Monday note" subtitle={note.summary}>
       {note.risks.length ? (
-        <ul className="space-y-2 text-[14px]">
+        <ul className="space-y-2 text-sm">
           {note.risks.map((r) => (
             <li key={r.key} className="flex flex-wrap items-center gap-2">
               <Pill word={severityWord(r.severity)} />
@@ -207,8 +207,8 @@ function Note({ note }: { note: MondayNote }) {
       ) : null}
       {note.objectives.length ? (
         <>
-          <p className="mt-4 mb-2 text-[13px] font-medium text-text-2">Targets that day</p>
-          <ul className="space-y-2 text-[14px]">
+          <p className="mt-4 mb-2 text-[13px] font-medium text-foreground/80">Targets that day</p>
+          <ul className="space-y-2 text-sm">
             {note.objectives.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2">
                 <Pill word={targetWord(o.status)} />
@@ -237,7 +237,7 @@ export function WeekPage({ bid, week }: { bid: string; week: string }) {
         Past weeks
       </Back>
       <h1 className="mb-1 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{weekName(week)}</h1>
-      <p className="mb-5 text-[15px] text-muted">
+      <p className="mb-5 text-sm text-muted-foreground">
         {review.data?.as_of ? `Written on ${formatDateTime(review.data.as_of)}` : "As it was kept that Monday"}
       </p>
       {list?.items.length ? (

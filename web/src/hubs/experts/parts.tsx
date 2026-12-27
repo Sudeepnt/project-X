@@ -27,7 +27,7 @@ const parts = (to: string) => {
 
 export function Go({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
   return (
-    <Link {...parts(to)} className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}>
+    <Link {...parts(to)} className={cn("font-medium text-link underline-offset-4 hover:underline", className)}>
       {children}
     </Link>
   );
@@ -40,7 +40,7 @@ export function useGo(): (to: string, replace?: boolean) => void {
 
 export function Back({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Go to={to} className="mb-3 inline-flex items-center gap-1.5 text-[14px]">
+    <Go to={to} className="mb-3 inline-flex items-center gap-1.5 text-sm">
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
       {children}
     </Go>
@@ -52,13 +52,13 @@ export function Pill({ word }: { word: Word }) {
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2", className)}>{children}</p>;
+  return <p className={cn("rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80", className)}>{children}</p>;
 }
 
 /** Something that has not happened yet because it waits for the founder. */
 export function WaitingForYes({ bid, decisionId, children }: { bid: string; decisionId: string; children: ReactNode }) {
   return (
-    <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]">
+    <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
       <span className="font-medium">Waiting for your yes.</span> {children}{" "}
       <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
     </p>
@@ -69,21 +69,21 @@ export function WaitingForYes({ bid, decisionId, children }: { bid: string; deci
 export function Written({ label, children }: { label: string; children: string }) {
   return (
     <div className="mb-4 last:mb-0">
-      <p className="text-[13px] font-medium text-text-2">{label}</p>
-      <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">{children}</p>
+      <p className="text-[13px] font-medium text-foreground/80">{label}</p>
+      <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap">{children}</p>
     </div>
   );
 }
 
 export function OfferCard({ offer }: { offer: Offer }) {
   return (
-    <div className="rounded-[14px] bg-surface p-3.5 text-[14px] ring-1 ring-hairline">
+    <div className="rounded-xl bg-card p-3.5 text-sm ring-1 ring-border">
       <p className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-medium">{offer.title}</span>
         <span className="tabular text-[16px] font-semibold">{formatMoney(offer.price_minor, offer.currency)}</span>
       </p>
-      <p className="mt-1 break-words whitespace-pre-wrap text-text-2">{offer.scope}</p>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 break-words whitespace-pre-wrap text-foreground/80">{offer.scope}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">
         {formatDay(offer.start)} to {formatDay(offer.end)}
       </p>
     </div>
@@ -98,8 +98,8 @@ export const webAddress = (url: string | undefined) => (url && /^https?:\/\//i.t
 export function Docs({ docs }: { docs: Doc[] }) {
   return (
     <div className="mb-4 last:mb-0">
-      <p className="text-[13px] font-medium text-text-2">Papers</p>
-      <ul className="mt-1 space-y-1 text-[15px]">
+      <p className="text-[13px] font-medium text-foreground/80">Papers</p>
+      <ul className="mt-1 space-y-1 text-sm">
         {docs.map((d, i) => {
           const url = webAddress(d.url);
           const name = d.name || d.url || "A paper";
@@ -111,14 +111,14 @@ export function Docs({ docs }: { docs: Doc[] }) {
                   href={url}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="font-medium text-accent underline-offset-4 hover:underline"
+                  className="font-medium text-link underline-offset-4 hover:underline"
                 >
                   {name}
                 </a>
               ) : (
                 name
               )}
-              {d.note ? <span className="text-[13px] text-muted"> ({d.note})</span> : null}
+              {d.note ? <span className="text-[13px] text-muted-foreground"> ({d.note})</span> : null}
             </li>
           );
         })}
@@ -132,7 +132,7 @@ export function DocsInput({ value, onChange }: { value: Doc[]; onChange: (docs: 
   const set = (i: number, d: Partial<Doc>) => onChange(value.map((x, j) => (j === i ? { ...x, ...d } : x)));
   return (
     <fieldset className="space-y-2">
-      <legend className="text-[13px] font-medium text-text-2">Papers they should read</legend>
+      <legend className="text-[13px] font-medium text-foreground/80">Papers they should read</legend>
       {value.map((d, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows are only added at the end or removed
         <div key={i} className="flex items-start gap-2">
@@ -170,7 +170,7 @@ export function DocsInput({ value, onChange }: { value: Doc[]; onChange: (docs: 
       >
         Add a paper
       </Button>
-      <p className="text-[13px] text-muted">A link to a shared file they can open.</p>
+      <p className="text-[13px] text-muted-foreground">A link to a shared file they can open.</p>
     </fieldset>
   );
 }

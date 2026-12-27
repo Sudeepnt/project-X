@@ -15,7 +15,7 @@ import { incomingWord, outgoingWord } from "./words";
 const CLOSED = ["completed", "canceled", "rejected"];
 
 function Talk({ said, mine, them }: { said: Said[]; mine: string; them: string }) {
-  if (!said.length) return <p className="text-[14px] text-muted">Nothing has been said yet.</p>;
+  if (!said.length) return <p className="text-sm text-muted-foreground">Nothing has been said yet.</p>;
   return (
     <ul className="space-y-3">
       {said.map((m, i) => {
@@ -27,8 +27,8 @@ function Talk({ said, mine, them }: { said: Said[]; mine: string; them: string }
             {m.text ? (
               <p
                 className={cn(
-                  "rounded-[14px] px-3.5 py-2.5 text-[15px] break-words whitespace-pre-wrap",
-                  own ? "bg-accent-soft" : "bg-fill-2",
+                  "rounded-xl px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap",
+                  own ? "bg-accent" : "bg-muted",
                 )}
               >
                 {m.text}
@@ -39,7 +39,7 @@ function Talk({ said, mine, them }: { said: Said[]; mine: string; them: string }
                 <OfferCard offer={m.data.offer} />
               </div>
             ) : null}
-            <p className={cn("mt-1 text-[12.5px] text-muted", own && "text-end")}>
+            <p className={cn("mt-1 text-xs text-muted-foreground", own && "text-end")}>
               {own ? "You" : them}
               {m.at ? `, ${formatDateTime(m.at)}` : null}
             </p>
@@ -96,7 +96,7 @@ export function IncomingPage({ bid, t }: { bid: string; t: Incoming }) {
       ) : (
         <Section title="Reply" subtitle="It is sent as a message from your AI, after you say yes to it.">
           {t.last_decision?.status === "failed" ? (
-            <p className="mb-3 rounded-[12px] bg-[var(--critical-soft)] px-3.5 py-2.5 text-[14px]">
+            <p className="mb-3 rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm">
               Your last reply could not be sent. Write it again.
             </p>
           ) : null}
@@ -110,7 +110,7 @@ export function IncomingPage({ bid, t }: { bid: string; t: Incoming }) {
             <Field label="Your answer">
               {(id) => <Textarea id={id} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />}
             </Field>
-            <label className="flex items-center gap-2.5 text-[14.5px]">
+            <label className="flex items-center gap-2.5 text-sm">
               <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} />
               This finishes the conversation
             </label>

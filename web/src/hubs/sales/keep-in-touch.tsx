@@ -40,15 +40,15 @@ export function KeepInTouchCard({ bid }: { bid: string }) {
       <Loaded query={list} rows={2}>
         {() =>
           rows.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {rows.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
                   <div className="min-w-0 flex-1 basis-60">
-                    <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {p.contact_id ? <Go to={ownRecord(bid, p.contact_id)}>{p.name}</Go> : p.name}
                       {isDue(p) ? <Badge tone="warning">Time to call</Badge> : null}
                     </p>
-                    <p className="text-[13px] text-text-2">
+                    <p className="text-[13px] text-foreground/80">
                       {[
                         keepKind(p.kind),
                         p.last_contact_at ? `Last spoke ${timeAgo(p.last_contact_at)}` : "No call noted yet",
@@ -57,7 +57,7 @@ export function KeepInTouchCard({ bid }: { bid: string }) {
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    {p.notes ? <p className="mt-0.5 text-[13px] text-muted">{p.notes}</p> : null}
+                    {p.notes ? <p className="mt-0.5 text-[13px] text-muted-foreground">{p.notes}</p> : null}
                   </div>
                   <Button size="sm" disabled={spoke.isPending} onClick={() => spoke.mutate(p.id)}>
                     I spoke to them

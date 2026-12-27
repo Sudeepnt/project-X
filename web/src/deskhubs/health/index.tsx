@@ -29,8 +29,8 @@ const SAYS: Record<string, string> = {
 };
 
 function Icon({ state }: { state: string }) {
-  if (state === "good") return <CheckCircle2 className="size-5 text-good" aria-hidden />;
-  if (state === "bad") return <XCircle className="size-5 text-critical" aria-hidden />;
+  if (state === "good") return <CheckCircle2 className="size-5 text-success" aria-hidden />;
+  if (state === "bad") return <XCircle className="size-5 text-destructive" aria-hidden />;
   return <AlertTriangle className="size-5 text-warning" aria-hidden />;
 }
 
@@ -43,17 +43,17 @@ export function Page() {
         {(h) => (
           <Card>
             <p className="px-5 pt-5 text-[16px] font-medium">{SAYS[h.state] ?? sentence(h.state)}</p>
-            <ul className="mt-3 divide-y divide-[var(--hairline)] pb-2">
+            <ul className="mt-3 divide-y divide-border pb-2">
               {h.checks.map((c) => {
                 const s = STATE[c.state] ?? { word: sentence(c.state), tone: "warning" as const };
                 return (
                   <li key={c.key} className="flex items-start gap-3 px-5 py-3.5">
                     <Icon state={c.state} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-medium">{c.title}</p>
-                      <p className="text-[14px] break-words text-text-2">{c.says}</p>
+                      <p className="text-sm font-medium">{c.title}</p>
+                      <p className="text-sm break-words text-foreground/80">{c.says}</p>
                       {c.what_to_do && c.state !== "good" ? (
-                        <p className="mt-1 text-[13px] break-words text-muted">{c.what_to_do}</p>
+                        <p className="mt-1 text-[13px] break-words text-muted-foreground">{c.what_to_do}</p>
                       ) : null}
                     </div>
                     <Badge tone={s.tone}>{s.word}</Badge>

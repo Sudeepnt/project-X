@@ -74,18 +74,18 @@ function SettingsForm({ bid, saved }: { bid: string; saved: DeliverySettings }) 
       >
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-[14px] font-medium">A key step needs a passed check before it is marked done</p>
-            <p className="text-[13px] text-muted">
+            <p className="text-sm font-medium">A key step needs a passed check before it is marked done</p>
+            <p className="text-[13px] text-muted-foreground">
               Switched off, the check can still be filled in, but it does not hold a step back.
             </p>
           </div>
           <Switch checked={gate} onCheckedChange={setGate} label="A key step needs a passed check" />
         </div>
-        <h3 className="mt-5 mb-2 text-[13px] font-semibold text-text-2">What is checked</h3>
-        <ol className="divide-y divide-hairline rounded-[14px] ring-1 ring-hairline">
+        <h3 className="mt-5 mb-2 text-[13px] font-semibold text-foreground/80">What is checked</h3>
+        <ol className="divide-y divide-border rounded-xl ring-1 ring-border">
           {lines.map((l, i) => (
             <li key={l} className="flex items-center gap-2 px-3.5 py-2">
-              <span className="min-w-0 flex-1 text-[14px]">{l}</span>
+              <span className="min-w-0 flex-1 text-sm">{l}</span>
               <Button
                 size="icon"
                 variant="ghost"
@@ -115,7 +115,7 @@ function SettingsForm({ bid, saved }: { bid: string; saved: DeliverySettings }) 
             </li>
           ))}
           {!lines.length ? (
-            <li className="px-3.5 py-3 text-[13px] text-critical">Add at least one line to check.</li>
+            <li className="px-3.5 py-3 text-[13px] text-destructive">Add at least one line to check.</li>
           ) : null}
         </ol>
         {lines.length < MOST ? (
@@ -142,7 +142,7 @@ function SettingsForm({ bid, saved }: { bid: string; saved: DeliverySettings }) 
             </Button>
           </div>
         ) : (
-          <p className="mt-3 text-[13px] text-muted">That is the most a checklist can hold.</p>
+          <p className="mt-3 text-[13px] text-muted-foreground">That is the most a checklist can hold.</p>
         )}
       </Section>
 
@@ -167,7 +167,7 @@ function SettingsForm({ bid, saved }: { bid: string; saved: DeliverySettings }) 
       </Section>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           {changed ? "You have changes that are not saved." : "Nothing to save."}
         </p>
         <Button

@@ -1,4 +1,3 @@
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Bot, FlaskConical, KeyRound, Link2, MoreHorizontal, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -21,6 +20,7 @@ import {
   TabsTrigger,
 } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { api, errorMessage } from "@/lib/api";
 import { formatCompact, formatDateTime, formatNumber } from "@/lib/format";
 import { Link, useNavigate, useSearch } from "@/lib/nav";
@@ -155,63 +155,52 @@ function AccountRow({ bid, a, p, onAgain }: { bid: string; a: Account; p: Platfo
   return (
     <li className="py-2.5">
       <div className="flex items-center gap-3">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold">
           {a.name.slice(0, 1)}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium">
             {a.name}
-            {a.handle ? <span className="font-normal text-muted"> @{a.handle}</span> : null}
+            {a.handle ? <span className="font-normal text-muted-foreground"> @{a.handle}</span> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {practice ? <Badge tone="accent">Pretend account</Badge> : null}
             {a.status === "expired" ? <Badge tone="critical">Connect it again</Badge> : null}
             {several && a.id === p.posts_to ? <Badge tone="good">Posts go here</Badge> : null}
             {a.followers != null ? <span>{formatCompact(a.followers)} followers</span> : null}
           </div>
         </div>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            className="rounded-[8px] p-1.5 text-muted hover:bg-fill-2"
+        <Menu>
+          <MenuTrigger
+            className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground data-open:bg-muted pointer-coarse:size-11"
             aria-label={`Options for ${a.name}`}
           >
             <MoreHorizontal className="size-4" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              className="z-50 min-w-44 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline"
+          </MenuTrigger>
+          <MenuContent align="end">
+            {canBeMain ? <MenuItem onSelect={() => main.mutate()}>Send posts here</MenuItem> : null}
+            <MenuItem
+              danger
+              onSelect={async () => {
+                const yes =
+                  practice ||
+                  (await ask({
+                    title: `Disconnect ${a.name}?`,
+                    body: "Posts that wait to go out there won't go out.",
+                    confirmLabel: "Disconnect",
+                    destructive: true,
+                  }));
+                if (yes) remove.mutate();
+              }}
             >
-              {canBeMain ? (
-                <DropdownMenu.Item
-                  onSelect={() => main.mutate()}
-                  className="cursor-default rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2"
-                >
-                  Send posts here
-                </DropdownMenu.Item>
-              ) : null}
-              <DropdownMenu.Item
-                onSelect={async () =>
-                  (practice ||
-                    (await ask({
-                      title: `Disconnect ${a.name}?`,
-                      body: "Posts that wait to go out there won't go out.",
-                      confirmLabel: "Disconnect",
-                      destructive: true,
-                    }))) &&
-                  remove.mutate()
-                }
-                className="cursor-default rounded-[8px] px-2.5 py-2 text-[14px] text-critical outline-none data-[highlighted]:bg-fill-2"
-              >
-                {practice ? "Remove" : "Disconnect"}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
+              {practice ? "Remove" : "Disconnect"}
+            </MenuItem>
+          </MenuContent>
+        </Menu>
       </div>
       {a.last_error || a.status === "expired" ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-fill-2 px-3 py-2 text-[12.5px]">
-          <span className="min-w-0 break-words text-critical">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2 text-xs">
+          <span className="min-w-0 break-words text-destructive">
             {a.last_error || "Its login ran out. Posts wait until you connect it again."}
           </span>
           {a.status === "expired" && onAgain ? (
@@ -273,7 +262,7 @@ function PlatformCard({
         <PlatformMark platform={p.key} size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="text-[16px] font-semibold">{p.label}</h2>
-          <p className="line-clamp-2 text-[12px] text-muted">{p.best_for}</p>
+          <p className="line-clamp-2 text-xs text-muted-foreground">{p.best_for}</p>
         </div>
         {waiting && !real.length ? (
           <Badge tone="neutral">Not open yet</Badge>
@@ -282,14 +271,14 @@ function PlatformCard({
         ) : null}
       </div>
       {p.accounts.length ? (
-        <ul className="mt-3 divide-y divide-[var(--hairline)]">
+        <ul className="mt-3 divide-y divide-border">
           {p.accounts.map((a) => (
             <AccountRow key={a.id} bid={bid} a={a} p={p} onAgain={start} />
           ))}
         </ul>
       ) : null}
       {waiting && !real.length ? (
-        <p className="mt-3 text-[13px] text-text-2">
+        <p className="mt-3 text-[13px] text-foreground/80">
           We can't post to {p.label} for you yet. Until we can, we get your posts ready and you post them there.
         </p>
       ) : null}
@@ -322,8 +311,8 @@ function PlatformCard({
         ) : null}
       </div>
       {p.key === "discord" || p.approval_notes || POSTING[p.api_posting] ? (
-        <details className="mt-3 text-[12.5px] text-muted">
-          <summary className="cursor-pointer select-none hover:text-text">Good to know</summary>
+        <details className="mt-3 text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none hover:text-foreground">Good to know</summary>
           {POSTING[p.api_posting] ? <p className="mt-1.5">{POSTING[p.api_posting]}.</p> : null}
           {p.key === "discord" ? (
             <p className="mt-1.5">
@@ -372,7 +361,7 @@ function Queue({ bid }: { bid: string }) {
           <EmptyState title="Nothing here" body="Posts you said yes to wait here until their time." />
         </Card>
       ) : (
-        <Card className="divide-y divide-[var(--hairline)] overflow-hidden">
+        <Card className="divide-y divide-border overflow-hidden">
           {data.items.map((p) => {
             const s = postState(p);
             const numbers = Object.keys(p.metrics).length > 0;
@@ -381,21 +370,21 @@ function Queue({ bid }: { bid: string }) {
                 key={p.id}
                 to={`/b/${bid}/content` as never}
                 search={{ item: p.content_id } as never}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-fill-2 sm:px-5"
+                className="flex items-center gap-3 px-4 py-3 hover:bg-muted sm:px-5"
               >
                 <PlatformMark platform={p.platform} size={22} />
                 <span className="min-w-0 flex-1">
-                  <span dir="auto" className="block truncate text-[14px] font-medium">
+                  <span dir="auto" className="block truncate text-sm font-medium">
                     {p.title}
                   </span>
-                  <span className="block text-[12.5px] text-muted tabular">
+                  <span className="block text-xs text-muted-foreground tabular">
                     {formatDateTime(p.published_at ?? p.scheduled_at)}
                     {numbers
                       ? ` · seen by ${formatNumber(p.metrics.reach ?? 0)} · ${formatNumber(p.metrics.clicks ?? 0)} clicks`
                       : ""}
                   </span>
                   {p.status === "failed" && p.last_error ? (
-                    <span className="block text-[12.5px] break-words text-critical">{p.last_error}</span>
+                    <span className="block text-xs break-words text-destructive">{p.last_error}</span>
                   ) : null}
                 </span>
                 <Badge tone={s.tone}>{s.word}</Badge>
@@ -454,8 +443,8 @@ export function Channels() {
           ) : (
             <div className="space-y-8">
               {data!.practice_mode ? (
-                <div className="flex gap-3 rounded-[16px] bg-accent-soft p-4 text-[14px]">
-                  <FlaskConical className="mt-0.5 size-5 shrink-0 text-accent" />
+                <div className="flex gap-3 rounded-2xl bg-accent p-4 text-sm">
+                  <FlaskConical className="mt-0.5 size-5 shrink-0 text-link" />
                   <div>
                     <span className="font-medium">You are practising.</span> Pretend accounts act like real ones: posts
                     go out, numbers come in, and some posts fail. None of that leaves this app.
@@ -474,7 +463,7 @@ export function Channels() {
               ) : null}
               {connected.length ? (
                 <section>
-                  <h2 className="mb-3 text-[15px] font-semibold">Connected</h2>
+                  <h2 className="mb-3 text-sm font-semibold">Connected</h2>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {connected.map((p) => (
                       <PlatformCard
@@ -489,7 +478,7 @@ export function Channels() {
                 </section>
               ) : null}
               <section>
-                <h2 className="mb-3 text-[15px] font-semibold">
+                <h2 className="mb-3 text-sm font-semibold">
                   {connected.length ? "Add more" : "Connect your first channel"}
                 </h2>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

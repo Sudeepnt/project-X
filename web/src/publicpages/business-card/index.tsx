@@ -34,9 +34,9 @@ function Line({ icon, href, children }: { icon: ReactNode; href: string; childre
       <a
         href={href}
         rel="noopener noreferrer"
-        className="flex min-h-11 items-center gap-3 rounded-[12px] bg-fill-2 px-4 py-2.5 text-[15px] hover:bg-fill"
+        className="flex min-h-11 items-center gap-3 rounded-xl bg-muted px-4 py-2.5 text-sm hover:bg-accent"
       >
-        <span className="text-muted">{icon}</span>
+        <span className="text-muted-foreground">{icon}</span>
         <span className="min-w-0 break-words">{children}</span>
       </a>
     </li>
@@ -48,7 +48,9 @@ function About({ b }: { b: Facts }) {
   return (
     <div className="px-6 py-8 sm:px-8">
       <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em] break-words">{b.name}</h1>
-      {b.description ? <p className="mt-2 text-[15.5px] whitespace-pre-line text-text-2">{b.description}</p> : null}
+      {b.description ? (
+        <p className="mt-2 text-[15px] whitespace-pre-line text-foreground/80">{b.description}</p>
+      ) : null}
       {site || b.email || b.telephone ? (
         <ul className="mt-5 space-y-2">
           {site ? (
@@ -68,7 +70,7 @@ function About({ b }: { b: Facts }) {
           ) : null}
         </ul>
       ) : (
-        <p className="mt-4 text-[14.5px] text-muted">This business hasn't said how to reach it yet.</p>
+        <p className="mt-4 text-sm text-muted-foreground">This business hasn't said how to reach it yet.</p>
       )}
     </div>
   );
@@ -83,7 +85,7 @@ export function Page() {
       {missing || !slug ? (
         <div className="px-6 py-14 text-center">
           <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.02em]">No business here</h1>
-          <p className="mx-auto mt-2 max-w-sm text-[15px] text-text-2">
+          <p className="mx-auto mt-2 max-w-sm text-sm text-foreground/80">
             The link may be incomplete, or the business has moved. Ask them for the right one.
           </p>
         </div>

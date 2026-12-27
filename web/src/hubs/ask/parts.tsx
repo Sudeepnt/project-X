@@ -33,7 +33,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -162,11 +162,11 @@ export function Notice({
     <div
       role={tone === "critical" ? "alert" : undefined}
       className={cn(
-        "rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-critical",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-destructive",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -198,7 +198,7 @@ export function Chips<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors",
-            o.value === value ? "bg-accent-soft text-accent" : "bg-fill-2 text-text-2 hover:bg-fill",
+            o.value === value ? "bg-accent text-link" : "bg-muted text-foreground/80 hover:bg-accent",
           )}
         >
           {o.label}
@@ -213,15 +213,15 @@ export function Row({ title, detail, children }: { title: ReactNode; detail?: Re
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
       <div className="min-w-0 flex-1 basis-56">
-        <div className="text-[15px] font-medium break-words">{title}</div>
-        {detail ? <div className="mt-0.5 text-[13px] text-muted break-words">{detail}</div> : null}
+        <div className="text-sm font-medium break-words">{title}</div>
+        {detail ? <div className="mt-0.5 text-[13px] text-muted-foreground break-words">{detail}</div> : null}
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </li>
   );
 }
 export const Rows = ({ label, children }: { label: string; children: ReactNode }) => (
-  <ul aria-label={label} className="divide-y divide-hairline border-t border-hairline">
+  <ul aria-label={label} className="divide-y divide-border border-t border-border">
     {children}
   </ul>
 );

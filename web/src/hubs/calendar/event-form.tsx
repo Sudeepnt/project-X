@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FormSheet } from "@/components/kit";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import { nameFor } from "@/lib/contact";
 import { bpath, gpath, useAction, useApi } from "@/lib/queries";
 import { Chips, calendarPaths, FreeTimes, Notice } from "./parts";
 import { dayOf, localStamp, minutesBetween, today, toMinutes, wall } from "./time";
@@ -180,7 +181,7 @@ function OpenForm({
           {finding ? "Hide the free times" : "Find a free time"}
         </Button>
         {finding ? (
-          <div className="mt-2 rounded-[14px] bg-fill-2 p-3">
+          <div className="mt-2 rounded-xl bg-muted p-3">
             <FreeTimes
               bid={bid}
               zone={zone}
@@ -228,8 +229,8 @@ function OpenForm({
       </Field>
 
       <fieldset className="space-y-2">
-        <legend className="text-[13px] font-medium text-text-2">Who is coming</legend>
-        <p className="text-[13px] text-muted">Nobody is emailed an invitation without your yes.</p>
+        <legend className="text-[13px] font-medium text-foreground/80">Who is coming</legend>
+        <p className="text-[13px] text-muted-foreground">Nobody is emailed an invitation without your yes.</p>
         <PeopleRows people={people} onChange={setPeople} />
         <div className="flex flex-wrap gap-2">
           <Button
@@ -265,7 +266,7 @@ function OpenForm({
           />
         ) : null}
         {contact ? (
-          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-text-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-foreground/80">
             <span>
               Kept with your contact <span className="font-medium">{contactName(contact)}</span>.
             </span>
@@ -289,9 +290,11 @@ function OpenForm({
       </Field>
 
       <div className="space-y-1.5">
-        <p className="text-[13px] font-medium text-text-2">Remind me</p>
+        <p className="text-[13px] font-medium text-foreground/80">Remind me</p>
         <Chips label="Remind me" options={WARN} value={warn} onChange={setWarn} max={5} />
-        <p className="text-[13px] text-muted">Pick none for the usual: a day before and 15 minutes before.</p>
+        <p className="text-[13px] text-muted-foreground">
+          Pick none for the usual: a day before and 15 minutes before.
+        </p>
       </div>
     </FormSheet>
   );
@@ -336,7 +339,7 @@ export function PeopleRows({ people, onChange }: { people: Person[]; onChange: (
   );
 }
 
-const contactName = (c: ContactLite): string => c.company || c.name || c.email || "A contact without a name";
+const contactName = (c: ContactLite): string => nameFor(c, "A contact without a name");
 
 /** Find one of the business's contacts by typing. */
 function ContactSearch({ bid, onPick }: { bid: string; onPick: (c: ContactLite) => void }) {
@@ -350,7 +353,7 @@ function ContactSearch({ bid, onPick }: { bid: string; onPick: (c: ContactLite) 
     gpath(bid, `/contacts?limit=6${q ? `&q=${encodeURIComponent(q)}` : ""}`),
   );
   return (
-    <div className="rounded-[14px] bg-fill-2 p-3">
+    <div className="rounded-xl bg-muted p-3">
       <Input
         aria-label="Find a contact"
         placeholder="Type a name or an email"
@@ -362,25 +365,27 @@ function ContactSearch({ bid, onPick }: { bid: string; onPick: (c: ContactLite) 
           if (e.key === "Enter") e.preventDefault();
         }}
       />
-      <ul className="mt-2 divide-y divide-hairline overflow-hidden rounded-[10px] bg-surface ring-1 ring-hairline">
+      <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg bg-card ring-1 ring-border">
         {(found.data?.items ?? []).map((c) => (
           <li key={c.id}>
             <button
               type="button"
-              className="block w-full px-3 py-2 text-start hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none"
+              className="block w-full px-3 py-2 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
               onClick={() => onPick(c)}
             >
-              <span className="block truncate text-[14px] font-medium">{contactName(c)}</span>
-              <span className="block truncate text-[13px] text-muted">
+              <span className="block truncate text-sm font-medium">{contactName(c)}</span>
+              <span className="block truncate text-[13px] text-muted-foreground">
                 {c.email ?? "No email, so they cannot be invited"}
               </span>
             </button>
           </li>
         ))}
         {found.data && !found.data.items.length ? (
-          <li className="px-3 py-2 text-[13px] text-muted">Nobody by that name in your contacts.</li>
+          <li className="px-3 py-2 text-[13px] text-muted-foreground">Nobody by that name in your contacts.</li>
         ) : null}
-        {found.error ? <li className="px-3 py-2 text-[13px] text-muted">Your contacts could not be read.</li> : null}
+        {found.error ? (
+          <li className="px-3 py-2 text-[13px] text-muted-foreground">Your contacts could not be read.</li>
+        ) : null}
       </ul>
     </div>
   );

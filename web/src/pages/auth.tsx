@@ -1,55 +1,110 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { CheckCircle2, Eye, EyeOff } from "lucide-react";
+import { type ComponentProps, type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Halftone } from "@/components/halftone";
+import { Mark } from "@/components/layout/side";
 import { Button, Field, Input } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
+import { cn } from "@/lib/cn";
 import { useMe } from "@/lib/queries";
+
+/** What happens after the first form, beside it, so nobody wonders how long this takes. */
+const STEPS = ["Make your account", "Tell us about your business", "Say yes to your first plan"];
 
 function AuthLayout({
   title,
   subtitle,
   children,
   footer,
+  steps,
 }: {
   title: string;
   subtitle?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  steps?: boolean;
 }) {
   const name = (
     <span className="flex items-center gap-2.5">
-      <img src="/favicon.svg" alt="" className="size-9 dark:invert" />
-      <span className="font-display text-[21px] font-semibold tracking-[-0.018em]">{BRAND.name}</span>
+      <Mark>
+        <img src="/favicon.svg" alt="" className="size-5 invert dark:invert-0" />
+      </Mark>
+      <span className="text-lg font-semibold tracking-[-0.015em]">{BRAND.name}</span>
     </span>
   );
   return (
-    <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+    <main className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="relative hidden p-3 lg:block">
-        <div className="relative h-full overflow-hidden rounded-[22px] bg-panel shadow-[var(--shadow-sm)] ring-1 ring-hairline">
-          <Halftone className="absolute inset-0 size-full opacity-85" />
-          <div className="relative p-9">
-            {name}
-            <p className="mt-10 max-w-[13em] font-display text-[clamp(30px,3.1vw,44px)] leading-[1.08] font-medium tracking-[-0.024em]">
+        <div className="sticky top-3 flex h-[calc(100dvh-24px)] min-h-[560px] flex-col items-center justify-center overflow-hidden rounded-2xl bg-[radial-gradient(120%_85%_at_50%_0%,#8b93ff_0%,#4a4fd0_36%,#23254f_70%,#0e0f1c_100%)] px-10 text-center text-white">
+          <Halftone className="absolute inset-x-0 bottom-0 h-[34%] w-full opacity-15" />
+          <div className="relative flex flex-col items-center">
+            <p className="flex items-center gap-2 text-lg font-medium">
+              <img src="/favicon.svg" alt="" className="size-6 invert" />
+              {BRAND.name}
+            </p>
+            <p className="mt-5 max-w-[12em] font-display text-balance text-[clamp(30px,3vw,42px)] leading-[1.1] font-medium tracking-[-0.022em]">
               Your business, run for you. You say yes or no.
             </p>
+            {steps ? (
+              <ol className="mt-9 w-[300px] space-y-2.5 text-start text-sm">
+                {STEPS.map((s, i) => (
+                  <li
+                    key={s}
+                    aria-current={i === 0 ? "step" : undefined}
+                    className={cn(
+                      "flex h-12 items-center gap-3 rounded-xl px-4",
+                      i === 0 ? "bg-white font-medium text-[#17171c]" : "bg-white/12 text-white/85",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular",
+                        i === 0 ? "bg-[#17171c] text-white" : "bg-white/20",
+                      )}
+                    >
+                      {i + 1}
+                    </span>
+                    {s}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
           </div>
         </div>
       </div>
       <div className="flex flex-col items-center justify-center px-5 py-12 sm:px-8">
-        <div className="w-full max-w-[380px] animate-in">
+        <div className="w-full max-w-[400px] animate-in">
           <div className="mb-10 lg:hidden">{name}</div>
-          <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.022em]">{title}</h1>
-          {subtitle ? <p className="mt-1.5 text-[15px] text-muted">{subtitle}</p> : null}
-          <div className="mt-7">{children}</div>
-          {footer ? (
-            <div className="mt-7 border-t border-hairline pt-5 text-center text-[14px] text-muted">{footer}</div>
-          ) : null}
+          <div className="lg:text-center">
+            <h1 className="text-2xl leading-8 font-semibold tracking-[-0.02em]">{title}</h1>
+            {subtitle ? <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p> : null}
+          </div>
+          <div className="mt-8">{children}</div>
+          {footer ? <div className="mt-7 text-center text-sm text-muted-foreground">{footer}</div> : null}
         </div>
       </div>
     </main>
+  );
+}
+
+/** A password that can be looked at while typing it. */
+function PasswordInput(props: ComponentProps<typeof Input>) {
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? Eye : EyeOff;
+  return (
+    <div className="relative">
+      <Input {...props} type={shown ? "text" : "password"} className="pe-11" />
+      <button
+        type="button"
+        aria-label={shown ? "Hide the password" : "Show the password"}
+        className="absolute inset-y-0 end-0 flex w-10 items-center justify-center rounded-e-lg text-muted-foreground hover:text-foreground"
+        onClick={() => setShown(!shown)}
+      >
+        <Icon className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }
 
@@ -61,7 +116,7 @@ function useNext(): string {
 
 function FormError({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="rounded-control bg-[var(--critical-soft)] px-3.5 py-2.5 text-[13.5px] text-critical">
+    <p role="alert" className="rounded-lg bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
       {error}
     </p>
   ) : null;
@@ -94,7 +149,7 @@ export function Login() {
       footer={
         <>
           New here?{" "}
-          <Link to="/signup" search={{ next }} className="font-medium text-accent">
+          <Link to="/signup" search={{ next }} className="font-medium text-link">
             Create an account
           </Link>
         </>
@@ -116,9 +171,8 @@ export function Login() {
         </Field>
         <Field label="Password">
           {(id) => (
-            <Input
+            <PasswordInput
               id={id}
-              type="password"
               autoComplete="current-password"
               required
               value={password}
@@ -131,7 +185,7 @@ export function Login() {
           Sign in
         </Button>
         <div className="text-center">
-          <Link to="/forgot-password" className="text-[13px] text-accent">
+          <Link to="/forgot-password" className="text-[13px] text-link">
             Forgot password?
           </Link>
         </div>
@@ -163,10 +217,11 @@ export function Signup() {
     <AuthLayout
       title="Create your account"
       subtitle="Run your growth on autopilot, with you in charge."
+      steps
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" search={{ next }} className="font-medium text-accent">
+          <Link to="/login" search={{ next }} className="font-medium text-link">
             Sign in
           </Link>
         </>
@@ -183,9 +238,8 @@ export function Signup() {
         </Field>
         <Field label="Password" hint="At least 10 characters.">
           {(id) => (
-            <Input
+            <PasswordInput
               id={id}
-              type="password"
               autoComplete="new-password"
               minLength={10}
               required
@@ -198,7 +252,9 @@ export function Signup() {
         <Button type="submit" variant="primary" size="lg" className="w-full justify-center" loading={busy}>
           Create account
         </Button>
-        <p className="text-center text-[12px] text-muted">By continuing you agree to the terms and privacy policy.</p>
+        <p className="text-center text-xs text-muted-foreground">
+          By continuing you agree to the terms and privacy policy.
+        </p>
       </form>
     </AuthLayout>
   );
@@ -225,14 +281,14 @@ export function ForgotPassword() {
     <AuthLayout
       title="Reset your password"
       footer={
-        <Link to="/login" className="text-accent">
+        <Link to="/login" className="text-link">
           Back to sign in
         </Link>
       }
     >
       {sent ? (
-        <p className="flex gap-2 text-[14px] text-text-2">
-          <CheckCircle2 className="size-5 shrink-0 text-good" />
+        <p className="flex gap-2 text-sm text-foreground/80">
+          <CheckCircle2 className="size-5 shrink-0 text-success" />
           If an account exists for {email}, a reset link is on its way.
         </p>
       ) : (
@@ -274,9 +330,8 @@ export function ResetPassword() {
       <form onSubmit={submit} className="space-y-4">
         <Field label="New password" hint="At least 10 characters.">
           {(id) => (
-            <Input
+            <PasswordInput
               id={id}
-              type="password"
               autoComplete="new-password"
               minLength={10}
               required
@@ -354,7 +409,7 @@ export function AcceptInvite() {
     <AuthLayout title="You're invited" subtitle="Join the team on Project X.">
       {isLoading ? null : me?.user ? (
         <div className="space-y-4">
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             Signed in as <b>{me.user.email}</b>.
           </p>
           <FormError error={error} />

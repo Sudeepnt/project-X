@@ -115,7 +115,7 @@ export function CountriesTab() {
       </Section>
       {list.data ? (
         <Section title="How it works unless a country needs it different">
-          <p className="text-[15px] leading-relaxed">{list.data.default_structure}</p>
+          <p className="text-sm leading-relaxed">{list.data.default_structure}</p>
         </Section>
       ) : null}
       {editing && list.data ? (

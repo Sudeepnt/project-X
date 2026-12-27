@@ -161,9 +161,9 @@ export function OverviewTab({ bid }: { bid: string }) {
 
       {needs.length ? (
         <Section title="Needs you" flush>
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {needs.map((n) => (
-              <li key={n.key} className="flex items-center justify-between gap-4 px-5 py-3 text-[14.5px]">
+              <li key={n.key} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                 <span>{n.text}</span>
                 <TextLink to={n.to}>Open</TextLink>
               </li>
@@ -186,7 +186,7 @@ export function OverviewTab({ bid }: { bid: string }) {
                 </Note>
               ) : null}
               <CashChart weeks={f.weeks} currency={f.currency} start={f.start_cash_minor} />
-              <ul className="mt-4 space-y-1 text-[13px] text-muted">
+              <ul className="mt-4 space-y-1 text-[13px] text-muted-foreground">
                 {f.customers_pay_days_late > 0 ? (
                   <li>
                     {f.customers_pay_days_late === 1

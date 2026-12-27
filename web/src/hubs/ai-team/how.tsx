@@ -53,7 +53,7 @@ export function StepsSection({ bid, skill }: { bid: string; skill: string }) {
       <Loaded query={q} rows={3}>
         {(d) => (
           <>
-            <ol className="list-decimal space-y-1.5 ps-5 text-[14px]">
+            <ol className="list-decimal space-y-1.5 ps-5 text-sm">
               {d.in_force.steps.map((s) => (
                 <li key={s} className="break-words">
                   {s}
@@ -61,14 +61,14 @@ export function StepsSection({ bid, skill }: { bid: string; skill: string }) {
               ))}
             </ol>
             {d.your_versions.length ? (
-              <details className="mt-4 text-[14px]">
-                <summary className="cursor-pointer font-medium text-accent">Earlier ways you wrote</summary>
-                <ul className="mt-2 divide-y divide-hairline">
+              <details className="mt-4 text-sm">
+                <summary className="cursor-pointer font-medium text-link">Earlier ways you wrote</summary>
+                <ul className="mt-2 divide-y divide-border">
                   {d.your_versions.map((v) => (
                     <li key={v.version} className="flex flex-wrap items-center justify-between gap-3 py-2">
                       <div className="min-w-0">
                         <p className="break-words">{v.change || "No note"}</p>
-                        <p className="text-[13px] text-muted">{formatDate(v.at)}</p>
+                        <p className="text-[13px] text-muted-foreground">{formatDate(v.at)}</p>
                       </div>
                       {owner && v.steps.length ? (
                         <Button size="sm" variant="ghost" onClick={() => setFrom(v.steps)}>
@@ -127,7 +127,7 @@ function Editor({
       <ol className="space-y-2">
         {steps.map((s, i) => (
           <li key={s.key} className="flex items-start gap-2">
-            <span className="w-5 pt-2.5 text-end text-[13px] text-muted tabular">{i + 1}</span>
+            <span className="w-5 pt-2.5 text-end text-[13px] text-muted-foreground tabular">{i + 1}</span>
             <Textarea
               aria-label={`Step ${i + 1}`}
               rows={2}

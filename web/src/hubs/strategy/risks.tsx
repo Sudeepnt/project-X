@@ -28,14 +28,14 @@ function Spotted({ bid, found }: { bid: string; found: FoundRisk[] }) {
       }
       flush
     >
-      <ul className="divide-y divide-hairline border-t border-hairline">
+      <ul className="divide-y divide-border border-t border-border">
         {found.map((r) => {
           const home = partPath(bid, r.module);
           return (
             <li key={r.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
               <div className="min-w-0">
-                <p className="text-[14px] font-medium break-words">{r.message}</p>
-                <p className="text-[13px] text-muted">
+                <p className="text-sm font-medium break-words">{r.message}</p>
+                <p className="text-[13px] text-muted-foreground">
                   {home ? <Go to={home}>Open {partName(r.module)}</Go> : partName(r.module)}
                 </p>
               </div>
@@ -71,7 +71,7 @@ export function RisksTab({ bid }: { bid: string }) {
       cell: (r) => (
         <span>
           <span className="break-words">{r.title}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {[partName(r.module), r.source === "found" ? "Found by the checks" : "Written by you"]
               .filter(Boolean)
               .join(" · ")}
@@ -84,11 +84,11 @@ export function RisksTab({ bid }: { bid: string }) {
       cell: (r) => (
         <span className="inline-flex items-center gap-2 whitespace-nowrap">
           <Pill word={severityWord(r.severity)} />
-          <span className="text-[13px] text-muted tabular">{r.score} of 25</span>
+          <span className="text-[13px] text-muted-foreground tabular">{r.score} of 25</span>
         </span>
       ),
     },
-    { header: "Who looks after it", cell: (r) => who(r) ?? <span className="text-muted">Nobody yet</span> },
+    { header: "Who looks after it", cell: (r) => who(r) ?? <span className="text-muted-foreground">Nobody yet</span> },
     { header: "Status", cell: (r) => <Pill word={riskWord(r)} /> },
   ];
   const add = (
@@ -122,7 +122,7 @@ export function RisksTab({ bid }: { bid: string }) {
               subtitle="Open one to say what is being done about it and who looks after it."
               action={
                 <div className="flex flex-wrap items-center gap-4">
-                  <span className="flex items-center gap-2 text-[14px] text-text-2">
+                  <span className="flex items-center gap-2 text-sm text-foreground/80">
                     <Switch checked={closedToo} onCheckedChange={setClosedToo} label="Show closed ones" />
                     <span aria-hidden>Show closed ones</span>
                   </span>

@@ -45,7 +45,7 @@ function Guide({ bid }: { bid: string }) {
           title="Approve your brand first"
           body="The style guide is made from your approved brand: how you sound, your colours, and what you never write."
           action={
-            <p className="text-[14px]">
+            <p className="text-sm">
               <Go to={brandPath(bid)}>Open your brand</Go>
             </p>
           }
@@ -84,10 +84,10 @@ function Guide({ bid }: { bid: string }) {
                 </Button>
               ) : null}
             </div>
-            <div className="rounded-[14px] bg-fill-2 px-5 py-4">
+            <div className="rounded-xl bg-muted px-5 py-4">
               <GuideText text={g.text} />
             </div>
-            <p className="mt-3 text-[13px] text-muted">
+            <p className="mt-3 text-[13px] text-muted-foreground">
               Something not right? <Go to={brandPath(bid)}>Change your brand</Go> and the guide follows.
             </p>
           </Section>
@@ -100,7 +100,7 @@ function Guide({ bid }: { bid: string }) {
 /** A drawing shown as a picture, so nothing inside it can run. On a light card, as it will be printed. */
 function Drawing({ svg, alt }: { svg: string; alt: string }) {
   return (
-    <span className="flex h-32 items-center justify-center rounded-[12px] bg-[oklch(0.985_0_0)] p-4 ring-1 ring-hairline">
+    <span className="flex h-32 items-center justify-center rounded-xl bg-[oklch(0.985_0_0)] p-4 ring-1 ring-border">
       <img
         src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
         alt={alt}
@@ -163,7 +163,7 @@ function Logos({ bid }: { bid: string }) {
                 <li key={l.style} className="space-y-2.5">
                   <Drawing svg={l.svg} alt={STYLE[l.style] ?? sentence(l.style)} />
                   <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 text-[14px]">{STYLE[l.style] ?? sentence(l.style)}</span>
+                    <span className="min-w-0 text-sm">{STYLE[l.style] ?? sentence(l.style)}</span>
                     <Button size="sm" onClick={() => save(`logo-${l.style}.svg`, l.svg, "image/svg+xml")}>
                       Download
                     </Button>
@@ -174,7 +174,7 @@ function Logos({ bid }: { bid: string }) {
           )}
         </Loaded>
         {site ? (
-          <p className="mt-4 text-[13px] text-muted">
+          <p className="mt-4 text-[13px] text-muted-foreground">
             To put one on your website, <Go to={site}>open the look of your website</Go>.
           </p>
         ) : null}
@@ -209,14 +209,14 @@ function Logos({ bid }: { bid: string }) {
             </Button>
           </form>
         ) : (
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             Only an owner of the business can order this, because it costs money.
           </p>
         )}
         {made ? (
           <div className="mt-5 max-w-sm space-y-2.5">
             <Drawing svg={made.svg} alt="The logo drawn for you" />
-            <p className="text-[14px] text-text-2">{made.idea}</p>
+            <p className="text-sm text-foreground/80">{made.idea}</p>
             <Note>Download it now. It is not kept here once you leave this page.</Note>
             <Button size="sm" onClick={() => save("logo.svg", made.svg, "image/svg+xml")}>
               Download

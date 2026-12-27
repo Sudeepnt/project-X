@@ -22,7 +22,7 @@ export function CustomersTab({ bid }: { bid: string }) {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-60">
           <Search
-            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
           <Input
@@ -44,7 +44,7 @@ export function CustomersTab({ bid }: { bid: string }) {
           ]}
         />
       </div>
-      <p className="mb-3 text-[13px] text-muted">
+      <p className="mb-3 text-[13px] text-muted-foreground">
         {who === "client"
           ? "Everyone with a deal, an invoice, a job or a payment, and everyone you marked as a customer."
           : "Everyone your business knows, whether they buy from you or not."}
@@ -62,9 +62,12 @@ export function CustomersTab({ bid }: { bid: string }) {
               loadingMore={list.loadingMore}
               columns={[
                 { header: "Name", cell: (r) => <span className="font-medium break-words">{r.name}</span> },
-                { header: "Company", cell: (r) => r.company || <span className="text-muted">None given</span> },
+                {
+                  header: "Company",
+                  cell: (r) => r.company || <span className="text-muted-foreground">None given</span>,
+                },
                 { header: "Where they are", cell: (r) => <Status value={r.stage} /> },
-                { header: "Since", cell: (r) => <span className="text-text-2">{formatDate(r.at)}</span> },
+                { header: "Since", cell: (r) => <span className="text-foreground/80">{formatDate(r.at)}</span> },
               ]}
               empty={
                 <EmptyState

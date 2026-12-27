@@ -182,10 +182,12 @@ export function AskForReview({ bid, open, onClose }: { bid: string; open: boolea
       {who ? (
         <Field label="Customer">
           {(id) => (
-            <div id={id} className="flex items-center justify-between gap-3 rounded-[10px] bg-fill-2 px-3 py-2">
+            <div id={id} className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
               <span className="min-w-0">
-                <span className="block truncate text-[15px] font-medium">{nameOf(who)}</span>
-                <span className="block truncate text-[13px] text-muted">{who.email ?? "No email address"}</span>
+                <span className="block truncate text-sm font-medium">{nameOf(who)}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">
+                  {who.email ?? "No email address"}
+                </span>
               </span>
               <Button
                 size="sm"
@@ -214,16 +216,16 @@ export function AskForReview({ bid, open, onClose }: { bid: string; open: boolea
                   if (e.key === "Enter") e.preventDefault();
                 }}
               />
-              <ul className="mt-2 divide-y divide-hairline overflow-hidden rounded-[10px] ring-1 ring-hairline empty:hidden">
+              <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg ring-1 ring-border empty:hidden">
                 {(found.data?.items ?? []).map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
-                      className="block w-full px-3 py-2 text-start hover:bg-fill-2 focus-visible:bg-fill-2"
+                      className="block w-full px-3 py-2 text-start hover:bg-muted focus-visible:bg-muted"
                       onClick={() => setWho(p)}
                     >
-                      <span className="block truncate text-[14px] font-medium">{nameOf(p)}</span>
-                      <span className="block truncate text-[12.5px] text-muted">
+                      <span className="block truncate text-sm font-medium">{nameOf(p)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
                         {p.company || p.email || "No email address"}
                       </span>
                     </button>
@@ -231,7 +233,7 @@ export function AskForReview({ bid, open, onClose }: { bid: string; open: boolea
                 ))}
               </ul>
               {found.data && !found.data.items.length ? (
-                <p className="mt-2 text-[13px] text-muted">No customer matches that.</p>
+                <p className="mt-2 text-[13px] text-muted-foreground">No customer matches that.</p>
               ) : null}
             </div>
           )}

@@ -46,7 +46,7 @@ export function ConnectionsTab({ bid }: { bid: string }) {
               <div className="space-y-6">
                 {groups.map((g) => (
                   <div key={g.label}>
-                    <h3 className="mb-2 text-[14px] font-semibold">{g.label}</h3>
+                    <h3 className="mb-2 text-sm font-semibold">{g.label}</h3>
                     <div className="grid gap-3 sm:grid-cols-2">
                       {g.tools.map((t) => (
                         <Card key={t.tool} className="flex flex-col gap-2 p-4">
@@ -54,8 +54,8 @@ export function ConnectionsTab({ bid }: { bid: string }) {
                             <span className="font-medium">{t.title}</span>
                             <Pill word={toolWord(t)} />
                           </div>
-                          <p className="flex-1 text-[14px] text-text-2">{about(t)}</p>
-                          {t.last_error ? <p className="text-[13px] text-critical">{t.last_error}</p> : null}
+                          <p className="flex-1 text-sm text-foreground/80">{about(t)}</p>
+                          {t.last_error ? <p className="text-[13px] text-destructive">{t.last_error}</p> : null}
                           <div>
                             <Button
                               size="sm"
@@ -79,7 +79,7 @@ export function ConnectionsTab({ bid }: { bid: string }) {
         </Loaded>
       </Section>
       <Section title="The other apps you use">
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           Your calendar, customer list, chat and hundreds of other apps are connected under{" "}
           <GoPath path={areaPath(bid, "tools")}>Tools</GoPath>, where you also say how far the AI may go in each.
         </p>
@@ -239,7 +239,7 @@ function ToolSheet({ bid, t, owner, onClose }: { bid: string; t: Tool; owner: bo
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Pill word={toolWord(t)} />
-          {t.last_error ? <span className="text-[14px] text-critical">{t.last_error}</span> : null}
+          {t.last_error ? <span className="text-sm text-destructive">{t.last_error}</span> : null}
         </div>
         <Reach sees={reach.sees} does={reach.does} never={reach.never} />
         {pending ? (
@@ -256,9 +256,9 @@ function ToolSheet({ bid, t, owner, onClose }: { bid: string; t: Tool; owner: bo
           </Notice>
         ) : null}
         {t.mode !== "platform" && t.platform_available ? (
-          <div className="rounded-[14px] bg-fill-2 p-4">
-            <p className="text-[14px] font-medium">The easy way: use ours</p>
-            <p className="mt-1 mb-3 text-[14px] text-text-2">
+          <div className="rounded-xl bg-muted p-4">
+            <p className="text-sm font-medium">The easy way: use ours</p>
+            <p className="mt-1 mb-3 text-sm text-foreground/80">
               {t.platform_note.replace(/^Use ours: /, "").replace(/^./, (c) => c.toUpperCase())}
             </p>
             <Button loading={ours.isPending} disabled={!owner} onClick={switchToOurs}>
@@ -273,7 +273,7 @@ function ToolSheet({ bid, t, owner, onClose }: { bid: string; t: Tool; owner: bo
             if (!missing && owner) save.mutate();
           }}
         >
-          <h3 className="text-[14px] font-semibold">
+          <h3 className="text-sm font-semibold">
             {t.mode === "own" ? "Change your own account" : "Use your own account"}
           </h3>
           {t.fields.map((f) => (
@@ -286,7 +286,7 @@ function ToolSheet({ bid, t, owner, onClose }: { bid: string; t: Tool; owner: bo
               onChange={(v) => setValues({ ...values, [f.name]: v })}
             />
           ))}
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             It is tried out before it is saved. Secret keys are locked away and never shown again, not even to you.
           </p>
           <Button type="submit" variant="primary" disabled={missing || !owner} loading={save.isPending}>
@@ -295,8 +295,10 @@ function ToolSheet({ bid, t, owner, onClose }: { bid: string; t: Tool; owner: bo
         </form>
         {t.webhook_url && t.mode === "own" ? (
           <div>
-            <h3 className="mb-1.5 text-[13px] font-semibold text-text-2">Where {t.title} sends news about payments</h3>
-            <p className="mb-2 text-[14px] break-all">{t.webhook_url}</p>
+            <h3 className="mb-1.5 text-[13px] font-semibold text-foreground/80">
+              Where {t.title} sends news about payments
+            </h3>
+            <p className="mb-2 text-sm break-all">{t.webhook_url}</p>
             <CopyButton text={t.webhook_url} label="Copy the address" done="Copied" />
           </div>
         ) : null}

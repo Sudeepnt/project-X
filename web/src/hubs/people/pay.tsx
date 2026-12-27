@@ -41,7 +41,7 @@ export function PayTab({ bid }: { bid: string }) {
     {
       header: "What happens next",
       cell: (r) => (
-        <span className="text-text-2">
+        <span className="text-foreground/80">
           {next(r)}{" "}
           {r.status === "draft" && r.decision_id ? (
             <Go to={decisionPath(bid, r.decision_id)}>Open the card</Go>

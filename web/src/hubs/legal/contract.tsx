@@ -56,7 +56,7 @@ function ToSign({
   return (
     <Notice tone="warning">
       <p className="font-medium">This contract is not signed yet.</p>
-      <p className="mt-0.5 text-text-2">
+      <p className="mt-0.5 text-foreground/80">
         {out
           ? "It is out for signature. It comes into force by itself when the last person signs."
           : asked
@@ -90,7 +90,7 @@ function ToSign({
           </Button>
         ) : null}
       </div>
-      {settings.data?.note ? <p className="mt-3 text-[13px] text-text-2">{settings.data.note}</p> : null}
+      {settings.data?.note ? <p className="mt-3 text-[13px] text-foreground/80">{settings.data.note}</p> : null}
     </Notice>
   );
 }
@@ -122,15 +122,15 @@ function Promises({ bid, c }: { bid: string; c: Contract }) {
       flush
     >
       {mine.length ? (
-        <ul className="divide-y divide-hairline border-t border-hairline">
+        <ul className="divide-y divide-border border-t border-border">
           {mine.map((o) => (
             <li key={o.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3">
               <div className="min-w-0">
-                <p className="text-[14px] break-words">{o.text}</p>
-                <p className="mt-0.5 text-[13px] text-muted">{promiseKind(o.kind)}</p>
+                <p className="text-sm break-words">{o.text}</p>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{promiseKind(o.kind)}</p>
               </div>
-              <p className="shrink-0 text-[14px] tabular">
-                {day(o.due_date)} <span className="text-[13px] text-muted">({fromNow(o.due_date)})</span>
+              <p className="shrink-0 text-sm tabular">
+                {day(o.due_date)} <span className="text-[13px] text-muted-foreground">({fromNow(o.due_date)})</span>
               </p>
             </li>
           ))}

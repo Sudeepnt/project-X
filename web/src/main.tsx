@@ -36,8 +36,7 @@ createRoot(document.getElementById("root")!).render(
         <Toaster
           position="bottom-right"
           toastOptions={{
-            className:
-              "!rounded-[14px] !border-0 !bg-elevated !text-[14px] !text-text !shadow-[var(--shadow-lg)] !ring-1 !ring-hairline",
+            className: "!rounded-xl !border-0 !bg-popover !text-sm !text-foreground !shadow-lg !ring-1 !ring-border",
           }}
         />
       </TooltipProvider>

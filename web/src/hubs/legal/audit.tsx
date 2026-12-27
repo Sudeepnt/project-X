@@ -22,10 +22,12 @@ function Pack({ bid, p }: { bid: string; p: AuditPack }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-[15px] font-semibold">
+          <p className="text-sm font-semibold">
             {p.period_start && p.period_end ? `${day(p.period_start)} to ${day(p.period_end)}` : "Records pack"}
           </p>
-          {p.created_at ? <p className="text-[13px] text-muted">Built {formatDateTime(p.created_at)}</p> : null}
+          {p.created_at ? (
+            <p className="text-[13px] text-muted-foreground">Built {formatDateTime(p.created_at)}</p>
+          ) : null}
         </div>
         <Button
           icon={<Download className="size-4" aria-hidden />}
@@ -35,10 +37,10 @@ function Pack({ bid, p }: { bid: string; p: AuditPack }) {
           Download
         </Button>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[13.5px] sm:grid-cols-3">
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-[13px] sm:grid-cols-3">
         {parts.map(([k, n]) => (
           <div key={k} className="flex justify-between gap-3">
-            <dt className="text-muted">{packPart(k)}</dt>
+            <dt className="text-muted-foreground">{packPart(k)}</dt>
             <dd className="tabular">{formatNumber(n)}</dd>
           </div>
         ))}
@@ -104,13 +106,13 @@ export function AuditTab({ bid }: { bid: string }) {
           {(rows) =>
             rows.length ? (
               <>
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {rows.map((p) => (
                     <Pack key={p.id} bid={bid} p={p} />
                   ))}
                 </ul>
                 {list.hasMore ? (
-                  <div className="border-t border-hairline px-5 py-3 text-center">
+                  <div className="border-t border-border px-5 py-3 text-center">
                     <Button variant="ghost" size="sm" loading={list.loadingMore} onClick={() => list.more()}>
                       Show more
                     </Button>

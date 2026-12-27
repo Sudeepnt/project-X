@@ -38,10 +38,10 @@ export function BackupsTab({ bid }: { bid: string }) {
         flush
       >
         <div className="flex items-center justify-between gap-4 px-5 pb-4">
-          <span className="text-[14px]">
+          <span className="text-sm">
             Make one every week by itself
             {settings.weekly_backups === false ? (
-              <span className="block text-[13px] text-critical">
+              <span className="block text-[13px] text-destructive">
                 Off. If something goes wrong, there is only what you copied by hand.
               </span>
             ) : null}
@@ -79,7 +79,7 @@ export function BackupsTab({ bid }: { bid: string }) {
         <Out href={bpath(bid, "/export")} download>
           Download everything
         </Out>
-        <p className="mt-2 text-[13px] text-muted">
+        <p className="mt-2 text-[13px] text-muted-foreground">
           Only the owner can do this. The file holds customers' and staff details, so keep it somewhere safe.
         </p>
       </Section>

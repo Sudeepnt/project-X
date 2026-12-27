@@ -35,12 +35,7 @@ function WeekLine({ scores }: { scores: number[] }) {
   const from = Math.round((scores[0] ?? 0) * 100);
   const to = Math.round((scores[scores.length - 1] ?? 0) * 100);
   return (
-    <svg
-      viewBox="0 0 100 26"
-      className="h-6 w-24 text-accent"
-      role="img"
-      aria-label={`From ${from} to ${to} out of 100`}
-    >
+    <svg viewBox="0 0 100 26" className="h-6 w-24 text-link" role="img" aria-label={`From ${from} to ${to} out of 100`}>
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
     </svg>
   );
@@ -54,7 +49,7 @@ export function ScoreTable({ card, trend }: { card: Scorecard; trend?: boolean }
         <span>
           {partName(m.module)}
           {remarks(m).map((r) => (
-            <span key={r} className="block text-[13px] font-normal text-muted">
+            <span key={r} className="block text-[13px] font-normal text-muted-foreground">
               {r}
             </span>
           ))}
@@ -68,7 +63,7 @@ export function ScoreTable({ card, trend }: { card: Scorecard; trend?: boolean }
         <span
           className={
             m.score < 0.7
-              ? "font-semibold text-critical"
+              ? "font-semibold text-destructive"
               : m.score < 0.9
                 ? "font-semibold text-warning"
                 : "font-semibold"
@@ -93,7 +88,7 @@ export function ScoreTable({ card, trend }: { card: Scorecard; trend?: boolean }
             <WeekLine scores={[...(m.weeks ?? [])].reverse().map((w) => w.score)} />
           </span>
         ) : (
-          <span className="text-muted">One week so far</span>
+          <span className="text-muted-foreground">One week so far</span>
         ),
     });
   return (
@@ -167,14 +162,14 @@ function Changed({ bid }: { bid: string }) {
       <Loaded query={now} rows={2}>
         {(c) =>
           c.signals.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {c.signals.map((s) => {
                 const w = SIGNAL[s.status] ?? { label: sentence(s.status), tone: "neutral" as const };
                 return (
                   <li key={s.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
                     <div className="min-w-0">
-                      <p className="text-[14px] font-medium">{s.label ?? sentence(s.key)}</p>
-                      <p className="text-[13px] text-muted">{signalText(s)}</p>
+                      <p className="text-sm font-medium">{s.label ?? sentence(s.key)}</p>
+                      <p className="text-[13px] text-muted-foreground">{signalText(s)}</p>
                     </div>
                     <Badge tone={w.tone}>{w.label}</Badge>
                   </li>
@@ -226,9 +221,9 @@ export function ScoreTab({ bid }: { bid: string }) {
               flush
             >
               <ScoreTable card={c} trend />
-              <div className="border-t border-hairline px-5 py-4">
+              <div className="border-t border-border px-5 py-4">
                 <More label="How the score is made">
-                  <p className="max-w-2xl text-[14px] text-text-2">
+                  <p className="max-w-2xl text-sm text-foreground/80">
                     Half of it is whether anything went wrong: work that failed, was undone or missed its date. A
                     quarter is whether work got finished and not left waiting. A quarter is whether the AI stayed within
                     its budget. A mistake you wrote down yourself does not lower it; it stays on the week's list until

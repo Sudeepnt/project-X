@@ -29,15 +29,17 @@ function CandidateCard({ c, opening, onOpen }: { c: Candidate; opening: Opening;
     <button
       type="button"
       onClick={onOpen}
-      className="block w-full rounded-[12px] bg-surface p-3 text-start shadow-[var(--shadow-sm)] ring-1 ring-hairline hover:bg-fill-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      className="block w-full rounded-xl bg-card p-3 text-start shadow-xs ring-1 ring-border hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <span className="block text-[14px] font-medium break-words">{c.name}</span>
-      <span className="mt-0.5 block text-[12.5px] text-muted">From: {sentence(c.source)}</span>
+      <span className="block text-sm font-medium break-words">{c.name}</span>
+      <span className="mt-0.5 block text-xs text-muted-foreground">From: {sentence(c.source)}</span>
       {mustLine(c, opening) ? (
-        <span className="mt-0.5 block text-[12.5px] text-muted">{mustLine(c, opening)}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{mustLine(c, opening)}</span>
       ) : null}
       {line ? (
-        <span className={cn("mt-1 block text-[12.5px]", c.offer_waiting ? "text-warning" : "text-text-2")}>{line}</span>
+        <span className={cn("mt-1 block text-xs", c.offer_waiting ? "text-warning" : "text-foreground/80")}>
+          {line}
+        </span>
       ) : null}
     </button>
   );
@@ -55,10 +57,10 @@ function Column({
   onOpen: (id: string) => void;
 }) {
   return (
-    <section className="min-w-0 rounded-[16px] bg-fill-2 p-2.5" aria-label={title}>
-      <h3 className="mb-2 flex items-center justify-between px-1 text-[13px] font-semibold text-text-2">
+    <section className="min-w-0 rounded-2xl bg-muted p-2.5" aria-label={title}>
+      <h3 className="mb-2 flex items-center justify-between px-1 text-[13px] font-semibold text-foreground/80">
         {title}
-        <span className="tabular text-muted">{people.length}</span>
+        <span className="tabular text-muted-foreground">{people.length}</span>
       </h3>
       {people.length ? (
         <ul className="space-y-2">
@@ -69,7 +71,7 @@ function Column({
           ))}
         </ul>
       ) : (
-        <p className="px-1 pb-1 text-[12.5px] text-muted">Nobody here</p>
+        <p className="px-1 pb-1 text-xs text-muted-foreground">Nobody here</p>
       )}
     </section>
   );
@@ -159,7 +161,7 @@ export function OpeningView({
               <Pill word={openingWord(opening.status)} />
             </h2>
             {opening.description ? (
-              <p className="mt-1 max-w-2xl text-[14px] whitespace-pre-wrap text-text-2">{opening.description}</p>
+              <p className="mt-1 max-w-2xl text-sm whitespace-pre-wrap text-foreground/80">{opening.description}</p>
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -223,7 +225,7 @@ export function OpeningView({
             );
           return (
             <>
-              <p className="mb-3 text-[13px] text-muted">
+              <p className="mb-3 text-[13px] text-muted-foreground">
                 People are listed by how long they have been at their step, longest first. Open someone to move them on.
               </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -232,15 +234,15 @@ export function OpeningView({
                 ))}
               </div>
               {out.length ? (
-                <details className="mt-4 rounded-[16px] bg-surface p-4 ring-1 ring-hairline">
-                  <summary className="cursor-pointer text-[14px] font-medium">
+                <details className="mt-4 rounded-2xl bg-card p-4 ring-1 ring-border">
+                  <summary className="cursor-pointer text-sm font-medium">
                     Not going ahead <Badge>{out.length}</Badge>
                   </summary>
                   <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {out.map((c) => (
                       <li key={c.id}>
                         <CandidateCard c={c} opening={opening} onOpen={() => setOpen(c.id)} />
-                        <p className="mt-1 px-1 text-[12.5px] text-muted">{stageWord(c.stage)}</p>
+                        <p className="mt-1 px-1 text-xs text-muted-foreground">{stageWord(c.stage)}</p>
                       </li>
                     ))}
                   </ul>

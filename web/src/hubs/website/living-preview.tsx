@@ -32,7 +32,7 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
   if (state.state === "not_published") {
     return (
       <Section title="What a visitor sees">
-        <p className="text-[14px] text-muted">
+        <p className="text-sm text-muted-foreground">
           Once your website is live, you can see here what a first-time visitor and a returning visitor will see.
         </p>
       </Section>
@@ -49,15 +49,15 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
         <div className="space-y-4">
           <fieldset>
-            <legend className="mb-2 text-[13px] font-medium text-text-2">See it as</legend>
+            <legend className="mb-2 text-[13px] font-medium text-foreground/80">See it as</legend>
             {data ? (
               <div className="space-y-1.5">
                 {data.choices.map((c) => (
                   <label
                     key={c.as}
                     className={cn(
-                      "flex cursor-pointer items-start gap-2.5 rounded-[12px] px-3 py-2 text-[14px] ring-1",
-                      current === c.as ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+                      "flex cursor-pointer items-start gap-2.5 rounded-xl px-3 py-2 text-sm ring-1",
+                      current === c.as ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
                     )}
                   >
                     <input
@@ -66,7 +66,7 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
                       value={c.as}
                       checked={current === c.as}
                       onChange={() => setAs(c.as)}
-                      className="mt-1 accent-[var(--accent)]"
+                      className="mt-1 accent-primary"
                     />
                     <span>{c.who}</span>
                   </label>
@@ -108,7 +108,7 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
           ) : null}
           {state.words_changed ? (
             <div>
-              <p className="mb-1.5 text-[13px] font-medium text-text-2">With which words</p>
+              <p className="mb-1.5 text-[13px] font-medium text-foreground/80">With which words</p>
               <Segmented
                 size="sm"
                 value={words}
@@ -129,10 +129,10 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
             <>
               <Sketch site={site} page={sketchPage} preview={data} />
               <ChangeList preview={data} />
-              <p className="mt-3 text-[12.5px] text-muted">
+              <p className="mt-3 text-xs text-muted-foreground">
                 A sketch, not your real design. {state.on ? "" : "The living site is off, so nobody sees this yet. "}
                 {address ? (
-                  <Out href={address} className="text-[12.5px]">
+                  <Out href={address} className="text-xs">
                     Open the real website
                   </Out>
                 ) : null}
@@ -152,8 +152,8 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
 /** A changed part, ringed and named, so it stands out without relying on colour alone. */
 function Changed({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("relative rounded-[10px] ring-2 ring-accent", className)}>
-      <span className="absolute -top-2.5 start-3 inline-flex items-center gap-1 rounded-full bg-accent-fill px-2 py-0.5 text-[12px] font-medium text-on-accent">
+    <div className={cn("relative rounded-lg ring-2 ring-ring", className)}>
+      <span className="absolute -top-2.5 start-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
         <Sparkles className="size-3" aria-hidden />
         {label}
       </span>
@@ -166,8 +166,8 @@ function FakeButton({ children, strong }: { children: ReactNode; strong?: boolea
   return (
     <span
       className={cn(
-        "inline-block max-w-full truncate rounded-[9px] px-3 py-1.5 text-[13px] font-medium",
-        strong ? "bg-accent-fill text-on-accent" : "bg-fill text-text",
+        "inline-block max-w-full truncate rounded-lg px-3 py-1.5 text-[13px] font-medium",
+        strong ? "bg-primary text-primary-foreground" : "bg-accent text-foreground",
       )}
     >
       {children}
@@ -191,20 +191,20 @@ function Sketch({ site, page, preview }: { site: Site; page?: PageData; preview:
   if (mine > 0) cards.unshift(...cards.splice(mine, 1));
   return (
     <figure
-      className="overflow-hidden rounded-[14px] bg-surface-2 ring-1 ring-hairline"
+      className="overflow-hidden rounded-xl bg-muted ring-1 ring-border"
       aria-label={`Sketch of the page for: ${preview.who}`}
     >
-      <div className="flex items-center gap-1.5 border-b border-hairline bg-fill-2 px-3 py-2">
-        <span className="size-2 rounded-full bg-fill" />
-        <span className="size-2 rounded-full bg-fill" />
-        <span className="size-2 rounded-full bg-fill" />
-        <span className="ms-2 truncate text-[12px] text-muted">{preview.who}</span>
+      <div className="flex items-center gap-1.5 border-b border-border bg-muted px-3 py-2">
+        <span className="size-2 rounded-full bg-accent" />
+        <span className="size-2 rounded-full bg-accent" />
+        <span className="size-2 rounded-full bg-accent" />
+        <span className="ms-2 truncate text-xs text-muted-foreground">{preview.who}</span>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-hairline px-4 py-2.5">
-        <span className="truncate text-[13.5px] font-semibold">{site.name}</span>
-        <span className="flex flex-wrap gap-x-3 text-[12.5px] text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-2.5">
+        <span className="truncate text-[13px] font-semibold">{site.name}</span>
+        <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           {site.pages.slice(0, 5).map((p) => (
-            <span key={p.slug} className={cn(p.slug === page?.slug && "font-medium text-text")}>
+            <span key={p.slug} className={cn(p.slug === page?.slug && "font-medium text-foreground")}>
               {p.title}
             </span>
           ))}
@@ -215,10 +215,10 @@ function Sketch({ site, page, preview }: { site: Site; page?: PageData; preview:
         {strip ? (
           <Changed label={whereWord(strip.where)}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pt-4 pb-3">
-              <span className="text-[14px]">{strip.text}</span>
+              <span className="text-sm">{strip.text}</span>
               <span className="flex items-center gap-2">
                 {strip.button ? <FakeButton strong>{strip.button}</FakeButton> : null}
-                <span className="text-[12.5px] text-muted underline">Hide</span>
+                <span className="text-xs text-muted-foreground underline">Hide</span>
               </span>
             </div>
           </Changed>
@@ -226,7 +226,7 @@ function Sketch({ site, page, preview }: { site: Site; page?: PageData; preview:
 
         <div>
           <p className="text-[19px] font-semibold tracking-[-0.02em]">{hero?.title || page?.title || site.name}</p>
-          {hero?.text ? <p className="mt-1 text-[13.5px] text-text-2">{hero.text}</p> : null}
+          {hero?.text ? <p className="mt-1 text-[13px] text-foreground/80">{hero.text}</p> : null}
           {mainButton ? (
             <Changed label={whereWord(mainButton.where)} className="mt-4 inline-block max-w-full">
               <div className="px-3 pt-4 pb-3">
@@ -242,17 +242,17 @@ function Sketch({ site, page, preview }: { site: Site; page?: PageData; preview:
 
         {cards.length ? (
           <div>
-            <p className="mb-2 text-[13px] font-medium text-text-2">{services?.title || "What you offer"}</p>
+            <p className="mb-2 text-[13px] font-medium text-foreground/80">{services?.title || "What you offer"}</p>
             <div className="grid gap-2 sm:grid-cols-3">
               {cards.slice(0, 3).map((item, i) => {
                 const first = moved && i === 0 && item.title === preview.offer;
                 const card = (
                   <div
                     key={item.title}
-                    className={cn("h-full rounded-[10px] px-3 py-2.5", first ? "pt-4" : "ring-1 ring-hairline")}
+                    className={cn("h-full rounded-lg px-3 py-2.5", first ? "pt-4" : "ring-1 ring-border")}
                   >
-                    <p className="text-[13.5px] font-medium">{item.title}</p>
-                    {item.price ? <p className="mt-0.5 text-[12.5px] text-muted">{item.price}</p> : null}
+                    <p className="text-[13px] font-medium">{item.title}</p>
+                    {item.price ? <p className="mt-0.5 text-xs text-muted-foreground">{item.price}</p> : null}
                   </div>
                 );
                 return first ? (
@@ -268,35 +268,35 @@ function Sketch({ site, page, preview }: { site: Site; page?: PageData; preview:
         ) : null}
 
         {contact || hasForm ? (
-          <div className="rounded-[10px] px-3 py-3 ring-1 ring-hairline">
-            <p className="text-[13px] font-medium text-text-2">Contact form</p>
+          <div className="rounded-lg px-3 py-3 ring-1 ring-border">
+            <p className="text-[13px] font-medium text-foreground/80">Contact form</p>
             {contact ? (
               <Changed label={whereWord(contact.where)} className="mt-3">
-                <p className="px-3 pt-4 pb-2.5 text-[13.5px]">{contact.text}</p>
+                <p className="px-3 pt-4 pb-2.5 text-[13px]">{contact.text}</p>
               </Changed>
             ) : null}
             <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-              <span className="h-7 rounded-[8px] bg-fill-2" />
-              <span className="h-7 rounded-[8px] bg-fill-2" />
+              <span className="h-7 rounded-md bg-muted" />
+              <span className="h-7 rounded-md bg-muted" />
             </div>
           </div>
         ) : null}
 
         {!preview.changes.length ? (
-          <p className="rounded-[10px] bg-fill-2 px-3 py-2.5 text-[13.5px] text-text-2">
+          <p className="rounded-lg bg-muted px-3 py-2.5 text-[13px] text-foreground/80">
             {preview.say ?? "Nothing changes for this visitor."}
           </p>
         ) : null}
       </div>
 
       {bar ? (
-        <div className="border-t border-hairline bg-surface px-4 pt-5 pb-3">
+        <div className="border-t border-border bg-card px-4 pt-5 pb-3">
           <Changed label={whereWord(bar.where)}>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 pt-4 pb-3">
-              <span className="text-[14px]">{bar.text}</span>
+              <span className="text-sm">{bar.text}</span>
               <span className="flex items-center gap-2">
                 {bar.button ? <FakeButton strong>{bar.button}</FakeButton> : null}
-                <span className="text-[12.5px] text-muted underline">Hide</span>
+                <span className="text-xs text-muted-foreground underline">Hide</span>
               </span>
             </div>
           </Changed>
@@ -312,11 +312,11 @@ function ChangeList({ preview }: { preview: Preview }) {
   return (
     <ul className="mt-4 space-y-2.5" aria-label="What changes for this visitor">
       {preview.changes.map((c) => (
-        <li key={`${c.nudge}-${c.slot}`} className="flex items-start gap-2.5 text-[14px]">
-          <ArrowUp className="mt-0.5 size-4 shrink-0 rotate-45 text-accent" aria-hidden />
+        <li key={`${c.nudge}-${c.slot}`} className="flex items-start gap-2.5 text-sm">
+          <ArrowUp className="mt-0.5 size-4 shrink-0 rotate-45 text-link" aria-hidden />
           <span className="min-w-0">
             <span className="font-medium">{c.title}. </span>
-            <span className="text-text-2">{c.what}</span>
+            <span className="text-foreground/80">{c.what}</span>
           </span>
         </li>
       ))}

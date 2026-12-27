@@ -74,12 +74,7 @@ function StepsEditor({ pack, onClose }: { pack: Pack | null; onClose: () => void
         >
           <Field label="The steps" hint="One step on each line, in the order they're done.">
             {(id) => (
-              <Textarea
-                id={id}
-                className="min-h-64 text-[14px]"
-                value={steps}
-                onChange={(e) => setSteps(e.target.value)}
-              />
+              <Textarea id={id} className="min-h-64 text-sm" value={steps} onChange={(e) => setSteps(e.target.value)} />
             )}
           </Field>
           <Field label="What you changed, and why">
@@ -89,9 +84,11 @@ function StepsEditor({ pack, onClose }: { pack: Pack | null; onClose: () => void
           </Field>
           {pack.notes.length ? (
             <fieldset>
-              <legend className="mb-1.5 text-[13px] font-medium text-text-2">Notes from hand work this answers</legend>
+              <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">
+                Notes from hand work this answers
+              </legend>
               {pack.notes.map((n) => (
-                <label key={n.id} className="flex items-start gap-2 py-1 text-[14px]">
+                <label key={n.id} className="flex items-start gap-2 py-1 text-sm">
                   <input
                     type="checkbox"
                     className="mt-1"
@@ -152,7 +149,7 @@ export function HowWorkIsDone() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{p.title}</h2>
-                      <p className="mt-0.5 text-[13px] text-muted">
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">
                         {p.version ? `Your version ${p.version}` : "The built-in steps"}
                         {p.quality.ran
                           ? `. Ran ${p.quality.ran} times: ${p.quality.changed} changed by a person, ${p.quality.turned_down} turned down, ${p.quality.undone} undone.`
@@ -176,16 +173,16 @@ export function HowWorkIsDone() {
                     </div>
                   </div>
                   {p.notes.length ? (
-                    <ul className="mt-3 space-y-1.5 rounded-[12px] bg-[var(--warning-soft)] p-3.5 text-[14px]">
+                    <ul className="mt-3 space-y-1.5 rounded-xl bg-warning/12 p-3.5 text-sm">
                       {p.notes.map((n) => (
                         <li key={n.id}>
-                          {n.text} <span className="text-[12.5px] text-muted">({timeAgo(n.at)})</span>
+                          {n.text} <span className="text-xs text-muted-foreground">({timeAgo(n.at)})</span>
                         </li>
                       ))}
                     </ul>
                   ) : null}
                   {shown ? (
-                    <ol className="mt-3 list-decimal space-y-1 pl-5 text-[14px] text-text-2">
+                    <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-foreground/80">
                       {p.steps.map((s) => (
                         <li key={s}>{s}</li>
                       ))}
@@ -321,10 +318,10 @@ function PersonSheet({
           </Field>
         </div>
         <fieldset>
-          <legend className="text-[13px] font-medium text-text-2">Departments whose steps they write</legend>
+          <legend className="text-[13px] font-medium text-foreground/80">Departments whose steps they write</legend>
           <div className="mt-1.5 grid grid-cols-2 gap-x-4">
             {departments.map((d) => (
-              <label key={d.key} className="flex items-center gap-2 py-1 text-[14px]">
+              <label key={d.key} className="flex items-center gap-2 py-1 text-sm">
                 <input
                   type="checkbox"
                   checked={f.owns.includes(d.key)}
@@ -384,21 +381,21 @@ export function TeamPage() {
                       {r.display_name}
                       {r.status === "active" ? null : <Badge>Away</Badge>}
                     </h2>
-                    <p className="truncate text-[13px] text-muted">{r.email}</p>
+                    <p className="truncate text-[13px] text-muted-foreground">{r.email}</p>
                   </div>
                   <Button size="sm" onClick={() => setEditing(r.operator_id)}>
                     Edit
                   </Button>
                 </div>
                 <div className="mt-4 flex items-baseline justify-between text-[13px]">
-                  <span className="text-text-2">Looks after</span>
-                  <span className="tabular text-muted">
+                  <span className="text-foreground/80">Looks after</span>
+                  <span className="tabular text-muted-foreground">
                     {r.businesses} of {r.capacity} businesses
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fill-2">
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
-                    className={cn("h-full rounded-full", r.businesses >= r.capacity ? "bg-warning" : "bg-accent-fill")}
+                    className={cn("h-full rounded-full", r.businesses >= r.capacity ? "bg-warning" : "bg-primary")}
                     style={{ width: `${Math.min(100, (100 * r.businesses) / Math.max(1, r.capacity))}%` }}
                   />
                 </div>

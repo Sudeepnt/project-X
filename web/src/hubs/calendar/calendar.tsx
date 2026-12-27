@@ -105,7 +105,7 @@ export function CalendarTab({
         </div>
       </div>
       {otherZone(zone) ? (
-        <p className="mb-3 text-[13px] text-muted">
+        <p className="mb-3 text-[13px] text-muted-foreground">
           Times are on your business's clock ({zoneName(zone)}), not this device's.
         </p>
       ) : null}
@@ -247,12 +247,12 @@ function Agenda({
       <button
         type="button"
         onClick={() => onReminder(r.id)}
-        className="-mx-2 flex min-w-0 flex-1 items-start gap-3 rounded-[10px] px-2 py-0.5 text-start hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none"
+        className="-mx-2 flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2 py-0.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
       >
         <span
           className={cn(
             "w-[4.75rem] shrink-0 pt-0.5 text-[13px] tabular",
-            isLate ? "font-medium text-critical" : "text-text-2",
+            isLate ? "font-medium text-destructive" : "text-foreground/80",
           )}
         >
           {isLate
@@ -262,11 +262,11 @@ function Agenda({
               : timeLabel(r.due_at, zone)}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-start gap-1.5 text-[15px] font-medium">
-            <Bell className="mt-1 size-3.5 shrink-0 text-muted" aria-hidden />
+          <span className="flex items-start gap-1.5 text-sm font-medium">
+            <Bell className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 break-words">{r.title}</span>
           </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-text-2">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-foreground/80">
             <span>Reminder: {reminderKind(r.kind).toLowerCase()}</span>
             {repeatSays(r.repeat) ? <span>{repeatSays(r.repeat)}</span> : null}
             {r.importance === "high" ? <Badge tone="critical">{importanceWord(r.importance)}</Badge> : null}
@@ -295,15 +295,15 @@ function Agenda({
         <button
           type="button"
           onClick={() => onEvent(e.id)}
-          className="flex w-full items-start gap-3 px-4 py-2.5 text-start hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none sm:px-5"
+          className="flex w-full items-start gap-3 px-4 py-2.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-5"
         >
-          <span className="w-[4.75rem] shrink-0 pt-0.5 text-[13px] tabular text-text-2">
+          <span className="w-[4.75rem] shrink-0 pt-0.5 text-[13px] tabular text-foreground/80">
             <span className="block">{timeLabel(e.starts_at, zone)}</span>
-            <span className="block text-muted">{timeLabel(e.ends_at, zone)}</span>
+            <span className="block text-muted-foreground">{timeLabel(e.ends_at, zone)}</span>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-[15px] font-medium">{e.title}</span>
-            <span className="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[13px] text-text-2">
+            <span className="block break-words text-sm font-medium">{e.title}</span>
+            <span className="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[13px] text-foreground/80">
               {e.kind !== "meeting" ? <span>{eventKind(e.kind)}</span> : null}
               {e.location ? <span>{e.location}</span> : null}
               {people ? <span>With {people}</span> : null}
@@ -324,8 +324,8 @@ function Agenda({
     <div className="space-y-4">
       {late.length ? (
         <Card className="overflow-hidden">
-          <h3 className="px-4 pt-3 pb-1 text-[13px] font-semibold text-critical sm:px-5">Overdue</h3>
-          <ul className="divide-y divide-hairline" aria-label="Overdue">
+          <h3 className="px-4 pt-3 pb-1 text-[13px] font-semibold text-destructive sm:px-5">Overdue</h3>
+          <ul className="divide-y divide-border" aria-label="Overdue">
             {late.map((r) => reminderRow(r, true))}
           </ul>
         </Card>
@@ -336,12 +336,12 @@ function Agenda({
         return (
           <Card key={day} className="overflow-hidden">
             <h3 className="flex items-baseline gap-2 px-4 pt-3 pb-1 sm:px-5">
-              <span className="text-[14px] font-semibold">{name}</span>
+              <span className="text-sm font-semibold">{name}</span>
               {name !== dayLabel(day, { weekday: "long", day: "numeric", month: "long" }) ? (
-                <span className="text-[13px] text-muted">{plain}</span>
+                <span className="text-[13px] text-muted-foreground">{plain}</span>
               ) : null}
             </h3>
-            <ul className="divide-y divide-hairline" aria-label={name}>
+            <ul className="divide-y divide-border" aria-label={name}>
               {[...items]
                 .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
                 .map((it) => (it.event ? eventRow(it.event) : reminderRow(it.reminder, false)))}

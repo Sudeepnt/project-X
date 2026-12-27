@@ -19,19 +19,19 @@ export function PartHome({ bid, c }: { bid: string; c: CockpitData }) {
         <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader title="Your areas" subtitle={`What you look after at ${c.business.name}.`} />
-            <ul className="divide-y divide-[var(--hairline)] pb-2">
+            <ul className="divide-y divide-border pb-2">
               {areas.map((a) => (
                 <li key={a.id}>
                   <Link
                     to={`/b/${bid}/${a.id}` as string}
-                    className="flex items-center gap-3 px-5 py-3.5 hover:bg-fill-2"
+                    className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted"
                   >
-                    <a.icon className="size-5 shrink-0 text-accent" aria-hidden />
+                    <a.icon className="size-5 shrink-0 text-link" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-medium">{a.title}</span>
-                      <span className="block text-[13px] text-muted">{a.blurb}</span>
+                      <span className="block text-sm font-medium">{a.title}</span>
+                      <span className="block text-[13px] text-muted-foreground">{a.blurb}</span>
                     </span>
-                    <ChevronRight className="size-4 shrink-0 text-faint rtl:rotate-180" aria-hidden />
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
                   </Link>
                 </li>
               ))}

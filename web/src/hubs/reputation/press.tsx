@@ -38,7 +38,7 @@ const waiting = (s: Story) => s.pitches.filter((p) => p.status === "pending" || 
 
 /** Where a story stands, as one line. */
 function Standing({ s }: { s: Story }) {
-  if (!s.pitches.length) return <span className="text-muted">Nobody to offer it to yet</span>;
+  if (!s.pitches.length) return <span className="text-muted-foreground">Nobody to offer it to yet</span>;
   const w = waiting(s);
   if (w)
     return (
@@ -348,8 +348,8 @@ function JournalistForm({ bid, who, onClose }: { bid: string; who: Journalist | 
         {(id) => <Input id={id} value={f.beats} onChange={(e) => setF({ ...f, beats: e.target.value })} />}
       </Field>
       {one ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px]">
-          <span className="min-w-0 flex-1 text-text-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-3.5 py-2.5 text-sm">
+          <span className="min-w-0 flex-1 text-foreground/80">
             {one.do_not_pitch ? "They are left alone: no stories are offered." : "They asked not to be written to?"}
           </span>
           <Button

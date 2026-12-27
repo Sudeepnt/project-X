@@ -40,15 +40,15 @@ function CheckLine({ bid, name, ok, list }: { bid: string; name: string; ok: boo
   return (
     <li className="flex gap-3 px-5 py-3">
       <span
-        className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${ok ? "bg-[var(--good-soft)] text-good" : "bg-[var(--critical-soft)] text-critical"}`}
+        className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full ${ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}
         aria-hidden
       >
         {ok ? <Check className="size-3.5" /> : <X className="size-3.5" />}
       </span>
-      <span className="min-w-0 text-[14.5px]">
+      <span className="min-w-0 text-sm">
         <span className="sr-only">{ok ? "Done: " : "Not done: "}</span>
         {checkWords(name, ok)}
-        {more ? <span className="mt-0.5 block text-[13px] text-muted">{more}</span> : null}
+        {more ? <span className="mt-0.5 block text-[13px] text-muted-foreground">{more}</span> : null}
       </span>
     </li>
   );
@@ -139,7 +139,7 @@ function CloseBox({
       >
         Close the month
       </Button>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         Closing asks for a yes first. After it, nothing can be dated in the month, its report is made and filed in the
         data room, and a draft update for your investors is written if you have listed any.
       </p>
@@ -171,13 +171,13 @@ export function MonthEndTab({ bid }: { bid: string }) {
         <Loaded query={list} rows={2}>
           {(c) => (
             <>
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {Object.entries(c.checks).map(([name, ok]) => (
                   <CheckLine key={name} bid={bid} name={name} ok={ok} list={c} />
                 ))}
               </ul>
-              <div className="grid gap-x-10 border-t border-hairline px-5 py-3 sm:grid-cols-2">
-                <div className="divide-y divide-hairline">
+              <div className="grid gap-x-10 border-t border-border px-5 py-3 sm:grid-cols-2">
+                <div className="divide-y divide-border">
                   <Row
                     label="Cash at the end of the month, by the bank"
                     value={c.bank_balance_minor == null ? "Not known" : formatMoney(c.bank_balance_minor, currency)}
@@ -187,7 +187,7 @@ export function MonthEndTab({ bid }: { bid: string }) {
                     value={formatMoney(c.book_cash_minor, currency)}
                   />
                 </div>
-                <div className="divide-y divide-hairline">
+                <div className="divide-y divide-border">
                   <Row
                     label="Difference"
                     strong
@@ -196,7 +196,7 @@ export function MonthEndTab({ bid }: { bid: string }) {
                   />
                 </div>
               </div>
-              <div className="border-t border-hairline px-5 py-4">
+              <div className="border-t border-border px-5 py-4">
                 <CloseBox bid={bid} period={period} list={c} row={row} lockedBy={lockedBy} />
               </div>
             </>

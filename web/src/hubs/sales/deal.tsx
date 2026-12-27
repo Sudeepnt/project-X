@@ -50,7 +50,7 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
         subtitle={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Pill word={dealWord(d.status)} />
-            <span className="font-semibold text-text tabular">
+            <span className="font-semibold text-foreground tabular">
               {d.value_minor ? formatMoney(d.value_minor, d.currency) : "No value set"}
             </span>
             {d.person ? <Go to={ownRecord(bid, d.person.id)}>{personName(d.person)}</Go> : null}
@@ -74,9 +74,9 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
       />
       {accepted ? (
         <Note className="mb-5">
-          <span className="font-medium text-text">The customer accepted your proposal.</span> Mark the deal as won and
-          the job, the kick-off meeting and the agreement are prepared.{" "}
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => close.won(d)}>
+          <span className="font-medium text-foreground">The customer accepted your proposal.</span> Mark the deal as won
+          and the job, the kick-off meeting and the agreement are prepared.{" "}
+          <button type="button" className="font-medium text-link hover:underline" onClick={() => close.won(d)}>
             Mark as won
           </button>
         </Note>
@@ -104,14 +104,14 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
               }
             >
               {d.next_action ? (
-                <p className="text-[15px]">
+                <p className="text-sm">
                   {d.next_action}
-                  <span className="block text-[13px] text-muted">
+                  <span className="block text-[13px] text-muted-foreground">
                     {d.next_action_at ? `By ${when(d.next_action_at, info.timezone, false)}` : "No day set"}
                   </span>
                 </p>
               ) : (
-                <p className="text-[14px] text-text-2">Nobody has said what happens next.</p>
+                <p className="text-sm text-foreground/80">Nobody has said what happens next.</p>
               )}
               {d.issues?.length ? (
                 <ul className="mt-4 space-y-2">
@@ -120,13 +120,13 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
                     return (
                       <li
                         key={i.kind}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning/12 px-3.5 py-2.5"
                       >
                         <span className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
                           <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                           <span className="min-w-0">
-                            <span className="block text-[14px] font-medium">{i.detail}</span>
-                            <span className="block text-[13px] text-text-2">{adviceFor(i.kind)}</span>
+                            <span className="block text-sm font-medium">{i.detail}</span>
+                            <span className="block text-[13px] text-foreground/80">{adviceFor(i.kind)}</span>
                           </span>
                         </span>
                         {how && how.fix !== "next_step" ? (
@@ -144,7 +144,7 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
 
           <Section title={isOpen ? "How far it is" : "Open it again"}>
             {isOpen ? null : (
-              <p className="mb-3 text-[14px] text-text-2">
+              <p className="mb-3 text-sm text-foreground/80">
                 If it is alive after all, pick the stage it is at. What was already prepared stays as it is.
               </p>
             )}
@@ -158,12 +158,12 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
                   disabled={move.isPending || (isOpen && s.key === d.stage_key)}
                   onClick={() => move.mutate({ stage_key: s.key })}
                   className={cn(
-                    "rounded-full px-3.5 py-1.5 text-[14px] font-medium transition-colors",
+                    "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
                     isOpen && i === at
-                      ? "bg-accent-fill text-on-accent"
+                      ? "bg-primary text-primary-foreground"
                       : isOpen && i < at
-                        ? "bg-accent-soft text-accent"
-                        : "bg-fill-2 text-text-2 hover:bg-fill",
+                        ? "bg-accent text-link"
+                        : "bg-muted text-foreground/80 hover:bg-accent",
                   )}
                 >
                   {s.label}
@@ -185,17 +185,17 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
             flush={d.proposals.length > 0}
           >
             {d.proposals.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {d.proposals.map((p) => (
                   <li key={p.id}>
                     <button
                       type="button"
                       onClick={() => setReading(p)}
-                      className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-start hover:bg-fill-2 focus-visible:bg-fill-2"
+                      className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-start hover:bg-muted focus-visible:bg-muted"
                     >
                       <span className="min-w-0">
-                        <span className="block text-[14.5px] font-medium">{p.quote_number ?? "Proposal"}</span>
-                        <span className="block text-[13px] text-muted">{`Written ${formatDate(p.created_at)}`}</span>
+                        <span className="block text-sm font-medium">{p.quote_number ?? "Proposal"}</span>
+                        <span className="block text-[13px] text-muted-foreground">{`Written ${formatDate(p.created_at)}`}</span>
                       </span>
                       <span className="flex items-center gap-3">
                         <span className="tabular">
@@ -208,7 +208,7 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 {isOpen ? "None written yet. Nothing goes out before you say yes." : "None were written."}
               </p>
             )}
@@ -274,12 +274,12 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
           </Section>
           {d.made.length ? (
             <Section title="What came of it">
-              <ul className="space-y-2.5 text-[14px]">
+              <ul className="space-y-2.5 text-sm">
                 {d.made.map((m) => {
                   const to = m.kind === "meeting" ? ownRecord(bid, m.id) : otherRecord(bid, m.kind, m.id);
                   return (
                     <li key={m.id}>
-                      <span className="block text-[12.5px] text-muted">{madeWord(m.kind)}</span>
+                      <span className="block text-xs text-muted-foreground">{madeWord(m.kind)}</span>
                       {to ? <Go to={to}>{m.name}</Go> : m.name}
                     </li>
                   );

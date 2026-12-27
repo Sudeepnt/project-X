@@ -94,10 +94,12 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
           aria-expanded={open}
         >
-          <ChevronDown className={cn("size-4 shrink-0 text-faint transition-transform", !open && "-rotate-90")} />
+          <ChevronDown
+            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")}
+          />
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold">{seq.name}</div>
-            <div className="text-[12px] text-muted">
+            <div className="truncate text-sm font-semibold">{seq.name}</div>
+            <div className="text-xs text-muted-foreground">
               {seq.trigger.type === "stage_entered"
                 ? `When someone reaches “${stageLabel(seq.trigger.stage ?? "")}”`
                 : sentence(seq.trigger.type)}{" "}
@@ -106,11 +108,11 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
             </div>
           </div>
         </button>
-        <div className="hidden gap-5 text-right text-[12px] sm:flex">
+        <div className="hidden gap-5 text-right text-xs sm:flex">
           {(["active", "completed", "sent"] as const).map((k) => (
             <div key={k}>
-              <div className="text-[15px] font-semibold tabular">{formatNumber(seq.stats[k])}</div>
-              <div className="text-muted">{sentence(k)}</div>
+              <div className="text-sm font-semibold tabular">{formatNumber(seq.stats[k])}</div>
+              <div className="text-muted-foreground">{sentence(k)}</div>
             </div>
           ))}
         </div>
@@ -142,7 +144,7 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
             </Field>
           </div>
           {draft.channel === "whatsapp" ? (
-            <p className="rounded-[10px] bg-accent-soft px-3 py-2 text-[13px] text-text-2">
+            <p className="rounded-lg bg-accent px-3 py-2 text-[13px] text-foreground/80">
               WhatsApp allows free text only within 24 hours of the person's last message. For later steps, add the name
               of a template Meta has approved; without one, that step is skipped and the reason logged.
             </p>
@@ -150,7 +152,7 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
           <ol className="space-y-3">
             {draft.steps.map((s, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: steps are positional
-              <li key={i} className="rounded-[14px] bg-fill-2 p-4">
+              <li key={i} className="rounded-xl bg-muted p-4">
                 <div className="mb-3 flex items-center gap-2">
                   <Badge tone="accent">
                     {draft.channel === "whatsapp" ? "Message" : "Email"} {i + 1}
@@ -173,7 +175,7 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
                   <button
                     type="button"
                     aria-label="Remove email"
-                    className="ml-auto rounded p-1 text-faint hover:text-critical"
+                    className="ml-auto rounded p-1 text-muted-foreground hover:text-destructive"
                     onClick={() => setDraft({ ...draft, steps: draft.steps.filter((_, j) => j !== i) })}
                   >
                     <Trash2 className="size-4" />
@@ -255,7 +257,7 @@ function SequenceEditor({ bid, seq }: { bid: string; seq: Sequence }) {
               </Button>
             </div>
           </div>
-          <p className="text-[12px] text-muted">
+          <p className="text-xs text-muted-foreground">
             Use {"{{ first_name }}"}, {"{{ business_name }}"}. Every email has a one-click unsubscribe and your postal
             address. People leave the sequence when they reach {draft.stop_on.stages?.join(", ") || "a later stage"}.
           </p>
@@ -310,15 +312,15 @@ function Newsletter({ bid }: { bid: string }) {
           }
         />
         {data!.items.length ? (
-          <ul className="divide-y divide-[var(--hairline)] pb-2">
+          <ul className="divide-y divide-border pb-2">
             {data!.items.map((i) => {
               const recipients = i.stats.recipients ?? 0;
               const clicks = i.stats.clicks;
               return (
                 <li key={i.id} className="flex items-center gap-4 px-5 py-3">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-medium">{i.subject}</div>
-                    <div className="text-[12px] text-muted">
+                    <div className="truncate text-sm font-medium">{i.subject}</div>
+                    <div className="text-xs text-muted-foreground">
                       {i.sent_at
                         ? `Sent ${formatDateTime(i.sent_at)}`
                         : i.scheduled_at
@@ -328,10 +330,12 @@ function Newsletter({ bid }: { bid: string }) {
                     </div>
                   </div>
                   {recipients ? (
-                    <div className="hidden text-right text-[12px] sm:block">
+                    <div className="hidden text-right text-xs sm:block">
                       <div className="tabular font-medium">{formatNumber(recipients)} recipients</div>
                       {clicks != null ? (
-                        <div className="text-muted tabular">{formatPercent(clicks / recipients, 1)} clicked</div>
+                        <div className="text-muted-foreground tabular">
+                          {formatPercent(clicks / recipients, 1)} clicked
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
@@ -360,7 +364,7 @@ function Newsletter({ bid }: { bid: string }) {
         <Card className="space-y-4 p-5">
           <h2 className="text-[17px] font-semibold">Newsletter</h2>
           <div className="flex items-center justify-between">
-            <span className="text-[14px]">Send automatically</span>
+            <span className="text-sm">Send automatically</span>
             <Switch
               label="Newsletter enabled"
               checked={s.enabled}
@@ -368,7 +372,7 @@ function Newsletter({ bid }: { bid: string }) {
             />
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[14px]">Send at</span>
+            <span className="text-sm">Send at</span>
             <Select
               className="w-32"
               aria-label="Send hour"
@@ -384,8 +388,8 @@ function Newsletter({ bid }: { bid: string }) {
           </div>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[14px]">Double opt-in</div>
-              <div className="text-[12px] text-muted">New signups confirm by email first.</div>
+              <div className="text-sm">Double opt-in</div>
+              <div className="text-xs text-muted-foreground">New signups confirm by email first.</div>
             </div>
             <Switch
               label="Double opt-in"

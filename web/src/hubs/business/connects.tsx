@@ -25,15 +25,18 @@ export function ConnectsTab({ bid }: { bid: string }) {
                 return (
                   <li key={kind} className="flex items-center gap-2">
                     {i ? (
-                      <ChevronRight className="hidden size-4 text-muted sm:block rtl:rotate-180" aria-hidden />
+                      <ChevronRight
+                        className="hidden size-4 text-muted-foreground sm:block rtl:rotate-180"
+                        aria-hidden
+                      />
                     ) : null}
                     <Go
                       to={hubPath(bid)}
                       search={{ tab: "things", kind }}
-                      className="flex flex-1 items-baseline justify-between gap-3 rounded-[12px] bg-fill-2 px-4 py-2.5 text-[14px] font-medium hover:bg-accent-soft hover:text-accent sm:flex-none"
+                      className="flex flex-1 items-baseline justify-between gap-3 rounded-xl bg-muted px-4 py-2.5 text-sm font-medium hover:bg-accent hover:text-link sm:flex-none"
                     >
                       {manyCalled(kind, words.kind(kind))}
-                      <span className="text-muted tabular">{k ? formatNumber(k.count) : ""}</span>
+                      <span className="text-muted-foreground tabular">{k ? formatNumber(k.count) : ""}</span>
                     </Go>
                   </li>
                 );
@@ -44,15 +47,18 @@ export function ConnectsTab({ bid }: { bid: string }) {
             <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
               {[...new Set(m.effects.map((e) => e.moves))].map((moves) => (
                 <div key={moves}>
-                  <h3 className="mb-2 text-[14px] font-semibold">{movesWord(moves)}</h3>
-                  <ul className="space-y-3 text-[14px]">
+                  <h3 className="mb-2 text-sm font-semibold">{movesWord(moves)}</h3>
+                  <ul className="space-y-3 text-sm">
                     {m.effects
                       .filter((e) => e.moves === moves)
                       .map((e) => (
                         <li key={e.cause + e.effect}>
                           {e.cause}
-                          <span className="mt-0.5 flex items-start gap-1.5 text-text-2">
-                            <ArrowRight className="mt-0.5 size-4 shrink-0 text-muted rtl:rotate-180" aria-label="So" />
+                          <span className="mt-0.5 flex items-start gap-1.5 text-foreground/80">
+                            <ArrowRight
+                              className="mt-0.5 size-4 shrink-0 text-muted-foreground rtl:rotate-180"
+                              aria-label="So"
+                            />
                             {e.effect}
                           </span>
                         </li>
@@ -75,7 +81,7 @@ function OneKindsLinks({ bid }: { bid: string }) {
   const [kind, setKind] = useState("client");
   const list = (title: string, kinds: string[], none: string) => (
     <div>
-      <h3 className="mb-2 text-[14px] font-semibold">{title}</h3>
+      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {kinds.length ? (
         <ul className="flex flex-wrap gap-2">
           {[...new Set(kinds)].map((k) => (
@@ -83,7 +89,7 @@ function OneKindsLinks({ bid }: { bid: string }) {
               <button
                 type="button"
                 onClick={() => setKind(k)}
-                className="rounded-full bg-fill-2 px-3 py-1 text-[13px] hover:bg-accent-soft hover:text-accent"
+                className="rounded-full bg-muted px-3 py-1 text-[13px] hover:bg-accent hover:text-link"
               >
                 {manyCalled(k, words.kind(k))}
               </button>
@@ -91,7 +97,7 @@ function OneKindsLinks({ bid }: { bid: string }) {
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">{none}</p>
+        <p className="text-sm text-muted-foreground">{none}</p>
       )}
     </div>
   );
@@ -117,7 +123,7 @@ function OneKindsLinks({ bid }: { bid: string }) {
                   </Select>
                 )}
               </Field>
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 {t.what}{" "}
                 <Go to={hubPath(bid)} search={{ tab: "things", kind: t.kind }}>
                   See yours
@@ -135,8 +141,8 @@ function OneKindsLinks({ bid }: { bid: string }) {
               )}
               {t.packs.length ? (
                 <div>
-                  <h3 className="mb-2 text-[14px] font-semibold">AI skills that work on it</h3>
-                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+                  <h3 className="mb-2 text-sm font-semibold">AI skills that work on it</h3>
+                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     {t.packs.map((p) => (
                       <Go key={p} to={`${areaPath(bid, "ai-team")}/${encodeURIComponent(p)}`}>
                         {words.skill(p)}

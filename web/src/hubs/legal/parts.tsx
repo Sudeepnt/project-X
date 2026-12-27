@@ -28,7 +28,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -42,7 +42,7 @@ export function Out({ href, children, className }: { href: string; children: Rea
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </a>
@@ -58,7 +58,7 @@ export function BackLink({ bid, tab, label }: { bid: string; tab: string; label:
       <Go
         to={hubPath(bid)}
         search={{ tab }}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {label}
@@ -88,11 +88,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "mb-4 rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "mb-4 rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -119,7 +119,7 @@ export function Reading({ text, tall, className }: { text: string; tall?: boolea
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard
       tabIndex={0}
       className={cn(
-        "overflow-y-auto rounded-[14px] bg-fill-2 px-4 py-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap text-text focus-visible:outline-2 focus-visible:outline-accent",
+        "overflow-y-auto rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed break-words whitespace-pre-wrap text-foreground focus-visible:outline-2 focus-visible:outline-ring",
         tall ? "max-h-[32rem]" : "max-h-72",
         className,
       )}
@@ -144,7 +144,7 @@ interface ListLike<T> {
 export function ListLoaded<T>({ list, children }: { list: ListLike<T>; children: (rows: T[]) => ReactNode }) {
   if (list.error)
     return (
-      <div className="m-5 rounded-[14px] bg-[var(--critical-soft)] px-4 py-3 text-[14px] text-critical">
+      <div className="m-5 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
         {errorMessage(list.error)}{" "}
         <button type="button" className="font-medium underline" onClick={() => list.refetch()}>
           Try again

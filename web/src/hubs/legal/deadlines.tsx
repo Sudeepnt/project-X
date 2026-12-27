@@ -43,9 +43,9 @@ function show(row: Row, filter: Filter): boolean {
 function When({ date, done }: { date: string; done?: boolean }) {
   return (
     <div className="w-full shrink-0 sm:w-28">
-      <p className="text-[14px] font-medium tabular">{day(date)}</p>
+      <p className="text-sm font-medium tabular">{day(date)}</p>
       {done ? null : (
-        <p className={cn("text-[12.5px]", isPast(date) ? "text-critical" : "text-muted")}>{fromNow(date)}</p>
+        <p className={cn("text-xs", isPast(date) ? "text-destructive" : "text-muted-foreground")}>{fromNow(date)}</p>
       )}
     </div>
   );
@@ -58,18 +58,18 @@ function ItemRow({ bid, i, onDone }: { bid: string; i: CalendarItem; onDone: () 
     <>
       <When date={i.due_date} done={closed} />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium break-words">{i.title}</p>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <p className="text-sm font-medium break-words">{i.title}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           {covers ? `For ${covers}` : ruleKind(i.kind)}
           {i.authority ? ` · ${i.authority}` : ""}
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Pill word={itemWord(i.status)} />
           <Badge>{areaWord(i.area)}</Badge>
-          {i.reference ? <span className="text-[13px] text-text-2">Reference {i.reference}</span> : null}
+          {i.reference ? <span className="text-[13px] text-foreground/80">Reference {i.reference}</span> : null}
         </div>
         {!closed && i.professional && i.status !== "upcoming" ? (
-          <p className="mt-1.5 text-[13px] text-muted">
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
             Rather not do this yourself? <Go to={`/b/${bid}/help`}>Ask an expert on our desk</Go>
           </p>
         ) : null}
@@ -91,8 +91,8 @@ function PromiseRow({ bid, o }: { bid: string; o: Obligation }) {
     <>
       <When date={o.due_date} />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-medium break-words">{o.text}</p>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <p className="text-sm font-medium break-words">{o.text}</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
           From the contract <Go to={hubPath(bid, o.contract_id)}>{o.contract_title || "Open the contract"}</Go>
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -100,7 +100,7 @@ function PromiseRow({ bid, o }: { bid: string; o: Obligation }) {
           {o.evidence && o.evidence !== o.text ? (
             <button
               type="button"
-              className="text-[13px] font-medium text-accent underline-offset-4 hover:underline"
+              className="text-[13px] font-medium text-link underline-offset-4 hover:underline"
               aria-expanded={quote}
               onClick={() => setQuote((q) => !q)}
             >
@@ -109,7 +109,7 @@ function PromiseRow({ bid, o }: { bid: string; o: Obligation }) {
           ) : null}
         </div>
         {quote ? (
-          <blockquote className="mt-2 border-s-2 border-hairline ps-3 text-[13.5px] text-text-2">
+          <blockquote className="mt-2 border-s-2 border-border ps-3 text-[13px] text-foreground/80">
             {o.evidence}
           </blockquote>
         ) : null}
@@ -237,14 +237,14 @@ export function DeadlinesTab({ bid }: { bid: string }) {
                   </div>
                 ) : null}
                 {list.length ? (
-                  <ul className="divide-y divide-hairline border-t border-hairline">
+                  <ul className="divide-y divide-border border-t border-border">
                     {list.map((r) => (
                       <li
                         key={r.key}
                         ref={r.key === open ? marked : undefined}
                         className={cn(
                           "flex flex-col gap-x-4 gap-y-2 px-5 py-3.5 sm:flex-row sm:items-start",
-                          r.key === open && "bg-accent-soft",
+                          r.key === open && "bg-accent",
                         )}
                       >
                         {r.item ? (
@@ -286,17 +286,17 @@ export function DeadlinesTab({ bid }: { bid: string }) {
           subtitle="Your own rules. Each one puts its dates on the list above by itself."
           flush
         >
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {rules.data.own.map((r) => (
               <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3">
                 <div className="min-w-0">
-                  <p className="text-[14px] font-medium break-words">{r.title}</p>
-                  <p className="mt-0.5 text-[13px] text-muted">
+                  <p className="text-sm font-medium break-words">{r.title}</p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
                     {ruleKind(r.kind)}
                     {r.authority ? ` · ${r.authority}` : ""} · {areaWord(r.area)}
                   </p>
                 </div>
-                <p className="text-[13px] text-text-2">{whenWords(r)}</p>
+                <p className="text-[13px] text-foreground/80">{whenWords(r)}</p>
               </li>
             ))}
           </ul>

@@ -16,7 +16,7 @@ import { outcomeWord, setOffBy, trustWord } from "./words";
 
 const EDGE: Record<string, string> = {
   warning: "border-s-[3px] border-warning ps-3",
-  good: "border-s-[3px] border-good ps-3",
+  good: "border-s-[3px] border-success ps-3",
 };
 
 function Details({ o }: { o: Opinion }) {
@@ -28,13 +28,13 @@ function Details({ o }: { o: Opinion }) {
   const shown = groups.filter(([, items]) => items?.length);
   if (!shown.length && !o.trust_reason) return null;
   return (
-    <details className="mt-2 text-[13px] text-text-2">
-      <summary className="cursor-pointer text-[13px] font-medium text-accent">Why, and what it rests on</summary>
+    <details className="mt-2 text-[13px] text-foreground/80">
+      <summary className="cursor-pointer text-[13px] font-medium text-link">Why, and what it rests on</summary>
       <div className="mt-2 space-y-2.5">
         {o.trust_reason ? <p className="break-words">{o.trust_reason}</p> : null}
         {shown.map(([title, items]) => (
           <div key={title}>
-            <p className="text-[12.5px] font-medium text-muted">{title}</p>
+            <p className="text-xs font-medium text-muted-foreground">{title}</p>
             <ul className="mt-1 list-disc space-y-1 ps-5">
               {(items ?? []).map((x) => (
                 <li key={x} className="break-words">
@@ -61,7 +61,7 @@ function Act({ o, place, onTry }: { o: Opinion; place: Place; onTry?: (a: Opinio
       </Button>
     );
   // One of our own people has no way into the client's screens: the step is shown as words.
-  if (place.desk) return <span className="text-[13px] text-muted">Suggested next step: {a.label}</span>;
+  if (place.desk) return <span className="text-[13px] text-muted-foreground">Suggested next step: {a.label}</span>;
   const to = tries
     ? `/b/${place.bid}/what-if?try=${encodeURIComponent(o.id)}`
     : ((a.record?.kind && a.record.id ? recordPath(place.bid, a.record.kind, a.record.id) : null) ??
@@ -70,7 +70,7 @@ function Act({ o, place, onTry }: { o: Opinion; place: Place; onTry?: (a: Opinio
   return (
     <Link
       to={to as string}
-      className="inline-flex h-8 items-center rounded-[8px] bg-fill px-3 text-[13px] font-medium hover:brightness-95"
+      className="inline-flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium hover:brightness-95"
     >
       {a.label}
     </Link>
@@ -82,16 +82,16 @@ export function OpinionItem({ o, place, onTry }: { o: Opinion; place: Place; onT
   const outcome = outcomeWord(o.outcome === "open" ? undefined : o.outcome);
   return (
     <li className={EDGE[o.level ?? ""] ?? ""}>
-      <p className="break-words text-[15.5px] leading-snug">{o.say}</p>
-      {o.reason ? <p className="mt-1 break-words text-[14px] text-text-2">{o.reason}</p> : null}
+      <p className="break-words text-[15px] leading-snug">{o.say}</p>
+      {o.reason ? <p className="mt-1 break-words text-sm text-foreground/80">{o.reason}</p> : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         {trust ? <Badge tone={trust.tone}>{trust.label}</Badge> : null}
         {outcome ? <Badge tone={outcome.tone}>{outcome.label}</Badge> : null}
         <Act o={o} place={place} onTry={onTry} />
       </div>
-      {outcome && o.outcome_note ? <p className="mt-1.5 text-[13px] text-muted">{o.outcome_note}</p> : null}
+      {outcome && o.outcome_note ? <p className="mt-1.5 text-[13px] text-muted-foreground">{o.outcome_note}</p> : null}
       {o.outcome === "open" && o.check_on ? (
-        <p className="mt-1.5 text-[12.5px] text-muted">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           It will be set beside what really happened on {formatDay(o.check_on)}.
         </p>
       ) : null}
@@ -164,7 +164,7 @@ export function OpinionsCard({ place, onTry, always, title, subtitle }: Opinions
                   ))}
                 </ul>
                 {always && (data.looked_at || track) ? (
-                  <p className="mt-5 border-t border-hairline pt-3 text-[12.5px] text-muted">
+                  <p className="mt-5 border-t border-border pt-3 text-xs text-muted-foreground">
                     {data.looked_at ? <span>Numbers last looked at {timeAgo(data.looked_at)}. </span> : null}
                     {data.changed_at && cause ? (
                       <span>

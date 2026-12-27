@@ -129,8 +129,8 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
           <Section title="The case">
             {p.action?.title ? (
               <div className="mb-4">
-                <p className="text-[13px] font-medium text-text-2">What waits for your signature</p>
-                <p className="mt-1 text-[15px]">
+                <p className="text-[13px] font-medium text-foreground/80">What waits for your signature</p>
+                <p className="mt-1 text-sm">
                   {p.action.amount_minor && p.action.currency
                     ? `${p.action.title}, ${formatMoney(p.action.amount_minor, p.action.currency)}`
                     : p.action.title}
@@ -140,8 +140,8 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
             {p.facts ? <Written label="What they told you">{p.facts}</Written> : null}
             {p.questions?.length ? (
               <div className="mb-4 last:mb-0">
-                <p className="text-[13px] font-medium text-text-2">Their questions</p>
-                <ul className="mt-1 list-disc space-y-1 ps-5 text-[15px]">
+                <p className="text-[13px] font-medium text-foreground/80">Their questions</p>
+                <ul className="mt-1 list-disc space-y-1 ps-5 text-sm">
                   {p.questions.map((q) => (
                     <li key={q}>{q}</li>
                   ))}
@@ -150,8 +150,8 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
             ) : null}
             {p.documents?.length ? (
               <div className="mb-4 last:mb-0">
-                <p className="text-[13px] font-medium text-text-2">Papers</p>
-                <ul className="mt-1 space-y-1 text-[15px]">
+                <p className="text-[13px] font-medium text-foreground/80">Papers</p>
+                <ul className="mt-1 space-y-1 text-sm">
                   {p.documents.map((d) => {
                     const url = webAddress(d.url);
                     return (
@@ -161,14 +161,14 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
                             href={url}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="font-medium text-accent underline-offset-4 hover:underline"
+                            className="font-medium text-link underline-offset-4 hover:underline"
                           >
                             {d.name || url}
                           </a>
                         ) : (
                           d.name || "A paper"
                         )}
-                        {d.note ? <span className="text-[13px] text-muted"> ({d.note})</span> : null}
+                        {d.note ? <span className="text-[13px] text-muted-foreground"> ({d.note})</span> : null}
                       </li>
                     );
                   })}
@@ -177,8 +177,8 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
             ) : null}
             {p.answers?.map((a) => (
               <div key={a.at} className="mb-4 last:mb-0">
-                <p className="text-[13px] font-medium text-text-2">You asked: {a.asked}</p>
-                <p className="mt-1 text-[15px] break-words whitespace-pre-wrap">{a.text}</p>
+                <p className="text-[13px] font-medium text-foreground/80">You asked: {a.asked}</p>
+                <p className="mt-1 text-sm break-words whitespace-pre-wrap">{a.text}</p>
               </div>
             ))}
             {!active && p.draft && p.draft !== c.final ? <Written label="The text">{p.draft}</Written> : null}
@@ -186,12 +186,12 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
               <Written label="As they sent it">{p.original_draft}</Written>
             ) : null}
             {!p.facts && !p.questions?.length && !p.documents?.length && !p.action?.title && !p.draft ? (
-              <p className="text-[14px] text-muted">They only gave a title. Hand it back to ask for more.</p>
+              <p className="text-sm text-muted-foreground">They only gave a title. Hand it back to ask for more.</p>
             ) : null}
           </Section>
           {c.final ? (
             <Section title="What you signed">
-              <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">{c.final}</p>
+              <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{c.final}</p>
             </Section>
           ) : null}
           {active ? <Work c={c} path={path} onUnsaved={setUnsaved} /> : null}
@@ -199,11 +199,11 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
             {c.work_log.length ? (
               <ol className="space-y-3">
                 {[...c.work_log].reverse().map((w) => (
-                  <li key={`${w.at}${w.note ?? ""}`} className="border-s-2 border-hairline ps-3.5">
-                    <p className="text-[15px] break-words whitespace-pre-wrap">
+                  <li key={`${w.at}${w.note ?? ""}`} className="border-s-2 border-border ps-3.5">
+                    <p className="text-sm break-words whitespace-pre-wrap">
                       {w.note || (w.signed ? "Signed it." : w.edited_draft ? "Corrected the text." : "Worked on it.")}
                     </p>
-                    <p className="mt-0.5 text-[13px] text-muted">
+                    <p className="mt-0.5 text-[13px] text-muted-foreground">
                       {formatDateTime(w.at)}
                       {w.note && w.edited_draft ? ", corrected the text" : null}
                       {w.note && w.signed ? ", signed" : null}
@@ -212,7 +212,7 @@ function CaseView({ c, path, openParent }: { c: Case; path: string; openParent: 
                 ))}
               </ol>
             ) : (
-              <p className="text-[14px] text-muted">Nothing noted yet. The business sees each note you save.</p>
+              <p className="text-sm text-muted-foreground">Nothing noted yet. The business sees each note you save.</p>
             )}
           </Section>
         </div>
@@ -325,13 +325,13 @@ function SignSheet({ c, path, unsaved, onClose }: { c: Case; path: string; unsav
       onSubmit={() => sign.mutate()}
     >
       {unsaved ? (
-        <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]" role="alert">
+        <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm" role="alert">
           You changed the text and did not save it. Close this and save your work first, so you sign the right words.
         </p>
       ) : null}
       {c.packet.draft ? (
-        <div className="max-h-60 overflow-y-auto rounded-[12px] bg-fill-2 p-3.5">
-          <p className="text-[14px] break-words whitespace-pre-wrap">{c.packet.draft}</p>
+        <div className="max-h-60 overflow-y-auto rounded-xl bg-muted p-3.5">
+          <p className="text-sm break-words whitespace-pre-wrap">{c.packet.draft}</p>
         </div>
       ) : (
         <Note>There is no text on this case. Your note is your answer, so write it below.</Note>
@@ -339,7 +339,7 @@ function SignSheet({ c, path, unsaved, onClose }: { c: Case; path: string; unsav
       <Field label="A last note to them">
         {(id) => <Textarea id={id} maxLength={4000} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
-      <label className="flex items-start gap-2.5 text-[14.5px]">
+      <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" className="mt-1" checked={sure} onChange={(e) => setSure(e.target.checked)} />I have
         reviewed this and I sign it under my licence.
       </label>
@@ -429,7 +429,7 @@ function ProposeSheet({ c, path, onClose }: { c: Case; path: string; onClose: ()
         {(id) => <MoneyInput id={id} currency={currency} value={amount} onChange={setAmount} />}
       </Field>
       {blocked ? (
-        <p className="rounded-[12px] bg-[var(--warning-soft)] px-3.5 py-2.5 text-[14px]" role="status">
+        <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm" role="status">
           This business's own rules don't let this through. Tell them in a note instead.
         </p>
       ) : null}

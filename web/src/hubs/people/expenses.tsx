@@ -83,7 +83,7 @@ export function HandIn({
       onSubmit={() => send.mutate()}
     >
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">Who paid</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Who paid</p>
         <Segmented
           value={by}
           onChange={setBy}
@@ -214,7 +214,7 @@ function ClaimSheet({
                   Turn down
                 </Button>
               </div>
-              <p className="mt-2 text-[13px] text-muted">
+              <p className="mt-2 text-[13px] text-muted-foreground">
                 {claim.paid_by === "company"
                   ? "Approving books it as a cost. No money moves: the card already paid."
                   : "Approving books it as a cost and asks you, with a card, before the money is paid back."}
@@ -230,7 +230,7 @@ function ClaimSheet({
             <Note tone="good">Booked as a cost in your books.</Note>
           ) : null}
           {bill ? (
-            <p className="text-[14px]">
+            <p className="text-sm">
               <Go to={bill}>See the bill in your books</Go>
             </p>
           ) : null}
@@ -259,7 +259,7 @@ export function ExpensesTab({
       cell: (c) => (
         <span>
           <span className="font-medium">{c.description}</span>
-          <span className="block text-[13px] font-normal text-muted">{claimKind(c.category)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{claimKind(c.category)}</span>
         </span>
       ),
     },

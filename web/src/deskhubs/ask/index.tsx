@@ -132,7 +132,7 @@ export function Page() {
                     placeholder="Type part of the name"
                   />
                   {list.data.more ? (
-                    <p className="mt-1.5 text-[12.5px] text-muted">
+                    <p className="mt-1.5 text-xs text-muted-foreground">
                       There are more businesses than fit in the list. Type part of a name to find one.
                     </p>
                   ) : null}

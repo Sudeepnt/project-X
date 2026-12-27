@@ -43,10 +43,10 @@ function MistakeView({ bid, m, reload }: { bid: string; m: Mistake; reload: () =
           ) : (
             <>
               <Section title="Why it happened">
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.cause}</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.cause}</p>
               </Section>
               <Section title="What changed">
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{m.fix}</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.fix}</p>
               </Section>
               {m.post_id ? (
                 <Note>

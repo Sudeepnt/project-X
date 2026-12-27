@@ -52,12 +52,7 @@ function PlaybookCard({
   onStart: () => void;
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col rounded-card p-5 ring-1 ring-hairline",
-        blocked ? "bg-surface-2" : "bg-surface shadow-[var(--shadow-sm)]",
-      )}
-    >
+    <div className={cn("flex flex-col rounded-xl p-5 ring-1 ring-border", blocked ? "bg-muted" : "bg-card shadow-xs")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           {recommended ? (
@@ -67,7 +62,7 @@ function PlaybookCard({
             </Badge>
           ) : null}
           <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{p.name}</h2>
-          <div className="mt-0.5 text-[12px] text-muted capitalize">
+          <div className="mt-0.5 text-xs text-muted-foreground capitalize">
             {p.category} · {p.tier} plan
           </div>
         </div>
@@ -76,16 +71,16 @@ function PlaybookCard({
           {RUNS[p.runs]?.label}
         </Badge>
       </div>
-      <p className="mt-3 line-clamp-3 flex-1 text-[13px] leading-relaxed text-text-2">{p.choose_when}</p>
+      <p className="mt-3 line-clamp-3 flex-1 text-[13px] leading-relaxed text-foreground/80">{p.choose_when}</p>
       <div className="mt-3 flex flex-wrap gap-1">
         {p.channels.slice(0, 7).map((c) => (
           <PlatformMark key={c} platform={c} size={20} />
         ))}
       </div>
-      {reasons?.length ? <div className="mt-3 text-[12px] text-good">✓ {reasons.join(" · ")}</div> : null}
-      {blocked ? <div className="mt-3 text-[12px] text-warning">{blocked}</div> : null}
+      {reasons?.length ? <div className="mt-3 text-xs text-success">✓ {reasons.join(" · ")}</div> : null}
+      {blocked ? <div className="mt-3 text-xs text-warning">{blocked}</div> : null}
       <div className="mt-4 flex items-center justify-between">
-        <span className="text-[12px] text-muted">
+        <span className="text-xs text-muted-foreground">
           {p.value_ratio}:1 value to ask{p.paid ? " · paid" : ""}
           {score != null ? ` · fit ${score.toFixed(1)}` : ""}
         </span>
@@ -150,8 +145,8 @@ function StartDialog({
         >
           <div className="space-y-5">
             <div>
-              <div className="mb-2 text-[13px] font-medium text-text-2">What it does</div>
-              <ol className="list-decimal space-y-1 pl-5 text-[13px] text-text-2">
+              <div className="mb-2 text-[13px] font-medium text-foreground/80">What it does</div>
+              <ol className="list-decimal space-y-1 pl-5 text-[13px] text-foreground/80">
                 {playbook.steps.map((s) => (
                   <li key={s}>{s}</li>
                 ))}
@@ -186,7 +181,7 @@ function StartDialog({
               </Field>
             </div>
             <div>
-              <div className="mb-2 text-[13px] font-medium text-text-2">Channels</div>
+              <div className="mb-2 text-[13px] font-medium text-foreground/80">Channels</div>
               <div className="flex flex-wrap gap-2">
                 {playbook.channels.map((c) => {
                   const on = chosen.includes(c);
@@ -198,7 +193,7 @@ function StartDialog({
                       onClick={() => setChannels(on ? chosen.filter((x) => x !== c) : [...chosen, c])}
                       className={cn(
                         "flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-[13px] ring-1",
-                        on ? "bg-accent-soft ring-accent" : "ring-hairline text-muted",
+                        on ? "bg-accent ring-ring" : "ring-border text-muted-foreground",
                       )}
                     >
                       <PlatformMark platform={c} size={20} />
@@ -266,7 +261,7 @@ function ActiveCampaigns({ bid, items }: { bid: string; items: Campaign[] }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-[16px] font-semibold">{c.name}</h2>
-              <div className="text-[12px] text-muted capitalize">
+              <div className="text-xs text-muted-foreground capitalize">
                 {c.role} · {c.category}
                 {c.starts_on || c.ends_on
                   ? ` · ${formatDate(c.starts_on)} – ${formatDate(c.ends_on)}`
@@ -275,18 +270,18 @@ function ActiveCampaigns({ bid, items }: { bid: string; items: Campaign[] }) {
             </div>
             <StatusBadge status={c.status} />
           </div>
-          <p className="mt-3 line-clamp-2 text-[13px] text-text-2">{c.brief}</p>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-[12px]">
+          <p className="mt-3 line-clamp-2 text-[13px] text-foreground/80">{c.brief}</p>
+          <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
             {Object.entries(c.frequency).map(([p, n]) => (
-              <div key={p} className="flex items-center gap-2 rounded-[10px] bg-fill-2 px-2.5 py-1.5">
+              <div key={p} className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5">
                 <PlatformMark platform={p} size={18} />
                 <span>{platformLabel(p)}</span>
-                <span className="ml-auto tabular text-muted">{n}/wk</span>
+                <span className="ml-auto tabular text-muted-foreground">{n}/wk</span>
               </div>
             ))}
           </div>
           <div className="mt-4 flex items-center gap-2">
-            <span className="mr-auto text-[12px] text-muted">
+            <span className="mr-auto text-xs text-muted-foreground">
               {c.value_ratio}:1 value to ask{c.budget_minor ? ` · ${formatMoney(c.budget_minor, currency)}` : ""}
             </span>
             {c.status === "active" ? (
@@ -403,7 +398,7 @@ export function Campaigns() {
                 onClick={() => setCategory(c)}
                 className={cn(
                   "rounded-full px-3 py-1 text-[13px] font-medium",
-                  category === c ? "bg-text text-[var(--bg)]" : "bg-fill-2 text-text-2 hover:bg-fill",
+                  category === c ? "bg-foreground text-background" : "bg-muted text-foreground/80 hover:bg-accent",
                 )}
               >
                 {c === "all" ? "All" : categoryWord(c)}

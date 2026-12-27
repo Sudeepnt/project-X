@@ -17,7 +17,7 @@ import type { Site } from "./types";
 const SWATCH: Record<string, string> = {
   clean: "bg-white text-neutral-900 font-sans",
   studio: "bg-neutral-900 text-white font-sans font-bold",
-  warm: "bg-amber-50 text-amber-950 font-sans rounded-[14px]",
+  warm: "bg-amber-50 text-amber-950 font-sans rounded-xl",
   editorial: "bg-stone-100 text-stone-900 font-serif",
 };
 
@@ -53,22 +53,22 @@ export function LookTab({ bid, site }: { bid: string; site: Site }) {
                 disabled={save.isPending}
                 onClick={() => !on && save.mutate({ theme: key })}
                 className={cn(
-                  "rounded-[14px] p-2 text-start ring-1 transition-shadow",
-                  on ? "ring-2 ring-accent" : "ring-hairline hover:bg-fill-2",
+                  "rounded-xl p-2 text-start ring-1 transition-shadow",
+                  on ? "ring-2 ring-ring" : "ring-border hover:bg-muted",
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-20 items-center justify-center rounded-[10px] px-2 text-center text-[15px] ring-1 ring-hairline",
-                    SWATCH[key] ?? "bg-fill-2 text-text",
+                    "flex h-20 items-center justify-center rounded-lg px-2 text-center text-sm ring-1 ring-border",
+                    SWATCH[key] ?? "bg-muted text-foreground",
                   )}
                   aria-hidden
                 >
                   {site.name}
                 </span>
-                <span className="mt-2 flex items-center justify-between gap-2 px-1 text-[13.5px] font-medium">
+                <span className="mt-2 flex items-center justify-between gap-2 px-1 text-[13px] font-medium">
                   {label}
-                  {on ? <span className="text-[12.5px] text-accent">Chosen</span> : null}
+                  {on ? <span className="text-xs text-link">Chosen</span> : null}
                 </span>
               </button>
             );
@@ -100,11 +100,11 @@ export function LookTab({ bid, site }: { bid: string; site: Site }) {
             Save name
           </Button>
         </form>
-        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-hairline pt-5">
+        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-border pt-5">
           <LogoImage svg={site.settings?.logo ?? ""} size={64} alt="Your logo" />
           <div className="min-w-0 flex-1 basis-52">
-            <p className="text-[14px] font-medium">Logo</p>
-            <p className="text-[13px] text-muted">
+            <p className="text-sm font-medium">Logo</p>
+            <p className="text-[13px] text-muted-foreground">
               {site.settings?.logo?.includes("<svg") && site.settings.logo.length > 60
                 ? "Shown next to your name at the top of every page."
                 : "No logo yet. Pick one of ours or paste your own."}
@@ -189,7 +189,7 @@ function Reach({ bid, site }: { bid: string; site: Site }) {
               id={id}
               type="color"
               className="w-20 p-1"
-              value={colour ?? "#202123"}
+              value={colour ?? "#171717"}
               onChange={(e) => set({ primary: e.target.value })}
             />
           )}
@@ -202,7 +202,7 @@ function Reach({ bid, site }: { bid: string; site: Site }) {
         </div>
       </form>
       {site.custom_css ? (
-        <p className="mt-3 text-[13px] text-muted">This website also has extra styling written by AI.</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">This website also has extra styling written by AI.</p>
       ) : null}
     </Section>
   );
@@ -238,15 +238,15 @@ function PickLogo({ bid, site, open, onClose }: { bid: string; site: Site; open:
             aria-label={`Logo ${i + 1}`}
             onClick={() => setChosen(i)}
             className={cn(
-              "flex items-center justify-center rounded-[14px] p-4 ring-1",
-              chosen === i ? "ring-2 ring-accent" : "ring-hairline hover:bg-fill-2",
+              "flex items-center justify-center rounded-xl p-4 ring-1",
+              chosen === i ? "ring-2 ring-ring" : "ring-border hover:bg-muted",
             )}
           >
             <LogoImage svg={l.svg} size={96} alt="" />
           </button>
         ))}
       </div>
-      {data && !items.length ? <p className="text-[14px] text-muted">No logos to offer right now.</p> : null}
+      {data && !items.length ? <p className="text-sm text-muted-foreground">No logos to offer right now.</p> : null}
     </FormSheet>
   );
 }
@@ -286,7 +286,7 @@ function PasteLogo({ bid, site, open, onClose }: { bid: string; site: Site; open
             id={id}
             rows={8}
             maxLength={60000}
-            className="font-mono text-[12.5px]"
+            className="font-mono text-xs"
             value={svg}
             onChange={(e) => setSvg(e.target.value)}
           />
@@ -295,7 +295,7 @@ function PasteLogo({ bid, site, open, onClose }: { bid: string; site: Site; open
       {looksRight ? (
         <div className="flex items-center gap-3">
           <LogoImage svg={svg} size={72} alt="How your logo looks" />
-          <span className="text-[13px] text-muted">How it looks.</span>
+          <span className="text-[13px] text-muted-foreground">How it looks.</span>
         </div>
       ) : null}
     </FormSheet>

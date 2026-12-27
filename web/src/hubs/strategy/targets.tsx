@@ -96,9 +96,9 @@ function TargetForm({ bid, target, onClose }: { bid: string; target?: Target; on
         )}
       </Field>
       {chosen ? (
-        <p className="rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2">
+        <p className="rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80">
           Where it stands now:{" "}
-          <span className="font-medium text-text">{shown(chosen.value, chosen.unit, currency)}</span>
+          <span className="font-medium text-foreground">{shown(chosen.value, chosen.unit, currency)}</span>
         </p>
       ) : null}
       <Field label="What do you want to reach?" hint="In your own words, so everyone knows what it is for.">
@@ -113,7 +113,7 @@ function TargetForm({ bid, target, onClose }: { bid: string; target?: Target; on
         )}
       </Field>
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">Which way is better?</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Which way is better?</p>
         <Segmented<Direction>
           value={direction}
           onChange={setDirection}
@@ -171,15 +171,15 @@ function Row({
   const state = t.would_be ?? t.status;
   const home = t.module ? partPath(bid, t.module) : null;
   return (
-    <li ref={ref} className={cn("px-5 py-4", lit && "bg-accent-soft")}>
+    <li ref={ref} className={cn("px-5 py-4", lit && "bg-accent")}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-        <p className="min-w-0 text-[15px] font-medium break-words">{t.title}</p>
+        <p className="min-w-0 text-sm font-medium break-words">{t.title}</p>
         <Pill word={targetWord(state)} />
       </div>
-      <p className="mt-0.5 text-[13px] text-muted">
+      <p className="mt-0.5 text-[13px] text-muted-foreground">
         {t.label ?? partName(t.module)}, by {formatDay(t.due_date)}
       </p>
-      <p className="mt-1.5 text-[14px] text-text-2">{targetSentence(t, currency)}</p>
+      <p className="mt-1.5 text-sm text-foreground/80">{targetSentence(t, currency)}</p>
       {t.progress != null ? (
         <div className="mt-2 max-w-md">
           <Bar share={t.progress} tone={state === "met" ? "good" : "accent"} />
@@ -225,7 +225,7 @@ export function TargetsTab({ bid }: { bid: string }) {
     </Button>
   );
   const rows = (items: Target[], currency: string) => (
-    <ul className="divide-y divide-hairline border-t border-hairline">
+    <ul className="divide-y divide-border border-t border-border">
       {items.map((t) => (
         <Row key={t.id} bid={bid} t={t} currency={currency} lit={open === t.id} onChange={() => setForm(t)} />
       ))}

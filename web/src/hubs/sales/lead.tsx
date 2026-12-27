@@ -54,12 +54,12 @@ function LeadView({ bid, p, info }: { bid: string; p: Lead; info: Overview }) {
           <FirstEmails bid={bid} p={p} />
           <Section title="Deals" flush={p.deals.length > 0}>
             {p.deals.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {p.deals.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3">
                     <span className="min-w-0">
                       <Go to={ownRecord(bid, d.id)}>{d.title}</Go>
-                      <span className="block text-[13px] text-muted">
+                      <span className="block text-[13px] text-muted-foreground">
                         {[d.value_minor ? formatMoney(d.value_minor, d.currency) : "No value set", d.stage_label].join(
                           " · ",
                         )}
@@ -70,7 +70,7 @@ function LeadView({ bid, p, info }: { bid: string; p: Lead; info: Overview }) {
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 No deal with them yet. Start one when you know what they might buy.
               </p>
             )}
@@ -84,14 +84,14 @@ function LeadView({ bid, p, info }: { bid: string; p: Lead; info: Overview }) {
             }
           >
             {p.meetings.length ? (
-              <div className="mb-4 overflow-hidden rounded-[14px] ring-1 ring-hairline">
+              <div className="mb-4 overflow-hidden rounded-xl ring-1 ring-border">
                 <MeetingRows bid={bid} rows={p.meetings} zone={info.timezone} nameless />
               </div>
             ) : null}
             {p.meeting_notes.length ? (
               <NoteList notes={p.meeting_notes} zone={info.timezone} />
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 {p.meetings.length ? "No notes yet." : "You have not met them yet, and nothing is written down."}
               </p>
             )}
@@ -112,7 +112,7 @@ function LeadView({ bid, p, info }: { bid: string; p: Lead; info: Overview }) {
             <div className="mt-4 space-y-4 empty:hidden">
               <OnYourWebsite bid={bid} contactId={p.id} />
             </div>
-            <p className="mt-3 text-[14px]">
+            <p className="mt-3 text-sm">
               <Go to={personPath(bid, p.id)}>Everything about them, and change their details</Go>
             </p>
           </Section>
@@ -140,9 +140,9 @@ export function FactList({ facts }: { facts: Research["facts"] }) {
   return (
     <ul className="space-y-2.5">
       {facts.map((f) => (
-        <li key={`${f.source} ${f.fact}`} className="text-[14.5px]">
+        <li key={`${f.source} ${f.fact}`} className="text-sm">
           <span className="break-words">{f.fact}</span>
-          <span className="block text-[12.5px] text-muted">{factSource(f.source)}</span>
+          <span className="block text-xs text-muted-foreground">{factSource(f.source)}</span>
         </li>
       ))}
     </ul>
@@ -173,24 +173,24 @@ function About({ bid, id, card }: { bid: string; id: string; card: Research | nu
       {card ? (
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <p className="flex items-center gap-2 text-[14px] font-medium">
+            <p className="flex items-center gap-2 text-sm font-medium">
               How well they fit <Fit score={card.fit_score} />
             </p>
             {card.fit_reasons.length ? (
-              <ul className="mt-2 list-disc space-y-1 ps-5 text-[14px] text-text-2">
+              <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-foreground/80">
                 {card.fit_reasons.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-[14px] text-text-2">Nothing matches who you sell to.</p>
+              <p className="mt-2 text-sm text-foreground/80">Nothing matches who you sell to.</p>
             )}
           </div>
           <div>
             {card.facts.length ? (
               <FactList facts={card.facts} />
             ) : (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 Nothing found yet. A job, a business name or a work email gives more to go on.
               </p>
             )}
@@ -199,7 +199,7 @@ function About({ bid, id, card }: { bid: string; id: string; card: Research | nu
                 href={card.website}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-block text-[14px] font-medium text-accent underline-offset-4 hover:underline"
+                className="mt-3 inline-block text-sm font-medium text-link underline-offset-4 hover:underline"
               >
                 Open their website
               </a>
@@ -248,19 +248,19 @@ function FirstEmails({ bid, p }: { bid: string; p: Lead }) {
       {p.first_emails.length ? (
         <ul className="space-y-3">
           {p.first_emails.map((e) => (
-            <li key={e.id} className="rounded-[14px] bg-fill-2 px-4 py-3">
+            <li key={e.id} className="rounded-xl bg-muted px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[14.5px] font-medium">{e.subject}</p>
+                <p className="text-sm font-medium">{e.subject}</p>
                 <Pill word={emailWord(e)} />
               </div>
-              <p className="mt-2 whitespace-pre-wrap break-words text-[14px] text-text-2">{e.body.trim()}</p>
-              {e.sent_at ? <p className="mt-2 text-[12.5px] text-muted">{`Sent ${timeAgo(e.sent_at)}`}</p> : null}
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground/80">{e.body.trim()}</p>
+              {e.sent_at ? <p className="mt-2 text-xs text-muted-foreground">{`Sent ${timeAgo(e.sent_at)}`}</p> : null}
             </li>
           ))}
         </ul>
       ) : p.why_no_email ? null : (
         <div className="space-y-3">
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             {p.research
               ? "Written from what we know about them and what you sell. You read it and can change it before it goes."
               : "Find out about them first and the email can say something about their business."}
@@ -293,7 +293,7 @@ function SentBy({ bid, p, onPick }: { bid: string; p: Lead; onPick: () => void }
   return (
     <Section title="Sent by a partner?">
       {p.partner ? (
-        <div className="space-y-3 text-[14px]">
+        <div className="space-y-3 text-sm">
           <p>{`${p.partner.name} sent them. When a deal is won, their share is worked out for you.`}</p>
           <Button
             size="sm"
@@ -313,7 +313,7 @@ function SentBy({ bid, p, onPick }: { bid: string; p: Lead; onPick: () => void }
           </Button>
         </div>
       ) : (
-        <div className="space-y-3 text-[14px] text-text-2">
+        <div className="space-y-3 text-sm text-foreground/80">
           <p>If somebody sent them to you, say who before the deal is won, so their share is worked out.</p>
           <Button size="sm" onClick={onPick}>
             Say who sent them

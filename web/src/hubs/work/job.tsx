@@ -82,7 +82,7 @@ function JobView({ bid, job }: { bid: string; job: Job }) {
         }
       />
       {job.status === "on_hold" ? (
-        <Note className="mb-5 bg-[var(--warning-soft)] text-text">
+        <Note className="mb-5 bg-warning/12 text-foreground">
           <span className="font-medium">On hold.</span> {job.hold_reason ?? "No reason was given."}
         </Note>
       ) : null}
@@ -99,7 +99,7 @@ function JobView({ bid, job }: { bid: string; job: Job }) {
         flush
         action={
           <span className="w-32 shrink-0 text-end">
-            <span className="mb-1 block text-[13px] text-text-2">
+            <span className="mb-1 block text-[13px] text-foreground/80">
               {done} of {job.tasks.length} done
             </span>
             <Bar value={done} of={job.tasks.length} />
@@ -107,7 +107,7 @@ function JobView({ bid, job }: { bid: string; job: Job }) {
         }
       >
         {job.tasks.length ? (
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {job.tasks.map((t) => (
               <StepRow key={t.id} bid={bid} job={job} step={t} onCheck={() => setChecking(t)} />
             ))}
@@ -179,32 +179,34 @@ function StepRow({ bid, job, step, onCheck }: { bid: string; job: Job; step: Ste
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
       {isDone ? (
-        <CheckCircle2 className="size-5 shrink-0 text-good" aria-hidden />
+        <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
       ) : (
-        <Circle className="size-5 shrink-0 text-faint" aria-hidden />
+        <Circle className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       )}
       <div className="min-w-0 flex-1 basis-56">
-        <p className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
           {step.title}
           {step.milestone ? <Badge tone="accent">Key step</Badge> : null}
           {isDone ? <Badge tone="good">Done</Badge> : late ? <Badge tone="critical">Late</Badge> : null}
         </p>
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           {step.due_on ? (late ? `Was due ${day(step.due_on)}` : `Due ${day(step.due_on)}`) : "No date"}
         </p>
         {step.billable_minor > 0 && job.currency ? (
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {isDone
               ? `${formatMoney(step.billable_minor, job.currency)} was invoiced for this step.`
               : `Marking this done drafts an invoice for ${formatMoney(step.billable_minor, job.currency)}. Sending it waits for your yes.`}
           </p>
         ) : null}
         {step.last_check ? (
-          <p className={step.last_check.passed ? "text-[13px] text-good" : "text-[13px] text-critical"}>
+          <p className={step.last_check.passed ? "text-[13px] text-success" : "text-[13px] text-destructive"}>
             {checkLine(step.last_check)}
           </p>
         ) : needsCheck ? (
-          <p className="text-[13px] text-muted">Needs a passed quality check before it can be marked done.</p>
+          <p className="text-[13px] text-muted-foreground">
+            Needs a passed quality check before it can be marked done.
+          </p>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -255,10 +257,10 @@ function CheckSheet({ bid, job, step, onClose }: { bid: string; job: Job; step: 
         Answer every line. One No means the check is not passed: a step already marked done goes back to be redone.
       </Note>
       {lines.map((line) => (
-        <fieldset key={line} className="space-y-2 rounded-[14px] p-3.5 ring-1 ring-hairline">
+        <fieldset key={line} className="space-y-2 rounded-xl p-3.5 ring-1 ring-border">
           <legend className="sr-only">{line}</legend>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 basis-48 text-[14px] font-medium">{line}</p>
+            <p className="min-w-0 flex-1 basis-48 text-sm font-medium">{line}</p>
             <Segmented
               size="sm"
               value={answers[line] ?? ("" as "yes")}
@@ -303,7 +305,7 @@ function Profit({ bid, job }: { bid: string; job: Job }) {
               ["Orders and bills for this job", formatMoney(m.other_cost_minor, m.currency)],
               [
                 "Profit",
-                <span key="p" className={m.margin_minor < 0 ? "font-semibold text-critical" : "font-semibold"}>
+                <span key="p" className={m.margin_minor < 0 ? "font-semibold text-destructive" : "font-semibold"}>
                   {formatMoney(m.margin_minor, m.currency)}
                 </span>,
               ],
@@ -372,7 +374,7 @@ export function timeColumns(withJob: boolean) {
   return [
     {
       header: "Who",
-      cell: (t: TimeEntry) => t.person_name ?? <span className="text-muted">Someone no longer listed</span>,
+      cell: (t: TimeEntry) => t.person_name ?? <span className="text-muted-foreground">Someone no longer listed</span>,
     },
     ...(withJob ? [{ header: "Job", cell: (t: TimeEntry) => t.project_name ?? "—" }] : []),
     { header: "Day", className: "whitespace-nowrap", cell: (t: TimeEntry) => day(t.day) },
@@ -382,7 +384,7 @@ export function timeColumns(withJob: boolean) {
       wide: true,
       cell: (t: TimeEntry) => (t.billable ? "Yes" : "No"),
     },
-    { header: "Note", wide: true, cell: (t: TimeEntry) => t.note || <span className="text-muted">—</span> },
+    { header: "Note", wide: true, cell: (t: TimeEntry) => t.note || <span className="text-muted-foreground">—</span> },
   ];
 }
 
@@ -414,7 +416,7 @@ function JobOrders({ bid, job, onOrder }: { bid: string; job: Job; onOrder: () =
                 cell: (o) => (
                   <span className="block">
                     <span className="block font-medium">{o.vendor_name ?? o.number}</span>
-                    <span className="block text-[13px] text-muted">{o.description}</span>
+                    <span className="block text-[13px] text-muted-foreground">{o.description}</span>
                   </span>
                 ),
               },

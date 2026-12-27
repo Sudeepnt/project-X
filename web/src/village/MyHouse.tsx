@@ -178,7 +178,7 @@ export function MyHouse({
   if (!card)
     return (
       <>
-        <p className="mb-4 text-[14px] text-text-2">
+        <p className="mb-4 text-sm text-foreground/80">
           Tell the village what you sell and what you need. We check your registration, then your house goes up.
         </p>
         <CardForm bid={bid} card={null} business={business} />
@@ -187,7 +187,7 @@ export function MyHouse({
   const listed = card.status === "listed";
   return (
     <>
-      <div className="rounded-[14px] bg-fill-2 p-3.5">
+      <div className="rounded-xl bg-muted p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="font-medium">{card.name}</span>
           <Badge tone={listed ? "good" : card.verification === "rejected" ? "critical" : "warning"}>
@@ -201,7 +201,7 @@ export function MyHouse({
                 }[card.verification]}
           </Badge>
         </div>
-        <p className="mt-1 text-[13px] text-text-2">
+        <p className="mt-1 text-[13px] text-foreground/80">
           {listed
             ? "Others can see your house and find you."
             : card.verification === "verified"
@@ -223,7 +223,7 @@ export function MyHouse({
         ) : null}
       </div>
       <div className="mt-5 mb-2 flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold text-text-2">Your card</h3>
+        <h3 className="text-[13px] font-semibold text-foreground/80">Your card</h3>
         <Button variant="plain" size="sm" className="px-0" onClick={() => setEditing(!editing)}>
           {editing ? "Close" : "Edit"}
         </Button>
@@ -231,7 +231,7 @@ export function MyHouse({
       {editing || card.verification === "rejected" ? (
         <CardForm bid={bid} card={card} business={business} onDone={() => setEditing(false)} />
       ) : (
-        <p className="text-[13.5px] text-text-2">
+        <p className="text-[13px] text-foreground/80">
           Sells {text(card.sells) || "nothing yet"}. Needs {text(card.needs) || "nothing yet"}.
         </p>
       )}

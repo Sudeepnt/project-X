@@ -24,7 +24,7 @@ export function ProposalsTab({ bid, info }: { bid: string; info: Overview }) {
       cell: (p) => (
         <span>
           <span className="font-medium">{p.deal_title ?? "A deal that is gone"}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {[p.customer_name ?? "No customer on it", p.quote_number].filter(Boolean).join(" · ")}
           </span>
         </span>

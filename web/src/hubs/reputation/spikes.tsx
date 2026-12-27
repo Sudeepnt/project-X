@@ -23,13 +23,13 @@ export function SpikeNow({ bid, spike }: { bid: string; spike: Spike }) {
   return (
     <div
       role="status"
-      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-card bg-[var(--critical-soft)] px-5 py-4"
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/10 px-5 py-4"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-critical" aria-hidden />
-        <div className="min-w-0 text-[14px]">
-          <p className="text-[15px] font-semibold">More complaints than usual</p>
-          <p className="text-text-2">
+        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
+        <div className="min-w-0 text-sm">
+          <p className="text-sm font-semibold">More complaints than usual</p>
+          <p className="text-foreground/80">
             {lines(spike).join(", ")} in one day. On a usual day: {usualDay(spike.baseline).toLowerCase()}. Noticed{" "}
             {formatDateTime(spike.detected_at)}.
           </p>
@@ -64,12 +64,13 @@ export function Spikes({ bid, spikes }: { bid: string; spikes: ReturnType<typeof
                 { header: "Usual day", cell: (s) => usualDay(s.baseline), wide: true },
                 {
                   header: "Now",
-                  cell: (s) => (s.status === "open" ? <span className="text-critical">Still going on</span> : "Over"),
+                  cell: (s) =>
+                    s.status === "open" ? <span className="text-destructive">Still going on</span> : "Over",
                 },
               ]}
             />
           ) : (
-            <p className="px-5 pb-5 text-[14px] text-muted">None so far.</p>
+            <p className="px-5 pb-5 text-sm text-muted-foreground">None so far.</p>
           )
         }
       </Loaded>
@@ -96,12 +97,12 @@ function Posting({ bid, open }: { bid: string; open: boolean }) {
           const any = d.platforms.some((p) => p.accounts.some((a) => a.status !== "revoked"));
           if (!any)
             return (
-              <p className="text-[14px] text-text-2">
+              <p className="text-sm text-foreground/80">
                 You have no accounts connected, so there was nothing to hold back.
               </p>
             );
           if (!stopped.length)
-            return <p className="text-[14px] text-text-2">Nothing. All your accounts are posting.</p>;
+            return <p className="text-sm text-foreground/80">Nothing. All your accounts are posting.</p>;
           return (
             <>
               {!open ? (
@@ -109,12 +110,12 @@ function Posting({ bid, open }: { bid: string; open: boolean }) {
                   The complaints are over, but these accounts are still stopped. Start them when you are ready.
                 </Note>
               ) : null}
-              <ul className="divide-y divide-hairline">
+              <ul className="divide-y divide-border">
                 {stopped.map((a) => (
-                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[14px]">
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
                     <span className="min-w-0 break-words">
                       <span className="font-medium">{platformLabel(a.platform)}</span>
-                      {a.name ? <span className="text-muted"> {a.name}</span> : null}
+                      {a.name ? <span className="text-muted-foreground"> {a.name}</span> : null}
                     </span>
                     <Button
                       size="sm"
@@ -130,7 +131,7 @@ function Posting({ bid, open }: { bid: string; open: boolean }) {
           );
         }}
       </Loaded>
-      <p className="mt-3 text-[13px] text-muted">
+      <p className="mt-3 text-[13px] text-muted-foreground">
         <Go to={channelsPath(bid)}>All your accounts</Go>
       </p>
     </Section>
@@ -204,7 +205,7 @@ export function SpikePage({ bid, id }: { bid: string; id: string }) {
             <>
               <RecordHead
                 title="More complaints than usual"
-                under={open ? <span className="font-medium text-critical">Still going on</span> : "Over"}
+                under={open ? <span className="font-medium text-destructive">Still going on</span> : "Over"}
                 actions={
                   open ? (
                     <Button
@@ -239,7 +240,7 @@ export function SpikePage({ bid, id }: { bid: string; id: string }) {
                       ["Over since", s.resolved_at ? formatDateTime(s.resolved_at) : null],
                     ]}
                   />
-                  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
+                  <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
                     <span>Read what people wrote:</span>
                     {places}
                   </p>

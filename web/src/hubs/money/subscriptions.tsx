@@ -51,7 +51,9 @@ export function SubscriptionsTab({ bid, info }: { bid: string; info: Receivables
       cell: (s) => (
         <span>
           <span className="font-medium">{s.customer_name ?? "Unknown customer"}</span>
-          <span className="block text-[13px] font-normal text-muted">{s.plan_name ?? "A plan that is gone"}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">
+            {s.plan_name ?? "A plan that is gone"}
+          </span>
         </span>
       ),
     },
@@ -96,9 +98,9 @@ export function SubscriptionsTab({ bid, info }: { bid: string; info: Receivables
             data.items.length ? (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[...data.items.filter((p) => p.active), ...data.items.filter((p) => !p.active)].map((p) => (
-                  <Card key={p.id} className={`flex flex-col p-4 shadow-none ${p.active ? "" : "bg-surface-2"}`}>
-                    <p className="text-[15px] font-semibold break-words">{p.name}</p>
-                    <p className="mt-1 text-[14px] text-text-2 tabular">
+                  <Card key={p.id} className={`flex flex-col p-4 shadow-none ${p.active ? "" : "bg-muted"}`}>
+                    <p className="text-sm font-semibold break-words">{p.name}</p>
+                    <p className="mt-1 text-sm text-foreground/80 tabular">
                       {everyText(p.amount_minor, p.currency, p.interval)}
                     </p>
                     {p.active ? (
@@ -109,7 +111,9 @@ export function SubscriptionsTab({ bid, info }: { bid: string; info: Receivables
                         </Button>
                       </div>
                     ) : (
-                      <p className="mt-4 text-[13px] text-muted">No longer offered. People already on it keep it.</p>
+                      <p className="mt-4 text-[13px] text-muted-foreground">
+                        No longer offered. People already on it keep it.
+                      </p>
                     )}
                   </Card>
                 ))}
@@ -191,7 +195,7 @@ function NewPlan({ bid, info, open, onClose }: { bid: string; info: Receivables;
         {(id) => <MoneyInput id={id} value={amount} onChange={setAmount} currency={info.currency} required />}
       </Field>
       <div className="space-y-1.5">
-        <p className="text-[13px] font-medium text-text-2">How often</p>
+        <p className="text-[13px] font-medium text-foreground/80">How often</p>
         <Segmented
           value={interval}
           onChange={setEvery}

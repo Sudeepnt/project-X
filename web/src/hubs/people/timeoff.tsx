@@ -218,7 +218,9 @@ export function LeaveSheet({
               <Button loading={undo.isPending} onClick={cancel}>
                 Cancel this time off
               </Button>
-              <p className="mt-2 text-[13px] text-muted">Use this when plans change. Tell the person yourself.</p>
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                Use this when plans change. Tell the person yourself.
+              </p>
             </div>
           ) : leave.status === "declined" ? (
             <Note>The card was answered no, or nobody answered it in time. Ask again if plans change.</Note>

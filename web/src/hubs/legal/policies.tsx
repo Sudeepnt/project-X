@@ -20,17 +20,17 @@ function PolicyCard({ p, onWrite }: { p: Policy; onWrite: () => void }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             {policyName(p.kind)}
             {live ? <Badge tone="good">Public</Badge> : <Badge>Not published yet</Badge>}
           </p>
           {live ? (
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
               Version {p.version}
               {p.published_at ? `, published ${formatDateTime(p.published_at)}` : ""}
             </p>
           ) : (
-            <p className="mt-0.5 text-[13px] text-muted">Nobody can read it until you publish it.</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">Nobody can read it until you publish it.</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -49,7 +49,7 @@ function PolicyCard({ p, onWrite }: { p: Policy; onWrite: () => void }) {
       </div>
       {live ? (
         <p className="mt-2 text-[13px]">
-          <Out href={p.url} className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+          <Out href={p.url} className="inline-flex items-center gap-1 font-medium text-link hover:underline">
             Open the public page
             <ExternalLink className="size-3.5" aria-hidden />
           </Out>
@@ -119,8 +119,8 @@ function WritePolicy({
         if (yes) publish.mutate();
       }}
     >
-      <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
-        <p className="text-[14px] font-medium">Start from a draft</p>
+      <div className="space-y-3 rounded-xl bg-muted p-4">
+        <p className="text-sm font-medium">Start from a draft</p>
         <Field
           label="Where people can write to you about their data"
           hint="This address is printed in the draft."
@@ -152,7 +152,7 @@ function WritePolicy({
         >
           Write a draft for me
         </Button>
-        {note ? <p className="text-[13px] text-text-2">{note}</p> : null}
+        {note ? <p className="text-[13px] text-foreground/80">{note}</p> : null}
       </div>
       <Field
         label="The text"
@@ -223,7 +223,7 @@ function DataRequests({ bid }: { bid: string }) {
         ) : r.result?.erased ? (
           "Erased"
         ) : r.result?.note ? (
-          <span className="text-text-2">{r.result.note}</span>
+          <span className="text-foreground/80">{r.result.note}</span>
         ) : (
           "—"
         ),
@@ -244,7 +244,7 @@ function DataRequests({ bid }: { bid: string }) {
         }}
       >
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">They asked for</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">They asked for</p>
           <Segmented
             value={kind}
             onChange={setKind}
@@ -280,7 +280,7 @@ function DataRequests({ bid }: { bid: string }) {
           />
         )}
       </Loaded>
-      <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+      <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
         How AI-made posts are labelled, and the privacy pages your social accounts link to, are in{" "}
         <Go to={`/b/${bid}/settings`} search={{ tab: "compliance" }}>
           Settings
@@ -309,7 +309,7 @@ export function PoliciesTab({ bid }: { bid: string }) {
             <>
               {d.note ? <Notice className="mx-5">{d.note}</Notice> : null}
               {d.items.length ? (
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {d.items.map((p) => (
                     <PolicyCard key={p.kind} p={p} onWrite={() => setWriting(p.kind)} />
                   ))}
@@ -336,7 +336,7 @@ export function PoliciesTab({ bid }: { bid: string }) {
         <Loaded query={tools} rows={1}>
           {(d) =>
             d.items.length ? (
-              <ul className="flex flex-wrap gap-2 border-t border-hairline px-5 py-4">
+              <ul className="flex flex-wrap gap-2 border-t border-border px-5 py-4">
                 {d.items.map((t) => (
                   <li key={t}>
                     <Badge>{sentence(t)}</Badge>

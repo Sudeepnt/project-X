@@ -71,7 +71,7 @@ export function Page() {
         <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.02em]">
           Check a signed permission
         </h1>
-        <p className="mt-2 text-[15px] text-text-2">
+        <p className="mt-2 text-sm text-foreground/80">
           An AI that speaks for a business can carry a signed permission that says how far it may go. Paste it here to
           see if it is real, whose it is, and what it allows.
         </p>
@@ -104,8 +104,8 @@ export function Page() {
         </form>
         <div role="status" className="mt-6 empty:hidden">
           {bad ? (
-            <div className="flex gap-3 rounded-[14px] bg-[var(--critical-soft)] px-4 py-3 text-[14.5px]">
-              <CircleX className="mt-0.5 size-5 shrink-0 text-critical" aria-hidden />
+            <div className="flex gap-3 rounded-xl bg-destructive/10 px-4 py-3 text-sm">
+              <CircleX className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
               <p>
                 <span className="font-semibold">Don't rely on it.</span> {bad}.
               </p>
@@ -113,8 +113,8 @@ export function Page() {
           ) : null}
           {good ? (
             <>
-              <div className="mb-3 flex gap-3 rounded-[14px] bg-[var(--good-soft)] px-4 py-3 text-[14.5px]">
-                <CircleCheck className="mt-0.5 size-5 shrink-0 text-good" aria-hidden />
+              <div className="mb-3 flex gap-3 rounded-xl bg-success/10 px-4 py-3 text-sm">
+                <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
                 <p>
                   <span className="font-semibold">It is real and in force.</span>{" "}
                   {good.business
@@ -124,7 +124,7 @@ export function Page() {
               </div>
               <Facts rows={rows(good.claims)} />
               {good.claims.kind === "cart" ? null : (
-                <p className="mt-3 text-[13.5px] text-muted">
+                <p className="mt-3 text-[13px] text-muted-foreground">
                   It lets their AI talk within these limits. An agreement still needs a person's signature.
                 </p>
               )}

@@ -29,7 +29,7 @@ export function MailPage({ bid, id }: { bid: string; id: string }) {
   const mail = useApi<Mail>(`${paths(bid).mail}/${id}`);
   const status = mail.error instanceof ApiError ? mail.error.status : 0;
   const back = (
-    <Go to={hubPath(bid, "mail")} className="mb-3 inline-flex items-center gap-1.5 text-[14px]">
+    <Go to={hubPath(bid, "mail")} className="mb-3 inline-flex items-center gap-1.5 text-sm">
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden /> Mail
     </Go>
   );
@@ -73,9 +73,9 @@ export function MailPage({ bid, id }: { bid: string; id: string }) {
               </Section>
               <Section title="What it says">
                 {m.text ? (
-                  <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">{m.text}</p>
+                  <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{m.text}</p>
                 ) : (
-                  <p className="text-[14px] text-muted">There is no text in this email.</p>
+                  <p className="text-sm text-muted-foreground">There is no text in this email.</p>
                 )}
               </Section>
               {m.attachments?.length ? (
@@ -86,10 +86,10 @@ export function MailPage({ bid, id }: { bid: string; id: string }) {
                   <ul className="space-y-2">
                     {m.attachments.map((a, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: two files may carry the same name; the list never reorders
-                      <li key={`${i}-${a.name ?? ""}`} className="flex items-center gap-2 text-[14px]">
-                        <Paperclip className="size-4 shrink-0 text-muted" aria-hidden />
+                      <li key={`${i}-${a.name ?? ""}`} className="flex items-center gap-2 text-sm">
+                        <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                         <span className="min-w-0 break-all">{a.name || "A file without a name"}</span>
-                        <span className="shrink-0 text-muted">{size(a.size_bytes)}</span>
+                        <span className="shrink-0 text-muted-foreground">{size(a.size_bytes)}</span>
                       </li>
                     ))}
                   </ul>

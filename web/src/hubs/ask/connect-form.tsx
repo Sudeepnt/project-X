@@ -116,9 +116,9 @@ export function ConnectForm({
           />
         )}
       </Field>
-      <details className="rounded-[14px] bg-fill-2 px-4 py-3">
-        <summary className="cursor-pointer text-[14px] font-medium select-none">My mail runs on its own server</summary>
-        <p className="mt-1 text-[13px] text-muted">
+      <details className="rounded-xl bg-muted px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium select-none">My mail runs on its own server</summary>
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Leave these empty and the servers are found from the address. Your mail provider's help pages list them.
         </p>
         <div className="mt-3 space-y-3">

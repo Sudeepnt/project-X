@@ -13,7 +13,7 @@ import { WalletCard } from "./wallet";
 import { CLIENTS, countryName, dueWord, kindWord, waited, whoWord } from "./words";
 
 const quiet =
-  "inline-flex h-9 items-center gap-2 rounded-[10px] bg-fill px-4 text-[14px] font-medium whitespace-nowrap hover:bg-fill-2";
+  "inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium whitespace-nowrap hover:bg-muted";
 
 export function ClientPage({ id, onBack }: { id: string; onBack: () => void }) {
   const query = useApi<Client>(`${CLIENTS}/${encodeURIComponent(id)}`, { refetchInterval: 60_000 });
@@ -104,7 +104,9 @@ function Glance({ c }: { c: Client }) {
               cell: (w) => (
                 <span className="block">
                   <span className="block font-medium">{kindWord(w.kind)}</span>
-                  {w.work ? <span className="block text-[13px] font-normal text-muted">{w.work}</span> : null}
+                  {w.work ? (
+                    <span className="block text-[13px] font-normal text-muted-foreground">{w.work}</span>
+                  ) : null}
                 </span>
               ),
             },
@@ -155,7 +157,7 @@ function Glance({ c }: { c: Client }) {
           ]}
         />
         {c.dates_total > c.dates.length ? (
-          <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+          <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
             These are the soonest {c.dates.length} of {formatNumber(c.dates_total)}.
           </p>
         ) : null}
@@ -182,19 +184,19 @@ function Glance({ c }: { c: Client }) {
           </Section>
           <Section title="Finished lately" subtitle={`The last ${c.done_days} days, by who did it.`}>
             {c.done_lately.length ? (
-              <ul className="divide-y divide-hairline text-[14px]">
+              <ul className="divide-y divide-border text-sm">
                 {c.done_lately.map((d) => (
                   <li key={`${d.by}-${d.kind}-${d.work}`} className="flex items-baseline justify-between gap-4 py-2">
                     <span className="min-w-0">
                       <span className="block">{d.work ?? kindWord(d.kind)}</span>
-                      <span className="block text-[13px] text-muted">{whoWord(d.by)}</span>
+                      <span className="block text-[13px] text-muted-foreground">{whoWord(d.by)}</span>
                     </span>
                     <span className="tabular">{formatNumber(d.count)}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-[14px] text-muted">Nothing that needed a person was finished.</p>
+              <p className="text-sm text-muted-foreground">Nothing that needed a person was finished.</p>
             )}
           </Section>
         </div>

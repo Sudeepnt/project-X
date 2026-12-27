@@ -35,7 +35,7 @@ export function StoryPage({ bid, id }: { bid: string; id: string }) {
                 <Notice tone="critical">
                   It did not finish.
                   {s.attempts && s.attempts > 1 ? ` It was tried ${s.attempts} times.` : ""}
-                  <span className="mt-1 block text-[13px] break-words text-text-2">{s.error}</span>
+                  <span className="mt-1 block text-[13px] break-words text-foreground/80">{s.error}</span>
                 </Notice>
               ) : null}
               <Section title="Step by step">
@@ -52,7 +52,7 @@ export function StoryPage({ bid, id }: { bid: string; id: string }) {
                     ))}
                   </ol>
                 ) : (
-                  <p className="text-[14px] text-text-2">No steps were kept for this one.</p>
+                  <p className="text-sm text-foreground/80">No steps were kept for this one.</p>
                 )}
               </Section>
             </>
@@ -85,12 +85,12 @@ function StepRow({ bid, s, onAgain, busy }: { bid: string; s: Step; onAgain?: ()
   const about = s.subject && s.subject.kind !== "decision" && words.onMap(s.subject.kind) ? s.subject : null;
   return (
     <li className="flex gap-3">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill-2 text-text-2">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-foreground/80">
         <Icon className={s.kind === "event" ? "size-6" : "size-4"} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-[14px] font-medium break-words">
+          <p className="text-sm font-medium break-words">
             {s.kind === "model"
               ? taskWord(s.name)
               : s.kind === "decision"
@@ -99,13 +99,13 @@ function StepRow({ bid, s, onAgain, busy }: { bid: string; s: Step; onAgain?: ()
           </p>
           {s.kind === "decision" && s.status ? <Pill word={outcomeWord(s.status)} /> : null}
         </div>
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           {formatDateTime(s.at)}
           {s.kind === "model" && s.cached ? ". It used an answer it had worked out before" : ""}
           {s.kind === "model" && aiCost(s.cost_usd) ? `. ${aiCost(s.cost_usd)}` : ""}
           {s.kind === "decision" ? ". Asked by the AI" : ""}
         </p>
-        {s.error ? <p className="mt-0.5 text-[13px] text-critical break-words">{s.error}</p> : null}
+        {s.error ? <p className="mt-0.5 text-[13px] text-destructive break-words">{s.error}</p> : null}
         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
           {s.kind === "decision" ? <Go to={decisionPath(bid, s.id)}>Open the decision</Go> : null}
           {about ? (
@@ -148,14 +148,14 @@ function Answer({ title, text }: { title: string; text: string | null }) {
   }
   return (
     <div>
-      <p className="mb-1.5 text-[13px] font-medium text-text-2">{title}</p>
-      <div className="rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] break-words whitespace-pre-wrap">
+      <p className="mb-1.5 text-[13px] font-medium text-foreground/80">{title}</p>
+      <div className="rounded-xl bg-muted px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap">
         {text === null
           ? "The first answer was not kept."
           : facts
             ? facts.map(([k, v]) => (
                 <p key={k}>
-                  <span className="text-muted">{k.replace(/_/g, " ")}: </span>
+                  <span className="text-muted-foreground">{k.replace(/_/g, " ")}: </span>
                   {say(v)}
                 </p>
               ))

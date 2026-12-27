@@ -77,7 +77,7 @@ export function Clients() {
                 ]}
               />
               {total > items.length || name ? (
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-[13px] text-muted">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-[13px] text-muted-foreground">
                   <Input
                     type="search"
                     value={name}
@@ -135,7 +135,7 @@ function Client({ c, quietDays }: { c: ClientPosts; quietDays: number }) {
             <Link
               to={"/desk/clients" as never}
               search={{ business: c.business_id } as never}
-              className="hover:text-accent"
+              className="hover:text-link"
             >
               {c.name}
             </Link>
@@ -144,10 +144,10 @@ function Client({ c, quietDays }: { c: ClientPosts; quietDays: number }) {
           {c.practice ? <Badge tone="accent">Practising</Badge> : null}
           {c.my_role === "backup" ? <Badge>You are the backup</Badge> : null}
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13.5px] lg:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] lg:grid-cols-4">
           {facts.map(([k, v]) => (
             <div key={k} className="min-w-0">
-              <dt className="text-[12.5px] text-muted">{k}</dt>
+              <dt className="text-xs text-muted-foreground">{k}</dt>
               <dd className="break-words">{v}</dd>
             </div>
           ))}
@@ -157,7 +157,7 @@ function Client({ c, quietDays }: { c: ClientPosts; quietDays: number }) {
             <Stuck key={f.post_id} bid={c.business_id} f={f} />
           ))}
           {c.failed_total > c.failed.length ? (
-            <li className="text-[13px] text-muted">
+            <li className="text-[13px] text-muted-foreground">
               And {formatNumber(c.failed_total - c.failed.length)} more like these.
             </li>
           ) : null}
@@ -181,12 +181,12 @@ function Client({ c, quietDays }: { c: ClientPosts; quietDays: number }) {
             />
           ) : null}
           {c.by_hand ? (
-            <li className="rounded-[12px] bg-fill-2 px-4 py-2.5 text-[13.5px]">
+            <li className="rounded-xl bg-muted px-4 py-2.5 text-[13px]">
               {formatNumber(c.by_hand)} {c.by_hand === 1 ? "is" : "are"} ready for them to post by hand.
             </li>
           ) : null}
           {c.needs === "quiet" ? (
-            <li className="rounded-[12px] bg-fill-2 px-4 py-2.5 text-[13.5px]">
+            <li className="rounded-xl bg-muted px-4 py-2.5 text-[13px]">
               Nothing went out in the last {formatNumber(quietDays)} days and nothing is planned. A good moment to help
               them plan.
             </li>
@@ -203,11 +203,11 @@ function Stuck({ bid, f }: { bid: string; f: StuckPost }) {
     success: "Sending it again now",
   });
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-[12px] bg-[var(--critical-soft)] px-4 py-2.5 text-[13.5px]">
+    <li className="flex flex-wrap items-center gap-3 rounded-xl bg-destructive/10 px-4 py-2.5 text-[13px]">
       <PlatformMark platform={f.platform} size={20} />
       <span className="min-w-0 flex-1 basis-48">
         <span className="font-medium">{f.unsure ? "It may have gone out" : f.why || "The platform said no"}</span>
-        <span className="block text-[12.5px] text-text-2">{formatDateTime(f.at)}, your time</span>
+        <span className="block text-xs text-foreground/80">{formatDateTime(f.at)}, your time</span>
       </span>
       {f.can_retry ? (
         <Button
@@ -226,7 +226,7 @@ function Stuck({ bid, f }: { bid: string; f: StuckPost }) {
 function Remind({ bid, about, text }: { bid: string; about: string; text: string }) {
   const remind = useAction(() => api.post(`${POSTS}/${bid}/remind`, { about }), { success: "They get a reminder" });
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-[12px] bg-[var(--warning-soft)] px-4 py-2.5 text-[13.5px]">
+    <li className="flex flex-wrap items-center gap-3 rounded-xl bg-warning/12 px-4 py-2.5 text-[13px]">
       <span className="min-w-0 flex-1 basis-48">{text}</span>
       <Button
         size="sm"

@@ -13,10 +13,10 @@ import type { Agenda, AgendaItem, Deadline, Deadlines } from "./types";
 
 /** A row that is a link when there is somewhere to go, and plain text when there is not. */
 function Row({ to, children }: { to: string | null; children: ReactNode }) {
-  const cls = "flex w-full items-start gap-3 rounded-[12px] px-3 py-2.5 text-start";
+  const cls = "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start";
   if (!to) return <div className={cls}>{children}</div>;
   return (
-    <Link {...(target(to) as { to: string })} className={`${cls} hover:bg-fill-2`}>
+    <Link {...(target(to) as { to: string })} className={`${cls} hover:bg-muted`}>
       {children}
     </Link>
   );
@@ -55,13 +55,15 @@ export function ThisWeek({ bid, agenda }: { bid: string; agenda: Agenda | undefi
         {agenda.items.slice(0, 5).map((item) => (
           <li key={item.key}>
             <Row to={agendaLink(bid, item)}>
-              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-fill-2 text-[12px] font-semibold tabular text-text-2">
+              <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular text-foreground/80">
                 {item.rank}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-medium break-words">{item.title}</span>
-                {item.why ? <span className="block text-[13px] text-muted break-words">{item.why}</span> : null}
-                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                <span className="block text-sm font-medium break-words">{item.title}</span>
+                {item.why ? (
+                  <span className="block text-[13px] text-muted-foreground break-words">{item.why}</span>
+                ) : null}
+                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   {item.owner_role ? <span>{item.owner_role}</span> : null}
                   {item.needs_founder ? <Badge tone="warning">Needs you</Badge> : null}
                   {item.carried_weeks ? (
@@ -123,12 +125,12 @@ export function ComingUp({ bid, currency }: { bid: string; currency: string }) {
             <li key={`${d.kind}${d.entity?.id ?? d.title}${d.date}`}>
               <Row to={deadlineLink(bid, d)}>
                 <CalendarClock
-                  className={`mt-0.5 size-4 shrink-0 ${d.overdue ? "text-critical" : "text-muted"}`}
+                  className={`mt-0.5 size-4 shrink-0 ${d.overdue ? "text-destructive" : "text-muted-foreground"}`}
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-medium break-words">{d.title}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
+                  <span className="block text-sm font-medium break-words">{d.title}</span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     <span>{formatDay(d.date)}</span>
                     {d.overdue ? <Badge tone="critical">Overdue</Badge> : null}
                     {typeof d.amount_minor === "number" ? (
@@ -146,10 +148,10 @@ export function ComingUp({ bid, currency }: { bid: string; currency: string }) {
 }
 
 const LEVEL: Record<string, { icon: ReactNode; word: string }> = {
-  critical: { icon: <AlertTriangle className="size-4 text-critical" aria-hidden />, word: "Urgent" },
+  critical: { icon: <AlertTriangle className="size-4 text-destructive" aria-hidden />, word: "Urgent" },
   warning: { icon: <AlertTriangle className="size-4 text-warning" aria-hidden />, word: "Worth a look" },
-  success: { icon: <CheckCircle2 className="size-4 text-good" aria-hidden />, word: "Good news" },
-  info: { icon: <Info className="size-4 text-accent" aria-hidden />, word: "For you to know" },
+  success: { icon: <CheckCircle2 className="size-4 text-success" aria-hidden />, word: "Good news" },
+  info: { icon: <Info className="size-4 text-link" aria-hidden />, word: "For you to know" },
 };
 
 export function Briefing({ bid, items }: { bid: string; items: BriefingItem[] }) {
@@ -168,8 +170,10 @@ export function Briefing({ bid, items }: { bid: string; items: BriefingItem[] })
                   <span className="sr-only">{level.word}: </span>
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-medium break-words">{b.title}</span>
-                  {b.body ? <span className="block text-[13px] text-muted break-words">{b.body}</span> : null}
+                  <span className="block text-sm font-medium break-words">{b.title}</span>
+                  {b.body ? (
+                    <span className="block text-[13px] text-muted-foreground break-words">{b.body}</span>
+                  ) : null}
                 </span>
               </Row>
             </li>

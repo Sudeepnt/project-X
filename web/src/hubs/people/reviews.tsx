@@ -56,19 +56,19 @@ function Editor({ bid, r }: { bid: string; r: Review }) {
           </Button>
         </div>
       </section>
-      <section className="space-y-4 rounded-[14px] bg-fill-2 p-4">
+      <section className="space-y-4 rounded-xl bg-muted p-4">
         <Sub>The manager's part</Sub>
         <Field label="Manager's notes">
           {(id) => <Textarea id={id} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={5000} />}
         </Field>
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">Rating</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Rating</p>
           <Segmented<Rating>
             value={rating}
             onChange={setRating}
             options={RATINGS.map((n) => ({ value: n, label: n }))}
           />
-          <p className="mt-1.5 text-[13px] text-muted">
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
             1 is the lowest and 5 the highest. It is the manager's own view, written by a person.
           </p>
         </div>
@@ -107,22 +107,22 @@ function ReviewSheet({ bid, r, onClose }: { bid: string; r: Review | undefined; 
             />
             <section>
               <Sub>Manager's notes</Sub>
-              <p className="text-[14px] whitespace-pre-wrap text-text-2">{r.manager_notes || "None written."}</p>
+              <p className="text-sm whitespace-pre-wrap text-foreground/80">{r.manager_notes || "None written."}</p>
             </section>
             <section>
               <Sub>Their own notes</Sub>
-              <p className="text-[14px] whitespace-pre-wrap text-text-2">{r.self_notes || "None written."}</p>
+              <p className="text-sm whitespace-pre-wrap text-foreground/80">{r.self_notes || "None written."}</p>
             </section>
             <section>
               <Sub>Goals</Sub>
               {r.goals?.length ? (
-                <ul className="list-disc space-y-1 ps-5 text-[14px] text-text-2">
+                <ul className="list-disc space-y-1 ps-5 text-sm text-foreground/80">
                   {r.goals.map((g) => (
                     <li key={g}>{g}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[14px] text-muted">None set.</p>
+                <p className="text-sm text-muted-foreground">None set.</p>
               )}
             </section>
             <Note>A finished review can't be changed.</Note>
@@ -141,7 +141,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
   const who = (r: Review) => (
     <span>
       <span className="font-medium">{r.employee_name ?? "Someone no longer listed"}</span>
-      <span className="block text-[13px] font-normal text-muted">{cycleName(r.cycle)}</span>
+      <span className="block text-[13px] font-normal text-muted-foreground">{cycleName(r.cycle)}</span>
     </span>
   );
   const todo: Column<Review>[] = [
@@ -149,7 +149,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
     {
       header: "Due",
       cell: (r) => (
-        <span className={cn(late(r) && "text-critical")}>
+        <span className={cn(late(r) && "text-destructive")}>
           {late(r) ? `${day(r.due_date)}, overdue` : day(r.due_date)}
         </span>
       ),

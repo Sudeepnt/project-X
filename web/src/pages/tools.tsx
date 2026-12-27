@@ -62,18 +62,18 @@ function ConnectedRow({ bid, app, c }: { bid: string; app: AppInfo; c: Connectio
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
       <span className="min-w-0 flex-1 basis-48">
-        <span className="flex items-center gap-2 text-[15px] font-medium">
+        <span className="flex items-center gap-2 text-sm font-medium">
           {app.title}
           {c.status !== "connected" ? <Badge tone="critical">Needs reconnecting</Badge> : null}
         </span>
-        <span className="block truncate text-[13px] text-muted">
+        <span className="block truncate text-[13px] text-muted-foreground">
           {c.last_error ??
             [c.account, c.last_used_at ? `used ${timeAgo(c.last_used_at)}` : "not used yet"].filter(Boolean).join(", ")}
         </span>
       </span>
       <Select
         aria-label={`What the AI may do in ${app.title}`}
-        className="h-9 w-auto text-[14px]"
+        className="h-9 w-auto text-sm"
         value={c.ai_access}
         disabled={access.isPending}
         onChange={(e) => access.mutate(e.target.value)}
@@ -167,40 +167,40 @@ function ConnectSheet({ bid, app, onClose }: { bid: string; app: AppInfo | null;
     <Sheet open onOpenChange={(o) => !o && onClose()} title={app.title} subtitle={app.description}>
       <div className="space-y-6">
         {app.connections.length ? (
-          <p className="flex items-center gap-2 rounded-[12px] bg-[var(--good-soft)] px-3.5 py-2.5 text-[14px]">
-            <Check className="size-4 text-good" /> Connected
+          <p className="flex items-center gap-2 rounded-xl bg-success/10 px-3.5 py-2.5 text-sm">
+            <Check className="size-4 text-success" /> Connected
             {app.connections[0]?.account ? ` as ${app.connections[0].account}` : ""}
           </p>
         ) : null}
         <div>
-          <h3 className="mb-2 text-[13px] font-semibold text-text-2">What the AI can do there</h3>
-          <ul className="space-y-1.5 text-[14px]">
+          <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">What the AI can do there</h3>
+          <ul className="space-y-1.5 text-sm">
             {app.ai_actions.map((a) => (
               <li key={a.key} className="flex items-center justify-between gap-3">
                 {a.title}
-                <span className="text-[12.5px] text-muted">
+                <span className="text-xs text-muted-foreground">
                   {a.kind === "write" ? "asks you first" : "straight away"}
                 </span>
               </li>
             ))}
             {app.generic_api || ways.includes("mcp") || ways.includes("api") ? (
-              <li className="text-text-2">
+              <li className="text-foreground/80">
                 {app.ai_actions.length ? "And look" : "Look"} things up there when you ask. Anything that changes data
                 waits for your yes.
               </li>
             ) : ways.includes("bridge") ? (
-              <li className="text-text-2">Whatever you've set up for it in Zapier, Make, Pipedream or n8n.</li>
+              <li className="text-foreground/80">Whatever you've set up for it in Zapier, Make, Pipedream or n8n.</li>
             ) : null}
           </ul>
         </div>
 
         {ownApp && app.provider ? (
           <form onSubmit={submit(() => own.mutate())} className="space-y-3">
-            <p className="text-[14px] text-text-2">
+            <p className="text-sm text-foreground/80">
               One-click {app.title} isn't switched on here yet. You can connect with your own {sentence(app.provider)}{" "}
               app: create one in its developer settings with this return address, then paste its two values.
             </p>
-            <code className="block rounded-[10px] bg-fill-2 px-3 py-2 text-[12.5px] break-all">
+            <code className="block rounded-lg bg-muted px-3 py-2 text-xs break-all">
               {window.location.origin}/oauth/apps/callback
             </code>
             <Field label="Client ID">
@@ -227,14 +227,18 @@ function ConnectSheet({ bid, app, onClose }: { bid: string; app: AppInfo | null;
             <Button variant="primary" loading={start.isPending} onClick={() => start.mutate({ via: "oauth" })}>
               Connect {app.title}
             </Button>
-            <p className="mt-2 text-[13px] text-muted">You'll sign in at {app.title} and choose what to share.</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              You'll sign in at {app.title} and choose what to share.
+            </p>
           </div>
         ) : app.mcp_url ? (
           <div>
             <Button variant="primary" loading={start.isPending} onClick={() => start.mutate({ via: "mcp" })}>
               Connect {app.title}
             </Button>
-            <p className="mt-2 text-[13px] text-muted">You'll sign in at {app.title} and choose what to share.</p>
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              You'll sign in at {app.title} and choose what to share.
+            </p>
           </div>
         ) : paste ? (
           <form
@@ -288,7 +292,7 @@ function ConnectSheet({ bid, app, onClose }: { bid: string; app: AppInfo | null;
             <Button type="submit" variant="primary" loading={keys.isPending}>
               Connect {app.title}
             </Button>
-            <p className="text-[13px] text-muted">
+            <p className="text-[13px] text-muted-foreground">
               Keys are locked away as soon as you save. Nobody can read them back, including you.
             </p>
           </form>
@@ -327,7 +331,7 @@ function ConnectSheet({ bid, app, onClose }: { bid: string; app: AppInfo | null;
             </Button>
           </form>
         ) : (
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             {app.title} has no way in of its own. Connect Zapier, Make, Pipedream or n8n once, set {app.title} up there,
             and the AI can use it through that.
           </p>
@@ -394,7 +398,7 @@ export function Tools() {
           {connected.length ? (
             <Card className="overflow-hidden">
               <h2 className="px-5 pt-5 pb-1 text-[17px] font-semibold tracking-[-0.02em]">Connected</h2>
-              <ul className="divide-y divide-hairline">
+              <ul className="divide-y divide-border">
                 {connected.flatMap((a) =>
                   a.connections.map((c) => <ConnectedRow key={c.id} bid={bid} app={a} c={c} />),
                 )}
@@ -403,7 +407,7 @@ export function Tools() {
           ) : null}
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-56 flex-1">
-              <Search className="pointer-events-none absolute top-3 left-3 size-4 text-faint" />
+              <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
               <Input
                 aria-label="Find a tool"
                 className="pl-9"
@@ -435,14 +439,14 @@ export function Tools() {
                   <button
                     type="button"
                     onClick={() => setOpen(a.key)}
-                    className="flex h-full w-full flex-col rounded-[16px] bg-surface p-4 text-left shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
+                    className="flex h-full w-full flex-col rounded-2xl bg-card p-4 text-left shadow-xs ring-1 ring-border transition-shadow hover:shadow-md"
                   >
                     <span className="flex items-start justify-between gap-2">
-                      <span className="text-[15px] font-medium">{a.title}</span>
+                      <span className="text-sm font-medium">{a.title}</span>
                       {a.connections.length ? <Badge tone="good">Connected</Badge> : null}
                     </span>
-                    <span className="mt-1 line-clamp-2 flex-1 text-[13px] text-text-2">{a.description}</span>
-                    <span className="mt-3 text-[12.5px] text-muted">
+                    <span className="mt-1 line-clamp-2 flex-1 text-[13px] text-foreground/80">{a.description}</span>
+                    <span className="mt-3 text-xs text-muted-foreground">
                       {kind(a.category)}, {HOW[a.ways_to_connect[0] ?? "bridge"]}
                     </span>
                   </button>

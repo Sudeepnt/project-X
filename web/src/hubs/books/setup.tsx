@@ -205,19 +205,19 @@ function SettingsForm({ bid, saved }: { bid: string; saved: Settings }) {
       >
         <div className="grid gap-5 md:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-[13px] font-medium text-text-2">Days late on which a reminder goes</p>
+            <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Days late on which a reminder goes</p>
             <ul className="mb-3 flex flex-wrap gap-2">
               {d.dunning_days.length ? (
                 d.dunning_days.map((n) => (
                   <li
                     key={n}
-                    className="inline-flex items-center gap-1 rounded-full bg-fill-2 py-1 ps-3 pe-1 text-[13.5px]"
+                    className="inline-flex items-center gap-1 rounded-full bg-muted py-1 ps-3 pe-1 text-[13px]"
                   >
                     {n === 1 ? "1 day" : `${formatNumber(n)} days`}
                     <button
                       type="button"
                       aria-label={n === 1 ? "Remove the reminder at 1 day" : `Remove the reminder at ${n} days`}
-                      className="rounded-full p-1 text-muted hover:bg-fill hover:text-text"
+                      className="rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                       onClick={() => setD({ ...d, dunning_days: d.dunning_days.filter((x) => x !== n) })}
                     >
                       <X className="size-3.5" aria-hidden />
@@ -225,7 +225,7 @@ function SettingsForm({ bid, saved }: { bid: string; saved: Settings }) {
                   </li>
                 ))
               ) : (
-                <li className="text-[14px] text-muted">No reminders are sent.</li>
+                <li className="text-sm text-muted-foreground">No reminders are sent.</li>
               )}
             </ul>
             <Field label="Add a day" hint="From 1 to 120 days late. Up to six reminders.">
@@ -270,11 +270,11 @@ function SettingsForm({ bid, saved }: { bid: string; saved: Settings }) {
 
       <div
         className={cn(
-          "mb-5 flex flex-wrap items-center justify-end gap-3 rounded-[14px] px-4 py-3",
-          dirty ? "sticky bottom-3 z-10 bg-elevated shadow-[var(--shadow-md)] ring-1 ring-hairline" : "bg-fill-2",
+          "mb-5 flex flex-wrap items-center justify-end gap-3 rounded-xl px-4 py-3",
+          dirty ? "sticky bottom-3 z-10 bg-popover shadow-md ring-1 ring-border" : "bg-muted",
         )}
       >
-        <span className="text-[13px] text-muted">
+        <span className="text-[13px] text-muted-foreground">
           {Object.keys(changed).length
             ? "You have changes that are not saved."
             : "Everything is saved. Only the owner can change these."}

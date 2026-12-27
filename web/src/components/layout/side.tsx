@@ -1,11 +1,11 @@
 /**
- * The side panel both faces share: the client's and our employees'. A sheet of paper lying on the canvas, with a
- * wordmark, one main button, rows with counts, a tree for the open area, and the person at the foot. It can be folded
- * to a rail of icons (kept in this browser). Every measure is here, so the two never drift apart: see docs/DESIGN.md.
+ * The frame both faces share, as Panelo draws it: the menu lies on the grey ground, the page is a sheet raised beside
+ * it, and the open row of the menu is a white key. The menu folds to a rail of icons (kept in this browser). Every
+ * measure is here, so the client's side and the desk never drift apart: see docs/DESIGN.md.
  */
-import * as Dialog from "@radix-ui/react-dialog";
 import { PanelLeft, X } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useSyncExternalStore } from "react";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/panelo/ui/sheet";
 import { Count, Kbd, Tip } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
@@ -50,7 +50,23 @@ const Folded = createContext(false);
 export const useIsFolded = () => useContext(Folded);
 
 /** Leaves room for the panel beside the page. */
-export const besidePanel = (folded: boolean) => (folded ? "lg:ps-[88px]" : "lg:ps-[300px]");
+export const besidePanel = (folded: boolean) => (folded ? "lg:ps-[60px]" : "lg:ps-[256px]");
+
+/**
+ * The edge of the sheet the page lies on. It stays still while the page scrolls under it: the grey around it is this
+ * element's own shadow, so the window keeps its one scrollbar and Back returns to where the person was.
+ */
+export function PageSheet({ folded }: { folded: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "pointer-events-none fixed inset-y-2 end-2 z-20 hidden rounded-2xl shadow-[0_0_0_80px_var(--sidebar),0_1px_3px_rgb(0_0_0/0.06)] ring-1 ring-border transition-[inset-inline-start] duration-200 [clip-path:inset(-8px)] lg:block",
+        folded ? "start-[60px]" : "start-[256px]",
+      )}
+    />
+  );
+}
 
 /* ------------------------------------------------------------------ the panel */
 
@@ -75,8 +91,8 @@ export function SidePanel({
   return (
     <aside
       className={cn(
-        "fixed inset-y-3 start-3 z-30 hidden overflow-hidden rounded-[22px] bg-panel shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-[width] duration-200 lg:block",
-        folded ? "w-[68px]" : "w-[280px]",
+        "fixed inset-y-0 start-0 z-30 hidden overflow-hidden bg-sidebar transition-[width] duration-200 lg:block",
+        folded ? "w-[60px]" : "w-[256px]",
       )}
     >
       <Folded.Provider value={folded}>
@@ -87,7 +103,7 @@ export function SidePanel({
           foot={foot}
           fold={
             <IconButton label={folded ? "Open the menu" : "Fold the menu"} onClick={() => onFold(!folded)}>
-              <PanelLeft className="size-[18px]" aria-hidden />
+              <PanelLeft className="size-4" aria-hidden />
             </IconButton>
           }
         >
@@ -115,7 +131,7 @@ function PanelBody({
 }) {
   const folded = useIsFolded();
   return (
-    <div className={cn("flex h-full flex-col", folded ? "items-center px-2 py-3.5" : "px-3 py-3.5")}>
+    <div className={cn("flex h-full flex-col", folded ? "items-center px-2 py-3" : "px-2.5 py-3")}>
       <div className={cn("flex shrink-0 items-center", folded ? "flex-col gap-2" : "gap-0.5")}>
         <div className={cn("min-w-0", folded ? "" : "flex-1")}>{head}</div>
         {fold}
@@ -123,18 +139,14 @@ function PanelBody({
       <nav
         aria-label={label}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 [scrollbar-width:thin]",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain py-2.5 [mask-image:linear-gradient(to_bottom,transparent,black_10px,black_calc(100%-20px),transparent)] [scrollbar-width:none]",
           folded ? "w-full" : "-mx-1 px-1",
         )}
       >
         {children}
       </nav>
       {folded ? null : card}
-      <div
-        className={cn("w-full shrink-0 border-t border-hairline pt-3", folded && "flex flex-col items-center gap-1.5")}
-      >
-        {foot}
-      </div>
+      <div className={cn("w-full shrink-0 pt-1", folded && "flex flex-col items-center gap-1.5")}>{foot}</div>
     </div>
   );
 }
@@ -156,31 +168,26 @@ export function SideDrawer({
   foot: ReactNode;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-in bg-[rgb(28_27_22/0.38)] lg:hidden" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          className="fixed inset-y-2 start-2 z-50 w-[min(300px,calc(100vw-48px))] animate-in overflow-hidden rounded-[22px] bg-panel shadow-[var(--shadow-lg)] ring-1 ring-hairline lg:hidden"
+    <Sheet side="left" open={open} onOpenChange={(o) => onOpenChange(o)}>
+      <SheetContent
+        overlayClassName="bg-black/25 lg:hidden dark:bg-black/50"
+        className="w-[min(280px,calc(100vw-48px))] overflow-hidden bg-sidebar lg:hidden"
+      >
+        <SheetTitle className="sr-only">{label}</SheetTitle>
+        <PanelBody
+          label={label}
+          head={head}
+          foot={foot}
+          fold={
+            <SheetClose render={<IconButton label="Close the menu" />}>
+              <X className="size-4" aria-hidden />
+            </SheetClose>
+          }
         >
-          <Dialog.Title className="sr-only">{label}</Dialog.Title>
-          <PanelBody
-            label={label}
-            head={head}
-            foot={foot}
-            fold={
-              <Dialog.Close asChild>
-                <IconButton label="Close the menu">
-                  <X className="size-[18px]" aria-hidden />
-                </IconButton>
-              </Dialog.Close>
-            }
-          >
-            {children}
-          </PanelBody>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          {children}
+        </PanelBody>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -192,7 +199,7 @@ export function Mark({ children, className }: { children: ReactNode; className?:
     <span
       aria-hidden
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-accent-fill font-display text-[19px] leading-none font-semibold text-on-accent",
+        "flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[15px] leading-none font-semibold text-primary-foreground",
         className,
       )}
     >
@@ -201,16 +208,14 @@ export function Mark({ children, className }: { children: ReactNode; className?:
   );
 }
 
-/** A name set like a nameplate, with one quiet line under it. */
+/** A name, with one quiet line under it. */
 export function Wordmark({
   name,
   note,
-  small,
   line,
 }: {
   name: string;
   note?: ReactNode;
-  small?: boolean;
   /** Only one line fits (the bar of a phone). */
   line?: boolean;
 }) {
@@ -218,14 +223,13 @@ export function Wordmark({
     <span className="block min-w-0 flex-1">
       <span
         className={cn(
-          "font-display leading-[1.12] font-semibold tracking-[-0.018em] [overflow-wrap:anywhere]",
-          line ? "line-clamp-1" : "line-clamp-2",
-          small ? "text-[16.5px]" : "text-[19px]",
+          "text-sm leading-[18px] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]",
+          line || note ? "line-clamp-1" : "line-clamp-2",
         )}
       >
         {name}
       </span>
-      {note ? <span className="block truncate text-[12.5px] leading-snug text-muted">{note}</span> : null}
+      {note ? <span className="block truncate text-xs leading-4 text-muted-foreground">{note}</span> : null}
     </span>
   );
 }
@@ -243,8 +247,8 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "relative flex size-9 shrink-0 items-center justify-center rounded-control text-text-2 transition-colors hover:bg-fill-2 hover:text-text pointer-coarse:size-11",
-        framed && "bg-elevated ring-1 ring-hairline ring-inset shadow-[var(--shadow-sm)]",
+        "relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-open:bg-muted pointer-coarse:size-11",
+        framed && "bg-card text-foreground/80 shadow-xs ring-1 ring-border",
         className,
       )}
       {...props}
@@ -280,8 +284,8 @@ export function MainAction({
       disabled={busy}
       aria-label={folded ? label : undefined}
       className={cn(
-        "mb-3 flex h-11 items-center rounded-[13px] bg-accent-fill text-[14.5px] font-medium text-on-accent shadow-[0_1px_2px_rgb(0_0_0/0.16)] transition-[background] hover:bg-[color-mix(in_srgb,var(--accent-fill)_86%,var(--bg))]",
-        folded ? "mx-auto w-11 justify-center" : "w-full gap-3 px-3.5",
+        "mb-3 flex h-9 items-center rounded-lg bg-primary text-sm font-medium text-primary-foreground shadow-xs transition-[background-color,scale] hover:bg-primary/85 active:scale-[0.98] pointer-coarse:h-11",
+        folded ? "mx-auto w-9 justify-center" : "w-full gap-2.5 px-2.5",
       )}
     >
       {icon}
@@ -289,11 +293,11 @@ export function MainAction({
         <>
           <span className="flex-1 text-start">{label}</span>
           {keys ? (
-            <span aria-hidden className="font-mono text-[12px] opacity-65">
+            <span aria-hidden className="text-xs opacity-65">
               {keys}
             </span>
           ) : null}
-          {count ? <span className="font-mono text-[13px] tabular opacity-75">{count}</span> : null}
+          {count ? <span className="text-[13px] tabular opacity-75">{count}</span> : null}
         </>
       )}
     </button>
@@ -313,7 +317,7 @@ export function SearchField({ onClick, label, keys }: { onClick: () => void; lab
     <button
       type="button"
       onClick={onClick}
-      className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-control bg-elevated ps-3 pe-2 text-[14px] text-muted shadow-[var(--shadow-sm)] ring-1 ring-hairline ring-inset transition-colors hover:text-text"
+      className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-card ps-2.5 pe-1.5 text-[13px] text-muted-foreground shadow-xs ring-1 ring-border transition-colors hover:text-foreground"
     >
       <SearchSign />
       <span className="flex-1 text-start">{label}</span>
@@ -322,7 +326,7 @@ export function SearchField({ onClick, label, keys }: { onClick: () => void; lab
   );
 }
 const SearchSign = () => (
-  <svg viewBox="0 0 24 24" className="lucide size-[17px]" fill="none" stroke="currentColor" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="lucide size-4" fill="none" stroke="currentColor" aria-hidden="true">
     <circle cx="11" cy="11" r="7.5" />
     <path d="m20.5 20.5-4-4" strokeLinecap="round" />
   </svg>
@@ -349,16 +353,18 @@ export function SideRow({
 }) {
   const folded = useIsFolded();
   const look = cn(
-    "flex items-center rounded-control text-[14.5px] font-medium transition-colors pointer-coarse:h-11",
-    folded ? "relative mx-auto size-10 justify-center" : "h-10 w-full gap-3 px-3 text-start",
-    active ? "bg-accent-soft text-text" : "text-text-2 hover:bg-fill-2 hover:text-text",
+    "flex items-center rounded-lg text-sm transition-colors pointer-coarse:h-11",
+    folded ? "relative mx-auto size-9 justify-center" : "h-[34px] w-full gap-2.5 px-2.5 text-start",
+    active
+      ? "bg-card font-medium text-foreground shadow-xs ring-1 ring-border"
+      : "text-foreground/80 hover:bg-muted hover:text-foreground",
   );
   const inside = (
     <>
-      <Icon className={cn("size-[19px] shrink-0", active ? "text-text" : "text-muted")} aria-hidden />
+      <Icon className={cn("size-[17px] shrink-0", active ? "text-foreground" : "text-muted-foreground")} aria-hidden />
       <span className={folded ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
       {count && !folded ? (
-        <Count strong={strong} className={strong ? undefined : "-me-1"}>
+        <Count strong={strong} className={strong ? "h-[18px] rounded-full" : "-me-1"}>
           {count}
         </Count>
       ) : null}
@@ -366,7 +372,7 @@ export function SideRow({
         <>
           <span className="sr-only">{count}</span>
           {strong ? (
-            <span aria-hidden className="absolute end-1.5 top-1.5 size-2 rounded-full bg-critical-fill" />
+            <span aria-hidden className="absolute end-1.5 top-1.5 size-2 rounded-full bg-destructive-solid" />
           ) : null}
         </>
       ) : null}
@@ -392,10 +398,10 @@ export function SideRow({
 
 /** The small label over a group, with at most one thing to do. */
 export function SideLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  if (useIsFolded()) return <div aria-hidden className="mx-auto my-3 h-px w-6 bg-hairline-strong" />;
+  if (useIsFolded()) return <div aria-hidden className="mx-auto my-2.5 h-px w-5 bg-input" />;
   return (
-    <div className="mt-5 mb-1 flex min-h-8 items-center justify-between ps-3 pe-0.5">
-      <span className="caps text-muted">{children}</span>
+    <div className="mt-5 mb-1 flex h-6 items-center justify-between ps-2.5 pe-1">
+      <span className="text-[12.5px] text-muted-foreground">{children}</span>
       {action}
     </div>
   );
@@ -405,22 +411,22 @@ export function SideLabel({ children, action }: { children: ReactNode; action?: 
 export function SideTree({ items }: { items: { key: string; label: string; to: string; active: boolean }[] }) {
   if (useIsFolded() || items.length < 2) return null;
   return (
-    <ul className="ms-[21px] mb-1 pt-0.5">
+    <ul className="ms-[18px] mb-1 pt-0.5">
       {items.map((t, i) => (
-        <li key={t.key} className="relative ps-4">
+        <li key={t.key} className="relative ps-3">
           <span
             aria-hidden
-            className="absolute start-0 top-0 h-[17px] w-3 rounded-es-[8px] border-s border-b border-hairline-strong"
+            className="absolute start-0 top-0 h-[15px] w-2.5 rounded-es-md border-s border-b border-input"
           />
           {i < items.length - 1 ? (
-            <span aria-hidden className="absolute start-0 top-0 h-full border-s border-hairline-strong" />
+            <span aria-hidden className="absolute start-0 top-0 h-full border-s border-input" />
           ) : null}
           <Link
             to={t.to as string}
             aria-current={t.active ? "true" : undefined}
             className={cn(
-              "flex h-[34px] items-center rounded-[9px] px-2.5 text-[13.5px] transition-colors",
-              t.active ? "font-medium text-text" : "text-muted hover:bg-fill-2 hover:text-text",
+              "flex h-[30px] items-center rounded-lg px-2 text-[13px] transition-colors",
+              t.active ? "font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             <span className="truncate">{t.label}</span>
@@ -449,26 +455,11 @@ export function SideCard({
       to={to as string}
       aria-label={label}
       className={cn(
-        "mt-2 mb-3 block shrink-0 rounded-[15px] bg-surface p-3.5 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]",
+        "mt-2 mb-2 block shrink-0 rounded-xl bg-card p-3 shadow-xs ring-1 ring-border transition-shadow hover:shadow-sm",
         long ? "[@media(max-height:940px)]:hidden" : "[@media(max-height:680px)]:hidden",
       )}
     >
       {children}
     </Link>
-  );
-}
-
-/** A person as a small round with their first letter, on one of a few quiet papers. */
-const PAPERS = ["#dfe6d8", "#eadfcb", "#d9e2ea", "#ecdad3", "#e2dcea"];
-export function Avatar({ name, size = 36 }: { name?: string | null; size?: number }) {
-  const n = [...(name ?? "")].reduce((a, c) => a + (c.codePointAt(0) ?? 0), 0);
-  return (
-    <span
-      aria-hidden
-      className="flex shrink-0 items-center justify-center rounded-full font-display font-semibold text-[#2b2a25]"
-      style={{ width: size, height: size, fontSize: size * 0.46, background: PAPERS[n % PAPERS.length] }}
-    >
-      {name?.trim().slice(0, 1).toUpperCase() || "·"}
-    </span>
   );
 }

@@ -135,8 +135,8 @@ export function LogTimeSheet({
       </div>
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-[14px] font-medium">Can be billed</p>
-          <p className="text-[13px] text-muted">Switch off for time the customer does not pay for.</p>
+          <p className="text-sm font-medium">Can be billed</p>
+          <p className="text-[13px] text-muted-foreground">Switch off for time the customer does not pay for.</p>
         </div>
         <Switch checked={billable} onCheckedChange={setBillable} label="Can be billed" />
       </div>
@@ -418,7 +418,7 @@ export function OrderSheet({
       <Field
         label="Supplier"
         hint={
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => setAdding(true)}>
+          <button type="button" className="font-medium text-link hover:underline" onClick={() => setAdding(true)}>
             Add a supplier
           </button>
         }

@@ -19,7 +19,7 @@ function Ideas({ ideas, onPick }: { ideas: Idea[]; onPick: (text: string) => voi
           <button
             type="button"
             onClick={() => onPick(i.example)}
-            className="rounded-full bg-fill-2 px-3 py-1.5 text-start text-[13px] text-text-2 hover:bg-fill hover:text-text"
+            className="rounded-full bg-muted px-3 py-1.5 text-start text-[13px] text-foreground/80 hover:bg-accent hover:text-foreground"
           >
             {i.example}
           </button>
@@ -80,9 +80,9 @@ export function AskPanel({ place, open, onOpen, ideas, send, placeholder, note }
     <section aria-label="Ask the simulation">
       <form
         onSubmit={submit}
-        className="flex items-center gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-center gap-2 rounded-xl bg-card p-2 ps-4 shadow-xs ring-1 ring-border focus-within:ring-2 focus-within:ring-ring"
       >
-        <Telescope className="size-[18px] shrink-0 text-accent" aria-hidden />
+        <Telescope className="size-[18px] shrink-0 text-link" aria-hidden />
         <label htmlFor={id} className="sr-only">
           Ask a what-if
         </label>
@@ -95,7 +95,7 @@ export function AskPanel({ place, open, onOpen, ideas, send, placeholder, note }
           autoComplete="off"
           enterKeyHint="send"
           placeholder={placeholder ?? "Ask a what-if in your own words"}
-          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
+          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-muted-foreground focus-visible:outline-none!"
         />
         <Button
           type="submit"
@@ -107,14 +107,14 @@ export function AskPanel({ place, open, onOpen, ideas, send, placeholder, note }
           icon={<ArrowUp className="size-4" />}
         />
       </form>
-      {note ? <p className="mt-2 text-[12.5px] text-muted">{note}</p> : null}
+      {note ? <p className="mt-2 text-xs text-muted-foreground">{note}</p> : null}
       <Ideas ideas={ideas ?? own.data?.items ?? []} onPick={(example) => put({ text: example })} />
       {open && question.data ? (
         <div className="mt-4">
           <AnswerCard q={question.data} desk={place.desk} onAgain={again} onAsk={(words) => put({ text: words })} />
         </div>
       ) : open && question.error ? (
-        <p className="mt-4 text-[14px] text-muted">
+        <p className="mt-4 text-sm text-muted-foreground">
           That question could not be opened. It may belong to someone else in the business.
         </p>
       ) : null}

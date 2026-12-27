@@ -85,21 +85,21 @@ export function RemindersTab({
         <button
           type="button"
           onClick={() => onOpen(r.id)}
-          className="-mx-2 min-w-0 flex-1 rounded-[10px] px-2 py-0.5 text-start hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none"
+          className="-mx-2 min-w-0 flex-1 rounded-lg px-2 py-0.5 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
         >
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[15px] font-medium">{r.title}</span>
+            <span className="text-sm font-medium">{r.title}</span>
             {r.importance === "high" ? <Badge tone="critical">{importanceWord(r.importance)}</Badge> : null}
             {finished ? <Pill word={reminderStatus(r.status)} /> : null}
           </span>
-          <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-text-2">
-            <span className={cn(late && "font-medium text-critical")}>{dueLabel(r, zone)}</span>
+          <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-foreground/80">
+            <span className={cn(late && "font-medium text-destructive")}>{dueLabel(r, zone)}</span>
             <span>{reminderKind(r.kind)}</span>
             {says ? <span>{says}</span> : null}
             {by ? <span>{by}</span> : null}
           </span>
           {!finished && r.next_notify_at ? (
-            <span className="mt-0.5 block text-[12.5px] text-muted">
+            <span className="mt-0.5 block text-xs text-muted-foreground">
               Next warning: {dayTimeLabel(r.next_notify_at, zone)}
             </span>
           ) : null}
@@ -174,7 +174,7 @@ export function RemindersTab({
               { value: "finished", label: "Finished" },
             ]}
           />
-          <span className="flex items-center gap-2 text-[13px] text-text-2">
+          <span className="flex items-center gap-2 text-[13px] text-foreground/80">
             <span aria-hidden>Kind</span>
             <Select
               aria-label="Kind"
@@ -190,7 +190,7 @@ export function RemindersTab({
               ))}
             </Select>
           </span>
-          <span className="flex items-center gap-2 text-[13px] text-text-2">
+          <span className="flex items-center gap-2 text-[13px] text-foreground/80">
             <Switch
               label="Also show the reminders that come with my events"
               checked={withEvents}
@@ -229,7 +229,7 @@ export function RemindersTab({
               );
             if (finished)
               return (
-                <ul className="divide-y divide-hairline border-t border-hairline" aria-label="Finished reminders">
+                <ul className="divide-y divide-border border-t border-border" aria-label="Finished reminders">
                   {[...rows].reverse().map((r) => row(r, false))}
                 </ul>
               );
@@ -237,11 +237,16 @@ export function RemindersTab({
               const mine = rows.filter((r) => bucketOf(r, zone) === b.key);
               if (!mine.length) return null;
               return (
-                <div key={b.key} className="border-t border-hairline">
-                  <h3 className={cn("caps px-5 pt-4 pb-1.5", b.key === "overdue" ? "text-critical" : "text-muted")}>
+                <div key={b.key} className="border-t border-border">
+                  <h3
+                    className={cn(
+                      "eyebrow px-5 pt-4 pb-1.5",
+                      b.key === "overdue" ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  >
                     {b.title}
                   </h3>
-                  <ul className="divide-y divide-hairline" aria-label={b.title}>
+                  <ul className="divide-y divide-border" aria-label={b.title}>
                     {mine.map((r) => row(r, b.key === "overdue"))}
                   </ul>
                 </div>

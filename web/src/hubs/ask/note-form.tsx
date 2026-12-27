@@ -151,8 +151,8 @@ function Choice({
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <p className="text-[14px] font-medium">{label}</p>
-        <p className="text-[13px] text-muted">{detail}</p>
+        <p className="text-sm font-medium">{label}</p>
+        <p className="text-[13px] text-muted-foreground">{detail}</p>
       </div>
       <Switch label={label} checked={checked} onCheckedChange={onChange} />
     </div>

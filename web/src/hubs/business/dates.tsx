@@ -89,7 +89,7 @@ export function DatesTab({ bid }: { bid: string }) {
                 </Notice>
               ) : null}
               <Card className="overflow-hidden">
-                <ul className="divide-y divide-hairline">
+                <ul className="divide-y divide-border">
                   {rows.slice(0, shown).map((i) => {
                     const home = homeOf(bid, i.entity.kind, i.entity.id);
                     const onTheMap = words.kind(i.entity.kind);
@@ -99,11 +99,13 @@ export function DatesTab({ bid }: { bid: string }) {
                         className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3"
                       >
                         <div className="w-32 shrink-0">
-                          <p className="text-[14px] font-medium">{formatDay(i.date)}</p>
-                          <p className={cn("text-[13px]", i.overdue ? "text-critical" : "text-muted")}>{when(i)}</p>
+                          <p className="text-sm font-medium">{formatDay(i.date)}</p>
+                          <p className={cn("text-[13px]", i.overdue ? "text-destructive" : "text-muted-foreground")}>
+                            {when(i)}
+                          </p>
                         </div>
                         <div className="min-w-0 flex-1 basis-52">
-                          <p className="text-[14px] break-words">
+                          <p className="text-sm break-words">
                             {onTheMap ? (
                               <ThingLink
                                 bid={bid}
@@ -121,7 +123,7 @@ export function DatesTab({ bid }: { bid: string }) {
                               titleOf(i)
                             )}
                           </p>
-                          <p className="text-[13px] text-muted">
+                          <p className="text-[13px] text-muted-foreground">
                             {words.department(i.department)}
                             {i.amount_minor ? `, ${formatMoney(i.amount_minor, currency)}` : ""}
                           </p>

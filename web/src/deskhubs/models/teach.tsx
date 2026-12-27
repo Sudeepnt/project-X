@@ -110,7 +110,9 @@ export function TeachTab() {
                     <span className="block">
                       <span className="block font-medium">{taskWord(s.task)}</span>
                       {s.built_at ? (
-                        <span className="block text-[13px] font-normal text-muted">{formatDateTime(s.built_at)}</span>
+                        <span className="block text-[13px] font-normal text-muted-foreground">
+                          {formatDateTime(s.built_at)}
+                        </span>
                       ) : null}
                     </span>
                   ),
@@ -164,14 +166,14 @@ function AddModel({ set, onClose }: { set: TrainingSet | null; onClose: () => vo
       onSubmit={() => save.mutate()}
     >
       {set ? (
-        <div className="rounded-[12px] bg-fill-2 px-4 py-2">
+        <div className="rounded-xl bg-muted px-4 py-2">
           <Facts
             rows={[
               ["File to teach with", <Path key="t" text={set.train_key} />],
               ["File for the check", <Path key="h" text={set.holdout_key} />],
             ]}
           />
-          <p className="pb-2 text-[13px] text-muted">
+          <p className="pb-2 text-[13px] text-muted-foreground">
             Whoever teaches the model finds both in our file store, under these names.
           </p>
         </div>
@@ -194,6 +196,4 @@ function AddModel({ set, onClose }: { set: TrainingSet | null; onClose: () => vo
   );
 }
 
-const Path = ({ text }: { text: string }) => (
-  <span className="font-mono text-[12.5px] break-all select-all">{text}</span>
-);
+const Path = ({ text }: { text: string }) => <span className="font-mono text-xs break-all select-all">{text}</span>;

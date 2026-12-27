@@ -17,15 +17,15 @@ export function StagesTab() {
 
 function CheckList({ checks }: { checks: Checks }) {
   return (
-    <ul className="space-y-1.5 text-[14px]">
+    <ul className="space-y-1.5 text-sm">
       {Object.entries(checks).map(([key, ok]) => (
         <li key={key} className="flex items-start gap-2.5">
           {ok ? (
-            <Check className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />
+            <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
           ) : (
-            <Circle className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
+            <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           )}
-          <span className={ok ? undefined : "text-text-2"}>
+          <span className={ok ? undefined : "text-foreground/80"}>
             {checkWord(key)}
             <span className="sr-only">{ok ? " (done)" : " (not yet)"}</span>
           </span>
@@ -63,10 +63,10 @@ function Step({ g, now }: { g: Gate; now: boolean }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold">
+          <h3 className="text-sm font-semibold">
             {g.stage + 1}. {stepWord(g.title)}
           </h3>
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {done} of {total} done
           </p>
         </div>
@@ -82,11 +82,11 @@ function Step({ g, now }: { g: Gate; now: boolean }) {
       {open ? (
         <div className="mt-3 grid gap-5 sm:grid-cols-2">
           <div>
-            <h4 className="mb-2 text-[13px] font-semibold text-text-2">Built</h4>
+            <h4 className="mb-2 text-[13px] font-semibold text-foreground/80">Built</h4>
             <CheckList checks={g.deliverables} />
           </div>
           <div>
-            <h4 className="mb-2 text-[13px] font-semibold text-text-2">Proven by the records</h4>
+            <h4 className="mb-2 text-[13px] font-semibold text-foreground/80">Proven by the records</h4>
             <CheckList checks={g.proof} />
           </div>
           {seen.length ? (
@@ -108,7 +108,7 @@ function Plan({ s }: { s: Stages }) {
         subtitle="The next step starts only when the one before it is proven, however long that takes. There are no dates."
         flush
       >
-        <ol className="divide-y divide-hairline border-t border-hairline">
+        <ol className="divide-y divide-border border-t border-border">
           {s.gates.map((g) => (
             <Step key={g.stage} g={g} now={g.stage === s.current_stage} />
           ))}
@@ -159,10 +159,12 @@ function Known({ s }: { s: Stages }) {
   const audit = s.facts.security_audit ?? null;
   const ours = useApi<{ name: string }>(zero ? `${CLIENTS}/${encodeURIComponent(zero)}` : null);
   const row = (title: string, value: string | null, none: string, key: string, first: boolean) => (
-    <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3", !first && "border-t border-hairline")}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 py-3", !first && "border-t border-border")}>
       <div className="min-w-0">
-        <p className="text-[14px] font-medium">{title}</p>
-        <p className={cn("text-[13.5px] break-words", value ? "text-text-2" : "text-muted")}>{value ?? none}</p>
+        <p className="text-sm font-medium">{title}</p>
+        <p className={cn("text-[13px] break-words", value ? "text-foreground/80" : "text-muted-foreground")}>
+          {value ?? none}
+        </p>
       </div>
       <Button size="sm" onClick={() => setForm(key)}>
         {value ? "Change" : "Write it down"}

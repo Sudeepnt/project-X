@@ -19,9 +19,9 @@ export function IpTab({ bid }: { bid: string }) {
     {
       header: "Name",
       cell: (a) => (
-        <span className={a.id === open ? "rounded-[6px] bg-accent-soft px-1.5 py-0.5" : undefined}>
+        <span className={a.id === open ? "rounded-md bg-accent px-1.5 py-0.5" : undefined}>
           <span className="font-medium break-all">{a.name}</span>
-          <span className="block text-[13px] font-normal text-muted">{ipKind(a.kind)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{ipKind(a.kind)}</span>
         </span>
       ),
     },
@@ -33,7 +33,7 @@ export function IpTab({ bid }: { bid: string }) {
         <span>
           {a.jurisdiction || "—"}
           {a.classes?.length ? (
-            <span className="block text-[13px] text-muted">
+            <span className="block text-[13px] text-muted-foreground">
               {a.classes.length === 1 ? `Class ${a.classes[0]}` : `Classes ${a.classes.join(", ")}`}
             </span>
           ) : null}
@@ -55,7 +55,7 @@ export function IpTab({ bid }: { bid: string }) {
         a.renewal_due ? (
           <span>
             <span className="tabular whitespace-nowrap">{day(a.renewal_due)}</span>
-            <span className="block text-[13px] text-muted">{fromNow(a.renewal_due)}</span>
+            <span className="block text-[13px] text-muted-foreground">{fromNow(a.renewal_due)}</span>
           </span>
         ) : (
           "No date"
@@ -264,7 +264,7 @@ function IpForm({ bid, who, onClose }: { bid: string; who: IpAsset | "new" | nul
         </Field>
       ) : null}
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">Where it stands</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Where it stands</p>
         <Segmented
           value={f.status}
           onChange={(v) => set({ status: v })}

@@ -34,20 +34,22 @@ export function ReleasesTab({ bid }: { bid: string }) {
         <LoadedList list={releases}>
           {(rows) =>
             rows.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline" aria-label="What's new">
+              <ul className="divide-y divide-border border-t border-border" aria-label="What's new">
                 {rows.map((r) => (
                   <li key={r.id} className="px-5 py-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                      <h3 className="min-w-0 break-words text-[15px] font-semibold">{r.version}</h3>
-                      <span className="text-[13px] text-muted">{formatDay(r.published_at)}</span>
+                      <h3 className="min-w-0 break-words text-sm font-semibold">{r.version}</h3>
+                      <span className="text-[13px] text-muted-foreground">{formatDay(r.published_at)}</span>
                     </div>
-                    <p className="mt-1 max-w-3xl whitespace-pre-wrap break-words text-[14px] text-text-2">{r.notes}</p>
+                    <p className="mt-1 max-w-3xl whitespace-pre-wrap break-words text-sm text-foreground/80">
+                      {r.notes}
+                    </p>
                     {r.contents.length ? (
-                      <ul className="mt-2 space-y-1 text-[14px]">
+                      <ul className="mt-2 space-y-1 text-sm">
                         {r.contents.map((c) => (
                           <li key={c.id} className="break-words">
                             <Go to={productRecord(bid, c.id)}>{c.title}</Go>
-                            <span className="text-[13px] text-muted"> · {kindWord(c.kind)}</span>
+                            <span className="text-[13px] text-muted-foreground"> · {kindWord(c.kind)}</span>
                           </li>
                         ))}
                       </ul>
@@ -91,9 +93,9 @@ export function ReleasesTab({ bid }: { bid: string }) {
 function WhatHappensNow({ bid, r }: { bid: string; r: Published }) {
   const n = r.messages_to_approve;
   return (
-    <Card className="mb-5 px-5 py-4 text-[14px]" role="status">
+    <Card className="mb-5 px-5 py-4 text-sm" role="status">
       <p className="font-medium">“{r.version}” is out.</p>
-      <p className="mt-1 text-text-2">
+      <p className="mt-1 text-foreground/80">
         {n === 0
           ? "No customer was waiting to hear about it, so there is nobody to write to."
           : n === 1
@@ -101,7 +103,7 @@ function WhatHappensNow({ bid, r }: { bid: string; r: Published }) {
             : `Customer questions this answers: ${formatNumber(n)}. A message for each is being drafted and waits for your yes. Nothing is sent before that.`}{" "}
         {n > 0 ? <Go to={decisionsPath(bid)}>See what waits for your yes</Go> : null}
       </p>
-      <p className="mt-1 text-[13px] text-muted">
+      <p className="mt-1 text-[13px] text-muted-foreground">
         If you have connected an account to post from, a draft post is started too, in{" "}
         <Go to={contentPath(bid)}>Content</Go>.
       </p>
@@ -176,7 +178,7 @@ function AnnounceSheet({
         )}
       </Field>
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">What is finished?</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">What is finished?</legend>
         <LoadedList list={items} rows={3}>
           {(all) => {
             const word = find.trim().toLowerCase();
@@ -185,7 +187,7 @@ function AnnounceSheet({
               .filter((i) => i.title.toLowerCase().includes(word));
             if (!all.length)
               return (
-                <p className="rounded-[12px] bg-fill-2 px-3.5 py-2.5 text-[14px] text-text-2">
+                <p className="rounded-xl bg-muted px-3.5 py-2.5 text-sm text-foreground/80">
                   Nothing is on your list. Add it under Ideas and plans first, then come back here.
                 </p>
               );
@@ -200,25 +202,29 @@ function AnnounceSheet({
                     onChange={(e) => setFind(e.target.value)}
                   />
                 ) : null}
-                <ul className="max-h-72 divide-y divide-hairline overflow-y-auto rounded-[12px] ring-1 ring-hairline">
+                <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-xl ring-1 ring-border">
                   {shown.map((i) => (
                     <li key={i.id}>
-                      <label className="flex cursor-pointer items-start gap-3 px-3.5 py-2.5 hover:bg-fill-2">
+                      <label className="flex cursor-pointer items-start gap-3 px-3.5 py-2.5 hover:bg-muted">
                         <input
                           type="checkbox"
-                          className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
+                          className="mt-1 size-4 shrink-0 accent-primary"
                           checked={ticked.includes(i.id)}
                           onChange={() => toggle(i.id)}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 break-words text-[14px]">{i.title}</span>
-                          <span className="block text-[13px] text-muted">Asked by: {askedWord(i.requesters)}</span>
+                          <span className="line-clamp-2 break-words text-sm">{i.title}</span>
+                          <span className="block text-[13px] text-muted-foreground">
+                            Asked by: {askedWord(i.requesters)}
+                          </span>
                         </span>
                         <StageBadge value={i.status} kind={i.kind} />
                       </label>
                     </li>
                   ))}
-                  {shown.length ? null : <li className="px-3.5 py-3 text-[14px] text-muted">Nothing matches.</li>}
+                  {shown.length ? null : (
+                    <li className="px-3.5 py-3 text-sm text-muted-foreground">Nothing matches.</li>
+                  )}
                 </ul>
                 {items.hasMore ? (
                   <Button

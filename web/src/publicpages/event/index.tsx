@@ -21,9 +21,9 @@ interface PublicEvent {
 }
 
 const MARK = {
-  good: { icon: CircleCheck, className: "bg-[var(--good-soft)] text-good" },
-  stopped: { icon: CircleX, className: "bg-fill-2 text-text-2" },
-  problem: { icon: CircleAlert, className: "bg-[var(--critical-soft)] text-critical" },
+  good: { icon: CircleCheck, className: "bg-success/10 text-success" },
+  stopped: { icon: CircleX, className: "bg-muted text-foreground/80" },
+  problem: { icon: CircleAlert, className: "bg-destructive/10 text-destructive" },
 };
 
 function Message({ mood, title, children }: { mood: keyof typeof MARK; title: string; children?: ReactNode }) {
@@ -34,7 +34,7 @@ function Message({ mood, title, children }: { mood: keyof typeof MARK; title: st
         <Icon className="size-7" aria-hidden />
       </div>
       <h2 className="font-display text-[23px] font-semibold tracking-[-0.018em]">{title}</h2>
-      {children ? <div className="mt-2 max-w-sm text-[15px] text-text-2">{children}</div> : null}
+      {children ? <div className="mt-2 max-w-sm text-sm text-foreground/80">{children}</div> : null}
     </div>
   );
 }
@@ -90,18 +90,18 @@ function Event({ path, e }: { path: string; e: PublicEvent }) {
   return (
     <>
       <div className="px-6 pt-7 pb-6">
-        <p className="text-[14px] font-medium text-muted">{e.from}</p>
+        <p className="text-sm font-medium text-muted-foreground">{e.from}</p>
         <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
           {e.title}
         </h1>
-        <p className="mt-3 text-[15px]">{startsAt(e)}</p>
-        <p className="mt-0.5 text-[15px] break-words text-text-2">
+        <p className="mt-3 text-sm">{startsAt(e)}</p>
+        <p className="mt-0.5 text-sm break-words text-foreground/80">
           {e.kind === "in_person"
             ? (e.place ?? "We will tell you where by email.")
             : "Online. We email you the link to join."}
         </p>
       </div>
-      <div className="border-t border-hairline">
+      <div className="border-t border-border">
         {done ? (
           <Message mood="good" title="You are signed up">
             We sent the details to {f.email.trim()}, and remind you the day before.
@@ -145,10 +145,10 @@ function Event({ path, e }: { path: string; e: PublicEvent }) {
                 />
               )}
             </Field>
-            <label className="flex cursor-pointer items-start gap-3 text-[14px] text-text-2">
+            <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground/80">
               <input
                 type="checkbox"
-                className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
+                className="mt-0.5 size-4 shrink-0 accent-primary"
                 checked={f.consent}
                 onChange={(x) => setF({ ...f, consent: x.target.checked })}
               />

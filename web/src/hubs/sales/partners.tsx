@@ -46,18 +46,18 @@ function PartnersCard({ bid }: { bid: string }) {
       <Loaded query={list} rows={2}>
         {({ items }) =>
           items.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {items.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3">
                   <div className="min-w-0 flex-1 basis-60">
-                    <p className="flex flex-wrap items-center gap-2 text-[14.5px] font-medium">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       {p.name}
                       {p.status === "paused" ? <Badge>Paused</Badge> : null}
                     </p>
-                    <p className="text-[13px] text-text-2">
+                    <p className="text-[13px] text-foreground/80">
                       {[partnerKind(p.kind), `${share(p.commission_bp)} of each won deal`].join(" · ")}
                     </p>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-[13px] text-muted-foreground">
                       {[
                         sent(p.leads),
                         dealsWon(p.won_deals),
@@ -195,17 +195,19 @@ function PeopleSent({ bid, p, onClose }: { bid: string; p: Partner; onClose: () 
         <LoadedList list={list} rows={2}>
           {(rows) =>
             rows.length ? (
-              <div className="overflow-hidden rounded-[14px] ring-1 ring-hairline">
-                <ul className="divide-y divide-hairline">
+              <div className="overflow-hidden rounded-xl ring-1 ring-border">
+                <ul className="divide-y divide-border">
                   {rows.map((c) => (
-                    <li key={c.id} className="px-4 py-3 text-[14.5px]">
+                    <li key={c.id} className="px-4 py-3 text-sm">
                       <Go to={ownRecord(bid, c.id)}>{personName(c)}</Go>
-                      {c.company && c.name ? <span className="block text-[13px] text-muted">{c.name}</span> : null}
+                      {c.company && c.name ? (
+                        <span className="block text-[13px] text-muted-foreground">{c.name}</span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
                 {list.hasMore ? (
-                  <div className="border-t border-hairline p-2 text-center">
+                  <div className="border-t border-border p-2 text-center">
                     <Button size="sm" variant="ghost" loading={list.loadingMore} onClick={list.more}>
                       Show more
                     </Button>

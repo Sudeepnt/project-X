@@ -52,25 +52,22 @@ export function Setup({ bid }: { bid: string }) {
           <li key={s.label}>
             <Link
               to={`/b/${bid}/${s.to}` as string}
-              className="flex items-center gap-3 rounded-[12px] px-3 py-3 hover:bg-fill-2"
+              className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-muted"
             >
               {s.done ? (
-                <CheckCircle2 className="size-5 shrink-0 text-good" aria-label="Done" />
+                <CheckCircle2 className="size-5 shrink-0 text-success" aria-label="Done" />
               ) : (
-                <Circle className="size-5 shrink-0 text-faint" aria-label="Not done yet" />
+                <Circle className="size-5 shrink-0 text-muted-foreground" aria-label="Not done yet" />
               )}
               <div className="min-w-0 flex-1">
                 <div
-                  className={cn(
-                    "text-[14px] font-medium",
-                    s.done && "text-muted line-through decoration-hairline-strong",
-                  )}
+                  className={cn("text-sm font-medium", s.done && "text-muted-foreground line-through decoration-input")}
                 >
                   {s.label}
                 </div>
-                {s.done ? null : <div className="text-[13px] text-muted">{s.body}</div>}
+                {s.done ? null : <div className="text-[13px] text-muted-foreground">{s.body}</div>}
               </div>
-              {!s.done ? <ArrowRight className="size-4 text-faint" /> : null}
+              {!s.done ? <ArrowRight className="size-4 text-muted-foreground" /> : null}
             </Link>
           </li>
         ))}

@@ -26,16 +26,16 @@ function Problems({ i }: { i: Import }) {
   const more = i.problem_count - i.problems.length;
   return (
     <div>
-      <h3 className="mb-2 text-[13px] font-semibold text-text-2">Lines that are left out</h3>
-      <ul className="max-h-64 divide-y divide-hairline overflow-y-auto rounded-[14px] text-[14px] ring-1 ring-hairline">
+      <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">Lines that are left out</h3>
+      <ul className="max-h-64 divide-y divide-border overflow-y-auto rounded-xl text-sm ring-1 ring-border">
         {i.problems.map((p) => (
           <li key={`${p.row}-${p.reason}`} className="flex gap-3 px-4 py-2.5">
-            <span className="shrink-0 text-muted">Line {p.row}</span>
+            <span className="shrink-0 text-muted-foreground">Line {p.row}</span>
             <span className="min-w-0 break-words">{p.reason}</span>
           </li>
         ))}
       </ul>
-      {more > 0 ? <p className="mt-2 text-[13px] text-muted">And {formatNumber(more)} more.</p> : null}
+      {more > 0 ? <p className="mt-2 text-[13px] text-muted-foreground">And {formatNumber(more)} more.</p> : null}
     </div>
   );
 }
@@ -61,7 +61,7 @@ function Understood({ i }: { i: Import }) {
         ]}
       />
       {columns.length ? (
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           Columns used: {columns.map((k) => columnLabel(i.kind, k)).join(", ")}.
         </p>
       ) : null}
@@ -112,9 +112,9 @@ export function Checked({
       <Problems i={i} />
       {i.kind === "invoices" && open ? (
         <div className="flex items-start justify-between gap-4">
-          <span className="text-[14px]">
+          <span className="text-sm">
             Remind customers about {open === 1 ? "the 1 invoice" : `the ${formatNumber(open)} invoices`} not paid yet
-            <span className="block text-[13px] text-muted">
+            <span className="block text-[13px] text-muted-foreground">
               {chase
                 ? "On. They get the usual payment reminders by email once this is brought in."
                 : "Off. Nobody is reminded about these old invoices."}
@@ -178,16 +178,16 @@ export function Result({ bid, i }: { bid: string; i: Import }) {
       {running ? (
         <div>
           <div
-            className="h-2 overflow-hidden rounded-full bg-fill"
+            className="h-2 overflow-hidden rounded-full bg-accent"
             role="progressbar"
             aria-label="How far it is"
             aria-valuenow={done}
             aria-valuemin={0}
             aria-valuemax={100}
           >
-            <div className="h-full bg-accent" style={{ width: `${done}%` }} />
+            <div className="h-full bg-brand" style={{ width: `${done}%` }} />
           </div>
-          <p className="mt-2 text-[14px] text-text-2">
+          <p className="mt-2 text-sm text-foreground/80">
             {formatNumber(i.done_rows)} of {formatNumber(i.valid_rows)} lines
           </p>
         </div>

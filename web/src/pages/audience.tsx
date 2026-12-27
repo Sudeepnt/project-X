@@ -1,7 +1,8 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Download, Plus, Search, Upload, Users } from "lucide-react";
+import { ArrowRight, Download, Mail, MousePointerClick, Plus, Search, Upload, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FunnelChart } from "@/components/charts";
+import { DataTable } from "@/components/kit";
 import { OnYourWebsite } from "@/components/on-your-website";
 import {
   Badge,
@@ -16,7 +17,6 @@ import {
   PageHeader,
   PlatformMark,
   platformLabel,
-  ScrollX,
   Select,
   Sheet,
   StatusBadge,
@@ -26,6 +26,7 @@ import {
   TabsTrigger,
 } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
+import { Avatar, StepDot, type StepTone, stepColor, stepTone } from "@/components/ui/marks";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo, toMinor } from "@/lib/format";
@@ -95,6 +96,27 @@ interface ContactDetail extends Contact {
   enrollments: { sequence_name?: string; status: string; step?: number }[];
 }
 
+const personName = (c: Contact) => c.name ?? c.email ?? `@${Object.values(c.handles)[0] ?? "unknown"}`;
+const stageTone = (stage: string): StepTone =>
+  (({
+    audience: "none",
+    subscriber: "none",
+    lead: "blue",
+    mql: "violet",
+    sql: "violet",
+    opportunity: "orange",
+    customer: "green",
+    active: "green",
+    expansion: "cyan",
+    advocate: "yellow",
+  })[stage] as StepTone | undefined) ?? "none";
+
+const LINE: Record<TimelineEntry["type"], [typeof Mail, string]> = {
+  stage: [ArrowRight, "bg-tone-violet-bg text-tone-violet-fg"],
+  touch: [MousePointerClick, "bg-tone-blue-bg text-tone-blue-fg"],
+  message: [Mail, "bg-tone-green-bg text-tone-green-fg"],
+};
+
 function describe(t: TimelineEntry): string {
   if (t.type === "stage") {
     const parts = [];
@@ -158,7 +180,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
             <Button
               variant="ghost"
               size="sm"
-              className="text-critical"
+              className="text-destructive"
               onClick={async () =>
                 (await ask({
                   title: "Erase this person?",
@@ -176,6 +198,16 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
     >
       {c ? (
         <div className="space-y-6">
+          <div className="flex items-center gap-3 rounded-xl bg-muted p-4">
+            <Avatar name={personName(c).replace(/^@/, "")} size={44} />
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{personName(c)}</p>
+              <p className="truncate text-[13px] text-muted-foreground">
+                {[c.company, c.next_action ? `Next: ${c.next_action}` : null].filter(Boolean).join(" · ") ||
+                  stageLabel(c.stage)}
+              </p>
+            </div>
+          </div>
           <dl className="grid grid-cols-2 gap-3 text-[13px]">
             {[
               ["Email", c.email],
@@ -189,16 +221,16 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
               .filter(([, v]) => v)
               .map(([k, v]) => (
                 <div key={k as string}>
-                  <dt className="text-muted">{k}</dt>
+                  <dt className="text-muted-foreground">{k}</dt>
                   <dd className="mt-0.5 truncate font-medium">{v}</dd>
                 </div>
               ))}
           </dl>
           {c.unsubscribed ? (
-            <p className="rounded-[10px] bg-fill-2 px-3 py-2 text-[13px] text-muted">Unsubscribed from email.</p>
+            <p className="rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground">Unsubscribed from email.</p>
           ) : null}
           <OnYourWebsite bid={bid} contactId={c.id} />
-          <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
+          <div className="space-y-3 rounded-xl bg-muted p-4">
             <div className="text-[13px] font-semibold">Move or mark</div>
             <div className="grid gap-2 sm:grid-cols-3">
               <Select aria-label="Stage" value={c.stage} onChange={(e) => update.mutate({ stage: e.target.value })}>
@@ -237,7 +269,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
                 {c.deals.map((d) => (
                   <li
                     key={d.id}
-                    className="flex items-center justify-between rounded-[10px] bg-fill-2 px-3 py-2 text-[13px]"
+                    className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-[13px]"
                   >
                     <span>{d.title}</span>
                     <span className="flex items-center gap-2 tabular">
@@ -255,7 +287,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
               <ul className="space-y-1">
                 {c.payments.map((p) => (
                   <li key={p.id} className="flex justify-between text-[13px]">
-                    <span className="text-muted">
+                    <span className="text-muted-foreground">
                       {formatDateTime(p.paid_at)} · {sentence(p.kind)}
                     </span>
                     <span className="tabular font-medium">{formatMoney(p.amount_minor, p.currency)}</span>
@@ -266,24 +298,22 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
           ) : null}
           <div>
             <h3 className="mb-3 text-[13px] font-semibold">Timeline</h3>
-            <ol className="relative space-y-3 border-l border-hairline pl-4">
-              {c.timeline.map((t, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: timeline is append-only
-                <li key={i} className="relative text-[13px]">
-                  <span
-                    className={cn(
-                      "absolute top-1.5 -left-[21px] size-2.5 rounded-full ring-2 ring-[var(--elevated)]",
-                      t.type === "stage"
-                        ? "bg-accent-fill"
-                        : t.type === "message"
-                          ? "bg-[var(--series-3)]"
-                          : "bg-faint",
-                    )}
-                  />
-                  <div>{describe(t)}</div>
-                  <div className="text-[12px] text-faint">{formatDateTime(t.at)}</div>
-                </li>
-              ))}
+            <ol className="divide-y divide-border">
+              {c.timeline.map((t, i) => {
+                const [Icon, tone] = LINE[t.type] ?? LINE.touch;
+                return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: timeline is append-only
+                  <li key={i} className="flex gap-3 py-3 text-sm first:pt-0">
+                    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", tone)}>
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block break-words">{describe(t)}</span>
+                      <span className="block text-[13px] text-muted-foreground">{formatDateTime(t.at)}</span>
+                    </span>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         </div>
@@ -346,13 +376,13 @@ function AddContact({ bid, open, setOpen }: { bid: string; open: boolean; setOpe
           <label className="flex items-start gap-2 text-[13px]">
             <input
               type="checkbox"
-              className="mt-0.5 accent-[var(--accent)]"
+              className="mt-0.5 accent-primary"
               checked={f.consent}
               onChange={(e) => setF({ ...f, consent: e.target.checked })}
             />
             <span>
               They agreed to receive marketing email.{" "}
-              <span className="text-muted">Only tick this if they actually did. It's recorded.</span>
+              <span className="text-muted-foreground">Only tick this if they actually did. It's recorded.</span>
             </span>
           </label>
           <div className="flex justify-end">
@@ -404,10 +434,10 @@ function ImportContacts({ bid }: { bid: string }) {
         description="A CSV with a header row. We read email, name, phone, company and tags (separated by ;). Rows without an email are skipped."
       >
         <div className="space-y-4">
-          <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed border-[var(--hairline-strong)] px-4 py-8 text-center hover:bg-fill-2">
-            <Upload className="size-5 text-muted" />
-            <span className="text-[14px] font-medium">{file ? file.name : "Choose a CSV file"}</span>
-            <span className="text-[12px] text-muted">Up to 5 MB, 20,000 rows</span>
+          <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input px-4 py-8 text-center hover:bg-muted">
+            <Upload className="size-5 text-muted-foreground" />
+            <span className="text-sm font-medium">{file ? file.name : "Choose a CSV file"}</span>
+            <span className="text-xs text-muted-foreground">Up to 5 MB, 20,000 rows</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -429,13 +459,13 @@ function ImportContacts({ bid }: { bid: string }) {
           <label className="flex items-start gap-2 text-[13px]">
             <input
               type="checkbox"
-              className="mt-0.5 accent-[var(--accent)]"
+              className="mt-0.5 accent-primary"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
             />
             <span>
               Everyone in this file agreed to receive marketing email.{" "}
-              <span className="text-muted">
+              <span className="text-muted-foreground">
                 Recorded as consent evidence. Leave unticked if unsure; they won't be emailed.
               </span>
             </span>
@@ -484,7 +514,7 @@ function People({ bid, onOpen }: { bid: string; onOpen: (id: string) => void }) 
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative min-w-60 flex-1">
-          <Search className="absolute top-3 left-3 size-4 text-faint" />
+          <Search className="absolute top-3 left-3 size-4 text-muted-foreground" />
           <Input
             className="pl-9"
             placeholder="Search name, email, company, handle"
@@ -519,55 +549,62 @@ function People({ bid, onOpen }: { bid: string; onOpen: (id: string) => void }) 
           />
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <ScrollX label="People">
-            <table className="w-full min-w-[720px] text-[13px]">
-              <thead>
-                <tr className="caps text-start text-muted hairline-b">
-                  <th className="px-5 py-2.5 font-normal">Person</th>
-                  <th className="px-3 py-2.5 font-normal">Stage</th>
-                  <th className="px-3 py-2.5 font-normal">Status</th>
-                  <th className="px-3 py-2.5 font-normal">From</th>
-                  <th className="px-3 py-2.5 text-end font-normal">Score</th>
-                  <th className="px-5 py-2.5 text-end font-normal">Last active</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--hairline)]">
-                {all.map((c) => (
-                  <tr key={c.id} onClick={() => onOpen(c.id)} className="cursor-pointer hover:bg-fill-2">
-                    <td className="px-5 py-2.5">
-                      <div className="font-medium">
-                        {c.name ?? c.email ?? `@${Object.values(c.handles)[0] ?? "unknown"}`}
-                      </div>
-                      {c.name && c.email ? <div className="text-[12px] text-muted">{c.email}</div> : null}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge tone="accent">{stageLabel(c.stage)}</Badge>
-                      {c.side_state ? (
-                        <Badge tone="warning" className="ml-1">
-                          {sentence(c.side_state)}
-                        </Badge>
+        <Card className="overflow-hidden [&>div:first-child]:border-t-0">
+          <DataTable
+            label="People"
+            rows={all}
+            rowKey={(c) => c.id}
+            onRowClick={(c) => onOpen(c.id)}
+            columns={[
+              {
+                header: "Person",
+                cell: (c) => (
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Avatar name={personName(c).replace(/^@/, "")} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{personName(c)}</span>
+                      {c.name && c.email ? (
+                        <span className="block truncate text-[13px] font-normal text-muted-foreground">{c.email}</span>
                       ) : null}
-                    </td>
-                    <td className="px-3 py-2.5 text-text-2">{sentence(c.status)}</td>
-                    <td className="px-3 py-2.5">
-                      {c.first_touch?.platform ? (
-                        <span className="flex items-center gap-1.5">
-                          <PlatformMark platform={c.first_touch.platform} size={18} />
-                          <span>{platformLabel(c.first_touch.platform)}</span>
-                        </span>
-                      ) : (
-                        <span className="text-muted">{c.source ? sentence(c.source) : "—"}</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-right tabular">{c.lead_score}</td>
-                    <td className="px-5 py-2.5 text-right text-muted">{timeAgo(c.last_activity_at)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollX>
-          <div className="flex items-center justify-between px-5 py-3 text-[13px] text-muted shadow-[inset_0_1px_0_var(--hairline)]">
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                header: "Stage",
+                cell: (c) => (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <StepDot tone={stageTone(c.stage)}>{stageLabel(c.stage)}</StepDot>
+                    {c.side_state ? <Badge tone="warning">{sentence(c.side_state)}</Badge> : null}
+                  </span>
+                ),
+              },
+              { header: "Status", wide: true, cell: (c) => sentence(c.status) },
+              {
+                header: "From",
+                cell: (c) =>
+                  c.first_touch?.platform ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <PlatformMark platform={c.first_touch.platform} size={18} />
+                      <span>{platformLabel(c.first_touch.platform)}</span>
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {c.source ? sentence(c.source.split(":")[0] ?? c.source) : "—"}
+                    </span>
+                  ),
+              },
+              { header: "Score", align: "right", cell: (c) => c.lead_score },
+              {
+                header: "Last active",
+                align: "right",
+                cell: (c) => (
+                  <span className="whitespace-nowrap text-muted-foreground">{timeAgo(c.last_activity_at)}</span>
+                ),
+              },
+            ]}
+          />
+          <div className="flex items-center justify-between px-5 py-3 border-t border-border text-[13px] text-muted-foreground">
             <span>{formatNumber(data?.total ?? all.length)} people</span>
             {data?.next_cursor ? (
               <Button
@@ -605,10 +642,10 @@ function FunnelTab({ bid }: { bid: string }) {
       </Card>
       <Card className="h-fit">
         <CardHeader title="Flags" subtitle="People outside the main path." />
-        <ul className="px-5 pb-5 text-[14px]">
+        <ul className="px-5 pb-5 text-sm">
           {SIDE_STATES.map((s) => (
             <li key={s} className="flex justify-between py-1.5">
-              <span className="text-text-2">{sentence(s)}</span>
+              <span className="text-foreground/80">{sentence(s)}</span>
               <span className="tabular font-medium">{formatNumber(data!.side_states[s] ?? 0)}</span>
             </li>
           ))}
@@ -698,9 +735,9 @@ function Deals({ bid }: { bid: string }) {
             ))}
           </Select>
         ) : (
-          <h2 className="text-[15px] font-semibold">{pipeline.name}</h2>
+          <h2 className="text-sm font-semibold">{pipeline.name}</h2>
         )}
-        <span className="text-[13px] text-muted tabular">
+        <span className="text-[13px] text-muted-foreground tabular">
           {formatMoney(
             deals.filter((d) => d.status === "open").reduce((s, d) => s + d.value_minor, 0),
             currency,
@@ -723,7 +760,7 @@ function Deals({ bid }: { bid: string }) {
       ) : (
         <div className="-mx-4 overflow-x-auto px-4 pb-2">
           <div className="flex min-w-max gap-3">
-            {pipeline.stages.map((s) => {
+            {pipeline.stages.map((s, at) => {
               const list = deals.filter((d) => d.stage_key === s.key);
               return (
                 <section
@@ -738,18 +775,25 @@ function Deals({ bid }: { bid: string }) {
                     if (lost === null) return;
                     move.mutate({ id, stage_key: s.key, lost_reason: lost });
                   }}
-                  className={cn(
-                    "w-[260px] shrink-0 rounded-[14px] p-2",
-                    s.kind === "won"
-                      ? "bg-[var(--good-soft)]"
-                      : s.kind === "lost"
-                        ? "bg-[var(--critical-soft)]"
-                        : "bg-fill-2",
-                  )}
+                  className={cn("w-[260px] shrink-0 rounded-xl p-2", "bg-muted")}
                 >
                   <div className="mb-2 flex items-baseline justify-between px-1.5 pt-1">
-                    <span className="text-[13px] font-semibold">{s.label}</span>
-                    <span className="text-[12px] text-muted tabular">
+                    <span className="flex items-center gap-2 text-[13px] font-semibold">
+                      <span
+                        aria-hidden
+                        className="size-2 rounded-full"
+                        style={{
+                          background:
+                            s.kind === "won"
+                              ? "var(--success)"
+                              : s.kind === "lost"
+                                ? "var(--muted-foreground)"
+                                : stepColor(stepTone(at)),
+                        }}
+                      />
+                      {s.label}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular">
                       {list.length} ·{" "}
                       {formatMoney(
                         list.reduce((a, d) => a + d.value_minor, 0),
@@ -766,20 +810,20 @@ function Deals({ bid }: { bid: string }) {
                         onDragStart={() => setDragging(d.id)}
                         onDragEnd={() => setDragging(null)}
                         className={cn(
-                          "cursor-grab rounded-[10px] bg-surface p-3 shadow-[var(--shadow-sm)] ring-1 ring-hairline active:cursor-grabbing",
+                          "cursor-grab rounded-lg bg-card p-3 shadow-xs ring-1 ring-border active:cursor-grabbing",
                           dragging === d.id && "opacity-50",
                         )}
                       >
                         <div className="text-[13px] font-medium leading-snug">{d.title}</div>
-                        <div className="mt-1 flex items-center justify-between text-[12px] text-muted">
+                        <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                           <span>{d.contact_name ?? sentence(d.deal_type)}</span>
-                          <span className="tabular font-medium text-text">
+                          <span className="tabular font-medium text-foreground">
                             {formatMoney(d.value_minor, d.currency, { compact: true })}
                           </span>
                         </div>
                         <Select
                           aria-label="Move to stage"
-                          className="mt-2 h-8 text-[12px]"
+                          className="mt-2 h-8 text-xs"
                           value={d.stage_key}
                           onChange={async (e) => {
                             const stageKey = e.target.value;
@@ -867,18 +911,18 @@ function Payments({ bid }: { bid: string }) {
           <EmptyState title="No payments yet" body="Connect a payment provider in Settings, or record one by hand." />
         </Card>
       ) : (
-        <Card className="divide-y divide-[var(--hairline)] overflow-hidden">
+        <Card className="divide-y divide-border overflow-hidden">
           {data.items.map((p) => (
             <div key={p.id} className="flex items-center gap-4 px-5 py-3 text-[13px]">
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{p.description ?? sentence(p.kind)}</div>
-                <div className="text-[12px] text-muted">
+                <div className="text-xs text-muted-foreground">
                   {formatDateTime(p.paid_at)} · {sentence(p.provider)}
                   {p.promo_code ? ` · ${p.promo_code}` : ""}
                 </div>
               </div>
               <StatusBadge status={p.status} />
-              <span className={cn("w-28 text-right tabular font-medium", p.kind === "refund" && "text-critical")}>
+              <span className={cn("w-28 text-right tabular font-medium", p.kind === "refund" && "text-destructive")}>
                 {formatMoney(p.kind === "refund" ? -Math.abs(p.amount_minor) : p.amount_minor, p.currency)}
               </span>
             </div>

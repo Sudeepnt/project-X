@@ -23,12 +23,12 @@ interface Defaults {
 
 function Worked({ part }: { part: Part | undefined }) {
   const card = part?.card;
-  if (!card?.headline) return <p className="text-[14px] text-muted">{part?.note ?? "Nothing to show yet."}</p>;
+  if (!card?.headline) return <p className="text-sm text-muted-foreground">{part?.note ?? "Nothing to show yet."}</p>;
   const trust = trustWord(card.confidence?.level);
   return (
     <div className="space-y-3">
       <p className="break-words text-[16px] leading-snug">{card.headline}</p>
-      <ul className="space-y-1.5 text-[14px] text-text-2">
+      <ul className="space-y-1.5 text-sm text-foreground/80">
         {(card.lines ?? [])
           .slice(1)
           .filter((l) => !l.startsWith("How far to trust"))
@@ -41,7 +41,7 @@ function Worked({ part }: { part: Part | undefined }) {
       {trust ? (
         <div>
           <Badge tone={trust.tone}>{trust.label}</Badge>
-          <ul className="mt-2 space-y-1 text-[13px] text-muted">
+          <ul className="mt-2 space-y-1 text-[13px] text-muted-foreground">
             {(card.confidence?.reasons ?? []).slice(0, 2).map((r) => (
               <li key={r} className="break-words">
                 {r}
@@ -65,9 +65,9 @@ function Earlier({ place }: { place: Place }) {
               {rows.map((o) => {
                 const outcome = outcomeWord(o.outcome);
                 return (
-                  <li key={o.id} className="border-t border-hairline px-5 py-3.5 first:border-t-0">
-                    <p className="break-words text-[14.5px]">{o.say}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted">
+                  <li key={o.id} className="border-t border-border px-5 py-3.5 first:border-t-0">
+                    <p className="break-words text-sm">{o.say}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                       {o.as_of ? <span>Said on {formatDay(o.as_of)}</span> : null}
                       {outcome ? <Badge tone={outcome.tone}>{outcome.label}</Badge> : null}
                       {o.outcome === "open" && o.check_on ? (
@@ -75,14 +75,14 @@ function Earlier({ place }: { place: Place }) {
                       ) : null}
                     </p>
                     {o.outcome_note ? (
-                      <p className="mt-1 break-words text-[13px] text-text-2">{o.outcome_note}</p>
+                      <p className="mt-1 break-words text-[13px] text-foreground/80">{o.outcome_note}</p>
                     ) : null}
                   </li>
                 );
               })}
             </ul>
             {list.hasMore ? (
-              <div className="border-t border-hairline px-5 py-3">
+              <div className="border-t border-border px-5 py-3">
                 <Button size="sm" variant="ghost" loading={list.loadingMore} onClick={() => list.more()}>
                   Show more
                 </Button>
@@ -111,7 +111,7 @@ export function Working({ place }: { place: Place }) {
             <Section title="Your goal, as things are">
               <Worked part={data.goal_odds} />
               {data.cheapest_change?.status === "ok" && data.cheapest_change.text ? (
-                <p className="mt-4 rounded-[12px] bg-accent-soft p-3.5 text-[14px]">{data.cheapest_change.text}</p>
+                <p className="mt-4 rounded-xl bg-accent p-3.5 text-sm">{data.cheapest_change.text}</p>
               ) : null}
             </Section>
             <Section title="The next three months">

@@ -17,17 +17,17 @@ function Row({ q: listed, place, onAgain }: { q: Question; place: Place; onAgain
   const word = statusWord(q.status);
   const gist = q.status === "answered" ? q.answer?.headline : q.reply;
   return (
-    <li className="border-t border-hairline first:border-t-0">
+    <li className="border-t border-border first:border-t-0">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full flex-col gap-1 px-5 py-3.5 text-start hover:bg-fill-2 sm:flex-row sm:items-start sm:gap-4"
+        className="flex w-full flex-col gap-1 px-5 py-3.5 text-start hover:bg-muted sm:flex-row sm:items-start sm:gap-4"
       >
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-[14.5px] font-medium">{q.text}</span>
-          {gist && !open ? <span className="mt-0.5 line-clamp-2 text-[13.5px] text-text-2">{gist}</span> : null}
-          <span className="mt-1 block text-[12.5px] text-muted">
+          <span className="block break-words text-sm font-medium">{q.text}</span>
+          {gist && !open ? <span className="mt-0.5 line-clamp-2 text-[13px] text-foreground/80">{gist}</span> : null}
+          <span className="mt-1 block text-xs text-muted-foreground">
             {askedBy(q, place.desk)} · {timeAgo(q.asked_at)}
           </span>
         </span>
@@ -65,7 +65,7 @@ export function QuestionHistory({
               ))}
             </ul>
             {list.hasMore ? (
-              <div className="border-t border-hairline px-5 py-3">
+              <div className="border-t border-border px-5 py-3">
                 <Button size="sm" variant="ghost" loading={list.loadingMore} onClick={() => list.more()}>
                   Show more
                 </Button>

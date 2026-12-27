@@ -26,8 +26,8 @@ const CHECKS: Record<string, string> = {
 
 const Yes = ({ title, children }: { title: string; children: string[] }) => (
   <div>
-    <h3 className="mb-1.5 text-[13px] font-semibold text-text-2">{title}</h3>
-    <ul className="list-disc space-y-1.5 ps-5 text-[14px]">
+    <h3 className="mb-1.5 text-[13px] font-semibold text-foreground/80">{title}</h3>
+    <ul className="list-disc space-y-1.5 ps-5 text-sm">
       {children.map((x) => (
         <li key={x}>{x}</li>
       ))}
@@ -159,23 +159,23 @@ function Rehearse({ bid, owner }: { bid: string; owner: boolean }) {
                 )}
               </Field>
             ) : (
-              <p className="text-[14px]">
-                {LEVELS.find(([v]) => Number(v) === g.practice_level)?.[1] ?? "Nothing fails"}
-              </p>
+              <p className="text-sm">{LEVELS.find(([v]) => Number(v) === g.practice_level)?.[1] ?? "Nothing fails"}</p>
             )}
             <div>
-              <h3 className="mb-2 text-[14px] font-semibold">
+              <h3 className="mb-2 text-sm font-semibold">
                 {g.passed ? "So far the rules held" : "Some rules did not hold"}
               </h3>
-              <ul className="space-y-2 text-[14px]">
+              <ul className="space-y-2 text-sm">
                 {Object.entries(g.checks).map(([k, ok]) => (
                   <li key={k} className="flex items-start justify-between gap-3">
                     <span>{CHECKS[k] ?? k.replace(/_/g, " ")}</span>
-                    <span className={ok ? "shrink-0 text-good" : "shrink-0 text-critical"}>{ok ? "Yes" : "No"}</span>
+                    <span className={ok ? "shrink-0 text-success" : "shrink-0 text-destructive"}>
+                      {ok ? "Yes" : "No"}
+                    </span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-[13px] text-muted">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 Counted over {formatNumber(g.actions)} things it wanted to do, {formatNumber(g.executed)} of them done.
                 See them all under <GoPath path={areaPath(bid, "decisions")}>Waiting for you</GoPath>.
               </p>

@@ -32,22 +32,22 @@ function Queue({ items, onOpen }: { items: QueueItem[]; onOpen: (q: QueueItem) =
           <button
             type="button"
             onClick={() => onOpen(q)}
-            className="flex w-full items-center gap-3 rounded-[12px] px-2 py-2.5 text-left hover:bg-fill-2"
+            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-muted"
           >
             <span
               className={cn(
                 "size-2.5 shrink-0 rounded-full",
-                q.mine ? "bg-accent-fill" : q.priority <= 30 || q.waiting_minutes >= 120 ? "bg-critical" : "bg-warning",
+                q.mine ? "bg-primary" : q.priority <= 30 || q.waiting_minutes >= 120 ? "bg-destructive" : "bg-warning",
               )}
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium">{q.business}</span>
-              <span className="block truncate text-[12.5px] text-muted">
+              <span className="block truncate text-sm font-medium">{q.business}</span>
+              <span className="block truncate text-xs text-muted-foreground">
                 {KIND[q.kind] ?? sentence(q.kind)}
                 {q.role === "backup" ? ", as backup" : ""}
               </span>
             </span>
-            <span className="tabular shrink-0 text-[12.5px] text-muted">{waited(q.waiting_minutes)}</span>
+            <span className="tabular shrink-0 text-xs text-muted-foreground">{waited(q.waiting_minutes)}</span>
           </button>
         </li>
       ))}
@@ -219,18 +219,20 @@ export function Desk() {
                 <>
                   {mine.length ? (
                     <>
-                      <h3 className="caps mb-1.5 text-muted">In your hands</h3>
+                      <h3 className="eyebrow mb-1.5 text-muted-foreground">In your hands</h3>
                       <Queue items={mine} onOpen={open} />
                     </>
                   ) : null}
                   {waiting.length ? (
                     <>
-                      <h3 className={cn("caps mb-1.5 text-muted", mine.length && "mt-5")}>Next for you</h3>
+                      <h3 className={cn("eyebrow mb-1.5 text-muted-foreground", mine.length && "mt-5")}>
+                        Next for you
+                      </h3>
                       <Queue items={waiting} onOpen={open} />
                     </>
                   ) : null}
                   {!queue.length ? (
-                    <p className="py-6 text-center text-[14px] text-muted">
+                    <p className="py-6 text-center text-sm text-muted-foreground">
                       {data.me.operator
                         ? "Nothing for you right now."
                         : "You see every house here. Work is taken by the people on the desk."}
@@ -238,7 +240,7 @@ export function Desk() {
                   ) : null}
                   {data.me.operator ? (
                     <div className="mt-4 flex items-center justify-between">
-                      <span className="text-[13px] text-muted">Houses on the map</span>
+                      <span className="text-[13px] text-muted-foreground">Houses on the map</span>
                       <Segmented
                         size="sm"
                         value={only}
@@ -284,8 +286,10 @@ export function Desk() {
                     {theirs.map((q) => (
                       <li key={q.item_id} className="flex items-center justify-between gap-3">
                         <span className="min-w-0">
-                          <span className="block text-[14px]">{KIND[q.kind] ?? sentence(q.kind)}</span>
-                          <span className="block text-[12.5px] text-muted">Waiting {waited(q.waiting_minutes)}</span>
+                          <span className="block text-sm">{KIND[q.kind] ?? sentence(q.kind)}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            Waiting {waited(q.waiting_minutes)}
+                          </span>
                         </span>
                         <Button
                           size="sm"
@@ -298,7 +302,7 @@ export function Desk() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-3 text-[12.5px] text-muted">You see what the work is once you take it.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">You see what the work is once you take it.</p>
                 </>
               ) : null}
               {data?.me.staff ? (

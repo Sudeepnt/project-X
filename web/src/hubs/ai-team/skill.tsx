@@ -19,7 +19,7 @@ function Alone({ bid, skill }: { bid: string; skill: Skill }) {
   if (!Object.keys(skill.parts.policy).length)
     return (
       <Section title="How much it may do alone">
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           This skill only reads and prepares things for you. It sends nothing and changes nothing outside.
         </p>
       </Section>
@@ -37,13 +37,13 @@ function Alone({ bid, skill }: { bid: string; skill: Skill }) {
     >
       <Loaded query={rows} rows={2}>
         {() => (
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {mine.map((a) => (
               <li key={a.action_type} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="text-[14px] font-medium">{a.title}</p>
-                  <p className="text-[13px] text-muted">{a.description}</p>
-                  <p className="text-[13px] text-muted">
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="text-[13px] text-muted-foreground">{a.description}</p>
+                  <p className="text-[13px] text-muted-foreground">
                     {a.total_runs
                       ? `Done ${formatNumber(a.total_runs)}, changed by you ${formatNumber(a.total_edits)}, turned down ${formatNumber(a.total_rejections)}, undone ${formatNumber(a.total_reversals)}.`
                       : "Not done yet."}
@@ -78,7 +78,7 @@ function Agreed({ bid, skill }: { bid: string; skill: string }) {
         ) : null
       }
     >
-      <div className="flex flex-wrap items-center gap-3 text-[14px] text-text-2">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-foreground/80">
         <Pill word={modeWord(mine.mode)} />
         {mine.mode === "off" ? null : limitText(mine, a.currency)}
       </div>
@@ -98,12 +98,12 @@ function Lessons({ bid, skill }: { bid: string; skill: string }) {
             <ul className="space-y-4">
               {versions.map((v) => (
                 <li key={v.id}>
-                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     <Pill word={lessonsWord(v.status)} />
                     {v.shipped_at ? `In use from ${formatDate(v.shipped_at)}` : null}
                     {v.decision_id ? <Go to={decisionPath(bid, v.decision_id)}>Open the decision</Go> : null}
                   </div>
-                  <ul className="mt-1.5 list-disc space-y-1 ps-5 text-[14px]">
+                  <ul className="mt-1.5 list-disc space-y-1 ps-5 text-sm">
                     {v.lessons.map((l) => (
                       <li key={l}>{l}</li>
                     ))}
@@ -112,7 +112,7 @@ function Lessons({ bid, skill }: { bid: string; skill: string }) {
               ))}
             </ul>
           ) : (
-            <p className="text-[14px] text-text-2">
+            <p className="text-sm text-foreground/80">
               No lessons yet. They come once there is enough work to learn from.
             </p>
           )
@@ -130,7 +130,7 @@ function Corrections({ bid, skill }: { bid: string; skill: string }) {
         {(rows) =>
           rows.length ? (
             <>
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {rows.map((c) => (
                   <CorrectionRow key={c.id} bid={bid} c={c} />
                 ))}
@@ -138,7 +138,7 @@ function Corrections({ bid, skill }: { bid: string; skill: string }) {
               <MoreButton list={list} />
             </>
           ) : (
-            <p className="px-5 pb-5 text-[14px] text-text-2">
+            <p className="px-5 pb-5 text-sm text-foreground/80">
               None yet. When you change or turn down its work, the correction is kept here.
             </p>
           )

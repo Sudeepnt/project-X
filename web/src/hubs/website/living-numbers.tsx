@@ -81,8 +81,10 @@ function Days({ n }: { n: Numbers }) {
         aria-label={`New visitors each day. ${formatNumber(t.visitors)} in all, at most ${formatNumber(top)} in one day. The table below has every day.`}
       >
         <div className="flex items-end gap-2">
-          <span className="w-7 shrink-0 self-start text-end text-[12px] text-muted tabular">{formatNumber(top)}</span>
-          <div className={cn("flex h-28 flex-1 items-end border-b border-hairline", dense ? "gap-px" : "gap-[2px]")}>
+          <span className="w-7 shrink-0 self-start text-end text-xs text-muted-foreground tabular">
+            {formatNumber(top)}
+          </span>
+          <div className={cn("flex h-28 flex-1 items-end border-b border-border", dense ? "gap-px" : "gap-[2px]")}>
             {n.by_day.map((d) => (
               <div
                 key={d.day}
@@ -90,26 +92,26 @@ function Days({ n }: { n: Numbers }) {
                 title={`${dayLabel(d.day)}: ${formatNumber(d.visitors)} new visitors, ${formatNumber(d.returning)} came back, ${formatNumber(d.enquiries)} wrote`}
               >
                 <div
-                  className="w-full rounded-t-[4px] bg-[var(--series-1)]"
+                  className="w-full rounded-t-[4px] bg-[var(--chart-1)]"
                   style={{ height: d.visitors ? `${Math.max(3, (d.visitors / top) * 100)}%` : 0 }}
                 />
               </div>
             ))}
           </div>
         </div>
-        <div className="mt-1 flex justify-between ps-9 text-[12px] text-muted">
+        <div className="mt-1 flex justify-between ps-9 text-xs text-muted-foreground">
           <span>{dayLabel(n.since)}</span>
           <span>{dayLabel(n.until)}</span>
         </div>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-[14px] sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
         <Total label="New visitors" value={t.visitors} />
         <Total label="Visits in all" value={t.visits} />
         <Total label="Come-back visits" value={t.returning} />
         <Total label="Wrote to you" value={t.enquiries} />
       </dl>
       {t.enquiries ? (
-        <p className="mt-2 text-[13px] text-muted">
+        <p className="mt-2 text-[13px] text-muted-foreground">
           Of the {formatNumber(t.enquiries)} who wrote, {formatNumber(t.enquiries_from_remembered)} were visitors the
           site remembered, and {formatNumber(t.enquiries_from_returning)} wrote on a second or later visit.
         </p>
@@ -127,7 +129,7 @@ function Days({ n }: { n: Numbers }) {
               { header: "Came back", cell: (d) => formatNumber(d.returning), align: "right" },
               { header: "Wrote", cell: (d) => formatNumber(d.enquiries), align: "right" },
             ]}
-            empty={<p className="py-3 text-[14px] text-muted">No day with a visit in this time.</p>}
+            empty={<p className="py-3 text-sm text-muted-foreground">No day with a visit in this time.</p>}
           />
         </Fold>
       </div>
@@ -138,7 +140,7 @@ function Days({ n }: { n: Numbers }) {
 function Total({ label, value }: { label: string; value: number }) {
   return (
     <div>
-      <dt className="text-[12.5px] text-muted">{label}</dt>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-[17px] font-semibold tabular">{formatNumber(value)}</dd>
     </div>
   );
@@ -158,19 +160,19 @@ function Interests({ n }: { n: Numbers }) {
           {n.interests.map((i) => (
             <li key={i.offer}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="text-[14px] font-medium">{i.name}</span>
-                <span className="text-[13px] text-text-2 tabular">
+                <span className="text-sm font-medium">{i.name}</span>
+                <span className="text-[13px] text-foreground/80 tabular">
                   {formatNumber(i.visitors)} looked closely, {formatNumber(i.enquiries)} wrote
                 </span>
               </div>
-              <div className="mt-1.5 h-2 rounded-full bg-fill-2" aria-hidden>
+              <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
                 <div
-                  className="h-2 rounded-full bg-[var(--series-1)]"
+                  className="h-2 rounded-full bg-[var(--chart-1)]"
                   style={{ width: `${Math.max(2, (i.visitors / top) * 100)}%` }}
                 />
               </div>
               {i.asked_about ? (
-                <p className="mt-1 text-[12.5px] text-muted">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {formatNumber(i.asked_about)} messages were sent about it by name.
                 </p>
               ) : null}
@@ -178,7 +180,7 @@ function Interests({ n }: { n: Numbers }) {
           ))}
         </ul>
       ) : (
-        <p className="text-[14px] text-muted">
+        <p className="text-sm text-muted-foreground">
           Nobody has looked closely at one thing yet. A service counts once a visitor reads it on its own, rests on it,
           or presses it.
         </p>
@@ -218,12 +220,12 @@ function Compare({ n, state, onPrivacy }: { n: Numbers; state: LiveState; onPriv
             <SideBox title="Saw the living site" visitors={c.living.visitors} wrote={c.living.enquiries} />
             <SideBox title="Saw the plain site" visitors={c.plain.visitors} wrote={c.plain.enquiries} />
           </div>
-          {c.say ? <p className="mt-3 text-[13.5px] text-text-2">{c.say}</p> : null}
+          {c.say ? <p className="mt-3 text-[13px] text-foreground/80">{c.say}</p> : null}
         </>
       )}
       {noPlain ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 basis-52 text-[13px] text-muted">
+          <p className="min-w-0 flex-1 basis-52 text-[13px] text-muted-foreground">
             Every visitor gets the living site now. Keep a small share on the plain site to see the difference.
           </p>
           <Button size="sm" onClick={onPrivacy}>
@@ -247,15 +249,15 @@ function SideBox({
   wrote: number;
 }) {
   return (
-    <div className="rounded-[14px] px-4 py-3 ring-1 ring-hairline">
-      <p className="text-[12.5px] text-muted">{title}</p>
+    <div className="rounded-xl px-4 py-3 ring-1 ring-border">
+      <p className="text-xs text-muted-foreground">{title}</p>
       {rate !== undefined ? (
         <p className="mt-0.5 text-[22px] font-semibold tabular">
           {formatPercent(rate)}
-          <span className="ms-1.5 text-[12.5px] font-normal text-muted">wrote</span>
+          <span className="ms-1.5 text-xs font-normal text-muted-foreground">wrote</span>
         </p>
       ) : null}
-      <p className={cn("text-[13px] text-text-2 tabular", rate === undefined && "mt-1")}>
+      <p className={cn("text-[13px] text-foreground/80 tabular", rate === undefined && "mt-1")}>
         {formatNumber(visitors)} visitors, {formatNumber(wrote)} wrote
       </p>
     </div>
@@ -288,11 +290,11 @@ function Lines({ n }: { n: Numbers }) {
             align: "right",
             cell: (l) =>
               l.rate == null ? (
-                <span className="text-muted">Does not apply</span>
+                <span className="text-muted-foreground">Does not apply</span>
               ) : (
                 <span>
                   {formatNumber(l.enquiries_after_seeing)}
-                  <span className="ms-1.5 text-muted">({formatPercent(l.rate)})</span>
+                  <span className="ms-1.5 text-muted-foreground">({formatPercent(l.rate)})</span>
                 </span>
               ),
           },
@@ -303,9 +305,9 @@ function Lines({ n }: { n: Numbers }) {
             wide: true,
           },
         ]}
-        empty={<p className="px-5 pb-5 text-[14px] text-muted">No line has been shown yet.</p>}
+        empty={<p className="px-5 pb-5 text-sm text-muted-foreground">No line has been shown yet.</p>}
       />
-      <p className="border-t border-hairline px-5 py-3 text-[12.5px] text-muted">
+      <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
         "Wrote after seeing it" counts visitors who saw the line and sent your form later. It does not prove the line
         was the reason: only "Living against plain" is a fair test.
       </p>
@@ -319,10 +321,10 @@ function Small({ n }: { n: Numbers }) {
   const c = n.consent;
   return (
     <Section title="Also worth knowing">
-      <ul className="space-y-2 text-[14px] text-text-2">
+      <ul className="space-y-2 text-sm text-foreground/80">
         {n.pages.length ? (
           <li>
-            <span className="font-medium text-text">Most opened pages: </span>
+            <span className="font-medium text-foreground">Most opened pages: </span>
             {n.pages
               .slice(0, 5)
               .map((p) => `${p.title} (${formatNumber(p.views)})`)
@@ -331,19 +333,19 @@ function Small({ n }: { n: Numbers }) {
           </li>
         ) : null}
         <li>
-          <span className="font-medium text-text">Remembered right now: </span>
+          <span className="font-medium text-foreground">Remembered right now: </span>
           {formatNumber(n.remembered_now)} browsers, {formatNumber(n.known_now)} of them people who wrote to you.
         </li>
         {c.asked ? (
           <li>
-            <span className="font-medium text-text">Asked before remembering: </span>
+            <span className="font-medium text-foreground">Asked before remembering: </span>
             the question was shown {formatNumber(c.asked)} times; {formatNumber(c.yes)} said yes and{" "}
             {formatNumber(c.no)} said no.
           </li>
         ) : null}
         {c.forgot ? (
           <li>
-            <span className="font-medium text-text">Asked to be forgotten: </span>
+            <span className="font-medium text-foreground">Asked to be forgotten: </span>
             {formatNumber(c.forgot)} visitors. The site forgot them at once.
           </li>
         ) : null}

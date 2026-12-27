@@ -25,7 +25,7 @@ export function BuyingTab({ bid, currency, onOpen }: { bid: string; currency: st
       cell: (p) => (
         <span>
           <span className="block font-medium break-words">{p.item}</span>
-          <span className="block text-[13px] font-normal text-muted">{buyKind(p.kind)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{buyKind(p.kind)}</span>
         </span>
       ),
     },
@@ -55,7 +55,7 @@ export function BuyingTab({ bid, currency, onOpen }: { bid: string; currency: st
         <Loaded query={list} rows={3}>
           {(d) => (
             <>
-              <p className="flex flex-wrap items-center gap-x-2 px-5 pb-3 text-[14px] text-text-2">
+              <p className="flex flex-wrap items-center gap-x-2 px-5 pb-3 text-sm text-foreground/80">
                 {d.two_quotes_above_minor > 0
                   ? `Anything above ${formatMoney(d.two_quotes_above_minor, d.currency)} needs prices from two sellers.`
                   : "Everything needs prices from two sellers."}
@@ -150,10 +150,10 @@ function QuoteFields({
   title: string;
 }) {
   return (
-    <fieldset className="rounded-[14px] bg-fill-2 p-4">
+    <fieldset className="rounded-xl bg-muted p-4">
       <legend className="sr-only">{title}</legend>
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[14px] font-medium">{title}</span>
+        <span className="text-sm font-medium">{title}</span>
         {onRemove ? (
           <Button variant="ghost" size="sm" aria-label={`Remove ${title.toLowerCase()}`} onClick={onRemove}>
             <X className="size-4" aria-hidden />
@@ -286,7 +286,7 @@ function AskForm({
         />
       ))}
       {quotes.some(half) ? (
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           A price needs both the seller and the amount. Clear it if you don't have them yet.
         </p>
       ) : null}

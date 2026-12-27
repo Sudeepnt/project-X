@@ -50,7 +50,7 @@ export function UsageTab({ bid, info }: { bid: string; info: Receivables }) {
       cell: (u) => (
         <span>
           <span className="font-medium">{u.customer_name ?? "A customer who is gone"}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {u.meter_name} · per {u.unit}
           </span>
         </span>
@@ -155,7 +155,7 @@ export function UsageTab({ bid, info }: { bid: string; info: Receivables }) {
               }
             />
             {u.more ? (
-              <p className="border-t border-hairline px-5 py-3 text-[13px] text-muted">
+              <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
                 Only the most recent are shown here. Every customer's use is still invoiced.
               </p>
             ) : null}
@@ -271,17 +271,17 @@ function MeterSheet({
         )}
       </Field>
       {meter ? (
-        <div className="rounded-[14px] bg-fill-2 px-4 py-3">
+        <div className="rounded-xl bg-muted px-4 py-3">
           {meter.status === "active" ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[14px] text-text-2">No longer bill this?</p>
+              <p className="text-sm text-foreground/80">No longer bill this?</p>
               <Button size="sm" loading={toggle.isPending} onClick={stop}>
                 Stop charging for this
               </Button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[14px] text-text-2">It is stopped: no use can be noted for it.</p>
+              <p className="text-sm text-foreground/80">It is stopped: no use can be noted for it.</p>
               <Button size="sm" loading={toggle.isPending} onClick={() => toggle.mutate("active")}>
                 Charge for this again
               </Button>

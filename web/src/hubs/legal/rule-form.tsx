@@ -126,7 +126,7 @@ export function AddRule({ bid, open, onClose }: { bid: string; open: boolean; on
         </Field>
       </div>
       <div>
-        <p className="mb-1.5 text-[13px] font-medium text-text-2">How often</p>
+        <p className="mb-1.5 text-[13px] font-medium text-foreground/80">How often</p>
         <Segmented
           value={often}
           onChange={setOften}
@@ -157,7 +157,7 @@ export function AddRule({ bid, open, onClose }: { bid: string; open: boolean; on
         </Field>
       ) : (
         <fieldset className="space-y-2">
-          <legend className="mb-1.5 text-[13px] font-medium text-text-2">The dates, every year</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">The dates, every year</legend>
           {dates.map((d, i) => (
             <div key={d.key} className="flex items-center gap-2">
               <Select

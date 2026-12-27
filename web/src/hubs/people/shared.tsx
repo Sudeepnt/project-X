@@ -65,11 +65,11 @@ export function Note({
   return (
     <div
       className={cn(
-        "rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-warning",
-        tone === "critical" && "bg-[var(--critical-soft)] text-critical",
-        tone === "good" && "bg-[var(--good-soft)] text-good",
+        "rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-warning",
+        tone === "critical" && "bg-destructive/10 text-destructive",
+        tone === "good" && "bg-success/10 text-success",
         className,
       )}
     >
@@ -86,7 +86,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path as string}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -107,14 +107,14 @@ export function Waiting({ bid, id, children }: { bid: string; id: string; childr
 
 /** A line of help under a section's heading, full width. */
 export function Help({ children, flush }: { children: ReactNode; flush?: boolean }) {
-  return <p className={cn("-mt-1 mb-3 text-[13px] text-muted", flush && "px-5")}>{children}</p>;
+  return <p className={cn("-mt-1 mb-3 text-[13px] text-muted-foreground", flush && "px-5")}>{children}</p>;
 }
 
 /** A small heading inside a sheet. */
 export function Sub({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-[14px] font-semibold">{children}</h3>
+      <h3 className="text-sm font-semibold">{children}</h3>
       {action}
     </div>
   );
@@ -125,7 +125,7 @@ export function Back({ onClick, children }: { onClick: () => void; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="mb-4 inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+      className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
     >
       <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
       {children}
@@ -201,12 +201,12 @@ export function ChipsInput({
           {value.map((v) => (
             <li
               key={v}
-              className="inline-flex items-center gap-1 rounded-full bg-fill-2 py-0.5 ps-2.5 pe-1 text-[13px] text-text-2"
+              className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 ps-2.5 pe-1 text-[13px] text-foreground/80"
             >
               {v}
               <button
                 type="button"
-                className="rounded-full p-0.5 text-muted hover:bg-fill hover:text-text"
+                className="rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                 aria-label={`Remove ${v}`}
                 onClick={() => onChange(value.filter((x) => x !== v))}
               >
@@ -243,8 +243,8 @@ export function Chips({ items, tone }: { items: string[]; tone?: "good" | "muted
         <span
           key={v}
           className={cn(
-            "rounded-full px-2 py-0.5 text-[12.5px]",
-            tone === "good" ? "bg-[var(--good-soft)] text-good" : "bg-fill-2 text-text-2",
+            "rounded-full px-2 py-0.5 text-xs",
+            tone === "good" ? "bg-success/10 text-success" : "bg-muted text-foreground/80",
           )}
         >
           {v}

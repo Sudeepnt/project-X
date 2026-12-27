@@ -22,7 +22,7 @@ export function PaymentsTab({ bid, info }: { bid: string; info: Receivables }) {
       cell: (p) => (
         <span>
           <span className="font-medium">{p.customer_name ?? "Unknown customer"}</span>
-          <span className="block text-[13px] font-normal text-muted">{formatDateTime(p.paid_at)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{formatDateTime(p.paid_at)}</span>
         </span>
       ),
     },
@@ -30,7 +30,7 @@ export function PaymentsTab({ bid, info }: { bid: string; info: Receivables }) {
       header: "Amount",
       align: "right",
       cell: (p) => (
-        <span className={p.amount_minor < 0 ? "text-critical" : undefined}>
+        <span className={p.amount_minor < 0 ? "text-destructive" : undefined}>
           {formatMoney(p.amount_minor, p.currency)}
           {p.amount_minor < 0 ? (
             <Badge tone="critical" className="ms-2">
@@ -47,13 +47,13 @@ export function PaymentsTab({ bid, info }: { bid: string; info: Receivables }) {
         p.invoice_id ? (
           <button
             type="button"
-            className="font-medium text-accent underline-offset-4 hover:underline"
+            className="font-medium text-link underline-offset-4 hover:underline"
             onClick={() => navigate({ to: hubPath(bid, p.invoice_id as string) as string })}
           >
             {p.invoice_number ?? "Open the invoice"}
           </button>
         ) : (
-          <span className="text-muted">Not for an invoice</span>
+          <span className="text-muted-foreground">Not for an invoice</span>
         ),
     },
     { header: "Note", wide: true, cell: (p) => p.description ?? "—", className: "max-w-56 truncate" },

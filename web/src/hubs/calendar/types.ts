@@ -102,6 +102,7 @@ export interface ContactLite {
   name: string | null;
   company: string | null;
   email: string | null;
+  handles?: Record<string, string>;
 }
 
 /** What a new event starts from when it is opened from a free time or a place on the week. */

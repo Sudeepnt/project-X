@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { MoneyInput } from "@/components/kit";
 import { Badge, Button, Field, Input, Skeleton } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { nameFor } from "@/lib/contact";
 import { formatMoney } from "@/lib/format";
 import { Link } from "@/lib/nav";
 import { gpath, useAction, useApi } from "@/lib/queries";
@@ -29,7 +30,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -45,7 +46,7 @@ export function BackLink({ bid, tab, label }: { bid: string; tab: string; label:
       <Go
         to={hubPath(bid)}
         search={{ tab }}
-        className="inline-flex items-center gap-1.5 text-[14px] font-medium text-text-2 hover:text-text"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {label}
@@ -69,8 +70,8 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "war
     <div
       className={
         tone === "warning"
-          ? "mb-4 rounded-[14px] bg-[var(--warning-soft)] px-4 py-3 text-[14px] text-text"
-          : "mb-4 rounded-[14px] bg-fill-2 px-4 py-3 text-[14px] text-text-2"
+          ? "mb-4 rounded-xl bg-warning/12 px-4 py-3 text-sm text-foreground"
+          : "mb-4 rounded-xl bg-muted px-4 py-3 text-sm text-foreground/80"
       }
     >
       {children}
@@ -100,7 +101,7 @@ interface ListLike<T> {
 export function ListLoaded<T>({ list, children }: { list: ListLike<T>; children: (rows: T[]) => ReactNode }) {
   if (list.error)
     return (
-      <div className="m-5 rounded-[14px] bg-[var(--critical-soft)] px-4 py-3 text-[14px] text-critical">
+      <div className="m-5 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
         {errorMessage(list.error)}{" "}
         <button type="button" className="font-medium underline" onClick={() => list.refetch()}>
           Try again
@@ -158,7 +159,7 @@ export function CopyButton({ text, label, done }: { text: string; label: string;
 
 /* ------------------------------------------------------------------ choosing a customer */
 
-export const customerName = (c: Contact) => c.company || c.name || c.email || "Customer without a name";
+export const customerName = (c: Contact) => nameFor(c, "Customer without a name");
 
 /** Find a customer by typing, or add one without leaving the form. */
 export function CustomerPicker({
@@ -212,10 +213,10 @@ export function CustomerPicker({
     return (
       <Field label="Customer" hint={hint}>
         {(id) => (
-          <div id={id} className="flex items-center justify-between gap-3 rounded-[10px] bg-fill-2 px-3 py-2">
+          <div id={id} className="flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-medium">{customerName(value)}</p>
-              {value.email ? <p className="truncate text-[13px] text-muted">{value.email}</p> : null}
+              <p className="truncate text-sm font-medium">{customerName(value)}</p>
+              {value.email ? <p className="truncate text-[13px] text-muted-foreground">{value.email}</p> : null}
             </div>
             <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
               Change
@@ -227,8 +228,8 @@ export function CustomerPicker({
 
   if (adding)
     return (
-      <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
-        <p className="text-[14px] font-medium">New customer</p>
+      <div className="space-y-3 rounded-xl bg-muted p-4">
+        <p className="text-sm font-medium">New customer</p>
         <Field label="Business name">
           {(id) => (
             <Input
@@ -280,7 +281,7 @@ export function CustomerPicker({
         <div>
           <div className="relative">
             <Search
-              className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
@@ -295,29 +296,31 @@ export function CustomerPicker({
               }}
             />
           </div>
-          <ul className="mt-2 divide-y divide-hairline overflow-hidden rounded-[10px] ring-1 ring-hairline">
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg ring-1 ring-border">
             {(found.data?.items ?? []).map((c) => (
               <li key={c.id}>
                 <button
                   type="button"
-                  className="block w-full px-3 py-2 text-start hover:bg-fill-2 focus-visible:bg-fill-2"
+                  className="block w-full px-3 py-2 text-start hover:bg-muted focus-visible:bg-muted"
                   onClick={() => onChange(c)}
                 >
-                  <span className="block truncate text-[14px] font-medium">{customerName(c)}</span>
+                  <span className="block truncate text-sm font-medium">{customerName(c)}</span>
                   {c.email && c.email !== customerName(c) ? (
-                    <span className="block truncate text-[12.5px] text-muted">{c.email}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{c.email}</span>
                   ) : null}
                 </button>
               </li>
             ))}
             {found.data && found.data.items.length === 0 ? (
-              <li className="px-3 py-2 text-[13px] text-muted">Nobody by that name yet.</li>
+              <li className="px-3 py-2 text-[13px] text-muted-foreground">Nobody by that name yet.</li>
             ) : null}
-            {found.error ? <li className="px-3 py-2 text-[13px] text-critical">{errorMessage(found.error)}</li> : null}
+            {found.error ? (
+              <li className="px-3 py-2 text-[13px] text-destructive">{errorMessage(found.error)}</li>
+            ) : null}
             <li>
               <button
                 type="button"
-                className="flex w-full items-center gap-2 px-3 py-2 text-start text-[14px] font-medium text-accent hover:bg-fill-2"
+                className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm font-medium text-link hover:bg-muted"
                 onClick={() => {
                   setFresh({
                     name: "",
@@ -379,9 +382,9 @@ export function LinesEditor({
     onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1.5 text-[13px] font-medium text-text-2">What it is for</legend>
+      <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">What it is for</legend>
       {lines.map((l, i) => (
-        <div key={l.key} className="rounded-[14px] bg-fill-2 p-3">
+        <div key={l.key} className="rounded-xl bg-muted p-3">
           <Input
             aria-label={`Description of line ${i + 1}`}
             placeholder="What you sold or did"
@@ -391,7 +394,7 @@ export function LinesEditor({
           />
           <div className="mt-2 flex items-end gap-2">
             <div className="w-20 shrink-0">
-              <label htmlFor={`${l.key}-qty`} className="mb-1 block text-[12.5px] text-muted">
+              <label htmlFor={`${l.key}-qty`} className="mb-1 block text-xs text-muted-foreground">
                 How many
               </label>
               <Input
@@ -403,7 +406,7 @@ export function LinesEditor({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <label htmlFor={`${l.key}-price`} className="mb-1 block text-[12.5px] text-muted">
+              <label htmlFor={`${l.key}-price`} className="mb-1 block text-xs text-muted-foreground">
                 Price for one, before tax
               </label>
               <MoneyInput
@@ -447,13 +450,13 @@ export function LinesTable({
   currency: string;
 }) {
   return (
-    <ul className="divide-y divide-hairline border-t border-hairline">
+    <ul className="divide-y divide-border border-t border-border">
       {lines.map((l, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a saved record never move
-        <li key={i} className="flex items-start justify-between gap-4 px-5 py-3 text-[14px]">
+        <li key={i} className="flex items-start justify-between gap-4 px-5 py-3 text-sm">
           <div className="min-w-0">
             <p className="break-words">{l.description}</p>
-            <p className="mt-0.5 text-[13px] text-muted tabular">
+            <p className="mt-0.5 text-[13px] text-muted-foreground tabular">
               {l.quantity} × {formatMoney(l.unit_minor, currency)}
             </p>
           </div>
@@ -467,8 +470,8 @@ export function LinesTable({
 /** Label and amount, right-aligned: the sums under the lines. */
 export function SumRow({ label, value, strong }: { label: ReactNode; value: ReactNode; strong?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 py-1 text-[14px] ${strong ? "font-semibold" : ""}`}>
-      <span className={strong ? undefined : "text-muted"}>{label}</span>
+    <div className={`flex items-baseline justify-between gap-4 py-1 text-sm ${strong ? "font-semibold" : ""}`}>
+      <span className={strong ? undefined : "text-muted-foreground"}>{label}</span>
       <span className="tabular">{value}</span>
     </div>
   );

@@ -77,12 +77,12 @@ export function MonitorsTab({ bid }: { bid: string }) {
                         <MonitorBadge value={m.status} />
                       )}
                       {m.status === "down" ? (
-                        <span className="mt-1 block text-[13px] text-muted">
+                        <span className="mt-1 block text-[13px] text-muted-foreground">
                           {downReason(m.last_error)}
                           {m.down_since ? ` Since ${formatDateTime(m.down_since)}.` : ""}
                         </span>
                       ) : m.last_error ? (
-                        <span className="mt-1 block text-[13px] text-muted">
+                        <span className="mt-1 block text-[13px] text-muted-foreground">
                           {downReason(m.last_error)} We look again before calling it down.
                         </span>
                       ) : null}
@@ -114,7 +114,7 @@ export function MonitorsTab({ bid }: { bid: string }) {
           )}
         </Loaded>
       </Section>
-      <p className="px-1 text-[13px] text-muted">
+      <p className="px-1 text-[13px] text-muted-foreground">
         When something went down, it stays in <Go to={productPath(bid, "mistakes")}>Mistakes</Go> until someone says
         why. To change your site, go to <Go to={websitePath(bid)}>Website</Go>.
       </p>

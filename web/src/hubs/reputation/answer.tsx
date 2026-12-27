@@ -30,7 +30,7 @@ export function AnswerBox({ bid, r }: { bid: string; r: Review }) {
   if (r.answer === "answered")
     return (
       <div className="mt-3 space-y-2">
-        <p className="text-[13px] font-medium text-text-2">Your answer, {formatDate(r.replied_at)}</p>
+        <p className="text-[13px] font-medium text-foreground/80">Your answer, {formatDate(r.replied_at)}</p>
         <Reading>{r.reply}</Reading>
       </div>
     );
@@ -70,7 +70,7 @@ export function AnswerBox({ bid, r }: { bid: string; r: Review }) {
   if (!waiting && words === null)
     return (
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           {r.answer === "failed" ? "The answer could not be prepared." : "This review has no answer."}
         </p>
         <Button size="sm" loading={again.isPending} onClick={() => again.mutate(undefined)}>

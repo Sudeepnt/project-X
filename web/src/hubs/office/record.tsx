@@ -56,7 +56,7 @@ export function RecordSheet({ bid, currency }: { bid: string; currency: string }
           if (d.kind === "purchase_request") return <Buy bid={bid} p={d.record as Purchase} />;
           if (d.kind === "trip") return <TripView bid={bid} t={d.record as Trip} />;
           if (d.kind === "document") return <Document bid={bid} d={d.record as Doc} onGone={close} />;
-          return <p className="text-[14px] text-muted">This kind of record can't be shown here yet.</p>;
+          return <p className="text-sm text-muted-foreground">This kind of record can't be shown here yet.</p>;
         }}
       </Loaded>
     </Sheet>
@@ -182,21 +182,21 @@ function Buy({ bid, p }: { bid: string; p: Purchase }) {
       />
       {p.quotes.length ? (
         <div>
-          <h3 className="mb-2 text-[13px] font-semibold text-text-2">What sellers want for it</h3>
-          <ul className="divide-y divide-hairline rounded-[14px] ring-1 ring-hairline">
+          <h3 className="mb-2 text-[13px] font-semibold text-foreground/80">What sellers want for it</h3>
+          <ul className="divide-y divide-border rounded-xl ring-1 ring-border">
             {p.quotes.map((q, i) => (
               <li
                 // Two sellers can have the same name and price; their place in the list tells them apart.
                 // biome-ignore lint/suspicious/noArrayIndexKey: prices are only ever added at the end
                 key={i}
-                className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]"
+                className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
               >
                 <span className="min-w-0">
                   <span className="font-medium break-words">{q.vendor}</span>{" "}
                   {p.chosen && p.chosen.vendor === q.vendor && p.chosen.amount_minor === q.amount_minor ? (
                     <Badge tone="good">Cheapest, chosen</Badge>
                   ) : null}
-                  {q.note ? <span className="block text-[13px] text-muted">{q.note}</span> : null}
+                  {q.note ? <span className="block text-[13px] text-muted-foreground">{q.note}</span> : null}
                 </span>
                 <span className="tabular">{formatMoney(q.amount_minor, p.currency)}</span>
               </li>
@@ -206,7 +206,7 @@ function Buy({ bid, p }: { bid: string; p: Purchase }) {
       ) : null}
       {p.status === "quoting" ? (
         <>
-          <p className="text-[14px] text-text-2">
+          <p className="text-sm text-foreground/80">
             {p.quotes.length
               ? "At this price a second seller has to be asked first. Then the cheapest goes to whoever says yes."
               : "Add what a seller wants for it, and it goes to whoever says yes."}
@@ -244,7 +244,7 @@ function TripView({ bid, t }: { bid: string; t: Trip }) {
           [
             "Really cost",
             t.spent_minor == null ? null : (
-              <span key="p" className={over ? "text-critical tabular" : "tabular"}>
+              <span key="p" className={over ? "text-destructive tabular" : "tabular"}>
                 {formatMoney(t.spent_minor, t.currency)}
               </span>
             ),
@@ -252,11 +252,11 @@ function TripView({ bid, t }: { bid: string; t: Trip }) {
         ]}
       />
       {t.status === "closed" ? (
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           {over ? "It cost more than was agreed." : "It stayed within what was agreed."}
         </p>
       ) : t.status === "approved" ? (
-        <p className="text-[14px] text-text-2">
+        <p className="text-sm text-foreground/80">
           A week after the last day, the approved travel expenses of those days are added up here. Hand them in under{" "}
           <GoPath path={areaPath(bid, "people", "expenses")}>People, Expenses</GoPath>.
         </p>

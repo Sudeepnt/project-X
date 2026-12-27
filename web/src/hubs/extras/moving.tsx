@@ -48,9 +48,9 @@ export function MovingTab({ bid }: { bid: string }) {
         {owner ? null : <OwnerOnly />}
         <div className="grid gap-3 sm:grid-cols-3">
           {KINDS.map(([k, label]) => (
-            <div key={k} className="flex flex-col gap-2 rounded-[14px] p-4 ring-1 ring-hairline">
+            <div key={k} className="flex flex-col gap-2 rounded-xl p-4 ring-1 ring-border">
               <span className="font-medium">{label}</span>
-              <p className="flex-1 text-[14px] text-text-2">{ABOUT[k]}</p>
+              <p className="flex-1 text-sm text-foreground/80">{ABOUT[k]}</p>
               <div>
                 <Button
                   icon={<Upload className="size-4" aria-hidden />}
@@ -64,7 +64,7 @@ export function MovingTab({ bid }: { bid: string }) {
             </div>
           ))}
         </div>
-        <p className="mt-4 text-[13px] text-muted">
+        <p className="mt-4 text-[13px] text-muted-foreground">
           Nobody you bring in is written to because of it, and nobody is signed up for your newsletter. The file itself
           is deleted once it is brought in.
         </p>

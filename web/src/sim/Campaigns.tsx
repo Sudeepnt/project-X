@@ -21,22 +21,22 @@ function Row({ s, currency, busy, onTry }: { s: Source; currency: string; busy: 
   const change = (words: string, settings: Record<string, unknown>) =>
     onTry({ text: words, what: { campaign: { changes: [{ source: s.key, ...settings }] } } });
   return (
-    <li className="border-t border-hairline px-5 py-4 first:border-t-0">
+    <li className="border-t border-border px-5 py-4 first:border-t-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <span className="min-w-0 break-words text-[14.5px] font-medium">{s.name}</span>
-        <span className="tabular text-[13px] text-muted">{formatPercent(s.share, 0)} of new contacts</span>
+        <span className="min-w-0 break-words text-sm font-medium">{s.name}</span>
+        <span className="tabular text-[13px] text-muted-foreground">{formatPercent(s.share, 0)} of new contacts</span>
       </div>
-      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fill-2" aria-hidden>
-        <div className="h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(s.share * 100)}%` }} />
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round(s.share * 100)}%` }} />
       </div>
       {s.cost_per_lead_minor ? (
-        <p className="mt-1.5 text-[12.5px] text-muted">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           {formatMoney(s.spend_per_month_minor, currency)} a month on ads,{" "}
           {formatMoney(s.cost_per_lead_minor, currency)} for each lead
         </p>
       ) : null}
       {s.data === "thin" ? (
-        <p className="mt-1.5 text-[12.5px] text-muted">Only a few contacts so far, so this is a rough guide.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">Only a few contacts so far, so this is a rough guide.</p>
       ) : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         <Button size="sm" disabled={busy} onClick={() => change(`Stop ${s.name}`, { scale: 0 })}>
@@ -59,7 +59,7 @@ function Row({ s, currency, busy, onTry }: { s: Source; currency: string; busy: 
           }}
         >
           <div className="min-w-0 flex-1">
-            <label htmlFor={id} className="mb-1 block text-[12.5px] text-muted">
+            <label htmlFor={id} className="mb-1 block text-xs text-muted-foreground">
               More ad money a month
             </label>
             <MoneyInput id={id} currency={currency} value={extra} onChange={setExtra} />
@@ -86,7 +86,7 @@ export function Campaigns({ bid, busy, onTry }: { bid: string; busy: boolean; on
               title="Nothing measured yet"
               body="Once a campaign or a channel has brought in contacts, you can try stopping or growing it here before you do it for real."
               action={
-                <Link to={areaPath(bid, "campaigns") as string} className="text-[14px] font-medium text-accent">
+                <Link to={areaPath(bid, "campaigns") as string} className="text-sm font-medium text-link">
                   Open campaigns
                 </Link>
               }

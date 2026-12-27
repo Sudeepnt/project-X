@@ -35,7 +35,7 @@ function PdfLink({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-fill px-3 text-[13px] font-medium text-text"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-foreground"
     >
       <Download className="size-4" aria-hidden />
       {label}
@@ -173,7 +173,7 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                 <div className="min-w-0 lg:col-span-2">
                   <Section title="What it is for" flush>
                     <LinesTable lines={inv.lines} currency={inv.currency} />
-                    <div className="border-t border-hairline px-5 py-3">
+                    <div className="border-t border-border px-5 py-3">
                       <SumRow label="Before tax" value={formatMoney(inv.subtotal_minor, inv.currency)} />
                       {inv.tax_lines.length ? (
                         inv.tax_lines.map((t) => (
@@ -210,7 +210,7 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                       {info?.takes_online_payments ? (
                         <PayLink bid={bid} id={inv.id} />
                       ) : (
-                        <p className="text-[14px] text-text-2">
+                        <p className="text-sm text-foreground/80">
                           Paying online isn't set up yet. <Go to={`/b/${bid}/tools`}>Connect a payment provider</Go> and
                           every invoice gets a link the customer can pay from.
                         </p>
@@ -220,17 +220,19 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
 
                   {inv.payments.length ? (
                     <Section title="Money received for this invoice" flush>
-                      <ul className="divide-y divide-hairline border-t border-hairline">
+                      <ul className="divide-y divide-border border-t border-border">
                         {inv.payments.map((p) => (
-                          <li key={p.id} className="flex items-start justify-between gap-4 px-5 py-3 text-[14px]">
+                          <li key={p.id} className="flex items-start justify-between gap-4 px-5 py-3 text-sm">
                             <div className="min-w-0">
                               <p>{formatDateTime(p.paid_at)}</p>
-                              <p className="mt-0.5 text-[13px] text-muted">
+                              <p className="mt-0.5 text-[13px] text-muted-foreground">
                                 {cameBy(p.provider)}
                                 {p.description ? ` · ${p.description}` : ""}
                               </p>
                             </div>
-                            <p className={`shrink-0 font-medium tabular ${p.amount_minor < 0 ? "text-critical" : ""}`}>
+                            <p
+                              className={`shrink-0 font-medium tabular ${p.amount_minor < 0 ? "text-destructive" : ""}`}
+                            >
                               {formatMoney(p.amount_minor, p.currency)}
                             </p>
                           </li>
@@ -241,23 +243,23 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
 
                   {inv.credit_notes.length ? (
                     <Section title="Credits on this invoice" flush>
-                      <ul className="divide-y divide-hairline border-t border-hairline">
+                      <ul className="divide-y divide-border border-t border-border">
                         {inv.credit_notes.map((c) => (
-                          <li key={c.id} className="px-5 py-3 text-[14px]">
+                          <li key={c.id} className="px-5 py-3 text-sm">
                             <div className="flex items-start justify-between gap-4">
                               <p className="inline-flex flex-wrap items-center gap-2 font-medium">
                                 {c.number} <Pill word={creditWord(c)} />
                               </p>
                               <p className="shrink-0 font-medium tabular">{formatMoney(c.amount_minor, c.currency)}</p>
                             </div>
-                            <p className="mt-0.5 text-[13px] text-muted">{c.reason}</p>
+                            <p className="mt-0.5 text-[13px] text-muted-foreground">{c.reason}</p>
                             {c.decision_id ? (
                               <p className="mt-1 text-[13px]">
                                 <Go to={decisionPath(bid, c.decision_id)}>Open the card to say yes or no</Go>
                               </p>
                             ) : null}
                             {c.refund_minor > 0 ? (
-                              <p className="mt-1 text-[13px] text-text-2">
+                              <p className="mt-1 text-[13px] text-foreground/80">
                                 {formatMoney(c.refund_minor, c.currency)} of it goes back to the customer as a refund.{" "}
                                 {c.refund_decision_id ? (
                                   <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for your yes</Go>
@@ -317,7 +319,7 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                       ]}
                     />
                     {reminded(inv.reminders_sent.length) ? (
-                      <p className="mt-3 text-[13px] text-muted">{reminded(inv.reminders_sent.length)}</p>
+                      <p className="mt-3 text-[13px] text-muted-foreground">{reminded(inv.reminders_sent.length)}</p>
                     ) : null}
                   </Section>
 
@@ -359,7 +361,7 @@ function PayLink({ bid, id }: { bid: string; id: string }) {
     <Loaded query={link} rows={1}>
       {(l) => (
         <div className="flex flex-wrap items-center gap-3">
-          <code className="min-w-0 flex-1 truncate rounded-[8px] bg-fill-2 px-3 py-2 text-[13px] text-text-2">
+          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-[13px] text-foreground/80">
             {l.url}
           </code>
           <CopyButton text={l.url} label="Copy payment link" done="Payment link copied" />

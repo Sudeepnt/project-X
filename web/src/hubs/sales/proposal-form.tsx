@@ -81,29 +81,29 @@ function PickDeal({
       <SearchBox label="Find a deal or a customer" onSearch={setQ} />
       <fieldset>
         <legend className="sr-only">Open deals</legend>
-        <div className="divide-y divide-hairline overflow-hidden rounded-[12px] ring-1 ring-hairline">
+        <div className="divide-y divide-border overflow-hidden rounded-xl ring-1 ring-border">
           {(list.rows ?? []).map((d) => (
-            <label key={d.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-fill-2">
+            <label key={d.id} className="flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted">
               <input
                 type="radio"
                 name="deal"
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
                 checked={chosen?.id === d.id}
                 onChange={() => setChosen(d)}
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px] font-medium">{d.title}</span>
-                <span className="block truncate text-[13px] text-muted">
+                <span className="block truncate text-sm font-medium">{d.title}</span>
+                <span className="block truncate text-[13px] text-muted-foreground">
                   {d.customer_name ?? "No customer on it yet"}
                 </span>
               </span>
-              <span className="shrink-0 text-[14px] tabular">
+              <span className="shrink-0 text-sm tabular">
                 {d.value_minor ? formatMoney(d.value_minor, d.currency) : ""}
               </span>
             </label>
           ))}
           {list.rows && !list.rows.length ? (
-            <p className="px-4 py-3 text-[14px] text-muted">No open deal matches.</p>
+            <p className="px-4 py-3 text-sm text-muted-foreground">No open deal matches.</p>
           ) : null}
         </div>
       </fieldset>
@@ -193,29 +193,31 @@ function Form({
       ) : null}
       {book.length && deal.currency === info.currency ? (
         <div>
-          <p className="mb-1.5 text-[13px] font-medium text-text-2">Add from your price list</p>
+          <p className="mb-1.5 text-[13px] font-medium text-foreground/80">Add from your price list</p>
           <div className="flex flex-wrap gap-1.5">
             {book.map((b) => (
               <button
                 key={b.line}
                 type="button"
                 onClick={() => addFromList(b.line)}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-fill-2 px-3 py-1.5 text-[13px] hover:bg-fill focus-visible:bg-fill"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-[13px] hover:bg-accent focus-visible:bg-accent"
               >
-                <Plus className="size-3.5 shrink-0 text-accent" aria-hidden />
+                <Plus className="size-3.5 shrink-0 text-link" aria-hidden />
                 <span className="truncate">{b.line}</span>
-                <span className="shrink-0 text-muted tabular">{formatMoney(b.price_minor, info.currency)}</span>
+                <span className="shrink-0 text-muted-foreground tabular">
+                  {formatMoney(b.price_minor, info.currency)}
+                </span>
               </button>
             ))}
           </div>
         </div>
       ) : null}
       <fieldset className="space-y-3">
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">What you will do, and the price</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">What you will do, and the price</legend>
         {lines.map((l, i) => {
           const known = listed(l);
           return (
-            <div key={l.key} className="rounded-[14px] bg-fill-2 p-3">
+            <div key={l.key} className="rounded-xl bg-muted p-3">
               <Input
                 aria-label={`What, on line ${i + 1}`}
                 placeholder="What the customer gets"
@@ -225,7 +227,7 @@ function Form({
               />
               <div className="mt-2 flex items-end gap-2">
                 <div className="w-20 shrink-0">
-                  <label htmlFor={`${l.key}-n`} className="mb-1 block text-[12.5px] text-muted">
+                  <label htmlFor={`${l.key}-n`} className="mb-1 block text-xs text-muted-foreground">
                     How many
                   </label>
                   <Input
@@ -237,7 +239,7 @@ function Form({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <label htmlFor={`${l.key}-p`} className="mb-1 block text-[12.5px] text-muted">
+                  <label htmlFor={`${l.key}-p`} className="mb-1 block text-xs text-muted-foreground">
                     Price for one, before tax
                   </label>
                   <MoneyInput
@@ -260,7 +262,7 @@ function Form({
                 ) : null}
               </div>
               {known && l.price === null ? (
-                <p className="mt-2 text-[13px] text-muted">
+                <p className="mt-2 text-[13px] text-muted-foreground">
                   {known.testing
                     ? "A price test is running on this, so the price is the usual one or the one being tested."
                     : "The price is taken from your price list. Type another to change it here only."}
@@ -307,9 +309,9 @@ function Form({
           )}
         </Field>
       </div>
-      <div className="rounded-[14px] bg-fill-2 px-4 py-3 text-[14px]">
+      <div className="rounded-xl bg-muted px-4 py-3 text-sm">
         {bp ? (
-          <div className="flex justify-between gap-4 text-muted">
+          <div className="flex justify-between gap-4 text-muted-foreground">
             <span>Before the discount</span>
             <span className="tabular">{formatMoney(full, deal.currency)}</span>
           </div>
@@ -318,9 +320,11 @@ function Form({
           <span>{testing ? "About, before tax" : "Before tax"}</span>
           <span className="tabular">{formatMoney(total, deal.currency)}</span>
         </div>
-        <p className="mt-1 text-[13px] text-muted">Tax is added when it is written, from your tax settings.</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          Tax is added when it is written, from your tax settings.
+        </p>
         {guide.data?.median_won_minor && guide.data.won >= 3 && deal.currency === info.currency ? (
-          <p className="mt-2 text-[13px] text-text-2">
+          <p className="mt-2 text-[13px] text-foreground/80">
             {`Your won deals of this kind in the last year were usually worth ${formatMoney(guide.data.median_won_minor, info.currency)} (${guide.data.won} deals).`}
           </p>
         ) : null}

@@ -22,14 +22,16 @@ export function AddressTab({ bid, site }: { bid: string; site: Site }) {
     <>
       <Section title="Your free address" subtitle="Always works, with or without a domain of your own.">
         {site.live_url ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <Out href={site.live_url} className="break-all">
               {site.live_url.replace(/^https?:\/\//, "")}
             </Out>
             <CopyButton text={site.live_url} label="Copy address" />
           </p>
         ) : (
-          <p className="text-[14px] text-muted">Not live yet. Your website gets its address when you put it live.</p>
+          <p className="text-sm text-muted-foreground">
+            Not live yet. Your website gets its address when you put it live.
+          </p>
         )}
       </Section>
 
@@ -40,7 +42,7 @@ export function AddressTab({ bid, site }: { bid: string; site: Site }) {
         flush
       >
         {site.domains.length ? (
-          <ul className="divide-y divide-hairline border-t border-hairline">
+          <ul className="divide-y divide-border border-t border-border">
             {site.domains.map((d) => (
               <DomainRow key={d.id} bid={bid} site={site} domain={d} />
             ))}
@@ -87,7 +89,7 @@ function DomainRow({ bid, site, domain: d }: { bid: string; site: Site; domain: 
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-[15px] font-medium break-all">{d.hostname}</span>
+          <span className="text-sm font-medium break-all">{d.hostname}</span>
           <Pill word={domainWord(d.status)} />
           {d.primary ? <Badge tone="accent">Main address</Badge> : null}
         </div>
@@ -117,7 +119,7 @@ function DomainRow({ bid, site, domain: d }: { bid: string; site: Site; domain: 
           </Button>
         </div>
       </div>
-      <p className="mt-1 text-[12.5px] text-muted">
+      <p className="mt-1 text-xs text-muted-foreground">
         {d.checked_at ? `Last checked ${timeAgo(d.checked_at)}.` : "Not checked yet."}
       </p>
       {message ? (
@@ -128,14 +130,14 @@ function DomainRow({ bid, site, domain: d }: { bid: string; site: Site; domain: 
 
       {!connected ? (
         <div className="mt-3">
-          <p className="text-[14px] font-medium">Add these records where you bought the domain</p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm font-medium">Add these records where you bought the domain</p>
+          <p className="text-[13px] text-muted-foreground">
             Look for "DNS" or "DNS records" in your account there. Then press Check now. A change can take up to an hour
             to be seen.
           </p>
           <ul className="mt-2 space-y-2">
             {d.dns_records.map((r) => (
-              <li key={`${r.type}-${r.name}`} className="rounded-[12px] bg-fill-2 px-3.5 py-3">
+              <li key={`${r.type}-${r.name}`} className="rounded-xl bg-muted px-3.5 py-3">
                 <p className="text-[13px] font-medium">{r.why}</p>
                 <dl className="mt-1.5 space-y-1 text-[13px]">
                   <Rec label="Type" value={r.type} />
@@ -154,8 +156,8 @@ function DomainRow({ bid, site, domain: d }: { bid: string; site: Site; domain: 
 function Rec({ label, value, copy }: { label: string; value: string; copy?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2">
-      <dt className="w-12 shrink-0 text-muted">{label}</dt>
-      <dd className="min-w-0 flex-1 font-mono text-[12.5px] break-all">{value}</dd>
+      <dt className="w-12 shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 flex-1 font-mono text-xs break-all">{value}</dd>
       {copy ? <CopyButton text={value} what={`the ${label.toLowerCase()}`} /> : null}
     </div>
   );

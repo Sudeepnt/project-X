@@ -198,17 +198,17 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
     >
       {!item ? (
         q.error ? (
-          <p className="text-[14px] text-muted">It may have been removed. Close this and pick another one.</p>
+          <p className="text-sm text-muted-foreground">It may have been removed. Close this and pick another one.</p>
         ) : (
           <Skeleton className="h-64" />
         )
       ) : (
         <div className="space-y-5">
-          <div className="rounded-[16px] bg-fill-2 p-4" aria-live="polite">
+          <div className="rounded-2xl bg-muted p-4" aria-live="polite">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={s.tone}>{s.word}</Badge>
               {item.planned_for && !["published", "removed", "archived"].includes(state) ? (
-                <span className={cn("text-[14px]", !ahead && state !== "scheduled" && "text-muted")}>
+                <span className={cn("text-sm", !ahead && state !== "scheduled" && "text-muted-foreground")}>
                   {state === "to_approve" && !ahead ? "As soon as you say yes" : formatDateTime(item.planned_for)}
                 </span>
               ) : null}
@@ -219,13 +219,13 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
                 <button
                   type="button"
                   onClick={() => setMoving(true)}
-                  className="ms-auto text-[13px] font-medium text-accent hover:underline"
+                  className="ms-auto text-[13px] font-medium text-link hover:underline"
                 >
                   Change the time
                 </button>
               ) : null}
             </div>
-            <p className="mt-1.5 text-[13.5px] text-text-2">{s.says}</p>
+            <p className="mt-1.5 text-[13px] text-foreground/80">{s.says}</p>
             {moving ? (
               <ChangeWhen
                 planned={item.planned_for}
@@ -236,7 +236,9 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
               />
             ) : null}
             {looking && state === "to_approve" ? (
-              <p className="mt-2 text-[13px] text-muted">Someone who can make changes here has to say yes.</p>
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                Someone who can make changes here has to say yes.
+              </p>
             ) : null}
           </div>
 
@@ -258,7 +260,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
                     onClick={() => setAt(v.id)}
                     className={cn(
                       "flex items-center gap-2 rounded-full py-1 ps-1 pe-3 text-[13px] ring-1",
-                      on ? "bg-accent-soft ring-accent" : "ring-hairline text-text-2 hover:bg-fill-2",
+                      on ? "bg-accent ring-ring" : "ring-border text-foreground/80 hover:bg-muted",
                     )}
                   >
                     <PlatformMark platform={v.platform} size={20} />
@@ -266,7 +268,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
                     {bad ? (
                       <span role="img" aria-label="Needs you" className="size-1.5 rounded-full bg-warning" />
                     ) : null}
-                    {changed(v, drafts[v.id]) ? <span className="text-muted">edited</span> : null}
+                    {changed(v, drafts[v.id]) ? <span className="text-muted-foreground">edited</span> : null}
                   </button>
                 );
               })}
@@ -295,13 +297,13 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
           ) : null}
 
           {state !== "writing" ? (
-            <details className="group rounded-[16px] ring-1 ring-hairline">
-              <summary className="cursor-pointer px-4 py-3 text-[13.5px] font-medium select-none">
+            <details className="group rounded-2xl ring-1 ring-border">
+              <summary className="cursor-pointer px-4 py-3 text-[13px] font-medium select-none">
                 What it is based on, and more
               </summary>
               <div className="space-y-4 px-4 pb-4">
                 {item.core_idea ? (
-                  <p dir="auto" className="text-[14px] leading-relaxed break-words">
+                  <p dir="auto" className="text-sm leading-relaxed break-words">
                     {item.core_idea}
                   </p>
                 ) : null}
@@ -347,7 +349,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
                     {item.campaign_id ? (
                       <Link
                         to={`/b/${bid}/campaigns/${item.campaign_id}` as never}
-                        className="self-center text-[13px] text-accent hover:underline"
+                        className="self-center text-[13px] text-link hover:underline"
                       >
                         See its campaign
                       </Link>
@@ -374,7 +376,7 @@ function WhyNot({ bid, card, onDone }: { bid: string; card: string; onDone: () =
   });
   return (
     <div className="w-full space-y-2.5">
-      <p className="text-[13.5px] font-medium">What is wrong with it?</p>
+      <p className="text-[13px] font-medium">What is wrong with it?</p>
       <div className="flex flex-wrap gap-2">
         {reasons?.map((r) => (
           <Button
@@ -414,7 +416,7 @@ function TwoVersions({ bid, id, v, onClose }: { bid: string; id: string; v: Vari
         <div className="space-y-3">
           <div
             dir="auto"
-            className="rounded-[12px] bg-fill-2 p-3 text-[13px] break-words whitespace-pre-wrap text-text-2"
+            className="rounded-xl bg-muted p-3 text-[13px] break-words whitespace-pre-wrap text-foreground/80"
           >
             {v.text}
           </div>

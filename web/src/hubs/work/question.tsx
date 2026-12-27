@@ -85,7 +85,7 @@ function QuestionView({ bid, t, sorting }: { bid: string; t: Ticket; sorting: bo
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <Section title="What they wrote" subtitle={t.summary ? `In one line: ${t.summary}` : undefined}>
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{t.body}</p>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{t.body}</p>
           </Section>
 
           <Section
@@ -94,11 +94,11 @@ function QuestionView({ bid, t, sorting }: { bid: string; t: Ticket; sorting: bo
           >
             {t.reply_draft ? (
               <div className="space-y-3">
-                <p className="whitespace-pre-wrap break-words rounded-[14px] bg-fill-2 px-4 py-3 text-[15px] leading-relaxed">
+                <p className="whitespace-pre-wrap break-words rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">
                   {t.reply_draft}
                 </p>
                 {article ? (
-                  <p className="text-[13px] text-muted">
+                  <p className="text-[13px] text-muted-foreground">
                     From your article <Go to={workRecord(bid, article.id)}>{article.title}</Go>
                   </p>
                 ) : null}
@@ -121,14 +121,14 @@ function QuestionView({ bid, t, sorting }: { bid: string; t: Ticket; sorting: bo
                 ) : null}
               </div>
             ) : solved ? (
-              <p className="text-[14px] text-muted">This question was answered by hand.</p>
+              <p className="text-sm text-muted-foreground">This question was answered by hand.</p>
             ) : (
               <div className="space-y-3">
-                <p className="text-[14px] text-text-2">
+                <p className="text-sm text-foreground/80">
                   No help article answers this, so nothing was drafted. Answer the customer yourself, then mark the
                   question solved.
                 </p>
-                <p className="text-[13px] text-muted">
+                <p className="text-[13px] text-muted-foreground">
                   If this keeps being asked, <Go to={workPath(bid, "articles")}>write a help article</Go> and the next
                   one is drafted for you.
                 </p>
@@ -153,7 +153,7 @@ function QuestionView({ bid, t, sorting }: { bid: string; t: Ticket; sorting: bo
                   </Button>
                 ))}
               </fieldset>
-              <p className="mt-3 text-[13px] text-muted">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 {t.csat ? `Recorded: ${t.csat} out of 5. Choose another number to change it.` : "Nothing recorded yet."}
               </p>
             </Section>

@@ -93,14 +93,14 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
         <div>
           {r.final && ["signed_off", "filed"].includes(r.status) ? (
             <Section title="What was signed" subtitle={signedBy(r)}>
-              <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">{r.final}</p>
+              <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{r.final}</p>
             </Section>
           ) : null}
           <Section title="What they were given">
             {p.action?.title ? (
               <div className="mb-4">
-                <p className="text-[13px] font-medium text-text-2">About this decision</p>
-                <p className="mt-1 text-[15px]">
+                <p className="text-[13px] font-medium text-foreground/80">About this decision</p>
+                <p className="mt-1 text-sm">
                   {r.decision_id ? <Go to={decisionPath(bid, r.decision_id)}>{p.action.title}</Go> : p.action.title}
                   {p.action.amount_minor && p.action.currency
                     ? `, ${formatMoney(p.action.amount_minor, p.action.currency)}`
@@ -111,8 +111,8 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
             {p.facts ? <Written label="What they should know">{p.facts}</Written> : null}
             {p.questions?.length ? (
               <div className="mb-4 last:mb-0">
-                <p className="text-[13px] font-medium text-text-2">Your questions</p>
-                <ul className="mt-1 list-disc space-y-1 ps-5 text-[15px]">
+                <p className="text-[13px] font-medium text-foreground/80">Your questions</p>
+                <ul className="mt-1 list-disc space-y-1 ps-5 text-sm">
                   {p.questions.map((q) => (
                     <li key={q}>{q}</li>
                   ))}
@@ -128,12 +128,12 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
             {p.documents?.length ? <Docs docs={p.documents} /> : null}
             {p.answers?.map((a) => (
               <div key={a.at} className="mb-4 last:mb-0">
-                <p className="text-[13px] font-medium text-text-2">They asked: {a.asked || "for more"}</p>
-                <p className="mt-1 text-[15px] break-words whitespace-pre-wrap">{a.text}</p>
+                <p className="text-[13px] font-medium text-foreground/80">They asked: {a.asked || "for more"}</p>
+                <p className="mt-1 text-sm break-words whitespace-pre-wrap">{a.text}</p>
               </div>
             ))}
             {!p.facts && !p.questions?.length && !p.draft && !p.documents?.length && !p.action?.title ? (
-              <p className="text-[14px] text-muted">
+              <p className="text-sm text-muted-foreground">
                 {closed ? "Only the title." : "Only the title. You can tell them more when they ask."}
               </p>
             ) : null}
@@ -142,11 +142,11 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
             {r.work_log.length ? (
               <ol className="space-y-3">
                 {[...r.work_log].reverse().map((w) => (
-                  <li key={`${w.at}${w.note ?? ""}`} className="border-s-2 border-hairline ps-3.5">
-                    <p className="text-[15px] break-words whitespace-pre-wrap">
+                  <li key={`${w.at}${w.note ?? ""}`} className="border-s-2 border-border ps-3.5">
+                    <p className="text-sm break-words whitespace-pre-wrap">
                       {w.note || (w.signed ? "Signed it." : w.edited_draft ? "Corrected the text." : "Worked on it.")}
                     </p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted">
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
                       <span>
                         {w.by === "desk" ? BRAND.name : w.by}, {formatDateTime(w.at)}
                       </span>
@@ -158,7 +158,7 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
                 ))}
               </ol>
             ) : (
-              <p className="text-[14px] text-muted">
+              <p className="text-sm text-muted-foreground">
                 {closed ? "Nothing was noted." : "Their notes and corrections show up here as they work."}
               </p>
             )}
@@ -227,7 +227,7 @@ function Next({ bid, r, path }: { bid: string; r: ExpertRequest; path: string })
         title={`${name} asks ${formatMoney(r.quote.amount_minor, r.quote.currency ?? "USD")}`}
         subtitle="They bill you themselves. Nothing starts until you accept."
       >
-        {r.quote.note ? <p className="mb-4 text-[15px] break-words whitespace-pre-wrap">{r.quote.note}</p> : null}
+        {r.quote.note ? <p className="mb-4 text-sm break-words whitespace-pre-wrap">{r.quote.note}</p> : null}
         <div className="flex flex-wrap gap-2">
           <Button
             variant="primary"
@@ -258,7 +258,7 @@ function Next({ bid, r, path }: { bid: string; r: ExpertRequest; path: string })
   if (r.status === "returned") {
     return (
       <Section title={`${name} needs something from you`}>
-        <p className="mb-4 text-[15px] break-words whitespace-pre-wrap">{r.returned_reason}</p>
+        <p className="mb-4 text-sm break-words whitespace-pre-wrap">{r.returned_reason}</p>
         <Button variant="primary" onClick={() => setAnswering(true)}>
           Answer and send it back
         </Button>
@@ -308,7 +308,7 @@ function AnswerSheet({ bid, path, name, onClose }: { bid: string; path: string; 
       </Field>
       <DocsInput value={docs} onChange={setDocs} />
       {linkError ? (
-        <p className="text-[13px] text-critical" role="alert">
+        <p className="text-[13px] text-destructive" role="alert">
           A link starts with http:// or https://.
         </p>
       ) : null}
@@ -320,7 +320,7 @@ function AnswerSheet({ bid, path, name, onClose }: { bid: string; path: string; 
 
 function Stars({ value, onPick }: { value: number; onPick?: (n: number) => void }) {
   const star = (n: number) => (
-    <Star className={cn("size-6", n <= value ? "fill-current text-warning" : "text-faint")} aria-hidden />
+    <Star className={cn("size-6", n <= value ? "fill-current text-warning" : "text-muted-foreground")} aria-hidden />
   );
   if (!onPick)
     return (
@@ -339,7 +339,7 @@ function Stars({ value, onPick }: { value: number; onPick?: (n: number) => void 
           aria-label={n === 1 ? "1 star" : `${n} stars`}
           aria-pressed={n === value}
           onClick={() => onPick(n)}
-          className="rounded-[8px] p-1 hover:bg-fill-2"
+          className="rounded-md p-1 hover:bg-muted"
         >
           {star(n)}
         </button>
@@ -359,7 +359,7 @@ function Rating({ r, path, bid, name }: { r: ExpertRequest; path: string; bid: s
     return (
       <Section title="Your rating">
         <Stars value={r.rating} />
-        {r.rating_comment ? <p className="mt-2 text-[14px] break-words">{r.rating_comment}</p> : null}
+        {r.rating_comment ? <p className="mt-2 text-sm break-words">{r.rating_comment}</p> : null}
       </Section>
     );
   }

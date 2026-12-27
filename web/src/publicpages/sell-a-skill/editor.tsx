@@ -140,7 +140,7 @@ export function Editor({ mine, skill, onBack }: { mine: Mine; skill?: Listing; o
                 }}
               />
               {file ? null : (
-                <p role="alert" className="mt-2 text-[13px] text-critical">
+                <p role="alert" className="mt-2 text-[13px] text-destructive">
                   This isn't complete JSON yet: look for a missing comma, quote or bracket.
                 </p>
               )}
@@ -150,11 +150,11 @@ export function Editor({ mine, skill, onBack }: { mine: Mine; skill?: Listing; o
       </Loaded>
       <div role="status">
         {result ? (
-          <Card className="mb-5 px-5 py-4 text-[14px]">
+          <Card className="mb-5 px-5 py-4 text-sm">
             {result.ok ? (
               <p className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="size-5 text-good" aria-hidden /> Everything is in order. Save it, then send it
-                to us.
+                <CheckCircle2 className="size-5 text-success" aria-hidden /> Everything is in order. Save it, then send
+                it to us.
               </p>
             ) : (
               <>
@@ -163,7 +163,7 @@ export function Editor({ mine, skill, onBack }: { mine: Mine; skill?: Listing; o
                     ? "One thing to put right:"
                     : `${result.problems.length} things to put right:`}
                 </p>
-                <ul className="mt-1 list-disc space-y-0.5 ps-5 text-text-2">
+                <ul className="mt-1 list-disc space-y-0.5 ps-5 text-foreground/80">
                   {result.problems.map((p) => (
                     <li key={p} className="break-words">
                       {problemWord(p)}
@@ -177,7 +177,7 @@ export function Editor({ mine, skill, onBack }: { mine: Mine; skill?: Listing; o
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
         {named ? null : (
-          <p className="text-[13px] text-muted">
+          <p className="text-[13px] text-muted-foreground">
             {mode === "file" ? "Finish the file to save it." : "Give it a name to save it."}
           </p>
         )}

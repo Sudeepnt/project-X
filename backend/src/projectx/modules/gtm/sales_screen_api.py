@@ -109,7 +109,10 @@ async def overview(ctx: BusinessDep) -> dict[str, Any]:
     stages = [
         {
             "pipeline": b.name,
+            "pipeline_id": str(b.id),
+            "key": st["key"],
             "stage": st.get("label") or st["key"],
+            "probability": float(st.get("probability") or 0),
             "currency": cur,
             "count": int(n),
             "value_minor": int(value or 0),

@@ -16,12 +16,12 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 
 function OfferCard({ offer, mine }: { offer: Offer; mine: boolean }) {
   return (
-    <div className="rounded-[14px] bg-surface p-3.5 ring-1 ring-hairline-strong">
+    <div className="rounded-xl bg-card p-3.5 ring-1 ring-input">
       <div className="flex items-baseline justify-between gap-3">
         <span className="tabular text-[18px] font-semibold tracking-[-0.02em]">
           {formatMoney(offer.price_minor, offer.currency)}
         </span>
-        <span className="text-[12px] text-muted">
+        <span className="text-xs text-muted-foreground">
           {offer.status === "accepted"
             ? "Agreed"
             : offer.status === "countered"
@@ -31,15 +31,15 @@ function OfferCard({ offer, mine }: { offer: Offer; mine: boolean }) {
                 : `Open until ${formatDate(offer.expires_at)}`}
         </span>
       </div>
-      <p className="mt-1.5 text-[13.5px]">{offer.scope}</p>
+      <p className="mt-1.5 text-[13px]">{offer.scope}</p>
       {offer.deliverables.length ? (
-        <ul className="mt-1.5 list-disc pl-4 text-[13px] text-text-2">
+        <ul className="mt-1.5 list-disc pl-4 text-[13px] text-foreground/80">
           {offer.deliverables.map((d) => (
             <li key={d}>{d}</li>
           ))}
         </ul>
       ) : null}
-      <p className="mt-1.5 text-[12.5px] text-muted">
+      <p className="mt-1.5 text-xs text-muted-foreground">
         {formatDate(offer.start)} to {formatDate(offer.end)}
       </p>
     </div>
@@ -155,7 +155,7 @@ export function DealRoom({
   if (error)
     return (
       <Panel side="right" title="Deal room" onClose={onClose}>
-        <p className="text-[14px] text-muted">{error.message}</p>
+        <p className="text-sm text-muted-foreground">{error.message}</p>
       </Panel>
     );
   if (!deal)
@@ -216,7 +216,7 @@ export function DealRoom({
       return (
         <Link
           to={`/b/${bid}/decisions${deal.decision_id ? `/${deal.decision_id}` : ""}` as string}
-          className="flex h-9 items-center justify-center rounded-[10px] bg-accent-fill text-[14px] font-medium text-on-accent hover:brightness-110"
+          className="flex h-9 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:brightness-110"
         >
           Read and sign
         </Link>
@@ -228,11 +228,15 @@ export function DealRoom({
         </Button>
       );
     if (deal.status === "signed")
-      return <p className="text-[13px] text-muted">Pay {deal.peer} as agreed. They confirm here when it arrives.</p>;
+      return (
+        <p className="text-[13px] text-muted-foreground">
+          Pay {deal.peer} as agreed. They confirm here when it arrives.
+        </p>
+      );
     if (deal.status === "paid")
       return (
         <div>
-          <p className="mb-1.5 text-[13px] text-text-2">How was it working with {deal.peer}?</p>
+          <p className="mb-1.5 text-[13px] text-foreground/80">How was it working with {deal.peer}?</p>
           <div className="flex items-center gap-1" onPointerLeave={() => setStars(0)}>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
@@ -245,7 +249,7 @@ export function DealRoom({
                 onClick={() => rate.mutate(n)}
                 className="p-0.5"
               >
-                <Star className={cn("size-6", n <= stars ? "fill-star text-star" : "text-faint")} />
+                <Star className={cn("size-6", n <= stars ? "fill-star text-star" : "text-muted-foreground")} />
               </button>
             ))}
           </div>
@@ -312,7 +316,7 @@ export function DealRoom({
               <Button
                 variant="plain"
                 size="sm"
-                className="px-0 text-critical"
+                className="px-0 text-destructive"
                 loading={busy}
                 onClick={async () => {
                   const sure = await ask({
@@ -332,19 +336,19 @@ export function DealRoom({
       }
     >
       {deal.dispute ? (
-        <div className="mb-3 rounded-[12px] bg-[var(--critical-soft)] p-3 text-[13px]">
+        <div className="mb-3 rounded-xl bg-destructive/10 p-3 text-[13px]">
           <p className="font-medium">
             {deal.dispute.resolution
               ? `The mediator decided: ${deal.dispute.resolution === "continue" ? "the deal stands" : "cancelled"}`
               : `The ${deal.dispute.opened_by} asked for a mediator`}
           </p>
-          <p className="mt-0.5 text-text-2">{deal.dispute.note ?? deal.dispute.reason}</p>
+          <p className="mt-0.5 text-foreground/80">{deal.dispute.note ?? deal.dispute.reason}</p>
         </div>
       ) : null}
       <ul className="space-y-3">
         {deal.messages.map((m) =>
           m.kind === "system" ? (
-            <li key={m.id} className="text-center text-[12px] text-muted">
+            <li key={m.id} className="text-center text-xs text-muted-foreground">
               {m.body}
             </li>
           ) : (
@@ -354,14 +358,14 @@ export function DealRoom({
               ) : (
                 <p
                   className={cn(
-                    "rounded-[14px] px-3.5 py-2 text-[14px] whitespace-pre-wrap",
-                    m.direction === "out" ? "bg-accent-soft" : "bg-fill-2",
+                    "rounded-xl px-3.5 py-2 text-sm whitespace-pre-wrap",
+                    m.direction === "out" ? "bg-accent" : "bg-muted",
                   )}
                 >
                   {m.body}
                 </p>
               )}
-              <p className="mt-1 flex items-center gap-1 text-[11.5px] text-muted">
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                 {m.from_agent ? <Bot className="size-3" /> : null}
                 {m.label}, {timeAgo(m.at)}
               </p>

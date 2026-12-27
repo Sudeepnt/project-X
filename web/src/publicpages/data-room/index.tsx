@@ -47,7 +47,7 @@ export function Page() {
           <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.02em]">
             This link does not work any more
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-[14.5px] text-muted">
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             {errorMessage(room.error)}. Share links run out after a set number of days, or the sender may have cancelled
             it. Ask the person who sent it for a new one.
           </p>
@@ -69,11 +69,11 @@ export function Page() {
   return (
     <Frame>
       <header className="mb-6">
-        <p className="text-[13px] font-medium text-muted">Data room</p>
+        <p className="text-[13px] font-medium text-muted-foreground">Data room</p>
         <h1 className="mt-1 font-display text-[32px] leading-tight font-semibold tracking-[-0.02em]">
           {r.from || "Documents shared with you"}
         </h1>
-        <p className="mt-1 text-[14.5px] text-text-2">
+        <p className="mt-1 text-sm text-foreground/80">
           Shared with {r.label}. Open until{" "}
           {formatDate(r.expires_at, { day: "numeric", month: "long", year: "numeric" })}.
         </p>
@@ -98,29 +98,29 @@ export function Page() {
                 href={doc.download}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-accent-fill px-5 text-[15px] font-medium text-on-accent hover:brightness-110"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground hover:brightness-110"
               >
                 <Download className="size-4" aria-hidden />
                 Open the file
               </a>
-              <p className="mt-3 text-[13px] text-muted">
+              <p className="mt-3 text-[13px] text-muted-foreground">
                 The file opens in a new tab. This button works for ten minutes; after that, go back and open the
                 document again.
               </p>
             </div>
           ) : (
-            <p className="text-[14.5px] text-muted">This document has nothing to show.</p>
+            <p className="text-sm text-muted-foreground">This document has nothing to show.</p>
           )}
         </Card>
       ) : r.documents.length ? (
         <div className="space-y-5">
           {folders.map((f) => (
             <Card key={f} className="overflow-hidden">
-              <h2 className="flex items-center gap-2 px-5 pt-4 pb-2 text-[15px] font-semibold">
-                <FolderOpen className="size-4 text-muted" aria-hidden />
+              <h2 className="flex items-center gap-2 px-5 pt-4 pb-2 text-sm font-semibold">
+                <FolderOpen className="size-4 text-muted-foreground" aria-hidden />
                 {folderName(f)}
               </h2>
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {r.documents
                   .filter((d) => d.folder === f)
                   .map((d) => (
@@ -129,13 +129,13 @@ export function Page() {
                         type="button"
                         disabled={open.isPending}
                         onClick={() => open.mutate(d.id)}
-                        className="flex w-full items-center justify-between gap-3 px-5 py-3 text-start text-[14.5px] hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none disabled:opacity-60"
+                        className="flex w-full items-center justify-between gap-3 px-5 py-3 text-start text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-60"
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <FileText className="size-4 shrink-0 text-muted" aria-hidden />
+                          <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                           <span className="truncate">{d.title}</span>
                         </span>
-                        <span className="shrink-0 text-[13px] font-medium text-accent">
+                        <span className="shrink-0 text-[13px] font-medium text-link">
                           {d.source === "report" ? "Read" : "Open"}
                         </span>
                       </button>
@@ -148,7 +148,7 @@ export function Page() {
       ) : (
         <Card className="px-6 py-12 text-center">
           <h2 className="text-[17px] font-semibold">No documents here yet</h2>
-          <p className="mx-auto mt-1 max-w-md text-[14px] text-muted">
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
             The folders shared with you are empty for now. Documents added to them show up here.
           </p>
         </Card>

@@ -20,7 +20,7 @@ export function Go({ to, className, children }: { to: string; className?: string
     <Link
       to={path}
       search={search as never}
-      className={cn("font-medium text-accent underline-offset-4 hover:underline", className)}
+      className={cn("font-medium text-link underline-offset-4 hover:underline", className)}
     >
       {children}
     </Link>
@@ -40,7 +40,7 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="font-medium break-words text-accent underline-offset-4 hover:underline"
+      className="font-medium break-words text-link underline-offset-4 hover:underline"
     >
       {children}
     </a>
@@ -49,7 +49,7 @@ export function Out({ href, children }: { href: string; children: ReactNode }) {
 export function Back({ bid, tab, children }: { bid: string; tab: string; children: ReactNode }) {
   return (
     <p className="mb-3">
-      <Go to={tabPath(bid, tab)} className="inline-flex items-center gap-1.5 text-[14px]">
+      <Go to={tabPath(bid, tab)} className="inline-flex items-center gap-1.5 text-sm">
         <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden />
         {children}
       </Go>
@@ -77,11 +77,11 @@ export function Note({
   return (
     <div
       className={cn(
-        "rounded-[12px] px-3.5 py-2.5 text-[14px]",
-        !tone && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-text",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "rounded-xl px-3.5 py-2.5 text-sm",
+        !tone && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-foreground",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -102,7 +102,7 @@ export function Stars({ n }: { n: number }) {
         <Star
           key={i}
           aria-hidden
-          className={cn("size-4", i <= n ? "fill-current text-warning" : "text-faint")}
+          className={cn("size-4", i <= n ? "fill-current text-warning" : "text-muted-foreground")}
           strokeWidth={1.8}
         />
       ))}
@@ -114,10 +114,7 @@ export function Stars({ n }: { n: number }) {
 export function Reading({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={cn(
-        "rounded-[14px] bg-fill-2 px-4 py-3 text-[14px] leading-relaxed break-words whitespace-pre-wrap",
-        className,
-      )}
+      className={cn("rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed break-words whitespace-pre-wrap", className)}
     >
       {children}
     </div>
@@ -174,7 +171,9 @@ export function RecordHead({ title, under, actions }: { title: ReactNode; under?
       <div className="min-w-0">
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.032em] break-words">{title}</h1>
         {under ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted">{under}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {under}
+          </div>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

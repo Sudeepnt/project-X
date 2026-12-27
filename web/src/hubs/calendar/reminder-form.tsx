@@ -100,7 +100,7 @@ function Fields({
               </Field>
             )}
           </div>
-          <div className="flex items-center gap-3 text-[14px]">
+          <div className="flex items-center gap-3 text-sm">
             <Switch
               label="The day matters, not the hour"
               checked={d.allDay}
@@ -151,7 +151,7 @@ function Fields({
         )}
       </Field>
       <div className="space-y-1.5">
-        <p className="text-[13px] font-medium text-text-2">Warn me</p>
+        <p className="text-[13px] font-medium text-foreground/80">Warn me</p>
         <Chips
           label="Warn me"
           options={leads.map((m) => ({ value: m, label: leadLabel(m) }))}
@@ -159,7 +159,7 @@ function Fields({
           onChange={(v) => set({ leads: v })}
           max={5}
         />
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           Up to five. Pick none and we choose the usual for this kind: weeks ahead for a renewal, days ahead for a
           payment, at the time for a task.
         </p>
@@ -354,14 +354,14 @@ function ReminderBody({
       </div>
 
       {active && canEdit ? (
-        <div className="rounded-[14px] bg-fill-2 p-3">
+        <div className="rounded-xl bg-muted p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" loading={done.isPending} onClick={() => done.mutate(r)}>
               Done
             </Button>
             <Select
               aria-label="Remind me later"
-              className="h-9 w-auto min-w-44 text-[14px]"
+              className="h-9 w-auto min-w-44 text-sm"
               value=""
               disabled={snooze.isPending}
               onChange={(e) => {
@@ -381,14 +381,16 @@ function ReminderBody({
             </Button>
           </div>
           {r.repeat !== "none" ? (
-            <p className="mt-2 text-[13px] text-muted">
+            <p className="mt-2 text-[13px] text-muted-foreground">
               Done means done for this time: it then moves to its next date and stays on your list.
             </p>
           ) : null}
           {asking ? (
-            <div className="mt-3 border-t border-hairline pt-3 text-[14px]">
+            <div className="mt-3 border-t border-border pt-3 text-sm">
               <p className="font-medium">Remove this reminder?</p>
-              <p className="mt-0.5 text-text-2">You will not be warned about it, and it cannot be brought back.</p>
+              <p className="mt-0.5 text-foreground/80">
+                You will not be warned about it, and it cannot be brought back.
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button size="sm" variant="danger" loading={dismiss.isPending} onClick={() => dismiss.mutate(r)}>
                   Yes, remove it
@@ -413,7 +415,7 @@ function ReminderBody({
         ]}
       />
       {active && !r.next_notify_at ? (
-        <p className="text-[13px] text-muted">
+        <p className="text-[13px] text-muted-foreground">
           No more warnings are planned for this one. It stays on your list until it is done.
         </p>
       ) : null}
@@ -433,13 +435,13 @@ function ReminderBody({
         </Notice>
       ) : canEdit ? (
         <form
-          className="space-y-4 border-t border-hairline pt-4"
+          className="space-y-4 border-t border-border pt-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (changed && d.title.trim() && !save.isPending) save.mutate();
           }}
         >
-          <p className="text-[15px] font-semibold">Change it</p>
+          <p className="text-sm font-semibold">Change it</p>
           <Fields d={d} set={set} fixedDay={!!r.event_id} />
           <div className="flex justify-end">
             <Button type="submit" variant="primary" loading={save.isPending} disabled={!changed || !d.title.trim()}>

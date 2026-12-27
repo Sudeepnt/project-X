@@ -59,7 +59,7 @@ function ReturnSheet({ bid, item, onClose }: { bid: string; item: TaxReturn | un
                 >
                   I have filed it
                 </Button>
-                <p className="mt-2 text-[13px] text-muted">
+                <p className="mt-2 text-[13px] text-muted-foreground">
                   Nothing is sent to the tax office from here. After you mark it filed, the tax to pay is added to your
                   bills.
                 </p>
@@ -104,7 +104,7 @@ export function TaxTab({ bid }: { bid: string }) {
                   cell: (t) => (
                     <span className="inline-flex flex-wrap items-center gap-2">
                       <Badge tone={taxStatus(t.status).tone}>{taxStatus(t.status).label}</Badge>
-                      {t.reference ? <span className="text-[13px] text-muted">{t.reference}</span> : null}
+                      {t.reference ? <span className="text-[13px] text-muted-foreground">{t.reference}</span> : null}
                     </span>
                   ),
                 },

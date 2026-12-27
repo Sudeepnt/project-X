@@ -75,7 +75,7 @@ export function StartSheet({ plan, onClose }: { plan: Plan | undefined; onClose:
       onSubmit={submit}
     >
       {rows.map((r, i) => (
-        <fieldset key={r.id} className="rounded-[14px] bg-fill-2 p-4">
+        <fieldset key={r.id} className="rounded-xl bg-muted p-4">
           <legend className="sr-only">Other price {i + 1}</legend>
           <div className="flex items-start justify-between gap-2">
             <Field label="Other price, in US dollars a month" error={bad(i)} className="flex-1">

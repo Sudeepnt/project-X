@@ -36,7 +36,7 @@ export function Go({
     <Link
       to={to as string}
       search={(search ?? {}) as never}
-      className={className ?? "font-medium text-accent underline-offset-4 hover:underline"}
+      className={className ?? "font-medium text-link underline-offset-4 hover:underline"}
     >
       {children}
     </Link>
@@ -91,11 +91,11 @@ export function Notice({
   return (
     <div
       className={cn(
-        "rounded-[14px] px-4 py-3 text-[14px]",
-        tone === "neutral" && "bg-fill-2 text-text-2",
-        tone === "warning" && "bg-[var(--warning-soft)] text-text",
-        tone === "critical" && "bg-[var(--critical-soft)] text-critical",
-        tone === "good" && "bg-[var(--good-soft)] text-text",
+        "rounded-xl px-4 py-3 text-sm",
+        tone === "neutral" && "bg-muted text-foreground/80",
+        tone === "warning" && "bg-warning/12 text-foreground",
+        tone === "critical" && "bg-destructive/10 text-destructive",
+        tone === "good" && "bg-success/10 text-foreground",
         className,
       )}
     >
@@ -123,7 +123,7 @@ export function ListsLoaded({
   const failed = lists.find((l) => l.error);
   if (failed)
     return (
-      <div className="m-5 rounded-[14px] bg-[var(--critical-soft)] px-4 py-3 text-[14px] text-critical">
+      <div className="m-5 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
         {errorMessage(failed.error)}{" "}
         <button
           type="button"
@@ -151,7 +151,7 @@ export function ListsLoaded({
 export function More({ list }: { list: { hasMore: boolean; more: () => unknown; loadingMore: boolean } }) {
   if (!list.hasMore) return null;
   return (
-    <div className="border-t border-hairline px-5 py-3 text-center">
+    <div className="border-t border-border px-5 py-3 text-center">
       <Button variant="ghost" size="sm" loading={list.loadingMore} onClick={() => list.more()}>
         Show more
       </Button>
@@ -243,14 +243,14 @@ export function SlotButtons({
     <ul className="space-y-2.5">
       {[...days.entries()].map(([day, list]) => (
         <li key={day} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <span className="w-24 shrink-0 text-[13px] font-medium text-text-2">{dayName(day, zone)}</span>
+          <span className="w-24 shrink-0 text-[13px] font-medium text-foreground/80">{dayName(day, zone)}</span>
           <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
             {list.map((s) => (
               <button
                 key={s.starts_at}
                 type="button"
                 onClick={() => onPick(s)}
-                className="rounded-full bg-accent-soft px-3 py-1 text-[13px] font-medium text-accent tabular hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent"
+                className="rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-link tabular hover:brightness-95 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {showEnd
                   ? `${timeLabel(s.starts_at, zone)} to ${timeLabel(s.ends_at, zone)}`
@@ -295,7 +295,7 @@ export function Chips<T extends string | number>({
             onClick={() => onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])}
             className={cn(
               "rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-45",
-              on ? "bg-accent-soft text-accent ring-1 ring-accent" : "bg-fill-2 text-text-2 hover:bg-fill",
+              on ? "bg-accent text-link ring-1 ring-ring" : "bg-muted text-foreground/80 hover:bg-accent",
             )}
           >
             {o.label}

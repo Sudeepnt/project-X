@@ -22,7 +22,7 @@ function MyExpenses({ bid }: { bid: string }) {
       cell: (c) => (
         <span>
           <span className="font-medium">{c.description}</span>
-          <span className="block text-[13px] font-normal text-muted">{claimKind(c.category)}</span>
+          <span className="block text-[13px] font-normal text-muted-foreground">{claimKind(c.category)}</span>
         </span>
       ),
     },

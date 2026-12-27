@@ -35,14 +35,14 @@ function WhoGetsIt({ bid }: { bid: string }) {
                 {emails.map((e) => (
                   <li
                     key={e}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-fill-2 py-1 ps-3 pe-1.5 text-[14px]"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted py-1 ps-3 pe-1.5 text-sm"
                   >
                     <span className="truncate">{e}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${e}`}
                       disabled={save.isPending}
-                      className="rounded-full p-1 text-muted hover:bg-fill"
+                      className="rounded-full p-1 text-muted-foreground hover:bg-accent"
                       onClick={() => save.mutate(emails.filter((x) => x !== e))}
                     >
                       <X className="size-3.5" aria-hidden />
@@ -51,7 +51,7 @@ function WhoGetsIt({ bid }: { bid: string }) {
                 ))}
               </ul>
             ) : (
-              <p className="mb-4 text-[14px] text-text-2">
+              <p className="mb-4 text-sm text-foreground/80">
                 Nobody yet. Without an address a report can be copied or downloaded, but not emailed.
               </p>
             )}
@@ -210,11 +210,11 @@ function Words({ text }: { text: string }) {
   const lines = text.split("\n").filter((l) => l.trim());
   const points = lines.filter((l) => l.startsWith("- "));
   return (
-    <div className="space-y-1.5 text-[14px]">
+    <div className="space-y-1.5 text-sm">
       {lines
         .filter((l) => !l.startsWith("- "))
         .map((l) => (
-          <p key={l} className="text-text-2 break-words">
+          <p key={l} className="text-foreground/80 break-words">
             {l}
           </p>
         ))}
@@ -262,7 +262,7 @@ export function PackPage({ bid, id }: { bid: string; id: string }) {
             <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{quarterName(p.period)}</h1>
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-muted">
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Pill word={packWord(p)} />
                   {p.sent_at ? `Emailed on ${formatDate(p.sent_at)}` : null}
                 </p>
@@ -284,7 +284,7 @@ export function PackPage({ bid, id }: { bid: string; id: string }) {
                 <a
                   href={`${at}/text`}
                   download={`${p.period}.txt`}
-                  className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-fill px-4 text-[14px] font-medium hover:brightness-95"
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium hover:brightness-95"
                 >
                   <Download className="size-4" aria-hidden />
                   Download

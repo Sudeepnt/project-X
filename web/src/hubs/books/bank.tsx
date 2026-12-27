@@ -24,7 +24,7 @@ interface OpenInvoice {
 
 function Amount({ line }: { line: BankLine }) {
   return (
-    <span className={cn("tabular", line.amount_minor > 0 && "text-good")}>
+    <span className={cn("tabular", line.amount_minor > 0 && "text-success")}>
       {line.amount_minor > 0 ? "+" : ""}
       {formatMoney(line.amount_minor, line.currency)}
     </span>
@@ -82,8 +82,8 @@ function AccountRow({ bid, account }: { bid: string; account: BankAccount }) {
     <li className="px-5 py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-[15px] font-medium">{account.name}</p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm font-medium">{account.name}</p>
+          <p className="text-[13px] text-muted-foreground">
             {account.currency}
             {account.last_synced_at ? `, last statement ${timeAgo(account.last_synced_at)}` : ", no statement yet"}
           </p>
@@ -238,7 +238,7 @@ function SortSheet({
         <div className="mt-5 space-y-6">
           {line.suggestions.length ? (
             <div>
-              <h3 className="mb-2 text-[13px] font-medium text-text-2">Looks like</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-foreground/80">Looks like</h3>
               <div className="flex flex-col items-start gap-2">
                 {line.suggestions.map((s) => (
                   <Button
@@ -254,9 +254,9 @@ function SortSheet({
           ) : null}
           {out ? (
             <div>
-              <h3 className="mb-2 text-[13px] font-medium text-text-2">It paid a bill</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-foreground/80">It paid a bill</h3>
               {bills.rows === undefined ? (
-                <p className="text-[13.5px] text-muted">Looking for bills of this amount…</p>
+                <p className="text-[13px] text-muted-foreground">Looking for bills of this amount…</p>
               ) : fitting.length ? (
                 <div className="flex flex-col items-start gap-2">
                   {fitting.map((b) => (
@@ -270,9 +270,11 @@ function SortSheet({
                   ))}
                 </div>
               ) : line.suggestions.some((x) => x.type === "bill") ? (
-                <p className="text-[13.5px] text-muted">The bills for exactly this amount are the ones above.</p>
+                <p className="text-[13px] text-muted-foreground">
+                  The bills for exactly this amount are the ones above.
+                </p>
               ) : (
-                <p className="text-[13.5px] text-muted">
+                <p className="text-[13px] text-muted-foreground">
                   No bill to pay is for exactly this amount. If it was a bill,{" "}
                   <TextLink to={`/b/${bid}/books?tab=bills`}>add the bill</TextLink> first; otherwise say below what it
                   was.
@@ -281,9 +283,9 @@ function SortSheet({
             </div>
           ) : (
             <div>
-              <h3 className="mb-2 text-[13px] font-medium text-text-2">A customer paid an invoice</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-foreground/80">A customer paid an invoice</h3>
               {invoices.rows === undefined ? (
-                <p className="text-[13.5px] text-muted">Looking for invoices waiting to be paid…</p>
+                <p className="text-[13px] text-muted-foreground">Looking for invoices waiting to be paid…</p>
               ) : owing.length ? (
                 <div className="flex flex-col items-start gap-2">
                   {owing.slice(0, 12).map((i) => (
@@ -297,13 +299,15 @@ function SortSheet({
                   ))}
                 </div>
               ) : (
-                <p className="text-[13.5px] text-muted">No invoice is waiting to be paid.</p>
+                <p className="text-[13px] text-muted-foreground">No invoice is waiting to be paid.</p>
               )}
             </div>
           )}
           {others.length ? (
             <div>
-              <h3 className="mb-2 text-[13px] font-medium text-text-2">{out ? "Or it was a cost" : "Or it was"}</h3>
+              <h3 className="mb-2 text-[13px] font-medium text-foreground/80">
+                {out ? "Or it was a cost" : "Or it was"}
+              </h3>
               <div className="flex flex-wrap gap-2">
                 {others.map((c) => (
                   <Button
@@ -317,7 +321,7 @@ function SortSheet({
               </div>
             </div>
           ) : null}
-          <div className="border-t border-hairline pt-4">
+          <div className="border-t border-border pt-4">
             <Button variant="ghost" disabled={match.isPending} onClick={setAside}>
               Not the business's money: set it aside
             </Button>
@@ -359,7 +363,7 @@ export function BankTab({ bid }: { bid: string }) {
         <Loaded query={accounts} rows={1}>
           {(a) =>
             a.items.length ? (
-              <ul className="divide-y divide-hairline border-t border-hairline">
+              <ul className="divide-y divide-border border-t border-border">
                 {a.items.map((x) => (
                   <AccountRow key={x.id} bid={bid} account={x} />
                 ))}
@@ -406,7 +410,7 @@ export function BankTab({ bid }: { bid: string }) {
             </Note>
           </div>
         ) : lines.rows === undefined ? (
-          <p className="px-5 pb-5 text-[14px] text-muted">Reading the bank lines…</p>
+          <p className="px-5 pb-5 text-sm text-muted-foreground">Reading the bank lines…</p>
         ) : (
           <DataTable
             label="Bank lines"
@@ -445,7 +449,7 @@ export function BankTab({ bid }: { bid: string }) {
                           {suggestionWords(l.suggestions[0])}
                         </Button>
                       ) : (
-                        <span className="text-muted">Open it to say what it was</span>
+                        <span className="text-muted-foreground">Open it to say what it was</span>
                       ),
                   }
                 : {

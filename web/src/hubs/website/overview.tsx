@@ -61,7 +61,7 @@ function Closing({ bid, site }: { bid: string; site: Site }) {
   });
   if (!owner) return null;
   return (
-    <p className="mt-2 text-[13px] text-muted">
+    <p className="mt-2 text-[13px] text-muted-foreground">
       {live ? "Need to close it for a while? " : "Not using this one? "}
       <Button
         size="sm"
@@ -146,19 +146,19 @@ function Status({ bid, site }: { bid: string; site: Site }) {
             ) : null}
           </div>
           {live && address ? (
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px]">
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <Out href={address} className="break-all">
                 {address.replace(/^https?:\/\//, "")}
               </Out>
               <CopyButton text={address} label="Copy address" />
             </p>
           ) : (
-            <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+            <p className="mt-1 max-w-2xl text-sm text-foreground/80">
               Nobody finds it yet. Read it through, change what you like, then put it live.
             </p>
           )}
           {live ? (
-            <p className="mt-1 text-[13px] text-muted">
+            <p className="mt-1 text-[13px] text-muted-foreground">
               Visitors see the version you last put live. What you change afterwards stays in your draft until you put
               it live too.
             </p>
@@ -194,11 +194,11 @@ function Status({ bid, site }: { bid: string; site: Site }) {
           Change the words
         </Button>
       </div>
-      <p className="mt-2 text-[13px] text-muted">
+      <p className="mt-2 text-[13px] text-muted-foreground">
         Going live is public, so it always waits for the owner's yes, and it can be undone.
       </p>
 
-      <div className="mt-4 border-t border-hairline pt-2">
+      <div className="mt-4 border-t border-border pt-2">
         <Facts
           rows={[
             ["Look", site.themes?.[site.theme] ?? site.theme],
@@ -230,10 +230,10 @@ function RememberVisitors({ bid, site }: { bid: string; site: Site }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-72">
           <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]">
-            <Sparkles className="size-4 text-accent" aria-hidden />
+            <Sparkles className="size-4 text-link" aria-hidden />
             Bring visitors back
           </h2>
-          <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+          <p className="mt-1 max-w-2xl text-sm text-foreground/80">
             Most people look and leave. Your website can remember what each visitor read about, welcome them back and
             offer one button to ask for it. You approve the exact words first.
           </p>
@@ -271,18 +271,18 @@ function LatestMessages({ bid }: { bid: string }) {
       }
     >
       {items.length ? (
-        <ul className="divide-y divide-hairline border-t border-hairline">
+        <ul className="divide-y divide-border border-t border-border">
           {items.map((c) => (
             <li key={c.id}>
               <Go
                 {...contactLink(bid, c.id)}
-                className="block px-5 py-3 hover:bg-fill-2 focus-visible:bg-fill-2 focus-visible:outline-none"
+                className="block px-5 py-3 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
               >
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="text-[14px] font-medium">{c.name || c.email || "Someone"}</span>
-                  <span className="text-[12.5px] text-muted">{timeAgo(c.last_activity_at ?? c.created_at)}</span>
+                  <span className="text-sm font-medium">{c.name || c.email || "Someone"}</span>
+                  <span className="text-xs text-muted-foreground">{timeAgo(c.last_activity_at ?? c.created_at)}</span>
                 </span>
-                <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-2">
+                <span className="mt-0.5 line-clamp-2 block text-[13px] text-foreground/80">
                   {c.attributes?.website_message || "No message text."}
                 </span>
               </Go>

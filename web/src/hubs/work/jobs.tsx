@@ -71,7 +71,9 @@ export function JobsTab({ bid }: { bid: string }) {
                 cell: (j) => (
                   <span className="block min-w-0">
                     <span className="block font-medium">{j.name}</span>
-                    {j.customer_name ? <span className="block text-[13px] text-muted">{j.customer_name}</span> : null}
+                    {j.customer_name ? (
+                      <span className="block text-[13px] text-muted-foreground">{j.customer_name}</span>
+                    ) : null}
                   </span>
                 ),
               },
@@ -81,7 +83,7 @@ export function JobsTab({ bid }: { bid: string }) {
                   <span className="inline-flex flex-col items-start gap-1">
                     <JobBadge value={j.status} />
                     {j.status === "on_hold" && j.hold_reason ? (
-                      <span className="max-w-56 text-[12.5px] text-muted">{j.hold_reason}</span>
+                      <span className="max-w-56 text-xs text-muted-foreground">{j.hold_reason}</span>
                     ) : null}
                   </span>
                 ),
@@ -90,7 +92,7 @@ export function JobsTab({ bid }: { bid: string }) {
                 header: "Steps",
                 cell: (j) => (
                   <span className="inline-block w-36 align-middle">
-                    <span className="mb-1 block text-[13px] text-text-2">
+                    <span className="mb-1 block text-[13px] text-foreground/80">
                       {stepsDone(j)} of {j.tasks.length} done
                     </span>
                     <Bar value={stepsDone(j)} of={j.tasks.length} />
@@ -102,13 +104,13 @@ export function JobsTab({ bid }: { bid: string }) {
                 wide: true,
                 cell: (j) => {
                   const next = j.tasks.find((t) => t.status !== "done");
-                  if (!next) return <span className="text-muted">All done</span>;
+                  if (!next) return <span className="text-muted-foreground">All done</span>;
                   const late = !!next.due_on && next.due_on < now && j.status !== "done";
                   return (
                     <span className="block">
                       <span className="block">{next.title}</span>
                       {next.due_on ? (
-                        <span className={late ? "text-[13px] text-critical" : "text-[13px] text-muted"}>
+                        <span className={late ? "text-[13px] text-destructive" : "text-[13px] text-muted-foreground"}>
                           {late ? `Late: was due ${day(next.due_on)}` : `Due ${day(next.due_on)}`}
                         </span>
                       ) : null}

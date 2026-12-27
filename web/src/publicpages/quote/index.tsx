@@ -81,19 +81,19 @@ function Offer({ q, token }: { q: PublicQuote; token: string }) {
   return (
     <>
       <div className="px-6 pt-7 pb-5">
-        <p className="text-[13px] font-medium text-muted">Quote {q.number}</p>
+        <p className="text-[13px] font-medium text-muted-foreground">Quote {q.number}</p>
         <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
           From {q.from}
         </h1>
-        <p className="mt-1 text-[14px] text-text-2">Good until {formatDate(q.valid_until, FULL_DATE)}</p>
+        <p className="mt-1 text-sm text-foreground/80">Good until {formatDate(q.valid_until, FULL_DATE)}</p>
       </div>
-      <ul className="divide-y divide-hairline border-y border-hairline">
+      <ul className="divide-y divide-border border-y border-border">
         {q.lines.map((l, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a sent quote never move
-          <li key={i} className="flex items-start justify-between gap-4 px-6 py-3 text-[15px]">
+          <li key={i} className="flex items-start justify-between gap-4 px-6 py-3 text-sm">
             <div className="min-w-0">
               <p className="break-words">{l.description}</p>
-              <p className="mt-0.5 text-[13px] text-muted tabular">
+              <p className="mt-0.5 text-[13px] text-muted-foreground tabular">
                 {l.quantity} × {formatMoney(l.unit_minor, q.currency)}
               </p>
             </div>
@@ -101,13 +101,13 @@ function Offer({ q, token }: { q: PublicQuote; token: string }) {
           </li>
         ))}
       </ul>
-      <dl className="space-y-1 px-6 py-4 text-[15px]">
-        <div className="flex justify-between gap-4 text-text-2">
+      <dl className="space-y-1 px-6 py-4 text-sm">
+        <div className="flex justify-between gap-4 text-foreground/80">
           <dt>Before tax</dt>
           <dd className="tabular">{formatMoney(q.subtotal_minor, q.currency)}</dd>
         </div>
         {q.tax_minor > 0 ? (
-          <div className="flex justify-between gap-4 text-text-2">
+          <div className="flex justify-between gap-4 text-foreground/80">
             <dt>Tax</dt>
             <dd className="tabular">{formatMoney(q.tax_minor, q.currency)}</dd>
           </div>
@@ -117,7 +117,7 @@ function Offer({ q, token }: { q: PublicQuote; token: string }) {
           <dd className="tabular">{formatMoney(q.total_minor, q.currency)}</dd>
         </div>
       </dl>
-      <div className="border-t border-hairline bg-fill-2 px-6 py-5">
+      <div className="border-t border-border bg-muted px-6 py-5">
         {declining ? (
           <form
             className="space-y-4"

@@ -42,7 +42,7 @@ export function CampaignsTab({ bid }: { bid: string }) {
                   cell: (c) => (
                     <span>
                       <span className="font-medium">{c.title}</span>
-                      <span className="block text-[12.5px] text-muted">{campaignKind(c.kind)}</span>
+                      <span className="block text-xs text-muted-foreground">{campaignKind(c.kind)}</span>
                     </span>
                   ),
                 },
@@ -172,7 +172,7 @@ function CampaignSheet({ bid, id, onClose }: { bid: string; id: string | null; o
             </Button>
           ) : (
             <>
-              <span className="me-auto self-center text-[13px] text-muted">
+              <span className="me-auto self-center text-[13px] text-muted-foreground">
                 Goes live right away, without a request.
               </span>
               <Button variant="primary" loading={live.isPending} onClick={() => live.mutate()}>
@@ -189,24 +189,24 @@ function CampaignSheet({ bid, id, onClose }: { bid: string; id: string | null; o
         <Skeleton className="h-64" />
       ) : (
         <div className="space-y-5">
-          <div className="rounded-[14px] bg-fill-2 px-4 py-3">
+          <div className="rounded-xl bg-muted px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <Pill word={campaignWord(c.status)} />
-              <span className="text-[13px] text-text-2 tabular">
+              <span className="text-[13px] text-foreground/80 tabular">
                 {formatNumber(c.views)} seen, {formatNumber(c.submissions)} signed up
               </span>
             </div>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px]">
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px]">
               {isLive ? (
-                <Out href={c.public_url} className="break-all text-[13.5px]">
+                <Out href={c.public_url} className="break-all text-[13px]">
                   {c.public_url.replace(/^https?:\/\//, "")}
                 </Out>
               ) : (
-                <span className="break-all text-muted">{c.public_url.replace(/^https?:\/\//, "")}</span>
+                <span className="break-all text-muted-foreground">{c.public_url.replace(/^https?:\/\//, "")}</span>
               )}
               <CopyButton text={c.public_url} label="Copy address" />
             </p>
-            {testSay(c) ? <p className="mt-1.5 text-[13px] text-text-2">{testSay(c)}</p> : null}
+            {testSay(c) ? <p className="mt-1.5 text-[13px] text-foreground/80">{testSay(c)}</p> : null}
           </div>
           <TitleForm bid={bid} c={c} />
           {c.variants.map((v) => (
@@ -278,16 +278,16 @@ function VersionForm({ bid, c, v }: { bid: string; c: Campaign; v: Variant }) {
   const many = c.variants.length > 1;
   return (
     <form
-      className="space-y-3 rounded-[14px] p-4 ring-1 ring-hairline"
+      className="space-y-3 rounded-xl p-4 ring-1 ring-border"
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-[15px] font-semibold">{many ? `Version ${v.key}` : "The words on the page"}</h3>
+        <h3 className="text-sm font-semibold">{many ? `Version ${v.key}` : "The words on the page"}</h3>
         {many ? (
-          <span className="text-[12.5px] text-muted tabular">
+          <span className="text-xs text-muted-foreground tabular">
             {formatNumber(v.views)} seen, {formatNumber(v.conversions)} signed up
             {v.conversion_rate == null ? "" : ` (${formatPercent(v.conversion_rate)})`}
           </span>
@@ -328,7 +328,7 @@ function AddVersion({ bid, c }: { bid: string; c: Campaign }) {
     { invalidate: [base(bid)], success: `Version ${next} added. Change its words, then save it.` },
   );
   if (!next || !from) {
-    return <p className="text-[13px] text-muted">Four versions is the most a page can test at once.</p>;
+    return <p className="text-[13px] text-muted-foreground">Four versions is the most a page can test at once.</p>;
   }
   return (
     <div>
@@ -340,7 +340,7 @@ function AddVersion({ bid, c }: { bid: string; c: Campaign }) {
       >
         Add a version to test
       </Button>
-      <p className="mt-1.5 text-[12.5px] text-muted">
+      <p className="mt-1.5 text-xs text-muted-foreground">
         Visitors are split between the versions, each person always seeing the same one. A version cannot be removed
         once added.
       </p>
@@ -380,15 +380,15 @@ function FormSettings({ bid, c }: { bid: string; c: Campaign }) {
       }}
     >
       <fieldset>
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">Ask for (email is always asked)</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">Ask for (email is always asked)</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {boxes.map((f) => (
-            <label key={f} className="flex items-center gap-2 text-[14px]">
+            <label key={f} className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={fields.includes(f)}
                 onChange={() => toggle(f)}
-                className="size-4 accent-[var(--accent)]"
+                className="size-4 accent-primary"
               />
               {fieldWord(f)}
             </label>
@@ -400,8 +400,8 @@ function FormSettings({ bid, c }: { bid: string; c: Campaign }) {
       </Field>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[14px] font-medium">Ask people to confirm by email</p>
-          <p className="text-[13px] text-muted">
+          <p className="text-sm font-medium">Ask people to confirm by email</p>
+          <p className="text-[13px] text-muted-foreground">
             They get one email with a link, and are added only after they press it.
           </p>
         </div>

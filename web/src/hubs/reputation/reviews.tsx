@@ -52,14 +52,14 @@ function Top({ n }: { n: ReviewNumbers }) {
 function ToDo({ bid, r }: { bid: string; r: Review }) {
   return (
     <li className="px-5 py-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
         <Stars n={r.rating} />
-        <span className="font-medium text-text">{r.author || "Someone"}</span>
+        <span className="font-medium text-foreground">{r.author || "Someone"}</span>
         <span>{platformLabel(r.platform)}</span>
         <span>{formatDate(r.reviewed_at)}</span>
         <Go to={ownRecord(bid, r.id)}>Open</Go>
       </div>
-      <p className="mt-1.5 text-[15px] break-words">{r.text || "They left no words, only stars."}</p>
+      <p className="mt-1.5 text-sm break-words">{r.text || "They left no words, only stars."}</p>
       <AnswerBox bid={bid} r={r} />
     </li>
   );
@@ -106,13 +106,13 @@ export function ReviewsTab({ bid }: { bid: string }) {
           {(rows) =>
             rows.length ? (
               <>
-                <ul className="divide-y divide-hairline border-t border-hairline">
+                <ul className="divide-y divide-border border-t border-border">
                   {rows.map((r) => (
                     <ToDo key={r.id} bid={bid} r={r} />
                   ))}
                 </ul>
                 {need.hasMore ? (
-                  <div className="border-t border-hairline px-5 py-3 text-center">
+                  <div className="border-t border-border px-5 py-3 text-center">
                     <Button variant="ghost" size="sm" loading={need.loadingMore} onClick={() => need.more()}>
                       Show more
                     </Button>
@@ -197,7 +197,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
         }
         flush
       >
-        <p className="px-5 pb-4 text-[14px] break-words text-text-2">
+        <p className="px-5 pb-4 text-sm break-words text-foreground/80">
           {link ? (
             <>
               They are sent to <Out href={link}>{link}</Out>.{" "}
@@ -205,7 +205,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
           ) : (
             "Add the link to your review page first, so there is somewhere to send them. "
           )}
-          <button type="button" className="font-medium text-accent hover:underline" onClick={() => setLinking(true)}>
+          <button type="button" className="font-medium text-link hover:underline" onClick={() => setLinking(true)}>
             {link ? "Change the link" : "Add the link"}
           </button>
         </p>
@@ -231,7 +231,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
                         {a.status === "pending" && a.decision_id ? (
                           <button
                             type="button"
-                            className="font-medium text-accent hover:underline"
+                            className="font-medium text-link hover:underline"
                             onClick={() => setCard(a.decision_id)}
                           >
                             Read and decide
@@ -249,7 +249,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
 
       <Spikes bid={bid} spikes={spikes} />
 
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
         <MessageSquarePlus className="size-4" aria-hidden />
         <span>Comments and private messages from your accounts are answered in your inbox.</span>
         <Go to={inboxPath(bid)}>Open the inbox</Go>

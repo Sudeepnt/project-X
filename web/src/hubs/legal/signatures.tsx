@@ -22,7 +22,7 @@ function Request({ bid, r }: { bid: string; r: SignatureRequest }) {
     <li className="px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Pill word={refused ? { label: "Not sent", tone: "neutral" } : signingWord(r.status)} />
-        <span className="text-[13px] text-muted">
+        <span className="text-[13px] text-muted-foreground">
           {r.completed_at
             ? `Finished ${formatDateTime(r.completed_at)}`
             : r.created_at
@@ -37,29 +37,29 @@ function Request({ bid, r }: { bid: string; r: SignatureRequest }) {
           </WaitingNote>
         </div>
       ) : refused ? (
-        <p className="mt-2 text-[14px] text-text-2">
+        <p className="mt-2 text-sm text-foreground/80">
           Sending was not approved, so nobody was emailed.{" "}
           {r.decision_id ? <Go to={decisionPath(bid, r.decision_id)}>See the card</Go> : null}
         </p>
       ) : r.status === "void" ? (
-        <p className="mt-2 text-[14px] text-text-2">
+        <p className="mt-2 text-sm text-foreground/80">
           The contract's text changed after this was prepared, so it was cancelled. Send it for signature again.
         </p>
       ) : null}
       <ul className="mt-3 space-y-2">
         {r.signers.map((s) => (
-          <li key={s.email} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-0.5 text-[14px]">
+          <li key={s.email} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-0.5 text-sm">
             <span className="min-w-0">
               <span className="font-medium break-words">{s.name}</span>
-              <span className="block text-[13px] text-muted break-all">{s.email}</span>
+              <span className="block text-[13px] text-muted-foreground break-all">{s.email}</span>
             </span>
             {s.signed_at ? (
-              <span className="inline-flex items-center gap-1.5 text-good">
+              <span className="inline-flex items-center gap-1.5 text-success">
                 <CircleCheck className="size-4" aria-hidden />
                 Signed {formatDateTime(s.signed_at)}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-text-2">
+              <span className="inline-flex items-center gap-1.5 text-foreground/80">
                 <Clock className="size-4" aria-hidden />
                 Not yet
               </span>
@@ -67,7 +67,7 @@ function Request({ bid, r }: { bid: string; r: SignatureRequest }) {
           </li>
         ))}
       </ul>
-      <p className="mt-3 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted">
+      <p className="mt-3 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         <span>Fingerprint of the text:</span>
         <span className="font-mono break-all">{r.sha256.slice(0, 16)}…</span>
         <button
@@ -75,12 +75,12 @@ function Request({ bid, r }: { bid: string; r: SignatureRequest }) {
           aria-label="What is the fingerprint?"
           aria-expanded={explained}
           onClick={() => setExplained((e) => !e)}
-          className="inline-flex size-6 items-center justify-center rounded-full bg-fill-2 text-[12px] font-semibold text-text-2 hover:bg-fill"
+          className="inline-flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground/80 hover:bg-accent"
         >
           ?
         </button>
       </p>
-      {explained ? <p className="mt-1 max-w-xl text-[12.5px] text-text-2">{FINGERPRINT}</p> : null}
+      {explained ? <p className="mt-1 max-w-xl text-xs text-foreground/80">{FINGERPRINT}</p> : null}
     </li>
   );
 }
@@ -106,7 +106,7 @@ export function Signatures({
       <Loaded query={requests} rows={2}>
         {(d) =>
           d.items.length ? (
-            <ul className="divide-y divide-hairline border-t border-hairline">
+            <ul className="divide-y divide-border border-t border-border">
               {d.items.map((r) => (
                 <Request key={r.request_id} bid={bid} r={r} />
               ))}
@@ -192,9 +192,9 @@ export function SendForSignature({
         is emailed until you say yes on the card this makes.
       </Notice>
       <fieldset className="space-y-3">
-        <legend className="mb-1.5 text-[13px] font-medium text-text-2">Who signs</legend>
+        <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">Who signs</legend>
         {rows.map((r, i) => (
-          <div key={r.key} className="rounded-[14px] bg-fill-2 p-3">
+          <div key={r.key} className="rounded-xl bg-muted p-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1 space-y-2">
                 <Input
@@ -236,7 +236,7 @@ export function SendForSignature({
           </Button>
         ) : null}
       </fieldset>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         To sign, each person types their name exactly as you wrote it here, so use the name they go by.
       </p>
     </FormSheet>

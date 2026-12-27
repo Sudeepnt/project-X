@@ -80,7 +80,7 @@ export function RequestsTab({ bid }: { bid: string }) {
                   cell: (r) => (
                     <span className="block max-w-md min-w-0">
                       <span className="block font-medium">{r.title}</span>
-                      <span className="block text-[13px] text-muted">{howWord(r)}</span>
+                      <span className="block text-[13px] text-muted-foreground">{howWord(r)}</span>
                     </span>
                   ),
                 },

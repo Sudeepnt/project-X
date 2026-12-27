@@ -48,7 +48,7 @@ export function Payouts() {
                 cell: (o) => (
                   <span className="block">
                     <span className="block font-medium">{o.name}</span>
-                    <span className="block break-all text-[13px] font-normal text-muted">{o.email}</span>
+                    <span className="block break-all text-[13px] font-normal text-muted-foreground">{o.email}</span>
                   </span>
                 ),
               },

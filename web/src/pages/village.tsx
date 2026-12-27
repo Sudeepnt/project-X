@@ -60,7 +60,7 @@ function Finder({
     return (
       <>
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[14px]">
+          <p className="text-sm">
             {result.options.length
               ? `${result.options.length} ${result.mode === "buy" ? "who can do" : "who need"} `
               : `Nobody ${result.mode === "buy" ? "offers" : "needs"} `}
@@ -79,13 +79,13 @@ function Finder({
                 onClick={() => onPick(o.member_id)}
                 aria-current={selected === o.member_id}
                 className={cn(
-                  "w-full rounded-[14px] p-3.5 text-left ring-1 transition-colors",
-                  selected === o.member_id ? "bg-accent-soft ring-accent" : "ring-hairline hover:bg-fill-2",
+                  "w-full rounded-xl p-3.5 text-left ring-1 transition-colors",
+                  selected === o.member_id ? "bg-accent ring-ring" : "ring-border hover:bg-muted",
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[15px] font-medium">{o.name}</span>
-                  <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-muted">
+                  <span className="truncate text-sm font-medium">{o.name}</span>
+                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                     {o.rating ? (
                       <>
                         <Star className="size-3 fill-star text-star" /> {o.rating.toFixed(1)},{" "}
@@ -94,13 +94,13 @@ function Finder({
                     {o.paid_deals ? `${o.paid_deals} paid` : "new here"}
                   </span>
                 </span>
-                <span className="mt-0.5 line-clamp-2 block text-[13px] text-text-2">{o.summary}</span>
+                <span className="mt-0.5 line-clamp-2 block text-[13px] text-foreground/80">{o.summary}</span>
               </button>
             </li>
           ))}
         </ul>
         {result.recommendation && result.options.length ? (
-          <div className="mt-4 text-[13px] text-text-2">
+          <div className="mt-4 text-[13px] text-foreground/80">
             {result.recommended ? <Badge tone="accent">Our suggestion</Badge> : null}
             <p className="mt-1.5">{result.recommendation}</p>
           </div>
@@ -165,11 +165,11 @@ function Deals({
       <button
         type="button"
         onClick={() => onOpen(d.id)}
-        className="flex w-full items-center gap-3 rounded-[12px] px-2 py-2.5 text-left hover:bg-fill-2"
+        className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-muted"
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-medium">{d.title}</span>
-          <span className="block truncate text-[12.5px] text-muted">
+          <span className="block truncate text-sm font-medium">{d.title}</span>
+          <span className="block truncate text-xs text-muted-foreground">
             {d.peer}, {timeAgo(d.updated_at)}
           </span>
         </span>
@@ -180,11 +180,11 @@ function Deals({
   return (
     <>
       {intros.map((r) => (
-        <div key={r.id} className="mb-3 rounded-[14px] bg-accent-soft p-3.5">
-          <p className="text-[14px]">
+        <div key={r.id} className="mb-3 rounded-xl bg-accent p-3.5">
+          <p className="text-sm">
             {r.referrer} would like you to meet <strong className="font-semibold">{r.introduced}</strong>
           </p>
-          {r.note ? <p className="mt-1 text-[13px] text-text-2">“{r.note}”</p> : null}
+          {r.note ? <p className="mt-1 text-[13px] text-foreground/80">“{r.note}”</p> : null}
           <div className="mt-2.5 flex gap-2">
             <Button
               size="sm"
@@ -202,7 +202,7 @@ function Deals({
       ))}
       {now.length ? <ul className="-mx-2">{now.map(row)}</ul> : null}
       {!deals.length && !intros.length ? (
-        <p className="py-6 text-center text-[14px] text-muted">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           No deals yet. Find a business, compare a few, and open a deal room.
         </p>
       ) : null}
@@ -364,7 +364,7 @@ export function Village() {
                 onPick={pick}
               />
             ) : (
-              <div className="py-4 text-[14px] text-text-2">
+              <div className="py-4 text-sm text-foreground/80">
                 <p>
                   Look around as much as you like. To search and write to others, your own business is checked first.
                 </p>

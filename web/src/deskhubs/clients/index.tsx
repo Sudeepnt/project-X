@@ -3,6 +3,7 @@ import { Building2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { DataTable, LoadedList, Section, useParam } from "@/components/kit";
 import { Badge, Card, EmptyState, Input, PageHeader, Segmented } from "@/components/ui";
+import { Tile } from "@/components/ui/marks";
 import { ApiError } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 import { useList, useMe } from "@/lib/queries";
@@ -122,13 +123,16 @@ function Everyone({ onOpen }: { onOpen: (id: string) => void }) {
                 {
                   header: "Business",
                   cell: (r) => (
-                    <span className="block">
-                      <span className="flex flex-wrap items-center gap-2 font-medium">
-                        {r.name}
-                        {r.practice ? <Badge>Practice</Badge> : null}
-                      </span>
-                      <span className="block text-[13px] font-normal text-muted">
-                        {r.plan_name} plan, {countryName(r.country)}
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Tile name={r.name} />
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2 font-medium">
+                          {r.name}
+                          {r.practice ? <Badge>Practice</Badge> : null}
+                        </span>
+                        <span className="block text-[13px] font-normal text-muted-foreground">
+                          {r.plan_name} plan, {countryName(r.country)}
+                        </span>
                       </span>
                     </span>
                   ),
@@ -141,12 +145,14 @@ function Everyone({ onOpen }: { onOpen: (id: string) => void }) {
                         <Badge tone={(r.oldest_minutes ?? 0) >= 120 ? "critical" : "warning"}>
                           {formatNumber(r.waiting)}
                         </Badge>{" "}
-                        <span className="text-[13px] text-muted">longest {waited(r.oldest_minutes ?? 0)}</span>
+                        <span className="text-[13px] text-muted-foreground">
+                          longest {waited(r.oldest_minutes ?? 0)}
+                        </span>
                       </span>
                     ) : r.in_hand ? (
-                      <span className="text-text-2">Someone is on it</span>
+                      <span className="text-foreground/80">Someone is on it</span>
                     ) : (
-                      <span className="text-muted">Nothing</span>
+                      <span className="text-muted-foreground">Nothing</span>
                     ),
                 },
                 {

@@ -34,9 +34,9 @@ export function PrivacyView({ bid, site, state }: { bid: string; site: Site; sta
         <div className="space-y-6">
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-medium">Ask every visitor before remembering them</p>
-              <p className="mt-0.5 text-[13.5px] text-text-2">{s.consent_say}</p>
-              <p className="mt-1 text-[12.5px] text-muted">
+              <p className="text-sm font-medium">Ask every visitor before remembering them</p>
+              <p className="mt-0.5 text-[13px] text-foreground/80">{s.consent_say}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {always
                   ? "On: nothing is remembered until a visitor says yes. Only the owner can switch this back off."
                   : "Off: visitors are asked first only where the law needs it. Everyone else is told, and can say no."}
@@ -91,7 +91,7 @@ export function PrivacyView({ bid, site, state }: { bid: string; site: Site; sta
             </Field>
           </div>
 
-          <p className="rounded-[14px] bg-fill-2 px-4 py-3 text-[13.5px] text-text-2">
+          <p className="rounded-xl bg-muted px-4 py-3 text-[13px] text-foreground/80">
             The site never stores what a visitor types, their address or details of their browser. A visitor can read
             what is remembered and be forgotten from the foot of every page. A browser that asks not to be tracked is
             not remembered at all.

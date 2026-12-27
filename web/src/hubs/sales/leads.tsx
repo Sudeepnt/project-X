@@ -13,7 +13,7 @@ import type { LeadRow, Overview, SalesSettings } from "./types";
 import { emailWord } from "./words";
 
 export function Fit({ score }: { score: number | null }) {
-  if (score === null) return <span className="text-muted">Not looked up</span>;
+  if (score === null) return <span className="text-muted-foreground">Not looked up</span>;
   return (
     <Badge tone={score >= 60 ? "good" : "neutral"} className="tabular">
       {`${score} of 100`}
@@ -35,7 +35,7 @@ export function LeadsTab({ bid, info }: { bid: string; info: Overview }) {
       cell: (p) => (
         <span>
           <span className="font-medium">{personName(p)}</span>
-          <span className="block text-[13px] font-normal text-muted">
+          <span className="block text-[13px] font-normal text-muted-foreground">
             {[p.company ? p.name : null, p.job_title].filter(Boolean).join(", ") || p.email}
           </span>
         </span>
@@ -45,9 +45,13 @@ export function LeadsTab({ bid, info }: { bid: string; info: Overview }) {
     {
       header: "First email",
       cell: (p) =>
-        p.first_email ? <Pill word={emailWord(p.first_email)} /> : <span className="text-muted">None</span>,
+        p.first_email ? <Pill word={emailWord(p.first_email)} /> : <span className="text-muted-foreground">None</span>,
     },
-    { header: "Open deal", cell: (p) => p.deal?.title ?? <span className="text-muted">None</span>, wide: true },
+    {
+      header: "Open deal",
+      cell: (p) => p.deal?.title ?? <span className="text-muted-foreground">None</span>,
+      wide: true,
+    },
     { header: "Added", cell: (p) => <span className="whitespace-nowrap">{formatDate(p.created_at)}</span>, wide: true },
   ];
   const none =
@@ -147,13 +151,13 @@ function WhoYouSellTo({ bid, info }: { bid: string; info: Overview }) {
       <Loaded query={settings} rows={2}>
         {(s) => (
           <>
-            <dl className="grid gap-4 text-[14px] sm:grid-cols-2">
+            <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-[13px] text-muted">Their job</dt>
+                <dt className="text-[13px] text-muted-foreground">Their job</dt>
                 <dd className="mt-0.5">{few(s.titles)}</dd>
               </div>
               <div>
-                <dt className="text-[13px] text-muted">Words about their business</dt>
+                <dt className="text-[13px] text-muted-foreground">Words about their business</dt>
                 <dd className="mt-0.5">{few(s.keywords)}</dd>
               </div>
             </dl>

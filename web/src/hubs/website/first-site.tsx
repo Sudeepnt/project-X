@@ -39,12 +39,12 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
     <>
       <Card className="mb-5 p-6">
         <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-link">
             <Globe className="size-6" aria-hidden />
           </span>
           <div className="min-w-0">
             <h2 className="text-[19px] font-semibold tracking-[-0.02em]">You don't have a website yet</h2>
-            <p className="mt-1 max-w-2xl text-[14px] text-text-2">
+            <p className="mt-1 max-w-2xl text-sm text-foreground/80">
               Answer two questions and we make a first version: a home page, what you offer, about you and a contact
               form. It starts as a draft only you can see, and you can change every word before it goes live.
             </p>
@@ -65,8 +65,8 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
           </Field>
         </div>
         <fieldset className="mt-5">
-          <legend className="text-[13px] font-medium text-text-2">What do you sell?</legend>
-          <p className="mb-2 text-[13px] text-muted">
+          <legend className="text-[13px] font-medium text-foreground/80">What do you sell?</legend>
+          <p className="mb-2 text-[13px] text-muted-foreground">
             Your website remembers which of these a visitor read about, and brings them back to it.
           </p>
           <ul className="space-y-2">
@@ -114,14 +114,16 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
         </fieldset>
         {looks.length ? (
           <fieldset className="mt-5">
-            <legend className="mb-2 text-[13px] font-medium text-text-2">Pick a look (you can change it later)</legend>
+            <legend className="mb-2 text-[13px] font-medium text-foreground/80">
+              Pick a look (you can change it later)
+            </legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {looks.map(([key, label]) => (
                 <label
                   key={key}
                   className={cn(
-                    "flex cursor-pointer items-center gap-2 rounded-[12px] px-3 py-2.5 text-[14px] ring-1",
-                    theme === key ? "bg-accent-soft text-accent ring-accent" : "ring-hairline hover:bg-fill-2",
+                    "flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-sm ring-1",
+                    theme === key ? "bg-accent text-link ring-ring" : "ring-border hover:bg-muted",
                   )}
                 >
                   <input
@@ -130,7 +132,7 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
                     value={key}
                     checked={theme === key}
                     onChange={() => setTheme(key)}
-                    className="accent-[var(--accent)]"
+                    className="accent-primary"
                   />
                   <span className="font-medium">{label}</span>
                 </label>
@@ -142,7 +144,7 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
           <Button variant="primary" size="lg" loading={create.isPending} onClick={() => create.mutate()}>
             Make my website
           </Button>
-          {free ? <span className="text-[13px] text-muted">{free.cost}</span> : null}
+          {free ? <span className="text-[13px] text-muted-foreground">{free.cost}</span> : null}
         </div>
       </Card>
       {options.length ? (
@@ -151,7 +153,7 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
             {options.map((o) => (
               <WayCard key={o.way} option={o}>
                 {o.free ? null : (
-                  <p className="mt-3 text-[13px] text-muted">
+                  <p className="mt-3 text-[13px] text-muted-foreground">
                     Make the free website first. You can then ask for this from the same page.
                   </p>
                 )}
@@ -166,19 +168,19 @@ export function FirstSite({ bid, ways, themes }: { bid: string; ways?: Ways; the
 
 export function WayCard({ option, children }: { option: WayOption; children?: ReactNode }) {
   return (
-    <div className="flex flex-col rounded-[14px] p-4 ring-1 ring-hairline">
+    <div className="flex flex-col rounded-xl p-4 ring-1 ring-border">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[15px] font-semibold">{option.title}</h3>
+        <h3 className="text-sm font-semibold">{option.title}</h3>
         {option.suggested ? <Badge tone="accent">Suggested</Badge> : null}
       </div>
-      <p className="mt-1 text-[14px] text-text-2">{option.what_you_get}</p>
+      <p className="mt-1 text-sm text-foreground/80">{option.what_you_get}</p>
       <dl className="mt-3 space-y-1 text-[13px]">
         <div className="flex gap-2">
-          <dt className="w-12 shrink-0 text-muted">Cost</dt>
+          <dt className="w-12 shrink-0 text-muted-foreground">Cost</dt>
           <dd>{option.cost}</dd>
         </div>
         <div className="flex gap-2">
-          <dt className="w-12 shrink-0 text-muted">Time</dt>
+          <dt className="w-12 shrink-0 text-muted-foreground">Time</dt>
           <dd>{option.time}</dd>
         </div>
       </dl>

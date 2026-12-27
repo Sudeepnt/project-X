@@ -57,7 +57,7 @@ export function FeesTab({ bid }: { bid: string }) {
                   cell: (c) => (
                     <span className="block max-w-md">
                       <span className="block font-medium">{chargeWord(c.kind)}</span>
-                      {c.note ? <span className="block text-[13px] text-muted">{c.note}</span> : null}
+                      {c.note ? <span className="block text-[13px] text-muted-foreground">{c.note}</span> : null}
                     </span>
                   ),
                 },

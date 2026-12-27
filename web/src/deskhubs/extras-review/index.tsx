@@ -22,7 +22,7 @@ export function Page() {
   const name = (l: Listing) => (
     <span className="block">
       <span className="block font-medium">{l.title}</span>
-      <span className="block text-[13px] font-normal text-muted">
+      <span className="block text-[13px] font-normal text-muted-foreground">
         {l.partner ? `By ${l.partner}` : "Partner not named"}
         {l.country ? `, for ${countryName(l.country)}` : ""}
       </span>
