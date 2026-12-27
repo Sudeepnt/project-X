@@ -40,7 +40,7 @@ export function DealsTab({ bid, info }: { bid: string; info: Overview }) {
     );
   return (
     <>
-      <PipelineTop bid={bid} info={info} />
+      {info.open_deals || info.closed || info.waiting_for_yes ? <PipelineTop bid={bid} info={info} /> : null}
       <Slipping bid={bid} info={info} onAdd={() => setAdding(true)} />
       <AllDeals bid={bid} info={info} onAdd={() => setAdding(true)} />
       <NewDeal
