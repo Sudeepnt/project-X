@@ -30,10 +30,8 @@ function ink(u: number, v: number): number {
   }
   if (v > middle(u)) return 0.4 + (v - middle(u)) * 0.85;
   if (v > far) return 0.2 + (v - far) * 0.7;
-  const sun = Math.hypot((u - 0.66) * (COLS / ROWS), v - 0.4);
-  if (sun < 0.1) return 0;
-  // The sky fades to clean paper at the top, where the words stand.
-  return Math.max(0, (v - 0.24) * 0.62 - Math.max(0, 0.22 - sun) * 0.5);
+  // The sky stays clean paper, with only the sun coming up behind the hill.
+  return Math.hypot((u - 0.68) * (COLS / ROWS), v - 0.405) < 0.082 ? 0.5 : 0;
 }
 
 const DOTS: string[] = (() => {
