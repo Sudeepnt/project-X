@@ -1,8 +1,8 @@
 /** Every business this person looks after, those that need something first, with the small safe things to do. */
 import { BellRing, CheckCircle2, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { Loaded, Stat, Stats } from "@/components/kit";
-import { Badge, Button, Card, EmptyState, PlatformMark, Segmented } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, Input, PlatformMark, Segmented } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatDateTime, formatDuration, formatNumber, timeAgo } from "@/lib/format";
 import { Link } from "@/lib/nav";
@@ -21,12 +21,17 @@ const theirTime = (iso: string, timeZone: string) =>
   formatDate(iso, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone });
 
 export function Clients() {
-  const q = useApi<{ items: ClientPosts[]; staff: boolean; quiet_days: number }>(POSTS, { refetchInterval: 30_000 });
+  const [name, setName] = useState("");
+  const find = useDeferredValue(name.trim());
+  const q = useApi<{ items: ClientPosts[]; total: number; staff: boolean; quiet_days: number }>(
+    find ? `${POSTS}?q=${encodeURIComponent(find)}` : POSTS,
+    { refetchInterval: 30_000, keep: true },
+  );
   const [all, setAll] = useState(false);
   return (
     <Loaded query={q}>
-      {({ items, quiet_days }) => {
-        if (!items.length)
+      {({ items, total, quiet_days }) => {
+        if (!items.length && !name)
           return (
             <Card>
               <EmptyState
@@ -61,7 +66,7 @@ export function Clients() {
                 hint={`${formatNumber(sum((c) => c.today.to_go))} still to go`}
               />
             </Stats>
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
               <Segmented
                 size="sm"
                 value={all ? "all" : "need"}
@@ -71,6 +76,21 @@ export function Clients() {
                   { value: "all", label: `All (${items.length})` },
                 ]}
               />
+              {total > items.length || name ? (
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 text-[13px] text-muted">
+                  <Input
+                    type="search"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Find a business by name"
+                    aria-label="Find a business by name"
+                    className="h-[38px] max-w-64"
+                  />
+                  {total > items.length
+                    ? `${formatNumber(items.length)} of ${formatNumber(total)} businesses are read here. Find the others by name.`
+                    : null}
+                </div>
+              ) : null}
             </div>
             {shown.length ? (
               <ul className="space-y-4">

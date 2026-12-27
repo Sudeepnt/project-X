@@ -158,8 +158,11 @@ async def listing(
     }
 
 
-async def looked_after(session: AsyncSession, user: User, *, limit: int = 200) -> list[tuple[Business, str | None]]:
-    """The active businesses this person may help (staff: every one) and their part in each, by name."""
+async def looked_after(
+    session: AsyncSession, user: User, *, search: str = "", limit: int = 200
+) -> tuple[list[tuple[Business, str | None]], int]:
+    """The active businesses this person may help (staff: every one) with their part in each, and how many there are in
+    all. Their own clients come first, then the newest: when there are more than `limit`, the caller has to say so."""
     op = await _operator(session, user)
     if op is None and not user.is_staff:
         raise Forbidden("This is for Project X people")
@@ -176,13 +179,21 @@ async def looked_after(session: AsyncSession, user: User, *, limit: int = 200) -
     )
     if not user.is_staff:
         q = q.where(OperatorAssignment.role.is_not(None))
+    if search.strip():
+        q = q.where(Business.name.icontains(search.strip(), autoescape=True))
+    # Someone who is both its person and the backup is there once, as its person.
+    once = q.add_columns(
+        func.row_number().over(partition_by=Business.id, order_by=OperatorAssignment.role.desc()).label("nth")
+    ).subquery()
+    total = int(await session.scalar(select(func.count()).select_from(once).where(once.c.nth == 1)) or 0)
     rows = await session.execute(
-        q.order_by(func.lower(Business.name), Business.id, OperatorAssignment.role.desc()).limit(limit)
+        select(Business, once.c.role)
+        .join(once, once.c.id == Business.id)
+        .where(once.c.nth == 1)
+        .order_by(once.c.role.is_(None), Business.created_at.desc(), Business.id)
+        .limit(limit)
     )
-    out: dict[uuid.UUID, tuple[Business, str | None]] = {}
-    for b, role in rows:  # someone who is both its person and the backup is there once, as its person
-        out.setdefault(b.id, (b, role))
-    return list(out.values())
+    return [(b, role) for b, role in rows], total
 
 
 async def their_client(session: AsyncSession, user: User, business_id: uuid.UUID) -> Business:

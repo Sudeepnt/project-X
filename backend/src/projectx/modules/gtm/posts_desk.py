@@ -33,6 +33,7 @@ from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/bench/posts", tags=["human help: Project X operators"])
 
+READ_AT_ONCE = 200  # businesses; the answer says how many there are, and the rest are found by name
 FAILED_SHOWN = 10
 FAILED_DAYS = 14  # older ones are history, not work
 AHEAD = timedelta(days=7)
@@ -136,10 +137,11 @@ ORDER = {"failed": 0, "reconnect": 1, "answer": 2, "quiet": 3, None: 4}
 
 
 @router.get("")
-async def across(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
-    """Every business this person looks after, those that need something first."""
+async def across(auth: AuthDep, services: ServicesDep, q: str = "") -> dict[str, Any]:
+    """The businesses this person looks after, those that need something first. `total` says how many there are: more
+    than are listed means the rest are found by name (`q`)."""
     async with services.db.session() as session:
-        found = await clients.looked_after(session, auth.user)
+        found, total = await clients.looked_after(session, auth.user, search=q[:100], limit=READ_AT_ONCE)
     a_few = asyncio.Semaphore(8)  # each business is read on its own, a few at a time
 
     async def read(business: Business, role: str | None) -> dict[str, Any]:
@@ -148,7 +150,7 @@ async def across(auth: AuthDep, services: ServicesDep) -> dict[str, Any]:
 
     rows = await asyncio.gather(*(read(business, role) for business, role in found))
     items = sorted(rows, key=lambda r: (ORDER[r["needs"]], str(r["name"]).lower()))
-    return {"items": items, "staff": auth.user.is_staff, "quiet_days": QUIET_AFTER.days}
+    return {"items": items, "total": total, "staff": auth.user.is_staff, "quiet_days": QUIET_AFTER.days}
 
 
 @router.get("/platforms")

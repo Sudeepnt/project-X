@@ -1,4 +1,11 @@
-import { type QueryKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  type QueryKey,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage } from "./api";
@@ -11,6 +18,8 @@ export function useApi<T>(
     /** Milliseconds, or a function of what came back last (look often only while something is under way). */
     refetchInterval?: number | ((data: T | undefined) => number | false);
     enabled?: boolean;
+    /** Leave the last answer on screen while the next address loads (typing in a search box). */
+    keep?: boolean;
   },
 ) {
   const every = options?.refetchInterval;
@@ -19,6 +28,7 @@ export function useApi<T>(
     queryFn: () => api.get<T>(path as string),
     enabled: !!path && options?.enabled !== false,
     refetchInterval: typeof every === "function" ? (q) => every(q.state.data) : every,
+    placeholderData: options?.keep ? keepPreviousData : undefined,
   });
 }
 

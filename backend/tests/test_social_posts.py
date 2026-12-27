@@ -7,10 +7,12 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from projectx.kernel.time import utcnow
+from projectx.modules.gtm import posts_desk
 from projectx.modules.gtm.channels.adapters.base import PlatformRejected
 from projectx.modules.gtm.channels.adapters.simulator import SimulatorAdapter
 from projectx.modules.gtm.models import ChannelAccount, ContentItem, Post
@@ -18,6 +20,7 @@ from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.models import Job
 from projectx.spine.jobs.worker import Worker
+from projectx.spine.tenancy.models import Business
 from tests.conftest import new_business
 from tests.test_gtm_publishing import gtm
 from tests.test_human_help import _operator, _staff
@@ -353,7 +356,7 @@ async def test_posts_go_to_the_account_that_was_chosen_never_to_a_practice_one(
 
 
 async def test_the_desk_sees_posting_across_businesses(
-    services: Services, app: Any, founder: Any, business: dict[str, Any]
+    services: Services, app: Any, founder: Any, business: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bid = uuid.UUID(business["id"])
     staff = await _staff(app, services)
@@ -408,9 +411,29 @@ async def test_the_desk_sees_posting_across_businesses(
     assert setup["bluesky"]["ready"] is True and setup["reddit"]["how"] == "by_hand"
     assert setup["linkedin"]["ready"] is False and setup["linkedin"]["address"].endswith("/oauth/linkedin/callback")
     assert setup["linkedin"]["settings"] == ["PX_LINKEDIN_CLIENT_ID", "PX_LINKEDIN_CLIENT_SECRET"]
-    assert {str(bid), other["id"]} <= {
-        i["business_id"] for i in (await staff.get("/api/v1/bench/posts")).json()["items"]
+    every = (await staff.get("/api/v1/bench/posts")).json()
+    assert {str(bid), other["id"]} <= {i["business_id"] for i in every["items"]}
+
+    # When there are more businesses than one page reads, it says how many, and the rest are found by name.
+    # (An old one that comes first by name must not push the newest ones off the page.)
+    old = await new_business(founder, name="AAA the first by name")
+    async with services.db.tenant(uuid.UUID(old["id"])) as s:
+        await s.execute(
+            update(Business)
+            .where(Business.id == uuid.UUID(old["id"]))
+            .values(created_at=utcnow() - timedelta(days=900))
+        )
+    monkeypatch.setattr(posts_desk, "READ_AT_ONCE", 2)
+    few = (await staff.get("/api/v1/bench/posts")).json()
+    assert {i["business_id"] for i in few["items"]} == {str(bid), other["id"]} and few["total"] == every["total"] + 1
+    named = (await staff.get("/api/v1/bench/posts", params={"q": other["name"].upper()})).json()
+    assert other["id"] in {i["business_id"] for i in named["items"]} and named["total"] <= every["total"]
+    assert old["id"] in {
+        i["business_id"]
+        for i in (await staff.get("/api/v1/bench/posts", params={"q": "aaa the first"})).json()["items"]
     }
+    assert (await staff.get("/api/v1/bench/posts", params={"q": "no such % business"})).json()["total"] == 0
+    assert (await asha.get("/api/v1/bench/posts", params={"q": other["name"]})).json()["total"] == 0, "only their own"
 
 
 async def test_what_needs_a_person_and_posting_by_hand(
