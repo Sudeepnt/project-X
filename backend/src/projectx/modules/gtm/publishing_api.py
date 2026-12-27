@@ -11,31 +11,33 @@ import structlog
 from fastapi import APIRouter, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
 from projectx.kernel.errors import NotFound, ValidationFailed
-from projectx.kernel.time import today_in, utcnow
+from projectx.kernel.time import today_in, utcnow, zone
 from projectx.modules.gtm.channels.accounts import (
     NothingToConnect,
     accounts_from_tokens,
+    app_ready,
     authorization_url,
     choices,
     connect_practice,
     connect_token,
     exchange_code,
-    oauth_config,
+    make_main,
     pkce_pair,
+    posting_accounts,
     save_account,
 )
-from projectx.modules.gtm.channels.publisher import post_view
+from projectx.modules.gtm.channels.publisher import mark_deleted, post_view, try_again
 from projectx.modules.gtm.config import gtm_settings, update_gtm_settings
-from projectx.modules.gtm.content import approval
+from projectx.modules.gtm.content import approval, schedule
 from projectx.modules.gtm.content.calendar import upcoming
 from projectx.modules.gtm.content.hooks import HOOKS
 from projectx.modules.gtm.content.importer import import_items
 from projectx.modules.gtm.models import Asset, ChannelAccount, ContentItem, ContentTheme, ContentVariant, Post
-from projectx.modules.gtm.platforms import FORMAT_LABELS, PLATFORMS, platform_view
+from projectx.modules.gtm.platforms import FORMAT_LABELS, PLATFORMS, format_for, format_for_own, platform_view
 from projectx.services import Services
 from projectx.spine.decisions import service as decisions
 from projectx.spine.identity.service import consume_email_token, issue_email_token
@@ -78,6 +80,14 @@ def variant_view(v: ContentVariant, blobs: Any | None = None) -> dict[str, Any]:
     }
 
 
+_ORDER = {key: n for n, key in enumerate(PLATFORMS)}
+
+
+def _place(v: ContentVariant) -> tuple[int, str]:
+    """The same order of platforms every time, so the versions don't jump around on the screen."""
+    return _ORDER.get(v.platform, len(_ORDER)), str(v.id)
+
+
 def item_view(i: ContentItem, variants: list[ContentVariant] | None = None, blobs: Any | None = None) -> dict[str, Any]:
     out = {
         "id": str(i.id),
@@ -102,7 +112,7 @@ def item_view(i: ContentItem, variants: list[ContentVariant] | None = None, blob
         "created_at": i.created_at.isoformat(),
     }
     if variants is not None:
-        out["variants"] = [variant_view(v, blobs) for v in variants]
+        out["variants"] = [variant_view(v, blobs) for v in sorted(variants, key=_place)]
     return out
 
 
@@ -116,9 +126,12 @@ async def list_content(
     campaign_id: uuid.UUID | None = None,
     start: date | None = None,
     end: date | None = None,
+    needs_you: bool = False,
     limit: int = 100,
 ) -> dict[str, Any]:
     stmt = select(ContentItem).where(ContentItem.business_id == ctx.business_id)
+    if needs_you:
+        stmt = stmt.where(schedule.may_need_a_person())
     if status_filter:
         stmt = stmt.where(ContentItem.status.in_(status_filter.split(",")))
     if campaign_id:
@@ -140,7 +153,14 @@ async def list_content(
             )
         ).scalars():
             variants.setdefault(v.content_id, []).append(v)
-    return {"items": [item_view(i, variants.get(i.id, []), ctx.services.blobs) for i in items]}
+    stand = await schedule.standings(ctx.session, items)
+    full = len(items) == min(limit, 500)
+    if needs_you:
+        items = [i for i in items if stand[i.id]["state"] in schedule.NEEDS_A_PERSON]
+    return {
+        "items": [{**item_view(i, variants.get(i.id, []), ctx.services.blobs), **stand[i.id]} for i in items],
+        "more": full,
+    }
 
 
 @router.get("/content/calendar")
@@ -180,45 +200,92 @@ async def get_content(content_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]
         (await ctx.session.execute(select(ContentVariant).where(ContentVariant.content_id == item.id))).scalars()
     )
     posts = (await ctx.session.execute(select(Post).where(Post.content_id == item.id))).scalars().all()
-    return {**item_view(item, variants, ctx.services.blobs), "posts": [post_view(p) for p in posts]}
+    stand = await schedule.standings(ctx.session, [item])
+    return {**item_view(item, variants, ctx.services.blobs), **stand[item.id], "posts": [post_view(p) for p in posts]}
+
+
+class MediaIn(BaseModel):
+    """Either a file from this business's asset library (`key`) or a public https URL."""
+
+    key: str | None = Field(default=None, max_length=300)
+    url: str | None = Field(default=None, max_length=2000)
+    kind: Literal["image", "video", "document"] = "image"
+    alt_text: str | None = Field(default=None, max_length=500)
 
 
 class ContentIn(BaseModel):
-    title: str = Field(min_length=1, max_length=300)
+    title: str = Field(default="", max_length=300)
     idea: str = Field(default="", max_length=2000)
+    words: str | None = Field(default=None, max_length=8000, description="Post exactly these words; nothing is written")
+    kind: Literal["text", "image", "carousel", "short_video"] = "text"
+    media: list[MediaIn] = Field(default_factory=list, max_length=10, description="Their own files, used as they are")
     intent: Literal["value", "ask"] = "value"
     campaign_id: uuid.UUID | None = None
     platforms: list[str] = Field(min_length=1)
     planned_for: datetime | None = None
 
 
+def _formats(body: ContentIn, exact: bool) -> tuple[dict[str, str], list[str]]:
+    """Platform -> format, and the platforms that can't take this post at all."""
+    kinds = [m.kind for m in body.media]
+    formats: dict[str, str] = {}
+    left_out: list[str] = []
+    for p in dict.fromkeys(body.platforms):
+        if p not in PLATFORMS:
+            continue
+        if kinds:
+            fmt = format_for_own(p, list(kinds))
+        elif exact and body.kind == "text":  # words alone; where a platform needs a picture we draw one from them
+            fmt = format_for_own(p, []) or format_for(p, "image")
+        else:
+            fmt = format_for(p, body.kind)
+        if fmt is None:
+            left_out.append(PLATFORMS[p].label)
+        else:
+            formats[p] = fmt
+    return formats, left_out
+
+
+def _first_line(words: str) -> str:
+    line = next((x.strip() for x in words.splitlines() if x.strip()), "")
+    return line if len(line) <= 90 else line[:87].rsplit(" ", 1)[0] + "…"
+
+
 @router.post("/content", status_code=status.HTTP_201_CREATED)
 async def new_content(body: ContentIn, ctx: EditorDep) -> dict[str, Any]:
-    from projectx.modules.gtm.platforms import format_for
-
-    formats = {p: f for p in body.platforms if p in PLATFORMS and (f := format_for(p, "text")) is not None}
+    words = (body.words or "").strip()
+    title = body.title.strip() or _first_line(words or body.idea)
+    if not title:
+        raise ValidationFailed("Write the post, or say what it is about")
+    formats, left_out = _formats(body, bool(words))
     if not formats:
+        if left_out:
+            raise ValidationFailed(f"{', '.join(left_out)} can't take this post. Add a picture or a video.")
         raise ValidationFailed("Pick at least one known platform")
+    media = await _validated_media(ctx, body.media)
     item = ContentItem(
         business_id=ctx.business_id,
         campaign_id=body.campaign_id,
         intent=body.intent,
         pillar="offer" if body.intent == "ask" else "educate",
-        title=body.title,
+        title=title,
         core_idea=body.idea,
         source_type="manual",
         status="idea",
-        planned_for=body.planned_for or utcnow() + timedelta(hours=2),
+        planned_for=_their_time(ctx.business, body.planned_for) or utcnow() + timedelta(hours=2),
         created_by=f"user:{ctx.user.id}",
         source_ref={
             "formats": formats,
             "platforms": list(formats),
-            "mix_kind": "text",
-            "theme_name": body.title,
-            "title": body.title,
+            "mix_kind": body.kind,
+            "theme_name": title,
+            "title": title,
             "summary": body.idea,
+            "media": media,
+            **({"exact": True, "words": words} if words else {}),
         },
-        ai_generated=True,
+        ai_generated=not words,
+        edited_by_human=bool(words),
     )
     ctx.session.add(item)
     await ctx.session.flush()
@@ -229,7 +296,12 @@ async def new_content(body: ContentIn, ctx: EditorDep) -> dict[str, Any]:
         business_id=ctx.business_id,
         idempotency_key=f"gen:{item.id}",
     )
-    return item_view(item, [])
+    return {**item_view(item, []), "state": "writing", "left_out": left_out}
+
+
+def _their_time(business: Business, when: datetime | None) -> datetime | None:
+    """A time without a zone is the business's own clock."""
+    return when.replace(tzinfo=zone(business.timezone)) if when is not None and when.tzinfo is None else when
 
 
 class ContentPatch(BaseModel):
@@ -244,24 +316,13 @@ async def edit_content(content_id: uuid.UUID, body: ContentPatch, ctx: EditorDep
     item = await ctx.session.get(ContentItem, content_id)
     if item is None:
         raise NotFound("Content not found")
-    for key, value in body.model_dump(exclude_unset=True).items():
+    for key, value in body.model_dump(exclude_unset=True, exclude={"planned_for"}).items():
         setattr(item, key, value)
-    item.edited_by_human = True
+        item.edited_by_human = True
     if body.planned_for:
-        for v in (
-            await ctx.session.execute(select(ContentVariant).where(ContentVariant.content_id == item.id))
-        ).scalars():
-            v.scheduled_at = body.planned_for
-    return item_view(item)
-
-
-class MediaIn(BaseModel):
-    """Either a file from this business's asset library (`key`) or a public https URL."""
-
-    key: str | None = Field(default=None, max_length=300)
-    url: str | None = Field(default=None, max_length=2000)
-    kind: Literal["image", "video", "document"] = "image"
-    alt_text: str | None = Field(default=None, max_length=500)
+        await schedule.move(ctx.session, ctx.business, item, body.planned_for, Actor.user(ctx.user.id))
+    await ctx.session.flush()
+    return {**item_view(item), **(await schedule.standings(ctx.session, [item]))[item.id]}
 
 
 class VariantPatch(BaseModel):
@@ -394,6 +455,9 @@ async def regenerate(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
         raise NotFound("Content not found")
     if item.status in ("scheduled", "published"):
         raise ValidationFailed("Scheduled or published content can't be regenerated")
+    out = select(Post.id).where(Post.content_id == item.id, Post.status.in_(("published", "publishing"))).limit(1)
+    if await ctx.session.scalar(out) is not None:  # writing it anew would drop what is already out
+        raise ValidationFailed("Part of this is already posted. Write a new post instead.")
     if item.decision_id:
         await decisions.cancel(ctx.session, ctx.business_id, item.decision_id, reason="regenerated")
     from projectx.modules.gtm.content.pipeline import withdraw_manual_cards
@@ -404,6 +468,10 @@ async def regenerate(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     await withdraw_manual_cards(ctx.session, ctx.business_id, [v.id for v in old], "regenerated")
     for v in old:
         await ctx.session.delete(v)
+    source = dict(item.source_ref or {})
+    if source.pop("exact", None):  # the person's own words become what the writer works from
+        source["summary"] = str(source.pop("words", ""))[:2000]
+        item.source_ref, item.ai_generated = source, True
     item.status, item.decision_id = "idea", None
     await enqueue(
         ctx.session,
@@ -420,18 +488,32 @@ async def archive(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     item = await ctx.session.get(ContentItem, content_id)
     if item is None:
         raise NotFound("Content not found")
-    if item.decision_id:
-        await decisions.cancel(ctx.session, ctx.business_id, item.decision_id, reason="archived")
-    item.status = "archived"
-    await append(
-        ctx.session,
-        business_id=ctx.business_id,
-        type="gtm.content.changed",
-        actor=Actor.user(ctx.user.id),
-        subject=("content", item.id),
-        data={"content_id": str(item.id), "status": "archived"},
-    )
+    await schedule.stop(ctx.session, item, Actor.user(ctx.user.id), archive=True)
     return item_view(item)
+
+
+@router.post("/content/{content_id}/stop")
+async def stop_content(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    """What was approved and still waits won't go out. The draft stays; a new time asks about it again."""
+    item = await ctx.session.get(ContentItem, content_id)
+    if item is None:
+        raise NotFound("Content not found")
+    await schedule.stop(ctx.session, item, Actor.user(ctx.user.id))
+    await ctx.session.flush()
+    return {**item_view(item), **(await schedule.standings(ctx.session, [item]))[item.id]}
+
+
+@router.post("/content/{content_id}/check")
+async def check_content(content_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    """Run the checks on the words as they are now, and ask for a yes when they pass."""
+    item = await ctx.session.get(ContentItem, content_id)
+    if item is None:
+        raise NotFound("Content not found")
+    if item.status == "idea":
+        raise ValidationFailed("It is still being written")
+    await schedule.ask(ctx.session, ctx.business, item)
+    await ctx.session.flush()
+    return {**item_view(item), **(await schedule.standings(ctx.session, [item]))[item.id]}
 
 
 class PlanIn(BaseModel):
@@ -614,18 +696,14 @@ async def channels(ctx: BusinessDep) -> dict[str, Any]:
         .scalars()
         .all()
     )
+    main = await posting_accounts(ctx.session, ctx.business_id)
     platforms = []
     for p in PLATFORMS.values():
-        configured = True
-        if p.oauth:
-            try:
-                oauth_config(p.key, ctx.services.settings)
-            except Exception:
-                configured = False
         platforms.append(
             {
                 **platform_view(p),
-                "app_configured": configured,
+                "app_configured": app_ready(p.key, ctx.services.settings),
+                "posts_to": str(main[p.key].id) if p.key in main else None,
                 "accounts": [account_view(a) for a in accounts if a.platform == p.key],
             }
         )
@@ -757,6 +835,16 @@ async def update_account(account_id: uuid.UUID, body: AccountPatch, ctx: EditorD
     return account_view(account)
 
 
+@router.post("/channels/accounts/{account_id}/main")
+async def main_account(account_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    """Several accounts on one platform (a login can bring every Page): posts go to this one."""
+    account = await ctx.session.get(ChannelAccount, account_id)
+    if account is None or account.status not in ("connected", "practice", "expired"):
+        raise NotFound("Account not found")
+    await make_main(ctx.session, account)
+    return account_view(account)
+
+
 @router.get("/channels/accounts/{account_id}/choices")
 async def account_choices(account_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     """Options to pick from for this account's settings, such as its Pinterest boards."""
@@ -793,19 +881,23 @@ async def disconnect(account_id: uuid.UUID, ctx: OwnerDep) -> None:
 
 @router.get("/posts")
 async def posts(
-    ctx: BusinessDep, status_filter: str | None = None, platform: str | None = None, limit: int = 100
+    ctx: BusinessDep,
+    status_filter: str | None = None,
+    platform: str | None = None,
+    by_hand: bool = False,
+    limit: int = 100,
 ) -> dict[str, Any]:
-    stmt = select(Post).where(Post.business_id == ctx.business_id)
+    stmt = select(Post, ContentItem.title).join(ContentItem, ContentItem.id == Post.content_id)
+    stmt = stmt.where(Post.business_id == ctx.business_id)
+    if by_hand:  # a person posted it, so no account of theirs sent it
+        stmt = stmt.where(Post.account_id.is_(None), Post.status == "published")
     if status_filter:
         stmt = stmt.where(Post.status.in_(status_filter.split(",")))
     if platform:
         stmt = stmt.where(Post.platform == platform)
-    rows = (
-        (await ctx.session.execute(stmt.order_by(Post.scheduled_at.desc().nulls_last()).limit(min(limit, 500))))
-        .scalars()
-        .all()
-    )
-    return {"items": [post_view(p) for p in rows]}
+    newest = func.coalesce(Post.published_at, Post.scheduled_at).desc().nulls_last()
+    rows = await ctx.session.execute(stmt.order_by(newest).limit(min(limit, 500)))
+    return {"items": [{**post_view(p), "title": title} for p, title in rows]}
 
 
 @router.post("/posts/{post_id}/retry")
@@ -813,18 +905,7 @@ async def retry_post(post_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
     post = await ctx.session.get(Post, post_id)
     if post is None:
         raise NotFound("Post not found")
-    if post.status != "failed":
-        raise ValidationFailed("Only failed posts can be retried")
-    # Steps already done on the platform are kept, so a retry continues instead of posting the first half again.
-    # Asking for a retry also answers "did it go live?" with no.
-    post.status, post.last_error, post.progress = "queued", None, {**(post.progress or {}), "sending": None}
-    await enqueue(
-        ctx.session,
-        "gtm.publish",
-        {"post_id": str(post.id)},
-        business_id=ctx.business_id,
-        idempotency_key=f"publish:{post.id}:{uuid.uuid4().hex[:6]}",
-    )
+    await try_again(ctx.session, post)
     return post_view(post)
 
 
@@ -851,6 +932,35 @@ async def mark_live(post_id: uuid.UUID, body: LiveIn, ctx: EditorDep) -> dict[st
         subject=("post", post.id),
         data={"post_id": str(post.id), "platform": post.platform, "status": "published"},
     )
+    return post_view(post)
+
+
+class GoneIn(BaseModel):
+    gone: bool = Field(default=False, description="They deleted it on the platform themselves")
+
+
+@router.post("/posts/{post_id}/take-down")
+async def take_down(post_id: uuid.UUID, body: GoneIn, ctx: EditorDep) -> dict[str, Any]:
+    """Stop one post that still waits, or have a published one deleted from the platform."""
+    post = await ctx.session.get(Post, post_id, with_for_update=True)
+    if post is None:
+        raise NotFound("Post not found")
+    actor = Actor.user(ctx.user.id)
+    if post.status in schedule.WAITING:
+        await schedule.stop_one(ctx.session, post, actor, reason="Stopped by a person")
+        variant = await ctx.session.get(ContentVariant, post.variant_id)
+        if variant is not None and variant.status == "scheduled":
+            variant.status = "ready"
+        await schedule.settle(ctx.session, post.content_id)
+    elif post.status != "published":
+        raise ValidationFailed("There is nothing to take down")
+    elif body.gone:
+        await mark_deleted(ctx.session, post, actor)
+    elif post.account_id is None or post.external_id is None:
+        raise ValidationFailed("We didn't post this one, so delete it there, then tell us it is gone")
+    else:
+        post.progress = {**(post.progress or {}), "take_down": "asked"}
+        await enqueue(ctx.session, "gtm.take_down", {"post_id": str(post.id)}, business_id=ctx.business_id)
     return post_view(post)
 
 

@@ -158,6 +158,47 @@ async def listing(
     }
 
 
+async def looked_after(session: AsyncSession, user: User, *, limit: int = 200) -> list[tuple[Business, str | None]]:
+    """The active businesses this person may help (staff: every one) and their part in each, by name."""
+    op = await _operator(session, user)
+    if op is None and not user.is_staff:
+        raise Forbidden("This is for Project X people")
+    q = (
+        select(Business, OperatorAssignment.role)
+        .outerjoin(
+            OperatorAssignment,
+            and_(
+                OperatorAssignment.business_id == Business.id,
+                OperatorAssignment.operator_id == (op.id if op is not None else None),
+            ),
+        )
+        .where(Business.status == "active")
+    )
+    if not user.is_staff:
+        q = q.where(OperatorAssignment.role.is_not(None))
+    rows = await session.execute(
+        q.order_by(func.lower(Business.name), Business.id, OperatorAssignment.role.desc()).limit(limit)
+    )
+    out: dict[uuid.UUID, tuple[Business, str | None]] = {}
+    for b, role in rows:  # someone who is both its person and the backup is there once, as its person
+        out.setdefault(b.id, (b, role))
+    return list(out.values())
+
+
+async def their_client(session: AsyncSession, user: User, business_id: uuid.UUID) -> Business:
+    """The business, for someone who looks after it. Anyone else is told it isn't there."""
+    op = await _operator(session, user)
+    business = await session.get(Business, business_id)
+    mine = op is not None and await session.scalar(
+        select(OperatorAssignment.role)
+        .where(OperatorAssignment.operator_id == op.id, OperatorAssignment.business_id == business_id)
+        .limit(1)
+    )
+    if business is None or business.status != "active" or (not mine and not user.is_staff):
+        raise NotFound("Business not found")
+    return business
+
+
 async def _due(session: AsyncSession, now: datetime) -> tuple[list[dict[str, Any]], int]:
     """What this business has a day for, soonest first: answers its customers wait for, work it has to hand over, and
     filings. The kind and the day only: titles often name a customer."""

@@ -154,7 +154,31 @@ async def reject_reasons(ctx: BusinessDep) -> list[dict[str, str]]:
 
 @router.get("/decisions/{decision_id}")
 async def get_decision(decision_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
-    return decision_view(await _their_decision(ctx, decision_id))
+    view = decision_view(await _their_decision(ctx, decision_id))
+    return {**view, "preview": _with_pictures(view["preview"], ctx.services.blobs)}
+
+
+def _with_pictures(preview: Any, blobs: Any) -> Any:
+    """The card shows the pictures it asks about: files of this business get a link that works for an hour."""
+
+    def shown(media: Any) -> Any:
+        if not isinstance(media, list):
+            return media
+        return [
+            {**m, "url": blobs.signed_url(str(m["key"]), ttl_s=3600)}
+            if isinstance(m, dict) and m.get("key") and not m.get("url")
+            else m
+            for m in media
+        ]
+
+    if not isinstance(preview, dict):
+        return preview
+    out = {k: shown(v) if k == "media" else v for k, v in preview.items()}
+    if isinstance(out.get("variants"), list):
+        out["variants"] = [
+            {**v, "media": shown(v["media"])} if isinstance(v, dict) and "media" in v else v for v in out["variants"]
+        ]
+    return out
 
 
 class ApproveIn(BaseModel):

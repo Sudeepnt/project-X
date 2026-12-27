@@ -56,6 +56,28 @@ async def cancel(session: AsyncSession, job_id: uuid.UUID) -> bool:
     return bool(result.rowcount)  # type: ignore[attr-defined]
 
 
+async def reschedule(
+    session: AsyncSession, kind: str, payload: dict[str, Any], run_at: datetime, *, business_id: uuid.UUID
+) -> int:
+    """Run the queued jobs of this kind that carry `payload` at another time. How many there were."""
+    result = await session.execute(
+        update(Job)
+        .where(Job.kind == kind, Job.business_id == business_id, Job.status == "queued", Job.payload.contains(payload))
+        .values(run_at=run_at)
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def cancel_where(session: AsyncSession, kind: str, payload: dict[str, Any], *, business_id: uuid.UUID) -> int:
+    """Cancel the queued jobs of this kind that carry `payload`. How many there were."""
+    result = await session.execute(
+        update(Job)
+        .where(Job.kind == kind, Job.business_id == business_id, Job.status == "queued", Job.payload.contains(payload))
+        .values(status="cancelled", finished_at=func.now())
+    )
+    return int(result.rowcount)  # type: ignore[attr-defined]
+
+
 async def pending_count(session: AsyncSession, business_id: uuid.UUID, kind: str | None = None) -> int:
     stmt = (
         select(func.count())

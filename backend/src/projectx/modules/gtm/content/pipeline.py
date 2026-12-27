@@ -17,22 +17,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm.brand.service import current_book
+from projectx.modules.gtm.channels.accounts import posting_accounts
 from projectx.modules.gtm.content import approval, visuals
 from projectx.modules.gtm.content.checks import MEDIA_FORMATS, needs_media, run_checks
-from projectx.modules.gtm.content.generate import VariantsDraft, adapt_variants, write_core
+from projectx.modules.gtm.content.generate import CoreDraft, VariantDraft, VariantsDraft, adapt_variants, write_core
 from projectx.modules.gtm.content.planner import plan_slots
 from projectx.modules.gtm.goals import restrictions as restrictions_svc
 from projectx.modules.gtm.growth.links import create_link, short_url
 from projectx.modules.gtm.models import (
+    BrandBook,
     Campaign,
-    ChannelAccount,
     ContentItem,
     ContentTheme,
     ContentVariant,
     LandingPage,
     Post,
 )
-from projectx.modules.gtm.platforms import PLATFORMS, without_media
+from projectx.modules.gtm.platforms import PLATFORMS, in_parts, without_media
 from projectx.services import Services
 from projectx.spine.decisions.models import Decision
 from projectx.spine.decisions.service import Proposal, cancel, propose
@@ -44,10 +45,13 @@ from projectx.spine.memory.service import as_prompt_notes, recall
 from projectx.spine.tenancy.models import Business
 
 AGENT = Actor.agent("pack:gtm.content")
+CARD_LIFE = timedelta(hours=12)  # how long after its time a post can still be approved
 
 
-def _scheduled_text(when: datetime, timezone: str) -> str:
+def scheduled_text(when: datetime, timezone: str) -> str:
     """'Scheduled for Sun 29 Nov, 9:00 AM IST': the founder's own clock, not UTC."""
+    if when <= utcnow() + timedelta(minutes=1):
+        return "Goes out as soon as you say yes"
     try:
         local = when.astimezone(ZoneInfo(timezone))
     except (KeyError, ValueError):
@@ -150,6 +154,55 @@ async def _make_media(
     return media, problems
 
 
+async def _native_versions(
+    services: Services,
+    business_id: uuid.UUID,
+    content_id: uuid.UUID,
+    book: BrandBook | None,
+    core: CoreDraft,
+    formats: dict[str, str],
+) -> VariantsDraft:
+    async with services.db.tenant(business_id) as session:
+        business = await session.get(Business, business_id)
+        item = await session.get(ContentItem, content_id)
+        assert business is not None
+        assert item is not None
+        links = {p: await _landing_link(session, business, item, p, services) for p in formats}
+    link = next((v for v in links.values() if v), None)
+    return await adapt_variants(services, business, book, core, formats=formats, link=link)
+
+
+def _own_files(platform: str, fmt: str, media: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The person's files this version can show. A text on a platform that also takes files keeps them."""
+    kinds = {
+        "vertical_video": ("video",),
+        "long_video": ("video",),
+        "doc_carousel": ("document",),
+        "channel_post": ("image", "video", "document"),
+        "discussion_question": ("image", "video", "document") if platform == "discord" else (),
+    }.get(fmt, ("image",) if fmt in MEDIA_FORMATS or fmt == "link_post" else ())
+    chosen = [m for m in media if m.get("kind", "image") in kinds]
+    return chosen[:1] if fmt in visuals.SINGLE else chosen
+
+
+def own_words(item: ContentItem, formats: dict[str, str]) -> tuple[CoreDraft, VariantsDraft]:
+    """The person's words, exactly, on every platform. Only a text too long for one post is cut into a thread."""
+    words = str((item.source_ref or {}).get("words") or "").strip()
+    # Built without the writer's length limits: a person's words are never cut short.
+    core = CoreDraft.model_construct(
+        title=item.title, hook_text="", core_idea="", body=words, cta="", claims=[], hashtags=[], visual_brief=""
+    )
+    variants = []
+    for platform, fmt in formats.items():
+        first, *rest = in_parts(platform, words)
+        variants.append(
+            VariantDraft.model_construct(
+                platform=platform, format=fmt, text=first, title=item.title[:200], thread=rest, hashtags=[], alt_text=""
+            )
+        )
+    return core, VariantsDraft.model_construct(variants=variants, slides=[])
+
+
 @job("gtm.generate_content", max_attempts=5, timeout_s=600, priority=40)
 async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
     business_id = ctx.require_business()
@@ -177,21 +230,19 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
         formats: dict[str, str] = dict(source.get("formats") or {})
         # Imported stories and the owner's own ideas are source material: the only facts a post may use.
         story = source if item.source_type == "imported" or source.get("summary") else None
+        exact, own_media = bool(source.get("exact")), list(source.get("media") or [])
     try:
-        core = await write_core(services, business, book, slot=slot, source=story, notes=lessons)
-        async with services.db.tenant(business_id) as session:
-            biz = await session.get(Business, business_id)
-            it = await session.get(ContentItem, content_id)
-            assert biz is not None
-            assert it is not None
-            links = {p: await _landing_link(session, biz, it, p, services) for p in formats}
-        link = next((v for v in links.values() if v), None)
-        drafts = await adapt_variants(services, business, book, core, formats=formats, link=link)
+        if exact:
+            core, drafts = own_words(item, formats)
+        else:
+            core = await write_core(services, business, book, slot=slot, source=story, notes=lessons)
+            drafts = await _native_versions(services, business_id, content_id, book, core, formats)
     except ComputeCapReached as exc:
         raise RetryLater(3600, "daily compute cap reached") from exc
     except ModelsRateLimited as exc:
         raise RetryLater(exc.retry_after, "model provider rate limit") from exc
-    made, problems = await _make_media(services, business, visuals.look_of(business, book), drafts, formats)
+    files = {} if own_media else formats  # a person's own files are used as they are; otherwise we draw
+    made, problems = await _make_media(services, business, visuals.look_of(business, book), drafts, files)
 
     async with services.db.tenant(business_id) as session:
         business = await session.get(Business, business_id)
@@ -222,7 +273,7 @@ async def generate_content(ctx: JobContext) -> dict[str, Any] | None:
                 text=draft.text,
                 thread=draft.thread,
                 hashtags=draft.hashtags,
-                media=made.get(use, []),
+                media=_own_files(platform, use, own_media) if own_media else made.get(use, []),
                 status="draft",
                 scheduled_at=item.planned_for,
             )
@@ -264,6 +315,10 @@ async def _is_new_kind(session: AsyncSession, item: ContentItem) -> bool:
     return published is None
 
 
+def _shown_files(variant: ContentVariant) -> list[dict[str, Any]]:
+    return [{k: m.get(k) for k in ("key", "url", "kind", "alt_text", "words") if m.get(k)} for m in variant.media or []]
+
+
 async def propose_publication(
     session: AsyncSession,
     business: Business,
@@ -275,16 +330,7 @@ async def propose_publication(
     if results["outcome"] == "blocked":
         item.status = "rejected"
         return
-    accounts = {
-        a.platform: a
-        for a in (
-            await session.execute(
-                select(ChannelAccount).where(
-                    ChannelAccount.business_id == business.id, ChannelAccount.status.in_(("connected", "practice"))
-                )
-            )
-        ).scalars()
-    }
+    accounts = await posting_accounts(session, business.id)
     api_variants, manual_variants, waiting_for_media = [], [], []
     for v in variants:
         if v.status == "blocked":
@@ -350,10 +396,7 @@ async def propose_publication(
                             "text": v.text,
                             "thread": v.thread,
                             "title": v.title,
-                            "media": [
-                                {k: m.get(k) for k in ("key", "url", "kind", "alt_text", "words") if m.get(k)}
-                                for m in v.media or []
-                            ],
+                            "media": _shown_files(v),
                             "spec": v.spec,
                         }
                         for v in api_variants
@@ -361,13 +404,13 @@ async def propose_publication(
                 },
                 new_kind=await _is_new_kind(session, item),
                 violations=tuple(violations),
-                why_now=_scheduled_text(when, business.timezone),
+                why_now=scheduled_text(when, business.timezone),
                 if_no="It won't be posted; the slot stays empty.",
                 undo="Delete the posts from each platform.",
                 subject=("content", item.id),
                 requested_by="pack:gtm.content",
                 priority=40,
-                expires_at=when + timedelta(hours=12),
+                expires_at=when + CARD_LIFE,
             ),
         )
         item.decision_id = outcome.decision_id
@@ -394,7 +437,13 @@ async def propose_publication(
                 title=f"Post on {spec.label if spec else v.platform}: {item.title}",
                 summary=reason,
                 payload={"variant_id": str(v.id)},
-                preview={"platform": v.platform, "format": v.format, "text": v.text, "thread": v.thread},
+                preview={
+                    "platform": v.platform,
+                    "format": v.format,
+                    "text": v.text,
+                    "thread": v.thread,
+                    "media": _shown_files(v),
+                },
                 subject=("variant", v.id),
                 requested_by="pack:gtm.content",
                 priority=60,

@@ -57,6 +57,7 @@ from projectx.modules.gtm.inbox.api import public_router as inbox_public_router 
 from projectx.modules.gtm.inbox.api import router as inbox_router  # noqa: E402
 from projectx.modules.gtm.learning.experiments import router as experiments_router  # noqa: E402
 from projectx.modules.gtm.nurture.api import router as nurture_router  # noqa: E402
+from projectx.modules.gtm.posts_desk import router as posts_desk_router  # noqa: E402
 from projectx.modules.gtm.publishing_api import public_router as publishing_public_router  # noqa: E402
 from projectx.modules.gtm.publishing_api import router as publishing_router  # noqa: E402
 from projectx.modules.gtm.reputation_api import public_router as reputation_public_router  # noqa: E402
@@ -71,7 +72,8 @@ async def on_manual_task_done(services: Any, business_id: uuid.UUID, decision: A
     from projectx.modules.gtm.channels.publisher import record_manual_post
 
     if decision.action_type == "gtm.publish_manual" and decision.payload.get("variant_id"):
-        url = (decision.result or {}).get("url")
+        said = str((decision.result or {}).get("url") or "").strip()
+        url = said if said.startswith(("https://", "http://")) else None  # it becomes a link people click
         await record_manual_post(services, business_id, uuid.UUID(decision.payload["variant_id"]), url)
 
 
@@ -86,6 +88,7 @@ MODULE = register_module(
             payments_router,
             strategy_router,
             publishing_router,
+            posts_desk_router,
             nurture_router,
             analytics_router,
             inbox_router,

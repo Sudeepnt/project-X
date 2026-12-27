@@ -59,7 +59,7 @@ export function useUpload(bid: string, onDone?: (a: Asset) => void) {
     {
       invalidate: [gpath(bid, "/assets")],
       onSuccess: (r) => {
-        if (r.length) toast.success(`Uploaded ${r.length}`);
+        if (r.length && !onDone) toast.success(`Uploaded ${r.length}`);
         for (const a of r) onDone?.(a);
       },
     },

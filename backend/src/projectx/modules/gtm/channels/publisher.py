@@ -14,7 +14,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from projectx.kernel.errors import AppError, NotFound
+from projectx.kernel.errors import AppError, NotFound, ValidationFailed
 from projectx.kernel.ids import uuid7
 from projectx.kernel.time import utcnow
 from projectx.modules.gtm.channels.accounts import ensure_fresh
@@ -233,38 +233,78 @@ async def schedule_posts(ctx: ExecutionContext) -> ExecutionResult:
 async def unpublish(ctx: ExecutionContext) -> dict[str, Any]:
     results: dict[str, str] = {}
     for post_id in (ctx.undo_payload or {}).get("post_ids", []):
-        async with ctx.services.db.tenant(ctx.business_id) as session:
-            post = await session.get(Post, uuid.UUID(post_id))
-            if post is None:
-                continue
-            if post.status in ("queued", "failed"):
-                post.status = "cancelled"
-                results[post_id] = "cancelled"
-                continue
-            account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
-            if account is None or post.external_id is None:
-                continue
-            actx = await adapter_context(ctx.services, session, account, "delete post (undo)")
-            adapter = adapter_for(account, ctx.services.settings)
-        try:
-            await adapter.delete(actx, post.external_id)
-            outcome = "deleted"
-        except AdapterError as exc:
-            outcome = f"not deleted: {exc}"
-        async with ctx.services.db.tenant(ctx.business_id) as session:
-            fresh = await session.get(Post, uuid.UUID(post_id))
-            if fresh is not None and outcome == "deleted":
-                fresh.status = "deleted"
-                await append(
-                    session,
-                    business_id=ctx.business_id,
-                    type="gtm.post.changed",
-                    actor=AGENT,
-                    subject=("post", fresh.id),
-                    data={"post_id": post_id, "platform": fresh.platform, "status": "deleted"},
-                )
-        results[post_id] = outcome
+        outcome = await take_down(ctx.services, ctx.business_id, uuid.UUID(post_id))
+        if outcome is not None:
+            results[post_id] = outcome
     return results
+
+
+async def take_down(services: Services, business_id: uuid.UUID, post_id: uuid.UUID) -> str | None:
+    """Stop one post, or delete it from the platform when it is out. What happened, or None when there is nothing
+    we could do."""
+    async with services.db.tenant(business_id) as session:
+        post = await session.get(Post, post_id, with_for_update=True)
+        if post is None:
+            return None
+        if post.status in ("queued", "failed"):
+            post.status = "cancelled"
+            return "cancelled"
+        account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
+        if account is None or post.external_id is None or post.status == "deleted":
+            return None
+        external_id = post.external_id
+        actx = await adapter_context(services, session, account, "delete post (undo)")
+        adapter = adapter_for(account, services.settings)
+    try:
+        await adapter.delete(actx, external_id)
+        outcome = "deleted"
+    except (AdapterError, httpx.HTTPError) as exc:
+        outcome = f"not deleted: {exc}"
+    async with services.db.tenant(business_id) as session:
+        fresh = await session.get(Post, post_id)
+        if fresh is not None and outcome == "deleted":
+            await mark_deleted(session, fresh, AGENT)
+    return outcome
+
+
+async def mark_deleted(session: AsyncSession, post: Post, actor: Actor) -> None:
+    post.status = "deleted"
+    post.progress = {k: v for k, v in (post.progress or {}).items() if k != "take_down"}
+    await append(
+        session,
+        business_id=post.business_id,
+        type="gtm.post.changed",
+        actor=actor,
+        subject=("post", post.id),
+        data={"post_id": str(post.id), "platform": post.platform, "status": "deleted"},
+    )
+
+
+@job("gtm.take_down", max_attempts=1, timeout_s=300, priority=10)
+async def take_down_job(ctx: JobContext) -> dict[str, Any]:
+    """A person asked for one published post to be deleted. If the platform won't, they are told to do it there."""
+    business_id, post_id = ctx.require_business(), uuid.UUID(ctx.payload["post_id"])
+    try:
+        outcome = await take_down(ctx.services, business_id, post_id)
+    except AuthExpired as exc:
+        outcome = f"not deleted: {exc}"
+    if outcome not in ("deleted", "cancelled"):
+        async with ctx.services.db.tenant(business_id) as session:
+            post = await session.get(Post, post_id)
+            if post is not None and post.status == "published":
+                label = PLATFORMS[post.platform].label if post.platform in PLATFORMS else post.platform
+                why = (outcome or "").removeprefix("not deleted: ")
+                post.progress = {**(post.progress or {}), "take_down": (why or "We can't delete it from here")[:300]}
+                await notify(
+                    session,
+                    business_id,
+                    kind="post.not_deleted",
+                    level="warning",
+                    title=f"A post is still on {label}",
+                    body=f"{why[:250] or 'We could not delete it.'} Delete it on {label}, then tell us it is gone.",
+                    link=post_link(post),
+                )
+    return {"outcome": outcome}
 
 
 # ------------------------------------------------------------------ publishing (job)
@@ -283,6 +323,11 @@ async def _published_last_24h(session: AsyncSession, account_id: uuid.UUID) -> i
         )
         or 0
     )
+
+
+def post_link(post: Post | None) -> str:
+    """Where a person looks at this post (and can try it again)."""
+    return f"/content?item={post.content_id}" if post is not None else "/content"
 
 
 async def _set_failed(services: Services, business_id: uuid.UUID, post_id: uuid.UUID, reason: str) -> None:
@@ -324,7 +369,7 @@ async def _ask_if_live(services: Services, business_id: uuid.UUID, post_id: uuid
             level="warning",
             title=f"Did this post go live on {label}?",
             body=f"{reason}. Check {label}, then mark it as live or try again.",
-            link="/content",
+            link=post_link(post),
         )
 
 
@@ -338,7 +383,7 @@ async def _give_up(services: Services, business_id: uuid.UUID, post_id: uuid.UUI
             level="warning",
             title="A post couldn't go out",
             body=f"Tried {MAX_RUNS} times. Last answer: {reason[:250]}",
-            link="/content",
+            link=post_link(await session.get(Post, post_id)),
         )
 
 
@@ -351,7 +396,8 @@ async def publish(ctx: JobContext) -> dict[str, Any] | None:
     runs = 0
     try:
         async with services.db.tenant(business_id) as session:
-            post = await session.get(Post, post_id)
+            # Held while we look: a person may be stopping or moving it this very moment.
+            post = await session.get(Post, post_id, with_for_update=True)
             # "publishing" here means an earlier run of this job died halfway: its saved progress says how far it got.
             if post is None or post.status not in ("queued", "failed", "publishing"):
                 return {"skipped": post.status if post else "missing"}
@@ -375,7 +421,8 @@ async def publish(ctx: JobContext) -> dict[str, Any] | None:
                     post.status, post.last_error = "cancelled", reason
                 return {"skipped": "changed after approval"}
             if account.status not in ("connected", "practice"):
-                raise PermanentFailure(f"account is {account.status}")
+                label = PLATFORMS[account.platform].label if account.platform in PLATFORMS else account.platform
+                raise PermanentFailure(f"{label} has to be connected again")
             if (account.settings or {}).get("paused"):
                 raise RetryLater(3600, "account paused by a safety trigger")
             spec = PLATFORMS.get(account.platform)
@@ -528,7 +575,7 @@ async def _incident(services: Services, business_id: uuid.UUID, post_id: uuid.UU
             level="warning",
             title="A post was refused",
             body=detail[:300],
-            link="/content",
+            link=post_link(await session.get(Post, post_id)),
         )
 
 
@@ -755,6 +802,26 @@ async def resume_account(ctx: ExecutionContext) -> dict[str, Any]:
     return {"resumed": True}
 
 
+async def try_again(session: AsyncSession, post: Post) -> None:
+    """Send a post that failed once more, with the words that were approved."""
+    if post.status != "failed":
+        raise ValidationFailed("Only failed posts can be retried")
+    account = await session.get(ChannelAccount, post.account_id) if post.account_id else None
+    if account is None or account.status not in ("connected", "practice"):
+        label = PLATFORMS[post.platform].label if post.platform in PLATFORMS else post.platform
+        raise ValidationFailed(f"Connect {label} again first, then try once more")
+    # Steps already done on the platform are kept, so a retry continues instead of posting the first half again.
+    # Asking for a retry also answers "did it go live?" with no.
+    post.status, post.last_error, post.progress = "queued", None, {**(post.progress or {}), "sending": None}
+    await enqueue(
+        session,
+        "gtm.publish",
+        {"post_id": str(post.id)},
+        business_id=post.business_id,
+        idempotency_key=f"publish:{post.id}:{uuid.uuid4().hex[:6]}",
+    )
+
+
 def post_view(p: Post) -> dict[str, Any]:
     return {
         "id": str(p.id),
@@ -772,6 +839,8 @@ def post_view(p: Post) -> dict[str, Any]:
         "unverifiable": bool((p.progress or {}).get("unverifiable")),
         # The platform never answered: a person has to say whether it is live (POST /posts/{id}/live or /retry).
         "outcome_unknown": p.status == "failed" and bool((p.progress or {}).get("sending")),
+        # Someone asked for it to be deleted: "asked" while we try, else why the platform didn't.
+        "take_down": (p.progress or {}).get("take_down"),
         "attempts": p.attempts,
         "last_error": p.last_error,
         "metrics": p.metrics,

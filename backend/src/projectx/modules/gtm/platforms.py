@@ -366,6 +366,48 @@ def without_media(platform: str) -> str | None:
     return next((f for f in ("text_post", "channel_post") if spec and f in spec.formats), None)
 
 
+_TEXT_FORMATS = ("text_post", "channel_post", "discussion_question", "newsletter_blurb", "article")
+_OWN_FORMATS = {
+    "video": ("vertical_video", "long_video"),
+    "images": ("carousel", "feed_image", "photo_post", "pin"),
+    "image": ("feed_image", "photo_post", "pin", "link_post"),
+    "document": ("doc_carousel",),
+}
+THREADED = ("x", "threads", "bluesky")  # a longer text continues as replies to itself
+
+
+def format_for_own(platform: str, kinds: list[str]) -> str | None:
+    """The format for words a person wrote with these files. Text where the platform can't show the files; None where
+    it takes nothing without a file it can show."""
+    spec = PLATFORMS.get(platform)
+    if spec is None:
+        return None
+    if "video" in kinds:
+        wanted: tuple[str, ...] = _OWN_FORMATS["video"]
+    elif "image" in kinds:
+        wanted = _OWN_FORMATS["images" if kinds.count("image") > 1 else "image"]
+    else:
+        wanted = _OWN_FORMATS["document"] if "document" in kinds else ()
+    return next((f for f in (*wanted, *_TEXT_FORMATS) if f in spec.formats), None)
+
+
+def in_parts(platform: str, text: str) -> list[str]:
+    """The text cut where a sentence or line ends, so each part fits. One part where the platform has no threads."""
+    spec = PLATFORMS.get(platform)
+    if spec is None or platform not in THREADED or text_length(platform, text) <= spec.text_limit:
+        return [text]
+    parts: list[str] = []
+    part = ""
+    for piece in re.findall(r"\S[^\n]*?(?:[.!?…](?=\s)|(?=\n)|$)\s*", text):
+        words = [piece] if text_length(platform, piece.strip()) <= spec.text_limit else re.findall(r"\S+\s*", piece)
+        for word in words:
+            if part and text_length(platform, (part + word).strip()) > spec.text_limit:
+                parts.append(part.strip())
+                part = ""
+            part += word
+    return [*parts, part.strip()] if part.strip() else parts
+
+
 def format_for(platform: str, mix_kind: str) -> str | None:
     table = FORMAT_FOR_MIX.get(mix_kind, FORMAT_FOR_MIX["text"])
     fmt = table.get(platform)

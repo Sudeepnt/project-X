@@ -1,6 +1,6 @@
 # RESUME HERE: the handoff for every session, local or cloud
 
-Updated 2026-12-26. This file is the single place that says where the work stands and what comes next. Read it first,
+Updated 2026-12-27. This file is the single place that says where the work stands and what comes next. Read it first,
 then check it against `git log` and the code. At the end of every session, update it (state, next steps, what the
 owner must be told) and add the day's entry to the status log in `docs/PLAN.md`. `docs/STATUS.md` holds the
 14-component table with evidence; update it when a component changes.
@@ -83,12 +83,22 @@ leaves an SOP, template, test or code; no new pack until the last one runs clean
 autonomous": humans gate money and clients. **The one number:** human minutes per business per month
 (`/help/minutes`).
 
-## Where it stands (2026-12-26)
+## Where it stands (2026-12-27)
 
 `main` has every part of the product with a screen, on both sides; migrations `0001` to `0072`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-27 **Social media posts, start to finish**, on both sides (`docs/POSTS.md`):
+  - *Client* (Posts, `/b/<id>/content`): write your own words (posted exactly as written) or let AI write; your own
+    picture or video, or one we draw; see how it looks on each platform; say yes or no right there; change the time,
+    post now, stop, try again, take down, or post by hand. A calendar that reads as a list of days on a phone.
+  - *Accounts* (Channels): Bluesky can be connected; which account posts go to when there are several; what is open and
+    what isn't, said plainly.
+  - *Our employees* (Desk, Posts): every business they look after, those that need something first; send a failed post
+    again, or remind the client. Staff also see what each platform still needs from us. Never a post's words.
+  - Bugs found and fixed on the way: moving a post's time did not move it; putting a post away did not stop it; with
+    several accounts on a platform, posts could go to the wrong one (or to a practice one).
 - 2026-12-26 **Everything has a screen.** Four faces, all in `web/`:
   - *Client* (`/b/<id>/today`): a cockpit with an ask box, four numbers, what waits for a yes and what the simulation
     thinks; every other area sits behind "Everything" and search. Areas are folders in `web/src/hubs/`: sales, your
@@ -192,6 +202,9 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+- Posting has never been tried with a real account. Bluesky, Telegram and Discord need only the client's own key and
+  can be tried first. Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, X and Pinterest need our own app at each
+  of them, a public https address, and most of them a review; Desk, Posts, Platforms lists exactly what is missing.
 - Partners who sell a skill see what they earned, and we see what we owe them (desk, "Skills from partners"). The money
   itself is sent by hand and then marked as paid; automatic payouts need a payments account that can pay people.
 - Not tried for real, because it needs accounts or a server: payments, real posting, a real AI model, a client's own
@@ -253,6 +266,11 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**Posts (2026-12-27):** a yes covers the words and the pictures, not the hour: changing only the time keeps it · a
+practice account is used only where no real account of that platform was ever connected · when the chosen account's
+login runs out its posts wait, they never go to another account · our employees may send a failed post again (its words
+were approved) and remind a client once a day about each thing, nothing more · a post that may already be out is the
+client's to answer · posts people wrote themselves are never rewritten by AI unless they ask.
 **Screens (2026-12-26):** what people are paid (numbers, payroll and job offers waiting for a yes) is for the owner and
 admins; an action says so with `pay=True` · someone who may only look reads whose yes a card needs instead of seeing
 buttons · a tab names its department or least role in `meta.ts` and is left out for those it is not for · a business's

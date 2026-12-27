@@ -5,12 +5,20 @@ import { ApiError, api, errorMessage } from "./api";
 import type { Me } from "./types";
 
 /** Read any endpoint with caching, background refresh and retries handled by React Query. */
-export function useApi<T>(path: string | null, options?: { refetchInterval?: number; enabled?: boolean }) {
+export function useApi<T>(
+  path: string | null,
+  options?: {
+    /** Milliseconds, or a function of what came back last (look often only while something is under way). */
+    refetchInterval?: number | ((data: T | undefined) => number | false);
+    enabled?: boolean;
+  },
+) {
+  const every = options?.refetchInterval;
   return useQuery<T>({
     queryKey: [path],
     queryFn: () => api.get<T>(path as string),
     enabled: !!path && options?.enabled !== false,
-    refetchInterval: options?.refetchInterval,
+    refetchInterval: typeof every === "function" ? (q) => every(q.state.data) : every,
   });
 }
 

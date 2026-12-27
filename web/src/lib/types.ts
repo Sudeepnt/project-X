@@ -212,6 +212,13 @@ export interface Campaign {
   created_at: string;
 }
 
+export interface PostFile {
+  url?: string;
+  key?: string;
+  kind?: string;
+  alt_text?: string | null;
+}
+
 export interface Variant {
   id: string;
   platform: string;
@@ -221,7 +228,8 @@ export interface Variant {
   title: string | null;
   text: string;
   thread: string[];
-  media: { url?: string; key?: string; kind?: string; alt_text?: string | null }[];
+  media: PostFile[];
+  account_id: string | null;
   spec: { brand?: Check; specs?: Check; ai_label?: string };
   status: string;
   scheduled_at: string | null;
@@ -251,6 +259,13 @@ export interface ContentItem {
   checks: { brand?: Check; claims?: Check; duplicates?: Check; outcome?: string };
   planned_for: string | null;
   decision_id: string | null;
+  ai_generated: boolean;
+  /** Where it stands, in one word (see `components/posts/words.ts`). */
+  state: string;
+  /** The card that waits for a yes, when there is one. */
+  card_id: string | null;
+  /** Version id -> the card of a version a person posts by hand. */
+  hand_cards: Record<string, string>;
   variants?: Variant[];
   posts?: Post[];
 }
@@ -266,6 +281,15 @@ export interface Post {
   last_error: string | null;
   metrics: Record<string, number>;
   score: number | null;
+  content_id: string;
+  variant_id: string;
+  account_id: string | null;
+  /** The platform never answered: a person has to say whether it is there. */
+  outcome_unknown: boolean;
+  /** "asked" while we try to delete it, else why the platform didn't. */
+  take_down: string | null;
+  /** Only in the list of posts. */
+  title?: string;
 }
 
 export interface PlatformInfo {
@@ -279,6 +303,10 @@ export interface PlatformInfo {
   best_for: string;
   oauth: boolean;
   app_configured: boolean;
+  /** The account posts go to, when there are several. */
+  posts_to: string | null;
+  text_limit: number;
+  links_in_text: string;
   accounts: Account[];
 }
 

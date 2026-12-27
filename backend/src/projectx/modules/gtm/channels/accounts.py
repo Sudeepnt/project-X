@@ -317,6 +317,71 @@ async def save_account(
     return account
 
 
+async def posting_accounts(session: AsyncSession, business_id: uuid.UUID) -> dict[str, ChannelAccount]:
+    """Platform -> the one account its posts go to: the one they chose, else the first they connected. A practice
+    account counts only where no real one was ever connected, so a real post never lands on a made-up account."""
+    rows = await session.scalars(
+        select(ChannelAccount)
+        .where(
+            ChannelAccount.business_id == business_id,
+            ChannelAccount.status.in_(("connected", "practice", "expired")),
+        )
+        .order_by(ChannelAccount.created_at, ChannelAccount.id)
+    )
+    by_platform: dict[str, list[ChannelAccount]] = {}
+    for a in rows:
+        by_platform.setdefault(a.platform, []).append(a)
+    out: dict[str, ChannelAccount] = {}
+    for platform, found in by_platform.items():
+        real = [a for a in found if a.status != "practice"]
+        pool = real or found
+        chosen = next((a for a in pool if (a.settings or {}).get("main")), None)
+        if chosen is None:
+            chosen = next((a for a in pool if a.status == "connected"), pool[0])
+        if chosen.status != "expired":  # its login ran out: posts wait for it, they don't go to another account
+            out[platform] = chosen
+    return out
+
+
+async def make_main(session: AsyncSession, account: ChannelAccount) -> None:
+    """Posts for this platform go to this account from now on."""
+    others = await session.scalars(
+        select(ChannelAccount).where(
+            ChannelAccount.business_id == account.business_id,
+            ChannelAccount.platform == account.platform,
+            ChannelAccount.id != account.id,
+        )
+    )
+    for other in others:
+        if (other.settings or {}).get("main"):
+            other.settings = {k: v for k, v in (other.settings or {}).items() if k != "main"}
+    account.settings = {**(account.settings or {}), "main": True}
+
+
+# What each platform's one-click login needs from us once: the environment names, and where the app is made.
+APP_SETUP: dict[str, tuple[tuple[str, str], str]] = {
+    "facebook": (("PX_META_APP_ID", "PX_META_APP_SECRET"), "https://developers.facebook.com/apps"),
+    "instagram": (("PX_META_APP_ID", "PX_META_APP_SECRET"), "https://developers.facebook.com/apps"),
+    "threads": (("PX_THREADS_APP_ID", "PX_THREADS_APP_SECRET"), "https://developers.facebook.com/apps"),
+    "x": (("PX_X_CLIENT_ID", "PX_X_CLIENT_SECRET"), "https://developer.x.com"),
+    "linkedin": (("PX_LINKEDIN_CLIENT_ID", "PX_LINKEDIN_CLIENT_SECRET"), "https://www.linkedin.com/developers/apps"),
+    "tiktok": (("PX_TIKTOK_CLIENT_KEY", "PX_TIKTOK_CLIENT_SECRET"), "https://developers.tiktok.com"),
+    "youtube": (("PX_GOOGLE_CLIENT_ID", "PX_GOOGLE_CLIENT_SECRET"), "https://console.cloud.google.com"),
+    "pinterest": (("PX_PINTEREST_APP_ID", "PX_PINTEREST_APP_SECRET"), "https://developers.pinterest.com/apps"),
+}
+
+
+def app_ready(platform: str, s: Settings) -> bool:
+    """Whether a client can connect this platform today: our app is set up, or it needs none."""
+    if not PLATFORMS[platform].oauth:
+        return True
+    try:
+        oauth_config(platform, s)
+    except NotConfigured:
+        return False
+    return True
+
+
 async def connect_practice(
     session: AsyncSession, services: Services, business: Business, *, platform: str, followers: int, user_id: uuid.UUID
 ) -> ChannelAccount:

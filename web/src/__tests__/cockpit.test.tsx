@@ -106,7 +106,8 @@ describe("finding a place by its plain name", () => {
     expect(findPlaces("village", WITH_HUBS)[0]?.label).toBe("Village");
     expect(findPlaces("invoices", WITH_HUBS)[0]?.label).toBe("Money · Invoices");
     expect(findPlaces("invoice", WITH_HUBS)[0]?.label).toBe("Money · Invoices");
-    expect(findPlaces("posting queue", WITH_HUBS)[0]?.label).toBe("Channels · Posting queue");
+    expect(findPlaces("posting queue", WITH_HUBS)[0]?.label).toBe("Channels · What goes out");
+    expect(findPlaces("content", WITH_HUBS)[0]?.label).toBe("Posts");
     expect(findPlaces("newsletter", WITH_HUBS).map((p) => p.label)).toContain("Email");
     expect(findPlaces("money quo", WITH_HUBS)[0]?.label).toBe("Money · Quotes");
     expect(findPlaces("zzzz", WITH_HUBS)).toEqual([]);

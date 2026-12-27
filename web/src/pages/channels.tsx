@@ -1,8 +1,8 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Bot, ExternalLink, FlaskConical, KeyRound, Link2, MoreHorizontal, RefreshCw, RotateCcw } from "lucide-react";
+import { Bot, FlaskConical, KeyRound, Link2, MoreHorizontal, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { postState } from "@/components/posts/words";
 import {
   Badge,
   Button,
@@ -14,9 +14,7 @@ import {
   Input,
   PageHeader,
   PlatformMark,
-  platformLabel,
   Segmented,
-  StatusBadge,
   Tabs,
   TabsContent,
   TabsList,
@@ -25,6 +23,7 @@ import {
 import { ask } from "@/components/ui/confirm";
 import { api, errorMessage } from "@/lib/api";
 import { formatCompact, formatDateTime, formatNumber } from "@/lib/format";
+import { Link, useNavigate, useSearch } from "@/lib/nav";
 import { gpath, useAction, useApi, useBid } from "@/lib/queries";
 import type { Account, PlatformInfo, Post } from "@/lib/types";
 import { LoadError, Loading } from "./system";
@@ -44,6 +43,17 @@ const TOKEN_FIELDS: Record<
     settings: { key: string; label: string; hint?: string }[];
   }
 > = {
+  bluesky: {
+    credentials: [
+      { key: "handle", label: "Your Bluesky name", hint: "Like yourshop.bsky.social" },
+      {
+        key: "app_password",
+        label: "App password",
+        hint: "In Bluesky: Settings, Privacy and security, App passwords. Make one for us. It is not your own password.",
+      },
+    ],
+    settings: [],
+  },
   telegram: {
     credentials: [
       { key: "bot_token", label: "Bot token", hint: "From @BotFather. Add the bot as an admin of your channel." },
@@ -74,11 +84,11 @@ const TOKEN_FIELDS: Record<
   },
 };
 
-const POSTING: Record<string, { label: string; tone: "good" | "warning" | "neutral" }> = {
-  instant: { label: "Posts by itself", tone: "good" },
-  review_required: { label: "Needs their approval", tone: "warning" },
-  unaudited_private: { label: "Private until approved", tone: "warning" },
-  manual_only: { label: "You post, we prepare", tone: "neutral" },
+/** The rule each platform sets, in a few words. */
+const POSTING: Record<string, string> = {
+  review_required: "They check our app before it can post",
+  unaudited_private: "Private until they approve our app",
+  manual_only: "You post, we prepare",
 };
 
 function TokenDialog({ bid, platform, onClose }: { bid: string; platform: PlatformInfo | null; onClose: () => void }) {
@@ -86,12 +96,13 @@ function TokenDialog({ bid, platform, onClose }: { bid: string; platform: Platfo
   // biome-ignore lint/correctness/useExhaustiveDependencies: deliberately resets local state when the selection changes
   useEffect(() => setValues({}), [platform]);
   const fields = platform ? TOKEN_FIELDS[platform.key] : undefined;
+  const ready = [...(fields?.credentials ?? []), ...(fields?.settings ?? [])].every((f) => values[f.key]?.trim());
   const connect = useAction(
     () =>
       api.post(gpath(bid, "/channels/token"), {
         platform: platform?.key,
-        credentials: Object.fromEntries((fields?.credentials ?? []).map((f) => [f.key, values[f.key] ?? ""])),
-        settings: Object.fromEntries((fields?.settings ?? []).map((f) => [f.key, values[f.key] ?? ""])),
+        credentials: Object.fromEntries((fields?.credentials ?? []).map((f) => [f.key, (values[f.key] ?? "").trim()])),
+        settings: Object.fromEntries((fields?.settings ?? []).map((f) => [f.key, (values[f.key] ?? "").trim()])),
       }),
     { invalidate: [gpath(bid, "/channels")], success: `${platform?.label} connected`, onSuccess: onClose },
   );
@@ -100,7 +111,7 @@ function TokenDialog({ bid, platform, onClose }: { bid: string; platform: Platfo
       {platform && fields ? (
         <DialogContent
           title={`Connect ${platform.label}`}
-          description="Credentials are encrypted in your vault and never shown again."
+          description="We lock this away and never show it again. You can disconnect at any time."
         >
           <div className="space-y-4">
             {[...fields.credentials, ...fields.settings].map((f) => (
@@ -109,7 +120,7 @@ function TokenDialog({ bid, platform, onClose }: { bid: string; platform: Platfo
                   <Input
                     id={id}
                     autoComplete="off"
-                    type={f.key.includes("token") ? "password" : "text"}
+                    type={/token|password/.test(f.key) ? "password" : "text"}
                     value={values[f.key] ?? ""}
                     onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
                   />
@@ -117,7 +128,7 @@ function TokenDialog({ bid, platform, onClose }: { bid: string; platform: Platfo
               </Field>
             ))}
             <div className="flex justify-end">
-              <Button variant="primary" loading={connect.isPending} onClick={() => connect.mutate()}>
+              <Button variant="primary" loading={connect.isPending} disabled={!ready} onClick={() => connect.mutate()}>
                 Connect
               </Button>
             </div>
@@ -128,52 +139,88 @@ function TokenDialog({ bid, platform, onClose }: { bid: string; platform: Platfo
   );
 }
 
-function AccountRow({ bid, a }: { bid: string; a: Account }) {
+function AccountRow({ bid, a, p, onAgain }: { bid: string; a: Account; p: PlatformInfo; onAgain?: () => void }) {
+  const practice = a.status === "practice";
+  const inv = { invalidate: [gpath(bid, "/channels")] };
   const remove = useAction(() => api.delete(gpath(bid, `/channels/accounts/${a.id}`)), {
-    invalidate: [gpath(bid, "/channels")],
-    success: "Disconnected",
+    ...inv,
+    success: practice ? "Removed" : "Disconnected",
   });
+  const main = useAction(() => api.post(gpath(bid, `/channels/accounts/${a.id}/main`)), {
+    ...inv,
+    success: `New ${p.label} posts go to ${a.name}`,
+  });
+  const several = p.accounts.filter((x) => (x.status === "practice") === practice).length > 1;
+  const canBeMain = several && a.id !== p.posts_to && a.status !== "expired";
   return (
-    <li className="flex items-center gap-3 py-2">
-      <div className="flex size-8 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
-        {a.name.slice(0, 1)}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium">
-          {a.name}
-          {a.handle ? <span className="font-normal text-muted"> @{a.handle}</span> : null}
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
+          {a.name.slice(0, 1)}
         </div>
-        <div className="text-[12px] text-muted">
-          {a.followers != null ? `${formatCompact(a.followers)} followers` : ""}
-          {a.last_error ? <span className="text-critical"> · {a.last_error}</span> : null}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium">
+            {a.name}
+            {a.handle ? <span className="font-normal text-muted"> @{a.handle}</span> : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+            {practice ? <Badge tone="accent">Pretend account</Badge> : null}
+            {a.status === "expired" ? <Badge tone="critical">Connect it again</Badge> : null}
+            {several && a.id === p.posts_to ? <Badge tone="good">Posts go here</Badge> : null}
+            {a.followers != null ? <span>{formatCompact(a.followers)} followers</span> : null}
+          </div>
         </div>
-      </div>
-      <StatusBadge status={a.status} />
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger className="rounded-[8px] p-1.5 text-muted hover:bg-fill-2" aria-label="Account options">
-          <MoreHorizontal className="size-4" />
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
-            align="end"
-            className="z-50 min-w-44 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline"
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger
+            className="rounded-[8px] p-1.5 text-muted hover:bg-fill-2"
+            aria-label={`Options for ${a.name}`}
           >
-            <DropdownMenu.Item
-              onSelect={async () =>
-                (await ask({
-                  title: `Disconnect ${a.name}?`,
-                  body: "Scheduled posts for it will not go out.",
-                  confirmLabel: "Disconnect",
-                  destructive: true,
-                })) && remove.mutate()
-              }
-              className="cursor-default rounded-[8px] px-2.5 py-2 text-[14px] text-critical outline-none data-[highlighted]:bg-fill-2"
+            <MoreHorizontal className="size-4" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              className="z-50 min-w-44 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline"
             >
-              Disconnect
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+              {canBeMain ? (
+                <DropdownMenu.Item
+                  onSelect={() => main.mutate()}
+                  className="cursor-default rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2"
+                >
+                  Send posts here
+                </DropdownMenu.Item>
+              ) : null}
+              <DropdownMenu.Item
+                onSelect={async () =>
+                  (practice ||
+                    (await ask({
+                      title: `Disconnect ${a.name}?`,
+                      body: "Posts that wait to go out there won't go out.",
+                      confirmLabel: "Disconnect",
+                      destructive: true,
+                    }))) &&
+                  remove.mutate()
+                }
+                className="cursor-default rounded-[8px] px-2.5 py-2 text-[14px] text-critical outline-none data-[highlighted]:bg-fill-2"
+              >
+                {practice ? "Remove" : "Disconnect"}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
+      {a.last_error || a.status === "expired" ? (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-fill-2 px-3 py-2 text-[12.5px]">
+          <span className="min-w-0 break-words text-critical">
+            {a.last_error || "Its login ran out. Posts wait until you connect it again."}
+          </span>
+          {a.status === "expired" && onAgain ? (
+            <Button size="sm" variant="primary" onClick={onAgain}>
+              Connect again
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -215,7 +262,11 @@ function PlatformCard({
       setBotBusy(false);
     }
   };
-  const posting = POSTING[p.api_posting] ?? { label: p.api_posting, tone: "neutral" as const };
+  const real = p.accounts.filter((a) => a.status !== "practice");
+  const byForm = !!TOKEN_FIELDS[p.key];
+  // Our own app has to exist and be accepted there before anyone can connect with one click.
+  const waiting = p.oauth && !p.app_configured && !byForm;
+  const start = p.oauth && p.app_configured ? oauth : byForm ? onToken : undefined;
   return (
     <Card className="flex flex-col p-5">
       <div className="flex items-start gap-3">
@@ -224,46 +275,44 @@ function PlatformCard({
           <h2 className="text-[16px] font-semibold">{p.label}</h2>
           <p className="line-clamp-2 text-[12px] text-muted">{p.best_for}</p>
         </div>
-        <Badge tone={posting.tone}>{posting.label}</Badge>
+        {waiting && !real.length ? (
+          <Badge tone="neutral">Not open yet</Badge>
+        ) : p.api_posting === "manual_only" ? (
+          <Badge tone="neutral">You post, we prepare</Badge>
+        ) : null}
       </div>
       {p.accounts.length ? (
         <ul className="mt-3 divide-y divide-[var(--hairline)]">
           {p.accounts.map((a) => (
-            <AccountRow key={a.id} bid={bid} a={a} />
+            <AccountRow key={a.id} bid={bid} a={a} p={p} onAgain={start} />
           ))}
         </ul>
       ) : null}
+      {waiting && !real.length ? (
+        <p className="mt-3 text-[13px] text-text-2">
+          We can't post to {p.label} for you yet. Until we can, we get your posts ready and you post them there.
+        </p>
+      ) : null}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
-        {practice && !p.accounts.some((a) => a.status === "practice") ? (
+        {start ? (
+          <Button
+            size="sm"
+            variant={real.length ? "secondary" : "primary"}
+            icon={byForm ? <KeyRound className="size-3.5" /> : <Link2 className="size-3.5" />}
+            onClick={start}
+            loading={busy}
+          >
+            {p.key === "discord" ? "For announcements" : real.length ? "Connect another" : "Connect"}
+          </Button>
+        ) : null}
+        {practice && !p.accounts.length ? (
           <Button
             size="sm"
             icon={<FlaskConical className="size-3.5" />}
             onClick={() => addPractice.mutate()}
             loading={addPractice.isPending}
           >
-            Practice account
-          </Button>
-        ) : null}
-        {p.oauth && (p.app_configured || !practice) ? (
-          <Button
-            size="sm"
-            variant={practice ? "secondary" : "primary"}
-            icon={<Link2 className="size-3.5" />}
-            onClick={oauth}
-            loading={busy}
-            disabled={!p.app_configured}
-            title={p.app_configured ? undefined : "This platform's app keys aren't configured on the server yet."}
-          >
-            Connect
-          </Button>
-        ) : TOKEN_FIELDS[p.key] ? (
-          <Button
-            size="sm"
-            variant={practice ? "secondary" : "primary"}
-            icon={<KeyRound className="size-3.5" />}
-            onClick={onToken}
-          >
-            {p.key === "discord" ? "For announcements" : "Connect"}
+            Try a pretend one
           </Button>
         ) : null}
         {p.key === "discord" ? (
@@ -272,12 +321,10 @@ function PlatformCard({
           </Button>
         ) : null}
       </div>
-      {p.key === "discord" || p.approval_notes || (p.oauth && !p.app_configured) ? (
+      {p.key === "discord" || p.approval_notes || POSTING[p.api_posting] ? (
         <details className="mt-3 text-[12.5px] text-muted">
           <summary className="cursor-pointer select-none hover:text-text">Good to know</summary>
-          {p.oauth && !p.app_configured ? (
-            <p className="mt-1.5">Connecting your real account opens once we have {p.label}'s go-ahead.</p>
-          ) : null}
+          {POSTING[p.api_posting] ? <p className="mt-1.5">{POSTING[p.api_posting]}.</p> : null}
           {p.key === "discord" ? (
             <p className="mt-1.5">
               The bot answers <span className="font-mono">/ask</span> in your brand voice (anything tricky comes to your
@@ -292,30 +339,28 @@ function PlatformCard({
   );
 }
 
+const QUEUE: { value: string; label: string; query: string }[] = [
+  { value: "queued", label: "Waiting", query: "&status_filter=queued,publishing" },
+  { value: "failed", label: "Failed", query: "&status_filter=failed" },
+  { value: "published", label: "Posted", query: "&status_filter=published" },
+  { value: "by_hand", label: "By you", query: "&by_hand=true" },
+  { value: "all", label: "All", query: "" },
+];
+
 function Queue({ bid }: { bid: string }) {
-  const [status, setStatus] = useState("all");
+  const [view, setView] = useState("queued");
   const { data, isLoading, error } = useApi<{ items: Post[] }>(
-    gpath(bid, `/posts?limit=100${status === "all" ? "" : `&status_filter=${status}`}`),
+    gpath(bid, `/posts?limit=100${QUEUE.find((v) => v.value === view)?.query ?? ""}`),
     { refetchInterval: 20_000 },
   );
-  const retry = useAction((id: string) => api.post(gpath(bid, `/posts/${id}/retry`)), {
-    invalidate: [gpath(bid, "/posts")],
-    success: "Retrying now",
-  });
   return (
     <div>
-      <div className="mb-4">
+      <div className="mb-4 max-w-full overflow-x-auto">
         <Segmented
           size="sm"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "all", label: "All" },
-            { value: "scheduled", label: "Scheduled" },
-            { value: "published", label: "Published" },
-            { value: "failed", label: "Failed" },
-            { value: "manual", label: "Manual" },
-          ]}
+          value={view}
+          onChange={setView}
+          options={QUEUE.map(({ value, label }) => ({ value, label }))}
         />
       </div>
       {isLoading ? (
@@ -324,66 +369,39 @@ function Queue({ bid }: { bid: string }) {
         <LoadError error={error} />
       ) : !data?.items.length ? (
         <Card>
-          <EmptyState title="Queue is empty" body="Approved posts wait here until their time." />
+          <EmptyState title="Nothing here" body="Posts you said yes to wait here until their time." />
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="text-left text-[12px] text-muted hairline-b">
-                <th className="px-5 py-2.5 font-medium">Platform</th>
-                <th className="px-3 py-2.5 font-medium">Status</th>
-                <th className="px-3 py-2.5 font-medium">When</th>
-                <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Reach</th>
-                <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Clicks</th>
-                <th className="px-5 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--hairline)]">
-              {data.items.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-5 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <PlatformMark platform={p.platform} size={20} />
-                      <span>{platformLabel(p.platform)}</span>
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <StatusBadge status={p.status} />
-                    {p.last_error ? (
-                      <div className="mt-0.5 max-w-60 truncate text-[11px] text-critical" title={p.last_error}>
-                        {p.last_error}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2.5 text-muted">{formatDateTime(p.published_at ?? p.scheduled_at)}</td>
-                  <td className="hidden px-3 py-2.5 text-right tabular sm:table-cell">
-                    {formatNumber(p.metrics.reach ?? null)}
-                  </td>
-                  <td className="hidden px-3 py-2.5 text-right tabular sm:table-cell">
-                    {formatNumber(p.metrics.clicks ?? null)}
-                  </td>
-                  <td className="px-5 py-2.5 text-right">
-                    {p.status === "failed" ? (
-                      <Button size="sm" icon={<RotateCcw className="size-3.5" />} onClick={() => retry.mutate(p.id)}>
-                        Retry
-                      </Button>
-                    ) : p.url ? (
-                      <a
-                        href={p.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex text-muted hover:text-accent"
-                        aria-label="Open post"
-                      >
-                        <ExternalLink className="size-4" />
-                      </a>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <Card className="divide-y divide-[var(--hairline)] overflow-hidden">
+          {data.items.map((p) => {
+            const s = postState(p);
+            const numbers = Object.keys(p.metrics).length > 0;
+            return (
+              <Link
+                key={p.id}
+                to={`/b/${bid}/content` as never}
+                search={{ item: p.content_id } as never}
+                className="flex items-center gap-3 px-4 py-3 hover:bg-fill-2 sm:px-5"
+              >
+                <PlatformMark platform={p.platform} size={22} />
+                <span className="min-w-0 flex-1">
+                  <span dir="auto" className="block truncate text-[14px] font-medium">
+                    {p.title}
+                  </span>
+                  <span className="block text-[12.5px] text-muted tabular">
+                    {formatDateTime(p.published_at ?? p.scheduled_at)}
+                    {numbers
+                      ? ` · seen by ${formatNumber(p.metrics.reach ?? 0)} · ${formatNumber(p.metrics.clicks ?? 0)} clicks`
+                      : ""}
+                  </span>
+                  {p.status === "failed" && p.last_error ? (
+                    <span className="block text-[12.5px] break-words text-critical">{p.last_error}</span>
+                  ) : null}
+                </span>
+                <Badge tone={s.tone}>{s.word}</Badge>
+              </Link>
+            );
+          })}
         </Card>
       )}
     </div>
@@ -400,7 +418,7 @@ export function Channels() {
   const [token, setToken] = useState<PlatformInfo | null>(null);
   const sync = useAction(() => api.post(gpath(bid, "/channels/sync-metrics")), {
     invalidate: [gpath(bid, "/posts"), gpath(bid, "/analytics")],
-    success: "Fetching the latest numbers",
+    success: "Getting the latest numbers",
   });
   useEffect(() => {
     if (search.error) toast.error(OAUTH_ERRORS[search.error] ?? "The connection didn't work. Please try again.");
@@ -410,22 +428,23 @@ export function Channels() {
 
   const tab = search.tab ?? "accounts";
   const connected = data?.platforms.filter((p) => p.accounts.length) ?? [];
+  const live = data?.platforms.filter((p) => p.accounts.some((a) => a.status !== "practice")) ?? [];
   const others = data?.platforms.filter((p) => !p.accounts.length) ?? [];
   return (
     <div>
       <PageHeader
         title="Channels"
-        subtitle="Where your brand shows up. Posting respects each platform's limits and rules."
+        subtitle="The accounts you post from. We keep to each platform's rules and limits."
         actions={
           <Button icon={<RefreshCw className="size-4" />} onClick={() => sync.mutate()} loading={sync.isPending}>
-            Sync numbers
+            Get the numbers now
           </Button>
         }
       />
       <Tabs value={tab} onValueChange={(v) => navigate({ to: ".", search: { tab: v } as never })}>
         <TabsList>
           <TabsTrigger value="accounts">Accounts</TabsTrigger>
-          <TabsTrigger value="queue">Posting queue</TabsTrigger>
+          <TabsTrigger value="queue">What goes out</TabsTrigger>
         </TabsList>
         <TabsContent value="accounts">
           {isLoading ? (
@@ -438,16 +457,25 @@ export function Channels() {
                 <div className="flex gap-3 rounded-[16px] bg-accent-soft p-4 text-[14px]">
                   <FlaskConical className="mt-0.5 size-5 shrink-0 text-accent" />
                   <div>
-                    <span className="font-medium">Practice mode is on.</span> Practice accounts behave like the real
-                    thing: posts publish, numbers come in, some posts fail. Nothing leaves this app. Turn it off in
-                    Settings when you're ready.
+                    <span className="font-medium">You are practising.</span> Pretend accounts act like real ones: posts
+                    go out, numbers come in, and some posts fail. None of that leaves this app.
+                    {live.length ? (
+                      <>
+                        {" "}
+                        <span className="font-medium">
+                          {live.map((p) => p.label).join(", ")}{" "}
+                          {live.length === 1 ? "is a real account" : "are real accounts"}:
+                        </span>{" "}
+                        what you say yes to there really goes out.
+                      </>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
               {connected.length ? (
                 <section>
                   <h2 className="mb-3 text-[15px] font-semibold">Connected</h2>
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {connected.map((p) => (
                       <PlatformCard
                         key={p.key}
@@ -464,7 +492,7 @@ export function Channels() {
                 <h2 className="mb-3 text-[15px] font-semibold">
                   {connected.length ? "Add more" : "Connect your first channel"}
                 </h2>
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {others.map((p) => (
                     <PlatformCard
                       key={p.key}
