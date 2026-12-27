@@ -54,8 +54,8 @@ function PlaybookCard({
   return (
     <div
       className={cn(
-        "flex flex-col rounded-[18px] bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline",
-        blocked && "opacity-60",
+        "flex flex-col rounded-card p-5 ring-1 ring-hairline",
+        blocked ? "bg-surface-2" : "bg-surface shadow-[var(--shadow-sm)]",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -267,7 +267,10 @@ function ActiveCampaigns({ bid, items }: { bid: string; items: Campaign[] }) {
             <div className="min-w-0">
               <h2 className="truncate text-[16px] font-semibold">{c.name}</h2>
               <div className="text-[12px] text-muted capitalize">
-                {c.role} · {c.category} · {formatDate(c.starts_on)} – {formatDate(c.ends_on)}
+                {c.role} · {c.category}
+                {c.starts_on || c.ends_on
+                  ? ` · ${formatDate(c.starts_on)} – ${formatDate(c.ends_on)}`
+                  : " · No dates yet"}
               </div>
             </div>
             <StatusBadge status={c.status} />

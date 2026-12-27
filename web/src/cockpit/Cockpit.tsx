@@ -38,9 +38,9 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 
 function Tile({ label, value, hint, spark }: { label: string; value: string; hint?: string; spark?: number[] }) {
   return (
-    <div className="flex h-full flex-col rounded-[18px] bg-surface p-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline sm:p-5">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className="mt-1.5 text-[22px] font-semibold leading-none tracking-[-0.03em] tabular sm:text-[28px]">
+    <div className="flex h-full flex-col rounded-card bg-surface p-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline sm:p-5">
+      <span className="caps text-muted">{label}</span>
+      <span className="mt-2.5 text-[22px] font-semibold leading-none tracking-[-0.04em] tabular sm:text-[27px]">
         {value}
       </span>
       {hint ? <span className="mt-2 text-[12.5px] text-muted">{hint}</span> : null}
@@ -118,7 +118,7 @@ function Numbers({ bid, c }: { bid: string; c: CockpitData }) {
           <Link
             key={t.key}
             {...(target(t.to) as { to: string })}
-            className="block min-w-0 rounded-[18px] transition-shadow hover:shadow-[var(--shadow-md)]"
+            className="block min-w-0 rounded-card transition-shadow hover:shadow-[var(--shadow-md)]"
           >
             {t.tile}
           </Link>
@@ -177,14 +177,14 @@ export function Hello({ c }: { c: CockpitData }) {
   // Someone who may only look has nothing to decide.
   const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
   return (
-    <header className="mb-5">
-      <p className="text-[14px] text-muted">
+    <header className="mb-6">
+      <p className="caps text-muted">
         {formatDate(new Date().toISOString(), { weekday: "long", day: "numeric", month: "long" })}
       </p>
-      <h1 className="mt-0.5 text-[28px] font-bold leading-tight tracking-[-0.03em] sm:text-[32px]">
+      <h1 className="mt-2 font-display text-[32px] leading-[1.1] font-semibold tracking-[-0.022em] sm:text-[38px]">
         {greeting()}, {c.user.name.split(" ")[0]}.
       </h1>
-      <p className="mt-1 text-[15px] text-muted">
+      <p className="mt-2 text-[15px] text-muted">
         {c.decisions.count === 0
           ? "Nothing needs you right now. Everything is running."
           : looking

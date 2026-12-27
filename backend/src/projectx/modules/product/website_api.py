@@ -5,13 +5,11 @@ from __future__ import annotations
 import time
 import uuid
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -25,11 +23,12 @@ from projectx.modules.product.models import Site, SiteDomain
 from projectx.modules.product.offers import offer_key
 from projectx.services import Services
 from projectx.spine import ways
+from projectx.spine.look import page_templates
 from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/product/sites", tags=["product: website"])
 public_router = APIRouter(tags=["public: websites"])
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[2] / "templates"))
+templates = page_templates()
 templates.env.filters["okey"] = offer_key
 MAX_FORM_BYTES = 64_000
 

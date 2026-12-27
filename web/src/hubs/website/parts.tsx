@@ -59,7 +59,7 @@ export function OutButton({ href, children, primary }: { href: string; children:
       rel="noreferrer"
       className={cn(
         "inline-flex h-9 items-center gap-2 rounded-[10px] px-4 text-[14px] font-medium",
-        primary ? "bg-accent-fill text-white hover:brightness-110" : "bg-fill text-text hover:bg-fill-2",
+        primary ? "bg-accent-fill text-on-accent hover:brightness-110" : "bg-fill text-text hover:bg-fill-2",
       )}
     >
       {children}

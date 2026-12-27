@@ -29,6 +29,9 @@ owner must be told) and add the day's entry to the status log in `docs/PLAN.md`.
    marketing, sales, campaigns, data analytics, the simulation (how to run one), and connecting the business's tools
    together. Work there. Don't spend sessions on the accounting-app sync (Zoho Books, QuickBooks, Xero) or payroll;
    touch them only if the owner asks. Project X has nothing to do with any other project on the machine.
+11. **The look (the owner, 2026-12-27).** Every screen, old and new, follows the pictures of side panels the owner
+   sent: that feel, those distances, and the usual rules for good screens. The rules are in `docs/DESIGN.md`. More
+   pictures will come: change the shared pieces first, then look at every page again.
 
 ## The source: what Project X is and how it is built
 
@@ -89,6 +92,14 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-27 **A new look for everything** (`docs/DESIGN.md`): warm paper, white sheets, ink for the words and the one
+  main button, colour only for state and charts, a floating side panel. It covers the client side, our employees' desk,
+  sign-in and first run, the village on both sides, the pages people without an account open, and the pages and emails
+  the server makes. One panel for both faces (`web/src/components/layout/side.tsx`): search and "Ask anything" for a
+  client, "Take the next one" for our people, pinned areas, the open area with its tabs as a tree, the person at the
+  foot; it folds, and is a bar or a drawer on a phone. Light, dark, or the same as the device. A dead link is now a page
+  with words instead of bare text or code. Checked: all 160 client pages in light, dark and on a phone, the 13 desk
+  pages, sign-in, the outside pages, and the main sheets, menus and dialogs, for contrast, names, order and target size, and for anything cut off at the edge.
 - 2026-12-27 **Social media posts, start to finish**, on both sides (`docs/POSTS.md`):
   - *Client* (Posts, `/b/<id>/content`): write your own words (posted exactly as written) or let AI write; your own
     picture or video, or one we draw; see how it looks on each platform; say yes or no right there; change the time,
@@ -202,6 +213,8 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+- The new look was checked in one browser (Chromium) with practice data. Safari on an iPhone and a screen reader have
+  not been tried.
 - Posting has never been tried with a real account. Bluesky, Telegram and Discord need only the client's own key and
   can be tried first. Facebook, Instagram, Threads, TikTok, YouTube, LinkedIn, X and Pinterest need our own app at each
   of them, a public https address, and most of them a review; Desk, Posts, Platforms lists exactly what is missing.
@@ -266,6 +279,12 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**The look (2026-12-27):** ink is the colour of every button (no blue) · a business with no colour of its own gets ink
+on its pages, pictures and emails, where it used to get a blue; one that chose a colour keeps it, and nothing already
+saved was changed · a client's own website keeps its theme; only its links turn to plain underlined text when the
+business's colour can't be read as words · the serif is for names and welcomes, not for page titles inside the app ·
+it starts as the device is set, and each person can choose light or dark · the drawing behind sign-in is ours, made
+of dots in code; no logo or drawing from the pictures was used.
 **Posts (2026-12-27):** a yes covers the words and the pictures, not the hour: changing only the time keeps it · a
 practice account is used only where no real account of that platform was ever connected · when the chosen account's
 login runs out its posts wait, they never go to another account · our employees may send a failed post again (its words

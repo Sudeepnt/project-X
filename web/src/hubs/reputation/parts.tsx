@@ -172,7 +172,7 @@ export function RecordHead({ title, under, actions }: { title: ReactNode; under?
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] break-words">{title}</h1>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.032em] break-words">{title}</h1>
         {under ? (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted">{under}</div>
         ) : null}

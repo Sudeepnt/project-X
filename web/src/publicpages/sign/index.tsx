@@ -1,11 +1,13 @@
 /** A contract, as the person asked to sign it sees it: the words, then their name and their agreement. No sign-in. */
+
 import { useState } from "react";
 import { Loaded } from "@/components/kit";
+import { Message, PublicFrame } from "@/components/public";
 import { Button, Field, Input } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { useParams } from "@/lib/nav";
 import { useAction, useApi } from "@/lib/queries";
-import { Message, PublicShell } from "./shell";
 
 interface SigningPage {
   from: string;
@@ -70,7 +72,9 @@ function SignForm({ doc, token, onSigned }: { doc: SigningPage; token: string; o
     <>
       <div className="px-6 pt-7 pb-5">
         <p className="text-[13px] font-medium text-muted">{doc.from} has sent you this to sign</p>
-        <h1 className="mt-1 text-[24px] font-bold leading-tight tracking-[-0.02em] break-words">{doc.title}</h1>
+        <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
+          {doc.title}
+        </h1>
         <p className="mt-1 text-[14px] text-text-2">For {doc.signer}. Read it through before you sign.</p>
       </div>
       <Words doc={doc} />
@@ -133,7 +137,7 @@ export function Page() {
   const [result, setResult] = useState<Signed | null>(null);
   const missing = query.error instanceof ApiError && query.error.status === 404;
   return (
-    <PublicShell>
+    <PublicFrame wide note={`Sent with ${BRAND.name}`}>
       {missing || !token ? (
         <Message mood="problem" title="This link is not valid any more">
           The contract may have changed since it was sent, or the link is incomplete. Open it again from the email, or
@@ -152,6 +156,6 @@ export function Page() {
           </Loaded>
         </div>
       )}
-    </PublicShell>
+    </PublicFrame>
   );
 }

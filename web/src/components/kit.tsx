@@ -6,7 +6,7 @@ import { createContext, type FormEvent, type ReactNode, useContext, useEffect, u
 import { cn } from "@/lib/cn";
 import { fromMinor, toMinor } from "@/lib/format";
 import { LoadError, Loading } from "@/pages/system";
-import { Button, Card, CardHeader, EmptyState, Input, PageHeader, Sheet } from "./ui";
+import { Button, Card, CardHeader, EmptyState, Input, PageHeader, Sheet, segment, segmentOn } from "./ui";
 
 /* ------------------------------------------------------------------ a hub: one page, a few tabs */
 
@@ -81,7 +81,7 @@ export function HubPage({
         <div
           role="tablist"
           aria-label="Sections"
-          className="-mx-1 mb-5 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
+          className="mb-6 flex w-fit max-w-full overflow-x-auto rounded-[12px] bg-fill-2 p-1 [scrollbar-width:none]"
         >
           {tabs.map((t) => (
             <button
@@ -92,14 +92,11 @@ export function HubPage({
               aria-selected={t.id === tab}
               ref={t.id === tab ? intoView : undefined}
               onClick={() => setTab(t.id)}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-[14px] font-medium whitespace-nowrap transition-colors",
-                t.id === tab ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2",
-              )}
+              className={cn(segment, "px-3.5 py-1.5 text-[13.5px] pointer-coarse:py-2", t.id === tab && segmentOn)}
             >
               {t.label}
               {t.count ? (
-                <span className="ms-1.5 rounded-full bg-[var(--critical-soft)] px-1.5 py-0.5 text-[12px] text-critical tabular">
+                <span className="ms-1.5 rounded-[6px] bg-info-soft px-1.5 py-0.5 text-[12px] text-info tabular">
                   {t.count}
                 </span>
               ) : null}
@@ -165,11 +162,11 @@ export function Stat({
   tone?: "good" | "warning" | "critical";
 }) {
   return (
-    <Card className="p-4">
-      <p className="text-[13px] text-muted">{label}</p>
+    <Card className="p-4 sm:px-5">
+      <p className="caps text-muted">{label}</p>
       <p
         className={cn(
-          "mt-1 text-[22px] font-semibold tracking-[-0.02em] tabular",
+          "mt-2 text-[24px] leading-tight font-semibold tracking-[-0.035em] tabular",
           tone === "good" && "text-good",
           tone === "warning" && "text-warning",
           tone === "critical" && "text-critical",
@@ -177,7 +174,7 @@ export function Stat({
       >
         {value}
       </p>
-      {hint ? <p className="mt-0.5 text-[12.5px] text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[13px] text-muted">{hint}</p> : null}
     </Card>
   );
 }
@@ -259,12 +256,12 @@ export function DataTable<T>({
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-[14px]" aria-label={label}>
           <thead>
-            <tr className="text-start text-[12.5px] text-muted">
+            <tr className="caps text-start text-muted">
               {columns.map((c) => (
                 <th
                   key={c.header}
                   scope="col"
-                  className={cn("px-5 py-2 font-medium", c.align === "right" ? "text-end" : "text-start")}
+                  className={cn("px-5 py-2.5 font-normal", c.align === "right" ? "text-end" : "text-start")}
                 >
                   {c.header}
                 </th>
@@ -291,7 +288,7 @@ export function DataTable<T>({
                 {columns.map((c) => (
                   <td
                     key={c.header}
-                    className={cn("px-5 py-3 align-middle", c.align === "right" && "text-end tabular", c.className)}
+                    className={cn("px-5 py-3.5 align-middle", c.align === "right" && "text-end tabular", c.className)}
                   >
                     {c.cell(row)}
                   </td>

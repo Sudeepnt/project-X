@@ -339,7 +339,7 @@ export function IdeaPage({ bid, id }: { bid: string; id: string }) {
             </Back>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em] break-words">{i.idea}</h1>
+                <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] break-words">{i.idea}</h1>
                 <p className="mt-1 text-[15px] text-text-2 break-words">“{i.promise}”</p>
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-muted">
                   <Pill word={ideaWord(i.status)} />

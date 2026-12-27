@@ -18,10 +18,10 @@ export interface Mark extends Landmark {
 }
 
 const DOT: Record<Tone, string> = {
-  accent: "bg-accent-fill text-white",
-  good: "bg-good text-white",
-  warning: "bg-[#8a4100] text-white",
-  critical: "bg-[#b42a2a] text-white",
+  accent: "bg-accent-fill text-on-accent",
+  good: "bg-[#2b6847] text-white",
+  warning: "bg-[#85540f] text-white",
+  critical: "bg-critical-fill text-white",
   quiet: "bg-fill text-text-2",
 };
 
@@ -194,7 +194,7 @@ export function VillageView({
                 className={cn(
                   "pointer-events-auto absolute top-0 left-0 inline-flex h-[26px] max-w-[190px] items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium shadow-[var(--shadow-sm)]",
                   p.id === selected
-                    ? "bg-accent-fill text-white"
+                    ? "bg-accent-fill text-on-accent"
                     : place
                       ? "bg-surface/92 text-text ring-1 ring-hairline"
                       : "bg-text text-bg",
@@ -205,7 +205,7 @@ export function VillageView({
                 {place?.count ? (
                   <span
                     className={cn(
-                      "tabular -mr-1 rounded-full px-1.5 text-[11px] leading-[18px]",
+                      "tabular -mr-1 rounded-full px-1.5 text-[12px] leading-[18px]",
                       DOT[place.signal ?? "quiet"],
                     )}
                   >
@@ -220,7 +220,7 @@ export function VillageView({
       {children}
       {drawable ? (
         <div
-          className="absolute z-10 flex flex-col overflow-hidden rounded-[12px] bg-surface shadow-[var(--shadow-md)] ring-1 ring-hairline"
+          className="absolute z-10 flex flex-col overflow-hidden rounded-[14px] bg-panel shadow-[var(--shadow-md)] ring-1 ring-hairline"
           style={{ right: right + 16, bottom: bottom + 16 }}
         >
           {(

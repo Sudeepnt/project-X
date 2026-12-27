@@ -72,42 +72,45 @@ function DropZone({ bid, onDone, compact }: { bid: string; onDone?: (a: Asset) =
   const [over, setOver] = useState(false);
   const { upload, busy } = useUpload(bid, onDone);
   return (
-    <button
-      type="button"
-      onClick={() => input.current?.click()}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        upload(Array.from(e.dataTransfer.files));
-      }}
-      className={cn(
-        "flex w-full flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed text-center transition-colors",
-        compact ? "py-4" : "py-8",
-        over ? "border-accent bg-accent-soft" : "border-[var(--hairline-strong)] hover:bg-fill-2",
-      )}
-    >
-      <Upload className="size-5 text-muted" />
-      <span className="text-[14px] font-medium">{busy ? "Uploading…" : "Drop files or click to upload"}</span>
-      <span className="text-[12px] text-muted">
-        Images up to 20 MB, video up to 200 MB, PDF. Photo location data is removed.
-      </span>
+    <>
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          upload(Array.from(e.dataTransfer.files));
+        }}
+        className={cn(
+          "flex w-full flex-col items-center justify-center gap-1 rounded-[14px] border border-dashed text-center transition-colors",
+          compact ? "py-4" : "py-8",
+          over ? "border-accent bg-accent-soft" : "border-[var(--hairline-strong)] hover:bg-fill-2",
+        )}
+      >
+        <Upload className="size-5 text-muted" />
+        <span className="text-[14px] font-medium">{busy ? "Uploading…" : "Drop files or click to upload"}</span>
+        <span className="text-[12px] text-muted">
+          Images up to 20 MB, video up to 200 MB, PDF. Photo location data is removed.
+        </span>
+      </button>
       <input
         ref={input}
         type="file"
         multiple
+        hidden
+        aria-label="Files to upload"
         accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm,application/pdf"
-        className="sr-only"
         onChange={(e) => {
           upload(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
-    </button>
+    </>
   );
 }
 
@@ -216,7 +219,7 @@ export function AssetGrid({
                   </div>
                   <div className="px-2.5 py-2">
                     <div className="truncate text-[12px] font-medium">{a.name}</div>
-                    <div className="flex items-center gap-1 text-[11px] text-muted">
+                    <div className="flex items-center gap-1 text-[12px] text-muted">
                       {kb(a.size_bytes)}
                       {!a.alt_text && a.kind === "image" ? <Badge tone="warning">No alt text</Badge> : null}
                     </div>

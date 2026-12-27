@@ -155,7 +155,7 @@ function One({ bid, e }: { bid: string; e: Episode }) {
         </Section>
       </div>
       {e.transcript ? (
-        <details className="mb-5 rounded-[18px] bg-surface p-5 ring-1 ring-hairline">
+        <details className="mb-5 rounded-card bg-surface p-5 ring-1 ring-hairline">
           <summary className="cursor-pointer text-[15px] font-medium">Everything that was said</summary>
           <Reading className="mt-3 max-h-96 overflow-y-auto">{e.transcript}</Reading>
         </details>

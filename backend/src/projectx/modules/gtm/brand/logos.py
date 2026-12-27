@@ -10,6 +10,7 @@ from __future__ import annotations
 import html
 from typing import Any
 
+from projectx.spine.look import INK
 from projectx.spine.safe_design import clean_svg
 
 FONT = "-apple-system, 'Inter', 'Segoe UI', Roboto, Arial, sans-serif"
@@ -32,11 +33,11 @@ def _text_colour(hex_colour: str) -> str:
     return "#111111" if (0.299 * r + 0.587 * g + 0.114 * b) > 160 else "#ffffff"
 
 
-def free_logos(name: str, primary: str = "#0071e3", accent: str | None = None) -> list[dict[str, Any]]:
+def free_logos(name: str, primary: str = INK, accent: str | None = None) -> list[dict[str, Any]]:
     safe = html.escape(name.strip()[:60] or "Your business")
     mark = html.escape(initials(name))
     ink = _text_colour(primary)
-    second = accent or "#1d1d1f"
+    second = accent or INK
     width = max(240, 26 * len(safe) + 40)
     styles = {
         "monogram": f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="{safe}">'

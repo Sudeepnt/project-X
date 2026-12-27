@@ -630,7 +630,7 @@ export function Ads() {
             <button
               type="button"
               onClick={() => setConnect(d.practice_mode ? "practice" : "real")}
-              className="flex min-h-40 items-center justify-center gap-2 rounded-[18px] border border-dashed border-[var(--hairline-strong)] text-[14px] text-muted hover:bg-fill-2"
+              className="flex min-h-40 items-center justify-center gap-2 rounded-card border border-dashed border-[var(--hairline-strong)] text-[14px] text-muted hover:bg-fill-2"
             >
               <Plus className="size-4" /> Add account
             </button>

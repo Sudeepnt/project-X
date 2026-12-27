@@ -102,7 +102,7 @@ const desk = createRoute({
     const page = location.pathname.split("/")[2];
     if (!context.me.user?.desk && !DESK_PAGES.some((d) => d.outside && d.id === page)) throw redirect({ to: "/" });
   },
-  component: page(deskPages, "DeskShell"),
+  component: page(() => import("@/components/layout/DeskShell"), "DeskShell"),
 });
 const deskRoutes = [
   createRoute({ getParentRoute: () => desk, path: "/", component: page(() => import("@/pages/desk"), "Desk") }),

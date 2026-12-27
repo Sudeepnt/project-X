@@ -189,7 +189,7 @@ function Reach({ bid, site }: { bid: string; site: Site }) {
               id={id}
               type="color"
               className="w-20 p-1"
-              value={colour ?? "#0071e3"}
+              value={colour ?? "#202123"}
               onChange={(e) => set({ primary: e.target.value })}
             />
           )}

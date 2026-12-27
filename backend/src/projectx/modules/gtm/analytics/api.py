@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request, status
-from fastapi.responses import HTMLResponse, Response
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -32,11 +30,12 @@ from projectx.modules.gtm.cycles import numbers
 from projectx.modules.gtm.models import Report
 from projectx.services import Services
 from projectx.spine.jobs.queue import enqueue
+from projectx.spine.look import INK, dead_link, page_templates
 from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm/analytics", tags=["gtm: analytics"])
 public_router = APIRouter(include_in_schema=False)
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[3] / "templates"))
+templates = page_templates()
 
 
 @router.get("/overview")
@@ -182,7 +181,7 @@ async def public_dashboard(business_slug: str, request: Request) -> Response:
         )
     settings = gtm_settings(business)["public_dashboard"] if business else {}
     if business is None or not settings.get("enabled"):
-        return HTMLResponse("<h1>Not found</h1>", status_code=404)
+        return dead_link(request)
     tiles = await _public_numbers(services, business, list(settings.get("metrics", [])))
     if request.headers.get("accept", "").startswith("application/json"):
         from fastapi.responses import JSONResponse
@@ -194,7 +193,7 @@ async def public_dashboard(business_slug: str, request: Request) -> Response:
     response = templates.TemplateResponse(
         request,
         "public/dashboard.html",
-        {"business": business, "tiles": tiles, "primary": "#0071e3", "as_of": utcnow().strftime("%d %b %Y, %H:%M UTC")},
+        {"business": business, "tiles": tiles, "primary": INK, "as_of": utcnow().strftime("%d %b %Y, %H:%M UTC")},
     )
     response.headers["Cache-Control"] = "public, max-age=300"
     return response

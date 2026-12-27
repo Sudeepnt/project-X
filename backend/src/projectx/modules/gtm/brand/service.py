@@ -24,6 +24,7 @@ from projectx.spine.gateway.contracts import ChatMessage, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.jobs.registry import JobContext, job
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.look import INK
 from projectx.spine.tenancy.models import Business
 
 log = structlog.get_logger("gtm.brand")
@@ -146,12 +147,12 @@ def _offline_brand_book(req: ModelRequest) -> dict[str, Any]:
     colors = [
         {
             "name": "Brand",
-            "hex": (site.get("theme_color") or (site.get("colors") or ["#0071e3"])[0])[:7],
+            "hex": (site.get("theme_color") or (site.get("colors") or [INK])[0])[:7],
             "role": "primary",
         }
     ]
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", colors[0]["hex"]):
-        colors[0]["hex"] = "#0071e3"
+        colors[0]["hex"] = INK
     tone = _TONES.get(model, _TONES["service"])
     audience_name = {
         "media": "Busy, curious readers",

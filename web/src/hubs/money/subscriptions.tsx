@@ -96,7 +96,7 @@ export function SubscriptionsTab({ bid, info }: { bid: string; info: Receivables
             data.items.length ? (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[...data.items.filter((p) => p.active), ...data.items.filter((p) => !p.active)].map((p) => (
-                  <Card key={p.id} className={`flex flex-col p-4 shadow-none ${p.active ? "" : "opacity-70"}`}>
+                  <Card key={p.id} className={`flex flex-col p-4 shadow-none ${p.active ? "" : "bg-surface-2"}`}>
                     <p className="text-[15px] font-semibold break-words">{p.name}</p>
                     <p className="mt-1 text-[14px] text-text-2 tabular">
                       {everyText(p.amount_minor, p.currency, p.interval)}

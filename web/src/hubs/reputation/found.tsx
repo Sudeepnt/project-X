@@ -113,7 +113,7 @@ function Files({ files }: { files: NonNullable<Found["files"]> }) {
     ["Facts about you", "Name, website and contact details in a form machines understand.", files.facts],
   ];
   return (
-    <details className="mb-5 rounded-[18px] bg-surface p-5 ring-1 ring-hairline">
+    <details className="mb-5 rounded-card bg-surface p-5 ring-1 ring-hairline">
       <summary className="cursor-pointer text-[15px] font-medium">Files we keep ready for search engines</summary>
       <p className="mt-2 text-[14px] text-text-2">
         They are made from your details and your website, and stay up to date by themselves. You only need them if your

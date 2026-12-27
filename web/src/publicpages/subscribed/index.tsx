@@ -1,6 +1,7 @@
 /** After signing up to a plan online: welcome, still checking, not completed, or the link can't be used. */
+import { Message, PublicFrame } from "@/components/public";
+import { BRAND } from "@/lib/brand";
 import { useSearch } from "@/lib/nav";
-import { Message, PublicShell } from "../quote/shell";
 
 interface After {
   plan?: string;
@@ -12,7 +13,7 @@ interface After {
 export function Page() {
   const s = useSearch({ strict: false }) as After;
   return (
-    <PublicShell>
+    <PublicFrame note={`Sent with ${BRAND.name}`}>
       {s.error === "invalid" ? (
         <Message mood="problem" title="This sign-up link isn't complete">
           Open it again from where you found it, or ask the business for a new one.
@@ -39,6 +40,6 @@ export function Page() {
           This page is where you land after signing up to a plan. Open the sign-up link to start.
         </Message>
       )}
-    </PublicShell>
+    </PublicFrame>
   );
 }

@@ -106,13 +106,13 @@ function Detail({ bid, item }: { bid: string; item: Item }) {
           ) : null}
           <StatusBadge status={item.status} />
         </div>
-        <div className="max-w-[85%] rounded-[18px] rounded-tl-[6px] bg-fill-2 px-4 py-3 text-[15px] leading-relaxed">
+        <div className="max-w-[85%] rounded-card rounded-tl-[6px] bg-fill-2 px-4 py-3 text-[15px] leading-relaxed">
           {item.text}
         </div>
         {item.reply_text && done ? (
-          <div className="ml-auto max-w-[85%] rounded-[18px] rounded-tr-[6px] bg-accent-fill px-4 py-3 text-[15px] leading-relaxed text-white">
+          <div className="ml-auto max-w-[85%] rounded-card rounded-tr-[6px] bg-accent-fill px-4 py-3 text-[15px] leading-relaxed text-on-accent">
             {item.reply_text}
-            <div className="mt-1 text-[11px] text-white/70">{item.replied_at ? timeAgo(item.replied_at) : "sent"}</div>
+            <div className="mt-1 text-[12px] text-white/70">{item.replied_at ? timeAgo(item.replied_at) : "sent"}</div>
           </div>
         ) : null}
         {item.decision_id && item.status === "drafted" ? (
@@ -248,7 +248,7 @@ export function Inbox() {
                       <span className="truncate text-[13px] font-semibold">
                         {i.author_name ?? `@${i.author_handle ?? "someone"}`}
                       </span>
-                      <span className="shrink-0 text-[11px] text-faint">{timeAgo(i.received_at)}</span>
+                      <span className="shrink-0 text-[12px] text-faint">{timeAgo(i.received_at)}</span>
                     </div>
                     <div className="line-clamp-2 text-[13px] text-text-2">{i.text}</div>
                     <div className="mt-1 flex gap-1">

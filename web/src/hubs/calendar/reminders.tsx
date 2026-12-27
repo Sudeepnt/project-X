@@ -238,12 +238,7 @@ export function RemindersTab({
               if (!mine.length) return null;
               return (
                 <div key={b.key} className="border-t border-hairline">
-                  <h3
-                    className={cn(
-                      "px-5 pt-3 pb-1 text-[12.5px] font-semibold tracking-wide uppercase",
-                      b.key === "overdue" ? "text-critical" : "text-muted",
-                    )}
-                  >
+                  <h3 className={cn("caps px-5 pt-4 pb-1.5", b.key === "overdue" ? "text-critical" : "text-muted")}>
                     {b.title}
                   </h3>
                   <ul className="divide-y divide-hairline" aria-label={b.title}>

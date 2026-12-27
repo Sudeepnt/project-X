@@ -80,7 +80,7 @@ export function AskPanel({ place, open, onOpen, ideas, send, placeholder, note }
     <section aria-label="Ask the simulation">
       <form
         onSubmit={submit}
-        className="flex items-center gap-2 rounded-[18px] bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-center gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
       >
         <Telescope className="size-[18px] shrink-0 text-accent" aria-hidden />
         <label htmlFor={id} className="sr-only">

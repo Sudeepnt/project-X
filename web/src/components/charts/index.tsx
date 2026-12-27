@@ -120,6 +120,7 @@ export function LineChart({
                   dy="0.32em"
                   textAnchor="end"
                   fontSize={11}
+                  fontFamily="var(--font-mono)"
                   fill="var(--faint)"
                   className="tabular"
                 >
@@ -129,7 +130,15 @@ export function LineChart({
             ))}
             {labels.map((l, i) =>
               i % labelEvery === 0 ? (
-                <text key={l} x={x(i)} y={h + 18} textAnchor="middle" fontSize={11} fill="var(--faint)">
+                <text
+                  key={l}
+                  x={x(i)}
+                  y={h + 18}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fontFamily="var(--font-mono)"
+                  fill="var(--faint)"
+                >
                   {formatLabel(l)}
                 </text>
               ) : null,
@@ -303,37 +312,39 @@ export function FunnelChart({
   const max = Math.max(...stages.map((s) => s.reached), 1);
   return (
     <ol className="space-y-1">
-      {stages.map((s, i) => (
-        <li key={s.stage}>
-          <div className="flex items-center gap-3">
-            <span className="w-28 shrink-0 text-[13px] text-text-2">{stageLabel(s.stage)}</span>
-            <div
-              className="relative h-7 flex-1 overflow-hidden rounded-[7px] bg-fill-2"
-              title={`${s.count} now at “${stageLabel(s.stage)}”; ${s.reached} reached it`}
-            >
+      {stages.map((s, i) => {
+        const share = Math.max((s.reached / max) * 100, s.reached ? 1.5 : 0);
+        return (
+          <li key={s.stage}>
+            <div className="flex items-center gap-3">
+              <span className="w-28 shrink-0 text-[13px] text-text-2">{stageLabel(s.stage)}</span>
               <div
-                className="h-full rounded-[7px] transition-[width] duration-500"
-                style={{
-                  width: `${Math.max((s.reached / max) * 100, s.reached ? 1.5 : 0)}%`,
-                  background: "var(--series-1)",
-                  opacity: 1 - i * 0.06,
-                }}
-              />
-              <span className="tabular absolute inset-y-0 left-2.5 flex items-center text-[12px] font-medium text-text mix-blend-normal">
-                {s.reached.toLocaleString()}
+                className="relative h-7 flex-1 overflow-hidden rounded-[7px] bg-fill-2"
+                title={`${s.count} now at “${stageLabel(s.stage)}”; ${s.reached} reached it`}
+              >
+                <div
+                  className="h-full rounded-[7px] transition-[width] duration-500"
+                  style={{ width: `${share}%`, background: "var(--series-1)" }}
+                />
+                <span
+                  className="tabular absolute inset-y-0 flex items-center px-2.5 text-[12.5px] font-medium"
+                  style={share > 85 ? { right: `${100 - share}%`, color: "var(--surface)" } : { left: `${share}%` }}
+                >
+                  {s.reached.toLocaleString()}
+                </span>
+              </div>
+              <span className="w-14 shrink-0 text-right text-[12px] tabular text-muted">
+                {s.count.toLocaleString()} now
               </span>
             </div>
-            <span className="w-14 shrink-0 text-right text-[12px] tabular text-muted">
-              {s.count.toLocaleString()} now
-            </span>
-          </div>
-          {s.conversion_to_next != null && i < stages.length - 1 ? (
-            <div className="ml-[108px] py-0.5 text-[11px] text-faint tabular">
-              ↓ {(s.conversion_to_next * 100).toFixed(0)}%
-            </div>
-          ) : null}
-        </li>
-      ))}
+            {s.conversion_to_next != null && i < stages.length - 1 ? (
+              <div className="ms-[124px] py-0.5 text-[12px] text-muted tabular">
+                ↓ {(s.conversion_to_next * 100).toFixed(0)}%
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -352,9 +363,9 @@ export function StatTile({
   spark?: number[];
 }) {
   return (
-    <div className="flex flex-col rounded-[18px] bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline">
-      <span className="text-[13px] text-muted">{label}</span>
-      <span className="mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.03em] tabular">{value}</span>
+    <div className="flex flex-col rounded-card bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline">
+      <span className="caps text-muted">{label}</span>
+      <span className="mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.04em] tabular">{value}</span>
       <span className="mt-2 flex min-h-5 items-center gap-2 text-[12px]">
         {delta ? (
           <span className={delta.good ? "text-good" : "text-critical"}>

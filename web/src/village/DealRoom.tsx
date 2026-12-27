@@ -216,7 +216,7 @@ export function DealRoom({
       return (
         <Link
           to={`/b/${bid}/decisions${deal.decision_id ? `/${deal.decision_id}` : ""}` as string}
-          className="flex h-9 items-center justify-center rounded-[10px] bg-accent-fill text-[14px] font-medium text-white hover:brightness-110"
+          className="flex h-9 items-center justify-center rounded-[10px] bg-accent-fill text-[14px] font-medium text-on-accent hover:brightness-110"
         >
           Read and sign
         </Link>
@@ -245,7 +245,7 @@ export function DealRoom({
                 onClick={() => rate.mutate(n)}
                 className="p-0.5"
               >
-                <Star className={cn("size-6", n <= stars ? "fill-[#eb9a22] text-[#eb9a22]" : "text-faint")} />
+                <Star className={cn("size-6", n <= stars ? "fill-star text-star" : "text-faint")} />
               </button>
             ))}
           </div>

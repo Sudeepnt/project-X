@@ -25,10 +25,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.kernel.errors import ValidationFailed
 from projectx.modules.gtm.models import Asset, BrandBook
 from projectx.services import Services
+from projectx.spine import look
 from projectx.spine.tenancy.models import Business
 
 FONTS = Path(__file__).parent / "fonts"
-DEFAULT_COLOUR = "#0071e3"
+DEFAULT_COLOUR = look.INK
 PAPER, INK = (250, 250, 248), (20, 20, 22)
 
 # Pixels per format. Tall formats keep the top and bottom clear: the apps put their own buttons there.

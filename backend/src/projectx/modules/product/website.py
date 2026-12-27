@@ -32,6 +32,7 @@ from projectx.modules.product.models import Site, SiteDomain
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.look import INK, ink_on, is_plain, on_colour, reads_on
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.safe_design import UnsafeDesign, clean_css
@@ -112,7 +113,7 @@ THEMES: dict[str, dict[str, str]] = {
         "bg": "#fffaf3",
         "surface": "#f6ecdf",
         "text": "#2b2118",
-        "muted": "#7a6a5a",
+        "muted": "#6b5c4d",
         "radius": "26px",
         "font": "'Nunito', 'Segoe UI', Roboto, sans-serif",
         "heading": "'Nunito', 'Segoe UI', Roboto, sans-serif",
@@ -189,7 +190,7 @@ async def _brand(session: AsyncSession, business: Business) -> dict[str, Any]:
     book = await current_book(session, business.id)
     colours = (book.visual or {}).get("colors", []) if book else []
     primary = next((c.get("hex") for c in colours if c.get("role") == "primary"), None) or (
-        colours[0].get("hex") if colours else "#0071e3"
+        colours[0].get("hex") if colours else INK
     )
     return {
         "primary": primary,
@@ -507,7 +508,7 @@ async def propose_publish(session: AsyncSession, business: Business, site: Site,
     if not site.pages:
         raise ValidationFailed("The site has no pages yet")
     theme = THEMES.get(site.theme, THEMES["clean"])
-    warnings = accessibility(site.pages, theme["accent"] or site.settings.get("primary", "#0071e3"), theme["bg"])
+    warnings = accessibility(site.pages, theme["accent"] or site.settings.get("primary", INK), theme["bg"])
     return await decisions.propose(
         session,
         business.id,
@@ -903,13 +904,15 @@ def render_context(
 ) -> dict[str, Any]:
     """Everything the page template needs. `base` is the path in front of every link ("" on the client's own
     domain); `public_base` is the site's full address, for machines."""
-    from projectx.modules.product.site_files import json_ld, on_colour, page_url
+    from projectx.modules.product.site_files import json_ld, page_url
 
     first_text = next((s.get("text") for s in page["sections"] if s.get("text")), "") or ""
     theme = THEMES.get(theme_key, THEMES["clean"])
     primary = str(settings.get("primary") or "")
     if not re.fullmatch(r"#[0-9a-fA-F]{3,8}", primary):  # it is printed inside the page's styles
-        primary = "#0071e3"
+        primary = INK
+    if is_plain(primary):
+        primary = ink_on(theme["bg"])  # ink can't be seen on a dark theme
     accent = theme["accent"] or primary
     about = business.description or first_text
     return {
@@ -920,6 +923,8 @@ def render_context(
         "theme_key": theme_key,
         "primary": primary,
         "on_accent": on_colour(accent),
+        # A business's colour is used for links only when it can be read; else links are plain and underlined.
+        "link": accent if reads_on(accent, theme["bg"], theme["surface"]) else theme["text"],
         "logo": settings.get("logo"),
         "custom_css": css,
         "base": base,

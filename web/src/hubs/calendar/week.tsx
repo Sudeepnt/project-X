@@ -107,7 +107,7 @@ export function WeekGrid({
   const columns = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(0, 1fr))` };
 
   return (
-    <div className="overflow-hidden rounded-[18px] bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline">
+    <div className="overflow-hidden rounded-card bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline">
       {/* the days */}
       <div className="grid border-b border-hairline" style={columns}>
         <div />

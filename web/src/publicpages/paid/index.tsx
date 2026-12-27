@@ -1,6 +1,7 @@
 /** After paying an invoice online: thank you, still checking, not completed, or the link can't be used. */
+import { Message, PublicFrame } from "@/components/public";
+import { BRAND } from "@/lib/brand";
 import { useSearch } from "@/lib/nav";
-import { Message, PublicShell } from "../quote/shell";
 
 interface After {
   invoice?: string | number;
@@ -13,7 +14,7 @@ export function Page() {
   const s = useSearch({ strict: false }) as After;
   const number = s.invoice ? String(s.invoice) : null;
   return (
-    <PublicShell>
+    <PublicFrame note={`Sent with ${BRAND.name}`}>
       {s.error === "invalid" ? (
         <Message mood="problem" title="This payment link isn't complete">
           Open it again from the email it came in, or ask the business that sent it for a new one.
@@ -45,6 +46,6 @@ export function Page() {
           This page is where you land after paying an invoice. Open the payment link from your email to start.
         </Message>
       )}
-    </PublicShell>
+    </PublicFrame>
   );
 }

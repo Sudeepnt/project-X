@@ -478,7 +478,7 @@ function Audiences({ bid }: { bid: string }) {
                 .map(([p, v]) => (
                   <span
                     key={p}
-                    className="flex items-center gap-1 rounded-full bg-fill-2 py-0.5 pr-2 pl-0.5 text-[11px] tabular"
+                    className="flex items-center gap-1 rounded-full bg-fill-2 py-0.5 pr-2 pl-0.5 text-[12px] tabular"
                   >
                     <PlatformMark platform={p} size={16} />
                     {Math.round(v * 100)}

@@ -302,10 +302,10 @@ function BudgetPlanner({
         <div className="mt-3 space-y-3">
           <table className="w-full text-[12px]">
             <thead>
-              <tr className="text-left text-muted">
-                <th className="py-1 font-medium">Budget</th>
-                <th className="py-1 text-right font-medium">Likely</th>
-                <th className="py-1 text-right font-medium">Each extra</th>
+              <tr className="caps text-start text-muted">
+                <th className="py-1 font-normal">Budget</th>
+                <th className="py-1 text-end font-normal">Likely</th>
+                <th className="py-1 text-end font-normal">Each extra</th>
               </tr>
             </thead>
             <tbody className="tabular">

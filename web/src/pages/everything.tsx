@@ -41,7 +41,7 @@ function PinButton({ area }: { area: HubMeta }) {
 function AreaCard({ bid, area, tabs }: { bid: string; area: HubMeta; tabs?: Place[] }) {
   const Icon = area.icon;
   return (
-    <li className="relative flex min-w-0 flex-col rounded-[18px] bg-surface p-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]">
+    <li className="relative flex min-w-0 flex-col rounded-card bg-surface p-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]">
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-accent-soft text-accent">
           <Icon className="size-5" aria-hidden />
@@ -51,7 +51,7 @@ function AreaCard({ bid, area, tabs }: { bid: string; area: HubMeta; tabs?: Plac
             {/* The whole card opens the area; the star and the tab links sit above it. */}
             <Link
               to={areaPath(bid, area.id) as string}
-              className="after:absolute after:inset-0 after:rounded-[18px] focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-[color-mix(in_srgb,var(--accent)_45%,transparent)]"
+              className="after:absolute after:inset-0 after:rounded-card focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:outline-[color-mix(in_srgb,var(--accent)_45%,transparent)]"
             >
               {area.title}
             </Link>
@@ -148,7 +148,7 @@ export function Everything() {
         <>
           {pinned.length ? (
             <section aria-labelledby="group-pinned" className="mb-7">
-              <h2 id="group-pinned" className="mb-2.5 px-1 text-[13px] font-semibold text-muted">
+              <h2 id="group-pinned" className="caps mb-2.5 px-1 text-muted">
                 Pinned
               </h2>
               <ul className={GRID}>
@@ -163,7 +163,7 @@ export function Everything() {
             if (!inGroup.length) return null;
             return (
               <section key={g.id} aria-labelledby={`group-${g.id}`} className="mb-7">
-                <h2 id={`group-${g.id}`} className="mb-2.5 px-1 text-[13px] font-semibold text-muted">
+                <h2 id={`group-${g.id}`} className="caps mb-2.5 px-1 text-muted">
                   {g.title}
                 </h2>
                 <ul className={GRID}>
@@ -177,7 +177,7 @@ export function Everything() {
           {/* An area whose group this page does not know yet still shows. */}
           {areas.some((a) => !GROUPS.some((g) => g.id === a.group)) ? (
             <section aria-label="More" className="mb-7">
-              <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-muted">More</h2>
+              <h2 className="caps mb-2.5 px-1 text-muted">More</h2>
               <ul className={GRID}>
                 {areas
                   .filter((a) => !GROUPS.some((g) => g.id === a.group))

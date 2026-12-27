@@ -1,8 +1,9 @@
 /** Who a business is and how to reach it: only what it already tells search engines about itself. No sign-in. */
+
 import { Globe, Mail, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { Loaded } from "@/components/kit";
-import { Card } from "@/components/ui";
+import { PublicFrame } from "@/components/public";
 import { ApiError } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { useParams } from "@/lib/nav";
@@ -46,7 +47,7 @@ function About({ b }: { b: Facts }) {
   const site = website(b.url);
   return (
     <div className="px-6 py-8 sm:px-8">
-      <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] break-words">{b.name}</h1>
+      <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.02em] break-words">{b.name}</h1>
       {b.description ? <p className="mt-2 text-[15.5px] whitespace-pre-line text-text-2">{b.description}</p> : null}
       {site || b.email || b.telephone ? (
         <ul className="mt-5 space-y-2">
@@ -78,24 +79,21 @@ export function Page() {
   const query = useApi<Facts>(slug ? `/api/v1/public/visibility/${encodeURIComponent(slug)}/organization.json` : null);
   const missing = query.error instanceof ApiError && query.error.status === 404;
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
-      <Card className="overflow-hidden">
-        {missing || !slug ? (
-          <div className="px-6 py-14 text-center">
-            <h1 className="text-[22px] font-bold tracking-[-0.02em]">No business here</h1>
-            <p className="mx-auto mt-2 max-w-sm text-[15px] text-text-2">
-              The link may be incomplete, or the business has moved. Ask them for the right one.
-            </p>
-          </div>
-        ) : (
-          <div className={query.data ? undefined : "p-6"}>
-            <Loaded query={query} rows={3}>
-              {(b) => <About b={b} />}
-            </Loaded>
-          </div>
-        )}
-      </Card>
-      <p className="mt-4 text-center text-[12.5px] text-muted">Shown by {BRAND.name}</p>
-    </main>
+    <PublicFrame top note={`Shown by ${BRAND.name}`}>
+      {missing || !slug ? (
+        <div className="px-6 py-14 text-center">
+          <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.02em]">No business here</h1>
+          <p className="mx-auto mt-2 max-w-sm text-[15px] text-text-2">
+            The link may be incomplete, or the business has moved. Ask them for the right one.
+          </p>
+        </div>
+      ) : (
+        <div className={query.data ? undefined : "p-6"}>
+          <Loaded query={query} rows={3}>
+            {(b) => <About b={b} />}
+          </Loaded>
+        </div>
+      )}
+    </PublicFrame>
   );
 }

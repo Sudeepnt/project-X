@@ -972,7 +972,8 @@ async def test_machines_can_read_the_site_and_the_page_passes_the_accessibility_
     card = (await founder.post(f"{url}/publish")).json()
     preview = (await founder.get(b(india, f"/decisions/{card['decision_id']}"))).json()["preview"]
     assert preview["warnings"] == draft["warnings"] and preview["url"] == base
-    from projectx.modules.product.site_files import accessibility, contrast, on_colour
+    from projectx.modules.product.site_files import accessibility
+    from projectx.spine.look import contrast, on_colour
 
     assert (
         contrast("#000000", "#ffffff") == 21.0

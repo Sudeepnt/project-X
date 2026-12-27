@@ -1,8 +1,10 @@
 /** One event of a business: what, when and where, and a short form to sign up. No sign-in. */
+
 import { CircleAlert, CircleCheck, CircleX } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Loaded } from "@/components/kit";
-import { Button, Card, Field, Input } from "@/components/ui";
+import { PublicFrame } from "@/components/public";
+import { Button, Field, Input } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { useParams } from "@/lib/nav";
@@ -31,7 +33,7 @@ function Message({ mood, title, children }: { mood: keyof typeof MARK; title: st
       <div className={`mb-5 flex size-14 items-center justify-center rounded-full ${className}`}>
         <Icon className="size-7" aria-hidden />
       </div>
-      <h2 className="text-[20px] font-bold tracking-[-0.02em]">{title}</h2>
+      <h2 className="font-display text-[23px] font-semibold tracking-[-0.018em]">{title}</h2>
       {children ? <div className="mt-2 max-w-sm text-[15px] text-text-2">{children}</div> : null}
     </div>
   );
@@ -63,20 +65,17 @@ export function Page() {
   const q = useApi<PublicEvent>(path);
   const gone = q.error instanceof ApiError && q.error.status === 404;
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center px-4 py-10">
-      <Card className="overflow-hidden">
-        {gone ? (
-          <Message mood="problem" title="We can't find this event">
-            The link may be incomplete. Ask whoever sent it to you for a new one.
-          </Message>
-        ) : (
-          <Loaded query={q} rows={4}>
-            {(e) => <Event path={path} e={e} />}
-          </Loaded>
-        )}
-      </Card>
-      <p className="mt-4 text-center text-[12.5px] text-muted">Made with {BRAND.name}</p>
-    </main>
+    <PublicFrame note={`Made with ${BRAND.name}`}>
+      {gone ? (
+        <Message mood="problem" title="We can't find this event">
+          The link may be incomplete. Ask whoever sent it to you for a new one.
+        </Message>
+      ) : (
+        <Loaded query={q} rows={4}>
+          {(e) => <Event path={path} e={e} />}
+        </Loaded>
+      )}
+    </PublicFrame>
   );
 }
 
@@ -92,7 +91,9 @@ function Event({ path, e }: { path: string; e: PublicEvent }) {
     <>
       <div className="px-6 pt-7 pb-6">
         <p className="text-[14px] font-medium text-muted">{e.from}</p>
-        <h1 className="mt-1 text-[24px] font-bold leading-tight tracking-[-0.02em] break-words">{e.title}</h1>
+        <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
+          {e.title}
+        </h1>
         <p className="mt-3 text-[15px]">{startsAt(e)}</p>
         <p className="mt-0.5 text-[15px] break-words text-text-2">
           {e.kind === "in_person"

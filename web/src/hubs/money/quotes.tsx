@@ -283,7 +283,7 @@ export function QuotePage({ bid, id }: { bid: string; id: string }) {
                     {q.invoice_id ? (
                       <Go
                         to={hubPath(bid, q.invoice_id)}
-                        className="inline-flex h-8 items-center rounded-[8px] bg-accent-fill px-3 text-[13px] font-medium text-white"
+                        className="inline-flex h-8 items-center rounded-[8px] bg-accent-fill px-3 text-[13px] font-medium text-on-accent"
                       >
                         Open the invoice
                       </Go>

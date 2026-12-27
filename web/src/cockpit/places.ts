@@ -28,13 +28,16 @@ const words = (s: string) => norm(s).split(" ").filter(Boolean).map(stem);
 export function placesOf(areas: HubMeta[] = AREAS): Place[] {
   return areas.flatMap((area) => [
     { key: area.id, area, label: area.title, path: (bid: string) => areaPath(bid, area.id) },
-    ...area.tabs.map((tab) => ({
-      key: `${area.id}:${tab.param ?? "tab"}:${tab.id}`,
-      area,
-      tab,
-      label: `${area.title} · ${tab.label}`,
-      path: (bid: string) => areaPath(bid, area.id, tab),
-    })),
+    // A tab with the area's own name is the area: it is listed once.
+    ...area.tabs
+      .filter((tab) => tab.label !== area.title)
+      .map((tab) => ({
+        key: `${area.id}:${tab.param ?? "tab"}:${tab.id}`,
+        area,
+        tab,
+        label: `${area.title} · ${tab.label}`,
+        path: (bid: string) => areaPath(bid, area.id, tab),
+      })),
   ]);
 }
 

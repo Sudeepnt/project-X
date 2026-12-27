@@ -173,17 +173,17 @@ export function CashChart({ weeks, currency, start }: { weeks: Week[]; currency:
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-[12.5px] tabular sm:text-[13.5px]" aria-label="The next weeks of cash">
             <thead>
-              <tr className="text-[12.5px] text-muted">
-                <th scope="col" className="py-1.5 text-start font-medium">
+              <tr className="caps text-muted">
+                <th scope="col" className="py-1.5 text-start font-normal">
                   Week of
                 </th>
-                <th scope="col" className="py-1.5 ps-2 text-end font-medium">
+                <th scope="col" className="py-1.5 ps-2 text-end font-normal">
                   Money in
                 </th>
-                <th scope="col" className="py-1.5 ps-2 text-end font-medium">
+                <th scope="col" className="py-1.5 ps-2 text-end font-normal">
                   Money out
                 </th>
-                <th scope="col" className="py-1.5 ps-2 text-end font-medium">
+                <th scope="col" className="py-1.5 ps-2 text-end font-normal">
                   Cash at the end
                 </th>
               </tr>

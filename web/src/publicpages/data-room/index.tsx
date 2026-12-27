@@ -1,6 +1,8 @@
 /** A data room, as the investor sees it: no sign-in, only the folders the link was made for, until it runs out. */
+
 import { ArrowLeft, Download, FileText, FolderOpen } from "lucide-react";
 import { useState } from "react";
+import { PublicFrame } from "@/components/public";
 import { Button, Card, Skeleton } from "@/components/ui";
 import { MonthlyReportView } from "@/hubs/books/report-view";
 import type { MonthlyReport } from "@/hubs/books/types";
@@ -24,16 +26,11 @@ interface Opened {
   download: string | null;
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-screen bg-bg px-4 py-8 sm:py-12">
-      <main className="mx-auto w-full max-w-3xl">{children}</main>
-      <p className="mx-auto mt-8 w-full max-w-3xl text-center text-[12.5px] text-muted">
-        Shared privately through {BRAND.name}.
-      </p>
-    </div>
-  );
-}
+const Frame = ({ children }: { children: React.ReactNode }) => (
+  <PublicFrame wide top bare note={`Shared privately through ${BRAND.name}`}>
+    {children}
+  </PublicFrame>
+);
 
 export function Page() {
   const { token } = useParams({ strict: false }) as { token: string };
@@ -47,7 +44,9 @@ export function Page() {
     return (
       <Frame>
         <Card className="px-6 py-12 text-center">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em]">This link does not work any more</h1>
+          <h1 className="font-display text-[26px] leading-tight font-semibold tracking-[-0.02em]">
+            This link does not work any more
+          </h1>
           <p className="mx-auto mt-2 max-w-md text-[14.5px] text-muted">
             {errorMessage(room.error)}. Share links run out after a set number of days, or the sender may have cancelled
             it. Ask the person who sent it for a new one.
@@ -71,7 +70,7 @@ export function Page() {
     <Frame>
       <header className="mb-6">
         <p className="text-[13px] font-medium text-muted">Data room</p>
-        <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em]">
+        <h1 className="mt-1 font-display text-[32px] leading-tight font-semibold tracking-[-0.02em]">
           {r.from || "Documents shared with you"}
         </h1>
         <p className="mt-1 text-[14.5px] text-text-2">
@@ -99,7 +98,7 @@ export function Page() {
                 href={doc.download}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-accent-fill px-5 text-[15px] font-medium text-white hover:brightness-110"
+                className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-accent-fill px-5 text-[15px] font-medium text-on-accent hover:brightness-110"
               >
                 <Download className="size-4" aria-hidden />
                 Open the file

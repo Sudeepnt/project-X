@@ -160,7 +160,7 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
                   className={cn(
                     "rounded-full px-3.5 py-1.5 text-[14px] font-medium transition-colors",
                     isOpen && i === at
-                      ? "bg-accent-fill text-white"
+                      ? "bg-accent-fill text-on-accent"
                       : isOpen && i < at
                         ? "bg-accent-soft text-accent"
                         : "bg-fill-2 text-text-2 hover:bg-fill",

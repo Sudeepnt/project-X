@@ -113,10 +113,13 @@ export function PostCalendar({ bid, onOpen }: { bid: string; onOpen: (id: string
               <section
                 key={d}
                 aria-label={formatDate(noon(d), { weekday: "long", ...long })}
-                className={cn("min-w-0 rounded-[16px] p-2.5 lg:min-h-80", now ? "bg-accent-soft" : "bg-fill-2")}
+                className={cn(
+                  "min-w-0 rounded-card p-2 lg:min-h-80",
+                  now ? "bg-panel ring-1 ring-hairline-strong" : "bg-fill-2",
+                )}
               >
                 <div className="flex items-baseline gap-2 px-1 lg:block">
-                  <span className={cn("text-[12px] font-semibold", now ? "text-accent" : "text-muted")}>
+                  <span className={cn("caps", now ? "text-text" : "text-muted")}>
                     {now ? "Today" : formatDate(noon(d), { weekday: "short" })}
                   </span>
                   <span className="text-[15px] font-semibold tabular lg:block lg:text-[18px]">

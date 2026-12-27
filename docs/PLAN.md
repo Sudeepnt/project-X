@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-27 — A new look for every screen, page and email, from the owner's pictures (`docs/DESIGN.md`): paper, white
+  sheets, ink, one floating side panel for clients and for our employees, small capitals for labels, a serif for names.
+  Three typefaces come with the app, nothing is loaded from outside. The look of what the server makes is in one place
+  (`spine/look.py`), so the old blue is gone from pages, pictures and emails. Fixed on the way: dead links showed bare
+  text or code; pale text on done, closed and retired things; tables that a keyboard could not scroll; a file field
+  hidden inside a button; search results that opened scrolled past the best match; a long business name running out of
+  the bar on a phone; pale words in one website theme.
 - 2026-12-27 — Social media posts, from idea to posted, on both sides (`docs/POSTS.md`): own words and own files, a
   look at each platform, the yes on the post itself, change the time, stop, take down, post by hand; a desk page over
   every business our people look after, and the list of what each platform still needs from us. Fixed: a moved post

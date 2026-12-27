@@ -88,7 +88,7 @@ function Finder({
                   <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-muted">
                     {o.rating ? (
                       <>
-                        <Star className="size-3 fill-[#eb9a22] text-[#eb9a22]" /> {o.rating.toFixed(1)},{" "}
+                        <Star className="size-3 fill-star text-star" /> {o.rating.toFixed(1)},{" "}
                       </>
                     ) : null}
                     {o.paid_deals ? `${o.paid_deals} paid` : "new here"}

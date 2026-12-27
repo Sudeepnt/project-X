@@ -2,6 +2,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { HubPage, useParam } from "@/components/kit";
+import { Mark, Wordmark } from "@/components/layout/side";
 import { Button, Card, Field, Input, PageHeader, Skeleton } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
@@ -19,8 +20,11 @@ function Frame({ children, signedIn = true }: { children: React.ReactNode; signe
   return (
     <div className="min-h-screen bg-bg px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-4xl">
-        <div className="mb-6 flex items-center justify-between gap-4 text-[14px]">
-          <span className="font-semibold">{BRAND.name} for partners</span>
+        <div className="mb-8 flex items-center justify-between gap-4 text-[14px]">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <Mark>{BRAND.name.slice(-1)}</Mark>
+            <Wordmark name={BRAND.name} note="For partners" />
+          </span>
           {signedIn ? (
             <Link to="/" className="inline-flex items-center gap-1.5 text-text-2 hover:text-text">
               <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden /> Back to your home
@@ -36,7 +40,7 @@ function Frame({ children, signedIn = true }: { children: React.ReactNode; signe
 function Says({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="px-6 py-10 text-center">
-      <h1 className="text-[24px] font-bold tracking-[-0.03em]">{title}</h1>
+      <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
       <div className="mx-auto mt-2 max-w-md text-[14.5px] text-text-2">{children}</div>
     </Card>
   );

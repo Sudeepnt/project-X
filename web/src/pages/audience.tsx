@@ -16,6 +16,7 @@ import {
   PageHeader,
   PlatformMark,
   platformLabel,
+  ScrollX,
   Select,
   Sheet,
   StatusBadge,
@@ -199,7 +200,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
           <OnYourWebsite bid={bid} contactId={c.id} />
           <div className="space-y-3 rounded-[14px] bg-fill-2 p-4">
             <div className="text-[13px] font-semibold">Move or mark</div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               <Select aria-label="Stage" value={c.stage} onChange={(e) => update.mutate({ stage: e.target.value })}>
                 {STAGES.map((s) => (
                   <option key={s} value={s}>
@@ -280,7 +281,7 @@ function ContactSheet({ bid, id, onClose }: { bid: string; id: string | null; on
                     )}
                   />
                   <div>{describe(t)}</div>
-                  <div className="text-[11px] text-faint">{formatDateTime(t.at)}</div>
+                  <div className="text-[12px] text-faint">{formatDateTime(t.at)}</div>
                 </li>
               ))}
             </ol>
@@ -519,16 +520,16 @@ function People({ bid, onOpen }: { bid: string; onOpen: (id: string) => void }) 
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
+          <ScrollX label="People">
             <table className="w-full min-w-[720px] text-[13px]">
               <thead>
-                <tr className="text-left text-[12px] text-muted hairline-b">
-                  <th className="px-5 py-2.5 font-medium">Person</th>
-                  <th className="px-3 py-2.5 font-medium">Stage</th>
-                  <th className="px-3 py-2.5 font-medium">Status</th>
-                  <th className="px-3 py-2.5 font-medium">From</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Score</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Last active</th>
+                <tr className="caps text-start text-muted hairline-b">
+                  <th className="px-5 py-2.5 font-normal">Person</th>
+                  <th className="px-3 py-2.5 font-normal">Stage</th>
+                  <th className="px-3 py-2.5 font-normal">Status</th>
+                  <th className="px-3 py-2.5 font-normal">From</th>
+                  <th className="px-3 py-2.5 text-end font-normal">Score</th>
+                  <th className="px-5 py-2.5 text-end font-normal">Last active</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--hairline)]">
@@ -565,7 +566,7 @@ function People({ bid, onOpen }: { bid: string; onOpen: (id: string) => void }) 
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollX>
           <div className="flex items-center justify-between px-5 py-3 text-[13px] text-muted shadow-[inset_0_1px_0_var(--hairline)]">
             <span>{formatNumber(data?.total ?? all.length)} people</span>
             {data?.next_cursor ? (
@@ -748,7 +749,7 @@ function Deals({ bid }: { bid: string }) {
                 >
                   <div className="mb-2 flex items-baseline justify-between px-1.5 pt-1">
                     <span className="text-[13px] font-semibold">{s.label}</span>
-                    <span className="text-[11px] text-muted tabular">
+                    <span className="text-[12px] text-muted tabular">
                       {list.length} ·{" "}
                       {formatMoney(
                         list.reduce((a, d) => a + d.value_minor, 0),

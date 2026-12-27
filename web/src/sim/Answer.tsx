@@ -1,6 +1,6 @@
 /** One question and what came back: the answer, a question back, or a plain "this can't be simulated yet". */
 import { CornerDownRight } from "lucide-react";
-import { Badge, Button, Spinner } from "@/components/ui";
+import { Badge, Button, ScrollX, Spinner } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { formatMoney, formatNumber, formatPercent, timeAgo } from "@/lib/format";
 import { stillWorking } from "./data";
@@ -30,13 +30,13 @@ function Compare({ answer }: { answer: Answer }) {
   if (!rows.length && !goals.length) return null;
   const say = (k: string, v: number) => (isMoney(k) ? formatMoney(Math.round(v), answer.currency) : formatNumber(v));
   return (
-    <div className="overflow-x-auto">
+    <ScrollX label="As now, and with the change">
       <table className="w-full text-[14px]">
         <thead>
-          <tr className="text-[12.5px] text-muted">
-            <th className="pb-1.5 text-start font-medium">Typically</th>
-            <th className="pb-1.5 ps-3 text-end font-medium">As now</th>
-            <th className="pb-1.5 ps-3 text-end font-medium">With the change</th>
+          <tr className="caps text-muted">
+            <th className="pb-1.5 text-start font-normal">Typically</th>
+            <th className="pb-1.5 ps-3 text-end font-normal">As now</th>
+            <th className="pb-1.5 ps-3 text-end font-normal">With the change</th>
           </tr>
         </thead>
         <tbody>
@@ -56,7 +56,7 @@ function Compare({ answer }: { answer: Answer }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 

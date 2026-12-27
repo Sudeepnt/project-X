@@ -87,7 +87,7 @@ export function TalkTab({ bid }: { bid: string }) {
     <div className="mx-auto max-w-3xl">
       <form
         onSubmit={submit}
-        className="flex items-end gap-2 rounded-[18px] bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-end gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
       >
         <label htmlFor={boxId} className="sr-only">
           Ask anything, or say what you want done
@@ -187,7 +187,7 @@ export function TalkTab({ bid }: { bid: string }) {
 
 /** One white card per exchange; the answer inside it does not draw its own. */
 const EXCHANGE =
-  "rounded-[18px] bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline [&>div:first-child]:bg-transparent";
+  "rounded-card bg-surface shadow-[var(--shadow-sm)] ring-1 ring-hairline [&>div:first-child]:bg-transparent";
 
 function Exchange({
   bid,

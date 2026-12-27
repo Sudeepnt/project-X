@@ -1,6 +1,6 @@
 /**
- * The frame around every client page. The menu is deliberately short: the cockpit, what waits for a yes,
- * the ask box and "Everything", plus the few areas a person pinned. Every other area is one step away
+ * The frame around every client page. The menu is deliberately short: the ask box, the cockpit, what waits for a yes
+ * and "Everything", plus the few areas a person pinned and the one that is open. Every other area is one step away
  * through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a phone the same four
  * sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
  */
@@ -13,56 +13,47 @@ import {
   CheckCircle2,
   ChevronsUpDown,
   LayoutGrid,
-  LogOut,
   type LucideIcon,
-  Moon,
   Plus,
   Search,
-  Settings,
   Shapes,
+  SlidersHorizontal,
   Sparkles,
-  Store,
-  Sun,
   Wand2,
 } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { AskSheet } from "@/cockpit/AskBox";
 import { target } from "@/cockpit/go";
 import { NotYours } from "@/cockpit/Lost";
 import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { HiddenTabs } from "@/components/kit";
-import { Badge, Kbd } from "@/components/ui";
-import { AREAS, areaById, recordPath } from "@/hubs/registry";
+import { Badge, Kbd, Meter } from "@/components/ui";
+import { AREAS, areaById, areaPath, recordPath } from "@/hubs/registry";
 import type { HubMeta } from "@/hubs/types";
 import { api } from "@/lib/api";
-import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { formatNumber, timeAgo } from "@/lib/format";
-import { bpath, useAction, useApi, useMe } from "@/lib/queries";
-import type { Notification } from "@/lib/types";
+import { formatNumber, formatPercent, sentence, timeAgo } from "@/lib/format";
+import { bpath, gpath, useAction, useApi, useMe } from "@/lib/queries";
+import type { Goal, Notification } from "@/lib/types";
+import { menuItem, menuPanel, PersonMenu } from "./person";
+import {
+  besidePanel,
+  IconButton,
+  MainAction,
+  Mark,
+  SearchField,
+  SideCard,
+  SideLabel,
+  SidePanel,
+  SideRow,
+  SideTree,
+  useFolded,
+  useIsFolded,
+  Wordmark,
+} from "./side";
 
 const countPath = (bid: string) => bpath(bid, "/decisions/count");
-
-export function useTheme(): [string, (t: string) => void] {
-  const [theme, setTheme] = useState(() => localStorage.getItem("px-theme") ?? "system");
-  useEffect(() => {
-    const apply = () => {
-      const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = dark ? "dark" : "light";
-    };
-    apply();
-    localStorage.setItem("px-theme", theme);
-    const mq = matchMedia("(prefers-color-scheme: dark)");
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, [theme]);
-  return [theme, setTheme];
-}
-
-const menuItem =
-  "flex cursor-default items-center gap-2 rounded-[8px] px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-fill-2";
-const menuPanel = "z-50 rounded-[12px] bg-elevated p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in";
 
 /** How many things wait in another business of the same person; asked only while the list is open. */
 function WaitingElsewhere({ id }: { id: string }) {
@@ -75,28 +66,30 @@ function WaitingElsewhere({ id }: { id: string }) {
 function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: number; compact?: boolean }) {
   const { data } = useMe();
   const navigate = useNavigate();
+  const folded = useIsFolded();
   const current = data?.businesses.find((b) => b.id === bid);
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label={current ? `${current.name}: switch business` : "Switch business"}
+        title={current?.name}
         className={cn(
-          "flex min-w-0 items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-start hover:bg-fill-2",
-          compact ? "max-w-full" : "w-full",
+          "flex min-w-0 items-center gap-2.5 rounded-[13px] p-1 text-start transition-colors hover:bg-fill-2",
+          compact ? "max-w-full pe-2" : folded ? "" : "w-full pe-2",
         )}
       >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-accent-fill text-[14px] font-semibold text-white">
-          {current?.name.slice(0, 1) ?? "·"}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold">{current?.name ?? "Business"}</span>
-          {compact ? null : (
-            <span className="block truncate text-[12px] text-muted first-letter:uppercase">
-              {current?.plan} plan{current?.practice_mode ? " · practice" : ""}
-            </span>
-          )}
-        </span>
-        <ChevronsUpDown className="size-4 shrink-0 text-faint" aria-hidden />
+        <Mark>{current?.name.slice(0, 1) ?? "·"}</Mark>
+        {folded ? null : (
+          <>
+            <Wordmark
+              name={current?.name ?? "Business"}
+              small
+              line={compact}
+              note={current?.practice_mode ? "Practice mode" : undefined}
+            />
+            <ChevronsUpDown className="size-4 shrink-0 text-faint" aria-hidden />
+          </>
+        )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -104,7 +97,7 @@ function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: num
           sideOffset={6}
           className={cn(menuPanel, "max-w-[calc(100vw-24px)] min-w-60")}
         >
-          <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-[12px] text-muted">Your businesses</DropdownMenu.Label>
+          <DropdownMenu.Label className="caps px-2.5 pt-2 pb-1.5 text-muted">Your businesses</DropdownMenu.Label>
           {data?.businesses.map((b) => (
             <DropdownMenu.Item
               key={b.id}
@@ -122,8 +115,8 @@ function BusinessSwitcher({ bid, waiting, compact }: { bid: string; waiting: num
             </DropdownMenu.Item>
           ))}
           <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          <DropdownMenu.Item onSelect={() => navigate({ to: "/onboarding" })} className={cn(menuItem, "text-accent")}>
-            <Plus className="size-4" /> New business
+          <DropdownMenu.Item onSelect={() => navigate({ to: "/onboarding" })} className={menuItem}>
+            <Plus className="size-[17px]" aria-hidden /> New business
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -138,7 +131,7 @@ function notificationTarget(bid: string, n: Notification): string | null {
   return record ?? (n.link ? `/b/${bid}${n.link}` : null);
 }
 
-function Notifications({ bid }: { bid: string }) {
+function Notifications({ bid, framed }: { bid: string; framed?: boolean }) {
   const { data } = useApi<{ items: Notification[]; unread: number }>(bpath(bid, "/notifications"), {
     refetchInterval: 30_000,
   });
@@ -155,22 +148,26 @@ function Notifications({ bid }: { bid: string }) {
         if (!o && data?.unread) markRead.mutate();
       }}
     >
-      <Popover.Trigger
-        className="relative rounded-full p-2 text-text-2 hover:bg-fill-2"
-        aria-label={data?.unread ? "Notifications, some unread" : "Notifications"}
-      >
-        <Bell className="size-[18px]" />
-        {data?.unread ? (
-          <span className="absolute top-1.5 end-1.5 size-2 rounded-full bg-critical ring-2 ring-[var(--bg)]" />
-        ) : null}
+      <Popover.Trigger asChild>
+        <IconButton
+          framed={framed}
+          className={framed ? "size-10" : undefined}
+          label={data?.unread ? "Notifications, some unread" : "Notifications"}
+        >
+          <Bell className="size-[18px]" aria-hidden />
+          {data?.unread ? (
+            <span className="absolute end-2 top-2 size-2 rounded-full bg-critical-fill ring-2 ring-[var(--panel)]" />
+          ) : null}
+        </IconButton>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          align="end"
+          aria-label="Notifications"
+          align={framed ? "start" : "end"}
           sideOffset={8}
-          className="z-50 max-h-[70vh] w-[min(360px,calc(100vw-24px))] overflow-y-auto rounded-[16px] bg-elevated p-2 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
+          className="z-50 max-h-[70vh] w-[min(380px,calc(100vw-24px))] overflow-y-auto rounded-[18px] bg-elevated p-2 shadow-[var(--shadow-lg)] ring-1 ring-hairline animate-in"
         >
-          <div className="px-2.5 pt-1.5 pb-2 text-[13px] font-semibold">Notifications</div>
+          <div className="caps px-2.5 pt-2 pb-2 text-muted">Notifications</div>
           {!data?.items.length ? (
             <p className="px-2.5 py-6 text-center text-[13px] text-muted">You're all caught up.</p>
           ) : null}
@@ -212,9 +209,10 @@ function Notifications({ bid }: { bid: string }) {
   );
 }
 
-const groupHeading = "text-[12px] text-faint [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5";
+const groupHeading =
+  "[&_[cmdk-group-heading]]:caps [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:text-muted";
 const commandItem =
-  "flex cursor-default items-center gap-3 rounded-[10px] px-2.5 py-2 text-[14px] text-text data-[selected=true]:bg-fill-2";
+  "flex min-h-10 cursor-default items-center gap-3 rounded-control px-2.5 py-2 text-[14.5px] font-medium text-text data-[selected=true]:bg-accent-soft";
 
 /** Search: every area and every tab by its plain name and other words, a few things to do, and the ask box. */
 function CommandMenu({
@@ -250,6 +248,13 @@ function CommandMenu({
   useEffect(() => {
     if (!open) setTyped("");
   }, [open]);
+  // The best match is on top, so that is where the list starts after every letter.
+  const list = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per change of the words
+  useEffect(() => {
+    const t = setTimeout(() => list.current?.scrollTo({ top: 0 }), 30);
+    return () => clearTimeout(t);
+  }, [typed]);
   const asking = typed.trim();
   return (
     <Command.Dialog
@@ -257,8 +262,8 @@ function CommandMenu({
       onOpenChange={setOpen}
       label="Search"
       filter={matchScore}
-      overlayClassName="fixed inset-0 z-50 bg-black/25 animate-in"
-      contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[16px] bg-elevated shadow-[var(--shadow-lg)] ring-1 ring-hairline"
+      overlayClassName="fixed inset-0 z-50 bg-[rgb(28_27_22/0.32)] backdrop-blur-[2px] animate-in"
+      contentClassName="fixed top-[12vh] left-1/2 z-50 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[20px] bg-elevated shadow-[var(--shadow-lg)] ring-1 ring-hairline"
     >
       <div className="flex items-center gap-2 px-4 hairline-b">
         <Search className="size-4 text-faint" aria-hidden />
@@ -267,11 +272,11 @@ function CommandMenu({
           value={typed}
           onValueChange={setTyped}
           placeholder="Find an area, a tab, or ask for anything"
-          className="h-12 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
+          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
         />
         <Kbd>esc</Kbd>
       </div>
-      <Command.List className="max-h-[56vh] overflow-y-auto p-2">
+      <Command.List ref={list} className="max-h-[56vh] overflow-y-auto p-2">
         <Command.Group heading="Go to" className={groupHeading}>
           {[
             { key: "today", label: "Home", words: ["cockpit", "today", "dashboard", "start"], icon: LayoutGrid },
@@ -342,106 +347,14 @@ function CommandMenu({
   );
 }
 
-function PersonMenu({ bid, side, compact }: { bid: string; side: "top" | "bottom"; compact?: boolean }) {
-  const { data: me } = useMe();
-  const navigate = useNavigate();
-  const [theme, setTheme] = useTheme();
-  const logout = async () => {
-    await api.post("/api/v1/auth/logout");
-    window.location.href = "/login";
-  };
-  return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        aria-label="Your account"
-        className={cn(
-          "flex items-center gap-2.5 text-start hover:bg-fill-2",
-          compact ? "rounded-full p-1" : "w-full rounded-[10px] px-3 py-2",
-        )}
-      >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-fill text-[12px] font-semibold">
-          {me?.user?.name.slice(0, 1)}
-        </span>
-        {compact ? null : <span className="min-w-0 flex-1 truncate text-[13px]">{me?.user?.name}</span>}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          side={side}
-          align={compact ? "end" : "start"}
-          sideOffset={6}
-          className={cn(menuPanel, "min-w-56")}
-        >
-          <div className="px-2.5 py-2 text-[12px] text-muted">{me?.user?.email}</div>
-          {(
-            [
-              ["light", "Light"],
-              ["dark", "Dark"],
-              ["system", "Same as this device"],
-            ] as const
-          ).map(([t, label]) => (
-            <DropdownMenu.CheckboxItem
-              key={t}
-              checked={theme === t}
-              onCheckedChange={() => setTheme(t)}
-              className={menuItem}
-            >
-              {t === "dark" ? <Moon className="size-4" /> : <Sun className="size-4" />}
-              <span className="flex-1">{label}</span>
-              <DropdownMenu.ItemIndicator>
-                <CheckCircle2 className="size-4 text-accent" aria-hidden />
-              </DropdownMenu.ItemIndicator>
-            </DropdownMenu.CheckboxItem>
-          ))}
-          <DropdownMenu.Separator className="my-1 h-px bg-hairline" />
-          {me?.businesses.find((b) => b.id === bid)?.areas?.length ? null : (
-            <DropdownMenu.Item onSelect={() => navigate({ to: `/b/${bid}/settings` as string })} className={menuItem}>
-              <Settings className="size-4" /> Settings
-            </DropdownMenu.Item>
-          )}
-          {me?.user?.desk ? (
-            <DropdownMenu.Item onSelect={() => navigate({ to: "/desk" as string })} className={menuItem}>
-              <Store className="size-4" /> {BRAND.desk}
-            </DropdownMenu.Item>
-          ) : null}
-          <DropdownMenu.Item onSelect={logout} className={cn(menuItem, "text-critical")}>
-            <LogOut className="size-4" /> Sign out
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
-
-const sideLink = (active: boolean) =>
-  cn(
-    "flex w-full items-center gap-3 rounded-[10px] px-3 py-[7px] text-start text-[14px] font-medium transition-colors",
-    active ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2 hover:text-text",
-  );
-
-function SideLink({
-  bid,
-  item,
-  active,
-}: {
-  bid: string;
-  item: { id: string; label: string; icon: LucideIcon; count?: string | null };
-  active: boolean;
-}): ReactNode {
-  const Icon = item.icon;
-  return (
-    <Link to={`/b/${bid}/${item.id}` as string} aria-current={active ? "page" : undefined} className={sideLink(active)}>
-      <Icon className="size-[18px] shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.count ? <Badge tone={active ? "accent" : "warning"}>{item.count}</Badge> : null}
-    </Link>
-  );
-}
-
 const barItem = (active: boolean) =>
   cn(
-    "relative flex h-[60px] flex-col items-center justify-center gap-1 text-[12px] font-medium",
-    active ? "text-accent" : "text-text-2",
+    "relative flex h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium",
+    active ? "text-text" : "text-muted",
   );
+/** The open one stands on a grey pill, so it is not told by colour alone. */
+const barIcon = (active: boolean) =>
+  cn("relative flex h-7 w-12 items-center justify-center rounded-full", active && "bg-accent-soft");
 
 function BarLink({
   bid,
@@ -460,10 +373,10 @@ function BarLink({
 }) {
   return (
     <Link to={`/b/${bid}/${id}` as string} aria-current={active ? "page" : undefined} className={barItem(active)}>
-      <span className="relative">
-        <Icon className="size-[22px]" aria-hidden />
+      <span className={barIcon(active)}>
+        <Icon className="size-[21px]" aria-hidden />
         {count ? (
-          <span className="absolute -top-1.5 start-3.5 min-w-[18px] rounded-full bg-critical px-1 text-center text-[12px] leading-[18px] font-semibold text-white tabular">
+          <span className="absolute -top-1 start-7 min-w-[18px] rounded-full bg-critical-fill px-1 text-center text-[11.5px] leading-[18px] font-semibold text-white tabular">
             {count > 99 ? "99+" : count}
             <span className="sr-only"> waiting</span>
           </span>
@@ -474,12 +387,43 @@ function BarLink({
   );
 }
 
+const PACE: Record<string, "good" | "warning" | "critical"> = {
+  ahead: "good",
+  on_track: "good",
+  behind: "warning",
+  at_risk: "critical",
+};
+
+/** The main goal, always in sight: how far, how much is left, and whether it is on the way. */
+function GoalCard({ bid }: { bid: string }) {
+  const goals = useApi<{ active: Goal | null }>(gpath(bid, "/goals"));
+  const goal = goals.data?.active;
+  if (!goal?.target_value) return null;
+  const share = Math.min(goal.current_value / goal.target_value, 1);
+  const pace = goal.pace?.status;
+  return (
+    <SideCard to={`/b/${bid}/goals/${goal.id}`} label={`Main goal: ${goal.title}`}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="caps text-muted">Main goal</span>
+        {pace ? <Badge tone={PACE[pace] ?? "neutral"}>{sentence(pace)}</Badge> : null}
+      </span>
+      <span className="mt-2 mb-2.5 flex items-baseline gap-1.5">
+        <span className="text-[22px] leading-none font-semibold tracking-[-0.04em] tabular">
+          {formatNumber(goal.current_value)}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-muted">of {formatNumber(goal.target_value)}</span>
+        <span className="font-mono text-[12.5px]">{formatPercent(share, share < 0.1 ? 1 : 0)}</span>
+      </span>
+      <Meter value={share} label={goal.metric_label} />
+    </SideCard>
+  );
+}
+
 export function AppShell() {
   const { bid } = useParams({ strict: false }) as { bid: string };
   const { data: me } = useMe();
   const { data: pending } = useApi<{ pending: number }>(countPath(bid), { refetchInterval: 30_000 });
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
   const [commandOpen, setCommandOpen] = useState(false);
   const [ask, setAsk] = useState<{ open: boolean; draft?: { text: string; n: number; send?: boolean } }>({
     open: false,
@@ -501,43 +445,137 @@ export function AppShell() {
   const waitingText = waiting ? formatNumber(waiting) : null;
   const at = (id: string) => path === `/b/${bid}/${id}` || path.startsWith(`/b/${bid}/${id}/`);
   const askPage = areaById("ask");
-  const openAsk = (text?: string) =>
-    setAsk({ open: true, draft: text ? { text, n: Date.now(), send: true } : undefined });
+  const openAsk = (text?: string) => {
+    // Home has the box on the page already: go to it instead of opening a second one over it.
+    const box = text ? null : document.querySelector<HTMLInputElement>("main [data-ask]");
+    if (box) box.focus();
+    else setAsk({ open: true, draft: text ? { text, n: Date.now(), send: true } : undefined });
+  };
 
-  const sidebar = (
-    <nav className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="Main">
-      <BusinessSwitcher bid={bid} waiting={waiting} />
-      <button
-        type="button"
-        onClick={() => setCommandOpen(true)}
-        className="mx-0.5 mt-2 mb-2 flex items-center gap-2 rounded-[10px] bg-fill-2 px-3 py-2 text-[13px] text-muted hover:text-text"
-      >
-        <Search className="size-4" aria-hidden /> Search
-        <span className="ms-auto">
-          <Kbd>⌘K</Kbd>
-        </span>
-      </button>
-      <SideLink bid={bid} item={{ id: "today", label: "Home", icon: LayoutGrid }} active={at("today")} />
-      <SideLink
-        bid={bid}
-        item={{ id: "decisions", label: "Waiting for you", icon: CheckCircle2, count: waitingText }}
-        active={at("decisions")}
+  const map = at("village") && !closed;
+  const [folded, setFolded] = useFolded(map);
+  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
+  const toggleAsk = useRef(() => {});
+  toggleAsk.current = () => (ask.open ? setAsk({ open: false }) : openAsk());
+  useEffect(() => {
+    if (!whole) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== "j" || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault();
+      toggleAsk.current();
+    };
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, [whole]);
+
+  /** The open area's own parts, as a tree under its row. */
+  const tree = (a: HubMeta) => {
+    const tabs = areas.find((x) => x.id === a.id)?.tabs ?? [];
+    const plain = path.split("/").length <= 4;
+    const asked = tabs.find((t) => search[t.param ?? "tab"] === t.id);
+    return (
+      <SideTree
+        items={tabs.map((t, i) => ({
+          key: t.id,
+          label: t.label,
+          to: areaPath(bid, a.id, t),
+          active: asked ? asked.id === t.id : plain && i === 0,
+        }))}
       />
-      {whole ? (
-        <button type="button" onClick={() => openAsk()} className={sideLink(false)}>
-          <Sparkles className="size-[18px]" aria-hidden />
-          <span className="flex-1">Ask</span>
-        </button>
-      ) : null}
-      <SideLink bid={bid} item={{ id: "everything", label: "Everything", icon: Shapes }} active={at("everything")} />
-      <div className="mt-1">
-        <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-faint">Pinned</div>
-        {pinned.length ? (
-          pinned.map((a) => (
-            <SideLink key={a.id} bid={bid} item={{ id: a.id, label: a.title, icon: a.icon }} active={at(a.id)} />
-          ))
-        ) : (
-          <p className="px-3 py-1 text-[13px] leading-snug text-muted">
+    );
+  };
+  const areaRow = (a: HubMeta) => (
+    <Fragment key={a.id}>
+      <SideRow to={`/b/${bid}/${a.id}`} label={a.title} icon={a.icon} active={at(a.id)} />
+      {at(a.id) ? tree(a) : null}
+    </Fragment>
+  );
+  // An area that is open but not pinned still shows where the person is.
+  const visiting = here && !closed && here.id !== "decisions" && !pinned.some((a) => a.id === here.id) ? here : null;
+
+  return (
+    <div className="min-h-dvh">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-control focus:bg-elevated focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-lg)]"
+      >
+        Skip to the page
+      </a>
+      <SidePanel
+        label="Main"
+        folded={folded}
+        onFold={setFolded}
+        head={<BusinessSwitcher bid={bid} waiting={waiting} />}
+        card={areas.some((a) => a.id === "goals") && !at("today") && !at("goals") ? <GoalCard bid={bid} /> : null}
+        foot={
+          <div className={cn("flex items-center gap-1", folded && "flex-col")}>
+            <PersonMenu bid={bid} note={sentence(business?.role ?? "")} />
+            {whole ? (
+              <Link
+                to={`/b/${bid}/settings` as string}
+                aria-label="Settings"
+                title="Settings"
+                aria-current={at("settings") ? "page" : undefined}
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-control ring-1 ring-hairline ring-inset transition-colors",
+                  at("settings")
+                    ? "bg-accent-soft text-text"
+                    : "bg-elevated text-text-2 hover:bg-fill-2 hover:text-text",
+                )}
+              >
+                <SlidersHorizontal className="size-[17px]" aria-hidden />
+              </Link>
+            ) : null}
+          </div>
+        }
+      >
+        <div className={cn("mb-3 flex items-center gap-2", folded && "flex-col")}>
+          {folded ? (
+            <IconButton label="Search" onClick={() => setCommandOpen(true)}>
+              <Search className="size-[18px]" aria-hidden />
+            </IconButton>
+          ) : (
+            <SearchField label="Search" keys="⌘K" onClick={() => setCommandOpen(true)} />
+          )}
+          <Notifications bid={bid} framed />
+        </div>
+        {whole ? (
+          <MainAction
+            icon={<Sparkles className="size-[18px] shrink-0" aria-hidden />}
+            label="Ask anything"
+            keys="⌘J"
+            onClick={() => openAsk()}
+          />
+        ) : null}
+        <SideRow to={`/b/${bid}/today`} label="Home" icon={LayoutGrid} active={at("today")} />
+        <SideRow
+          to={`/b/${bid}/decisions`}
+          label="Waiting for you"
+          icon={CheckCircle2}
+          count={waitingText}
+          strong
+          active={at("decisions")}
+        />
+        <SideRow to={`/b/${bid}/everything`} label="Everything" icon={Shapes} active={at("everything")} />
+        <SideLabel
+          action={
+            folded ? null : (
+              <Link
+                to={`/b/${bid}/everything` as string}
+                aria-label="Choose what to pin"
+                title="Choose what to pin"
+                className="flex size-8 items-center justify-center rounded-[9px] text-muted hover:bg-fill-2 hover:text-text"
+              >
+                <Plus className="size-[17px]" aria-hidden />
+              </Link>
+            )
+          }
+        >
+          Pinned
+        </SideLabel>
+        {pinned.map(areaRow)}
+        {pinned.length || folded ? null : (
+          <p className="px-3 text-[13.5px] leading-normal text-muted">
             Star the areas you use in{" "}
             <Link to={`/b/${bid}/everything` as string} className="font-medium text-accent">
               Everything
@@ -545,77 +583,37 @@ export function AppShell() {
             and they stay here.
           </p>
         )}
-      </div>
-      <div className="mt-auto space-y-1 pt-4">
-        {whole ? (
-          <Link to={`/b/${bid}/settings` as string} className={sideLink(at("settings"))}>
-            <Settings className="size-[18px]" aria-hidden /> Settings
-          </Link>
+        {visiting ? (
+          <>
+            <SideLabel>Open now</SideLabel>
+            {areaRow(visiting)}
+          </>
         ) : null}
-        <PersonMenu bid={bid} side="top" />
-      </div>
-    </nav>
-  );
-
-  return (
-    <div className="min-h-dvh">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-50 focus:rounded-[10px] focus:bg-elevated focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-lg)]"
-      >
-        Skip to the page
-      </a>
-      <aside className="glass fixed inset-y-0 start-0 z-30 hidden w-[248px] shadow-[inset_-1px_0_0_var(--hairline)] lg:block">
-        {sidebar}
-      </aside>
-      <div className="lg:ps-[248px]">
-        <header className="glass sticky top-0 z-20 flex h-14 items-center gap-2 px-2 hairline-b sm:px-6 lg:px-8">
-          <div className="min-w-0 shrink lg:hidden">
+      </SidePanel>
+      <div className={cn("transition-[padding] duration-200", besidePanel(folded))}>
+        <header className="glass sticky top-0 z-20 flex h-15 items-center gap-1 px-2 hairline-b lg:hidden">
+          <div className="min-w-0 shrink">
             <BusinessSwitcher bid={bid} waiting={waiting} compact />
           </div>
-          {business?.practice_mode ? (
-            <>
-              <Badge tone="accent" className="hidden sm:inline-flex">
-                Practice mode
-              </Badge>
-              <Badge tone="accent" className="sm:hidden">
-                Practice
-              </Badge>
-            </>
-          ) : null}
-          <div className="ms-auto flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => navigate({ to: `/b/${bid}/decisions` as string })}
-              className="hidden rounded-full px-3 py-1.5 text-[13px] font-medium text-text-2 hover:bg-fill-2 lg:block"
-            >
-              {waitingText
-                ? `${waitingText} waiting${business?.role === "viewer" ? "" : " for you"}`
-                : "Nothing waiting"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              aria-label="Search"
-              className="rounded-full p-2 text-text-2 hover:bg-fill-2 lg:hidden"
-            >
-              <Search className="size-[18px]" />
-            </button>
+          <div className="ms-auto flex shrink-0 items-center">
+            <IconButton label="Search" onClick={() => setCommandOpen(true)}>
+              <Search className="size-[19px]" aria-hidden />
+            </IconButton>
             <Notifications bid={bid} />
-            <div className="lg:hidden">
-              <PersonMenu bid={bid} side="bottom" compact />
-            </div>
+            <PersonMenu bid={bid} side="bottom" compact />
           </div>
         </header>
-        {at("village") && !closed ? (
+        {map ? (
           // The village fills the window: a map in a box is no place to walk around in.
-          <main id="main" className="h-[calc(100dvh-56px-60px-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-56px)]">
-            <Outlet />
+          <main id="main" className="h-[calc(100dvh-60px-60px-env(safe-area-inset-bottom))] lg:h-dvh lg:py-3 lg:pe-3">
+            <div className="h-full overflow-hidden lg:rounded-[22px] lg:ring-1 lg:ring-hairline">
+              <Outlet />
+            </div>
           </main>
         ) : (
           <main
             id="main"
-            className="mx-auto w-full max-w-[1200px] px-4 pt-6 pb-28 sm:px-8 sm:pt-8 lg:pb-8 animate-in"
+            className="mx-auto w-full max-w-[1200px] animate-in px-4 pt-6 pb-28 sm:px-8 sm:pt-9 lg:pb-12"
             key={path}
           >
             {closed ? (
@@ -645,7 +643,9 @@ export function AppShell() {
         />
         {whole ? (
           <button type="button" onClick={() => openAsk()} className={barItem(false)}>
-            <Sparkles className="size-[22px]" aria-hidden />
+            <span className={barIcon(false)}>
+              <Sparkles className="size-[21px]" aria-hidden />
+            </span>
             Ask
           </button>
         ) : null}

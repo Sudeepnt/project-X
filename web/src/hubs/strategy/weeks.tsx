@@ -236,7 +236,7 @@ export function WeekPage({ bid, week }: { bid: string; week: string }) {
       <Back bid={bid} tab="weeks">
         Past weeks
       </Back>
-      <h1 className="mb-1 text-[28px] font-bold leading-tight tracking-[-0.03em]">{weekName(week)}</h1>
+      <h1 className="mb-1 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{weekName(week)}</h1>
       <p className="mb-5 text-[15px] text-muted">
         {review.data?.as_of ? `Written on ${formatDateTime(review.data.as_of)}` : "As it was kept that Monday"}
       </p>

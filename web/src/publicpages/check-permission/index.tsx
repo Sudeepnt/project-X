@@ -1,8 +1,10 @@
 /** Is this signed permission real, whose is it, and what may their AI agree to? No sign-in. */
+
 import { CircleCheck, CircleX } from "lucide-react";
 import { useState } from "react";
 import { Facts } from "@/components/kit";
-import { Button, Card, Field, Textarea } from "@/components/ui";
+import { PublicFrame } from "@/components/public";
+import { Button, Field, Textarea } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { formatDate, formatMoney, sentence } from "@/lib/format";
@@ -64,9 +66,11 @@ export function Page() {
     }
   });
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
-      <Card className="px-6 py-7 sm:px-8">
-        <h1 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">Check a signed permission</h1>
+    <PublicFrame top note={`Checked by ${BRAND.name}`}>
+      <div className="px-6 py-7 sm:px-8">
+        <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.02em]">
+          Check a signed permission
+        </h1>
         <p className="mt-2 text-[15px] text-text-2">
           An AI that speaks for a business can carry a signed permission that says how far it may go. Paste it here to
           see if it is real, whose it is, and what it allows.
@@ -127,8 +131,7 @@ export function Page() {
             </>
           ) : null}
         </div>
-      </Card>
-      <p className="mt-4 text-center text-[12.5px] text-muted">Checked by {BRAND.name}</p>
-    </main>
+      </div>
+    </PublicFrame>
   );
 }

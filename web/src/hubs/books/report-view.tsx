@@ -3,8 +3,10 @@
  * report made of them. Used by the Reports tab and by the page an investor opens from a data room link, so it
  * reads nothing itself: it only draws what it is given.
  */
+
 import { Check, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
+import { ScrollX } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/format";
 import { Bars } from "./chart";
@@ -15,7 +17,7 @@ import { ageName, byAge, monthName, monthShort, sheetGroup, shiftMonth } from ".
 function Block({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (
     <section className={className}>
-      <h3 className="mb-1 text-[13px] font-medium uppercase tracking-[0.04em] text-muted">{title}</h3>
+      <h3 className="caps mb-1.5 text-muted">{title}</h3>
       {children}
     </section>
   );
@@ -141,17 +143,17 @@ export function PlanTable({ lines, currency }: { lines: PlanLine[]; currency: st
       </ul>
       <table className="hidden w-full text-[14px] sm:table" aria-label="Plan against actual">
         <thead>
-          <tr className="text-[12.5px] text-muted">
-            <th scope="col" className="py-2 text-start font-medium">
+          <tr className="caps text-muted">
+            <th scope="col" className="py-2 text-start font-normal">
               Line
             </th>
-            <th scope="col" className="py-2 text-end font-medium">
+            <th scope="col" className="py-2 text-end font-normal">
               Plan
             </th>
-            <th scope="col" className="py-2 text-end font-medium">
+            <th scope="col" className="py-2 text-end font-normal">
               Actual
             </th>
-            <th scope="col" className="py-2 text-end font-medium">
+            <th scope="col" className="py-2 text-end font-normal">
               Difference
             </th>
           </tr>
@@ -196,20 +198,20 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
   return (
     <div className="space-y-8">
       <Block title="Profit">
-        <div className="overflow-x-auto">
+        <ScrollX label="The report">
           <table
             className="w-full text-[13.5px] tabular sm:text-[14px]"
             aria-label="Profit this month and the month before"
           >
             <thead>
-              <tr className="text-[12.5px] text-muted">
-                <th scope="col" className="py-2 text-start font-medium">
+              <tr className="caps text-muted">
+                <th scope="col" className="py-2 text-start font-normal">
                   Line
                 </th>
-                <th scope="col" className="py-2 ps-3 text-end font-medium">
+                <th scope="col" className="py-2 ps-3 text-end font-normal">
                   {monthShort(report.period)}
                 </th>
-                <th scope="col" className="py-2 ps-3 text-end font-medium">
+                <th scope="col" className="py-2 ps-3 text-end font-normal">
                   {monthShort(shiftMonth(report.period, -1))}
                 </th>
               </tr>
@@ -222,7 +224,7 @@ export function MonthlyReportView({ report }: { report: MonthlyReport }) {
               {two("Profit", now.net_minor, before.net_minor, true)}
             </tbody>
           </table>
-        </div>
+        </ScrollX>
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <div>
             <p className="mb-2 text-[13px] text-muted">Money in</p>

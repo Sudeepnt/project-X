@@ -126,7 +126,7 @@ function SettingsForm({ bid, now }: { bid: string; now: AssistantSettings }) {
                     onClick={() => toggleDay(d.id)}
                     className={cn(
                       "min-w-14 rounded-full px-3 py-1.5 text-[13px] font-medium",
-                      on ? "bg-accent-fill text-white" : "bg-fill-2 text-text-2 hover:bg-fill",
+                      on ? "bg-accent-fill text-on-accent" : "bg-fill-2 text-text-2 hover:bg-fill",
                     )}
                   >
                     {formatDate(d.date, { weekday: "short", timeZone: "UTC" })}

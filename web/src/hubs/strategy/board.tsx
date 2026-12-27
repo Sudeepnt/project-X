@@ -261,7 +261,7 @@ export function PackPage({ bid, id }: { bid: string; id: string }) {
             </Back>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <h1 className="text-[28px] font-bold leading-tight tracking-[-0.03em]">{quarterName(p.period)}</h1>
+                <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em]">{quarterName(p.period)}</h1>
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-muted">
                   <Pill word={packWord(p)} />
                   {p.sent_at ? `Emailed on ${formatDate(p.sent_at)}` : null}

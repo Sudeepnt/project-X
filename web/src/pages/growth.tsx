@@ -364,7 +364,7 @@ function Pages({ bid }: { bid: string }) {
               key={p.id}
               type="button"
               onClick={() => setOpenId(p.id)}
-              className="rounded-[18px] bg-surface p-5 text-left shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
+              className="rounded-card bg-surface p-5 text-left shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

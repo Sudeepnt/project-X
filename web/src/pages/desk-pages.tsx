@@ -1,142 +1,14 @@
-/** The employee's side beyond the map: the frame around it, how each kind of work is done, and the team. */
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, LogOut, Moon, NotebookPen, Sun, Users } from "lucide-react";
+import { NotebookPen, Users } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { useTheme } from "@/components/layout/AppShell";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, Sheet, Textarea } from "@/components/ui";
-import { DESK_PAGES } from "@/hubs/registry";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatPercent, timeAgo } from "@/lib/format";
-import { useAction, useApi, useMe } from "@/lib/queries";
+import { useAction, useApi } from "@/lib/queries";
 import { Line } from "@/village/panel";
 import type { TeamRow } from "@/village/types";
 import { waited } from "@/village/words";
 import { LoadError, Loading } from "./system";
-
-export function DeskShell() {
-  const { data: me } = useMe();
-  const [theme, setTheme] = useTheme();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const dark = document.documentElement.dataset.theme === "dark";
-  const ours = !!me?.user?.desk;
-  const staff = !!me?.user?.is_staff;
-  const link = (d: (typeof DESK_PAGES)[number]) => ({ to: `/desk/${d.id}`, label: d.title });
-  const tabs = [
-    ...(ours
-      ? [
-          { to: "/desk", label: "Round" },
-          { to: "/desk/how", label: "How work is done" },
-        ]
-      : []),
-    ...(staff ? [{ to: "/desk/team", label: "Team" }] : []),
-    // An outside expert's cases are for the expert; our own people see them only when they are one too.
-    ...DESK_PAGES.filter((d) => (d.outside ? !ours || me?.user?.professional : ours && !d.staffOnly)).map(link),
-  ];
-  const more = staff ? DESK_PAGES.filter((d) => d.staffOnly).map(link) : [];
-  const moreOn = more.find((t) => path.startsWith(t.to));
-  const map = path === "/desk" || path === "/desk/";
-  return (
-    <div className={cn("flex flex-col", map ? "h-dvh" : "min-h-dvh")}>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 bg-surface px-4 hairline-b">
-        <span className="mr-3 text-[15px] font-semibold tracking-[-0.02em]">
-          Project X <span className="hidden sm:inline">desk</span>
-        </span>
-        <nav className="flex items-center gap-0.5 overflow-x-auto" aria-label="Desk">
-          {tabs.map((t) => {
-            const on = t.to === "/desk" ? map : path.startsWith(t.to);
-            return (
-              <Link
-                key={t.to}
-                to={t.to as string}
-                aria-current={on ? "page" : undefined}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-[13.5px] font-medium whitespace-nowrap",
-                  on ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2",
-                )}
-              >
-                {t.label}
-              </Link>
-            );
-          })}
-        </nav>
-        {more.length ? (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              className={cn(
-                "flex items-center gap-1 rounded-full px-3 py-1.5 text-[13.5px] font-medium whitespace-nowrap",
-                moreOn ? "bg-accent-soft text-accent" : "text-text-2 hover:bg-fill-2",
-              )}
-            >
-              {moreOn?.label ?? "More"}
-              <ChevronDown className="size-3.5" aria-hidden />
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="start"
-                sideOffset={6}
-                className="z-50 min-w-52 rounded-[14px] bg-surface p-1.5 shadow-[var(--shadow-lg)] ring-1 ring-hairline"
-              >
-                {more.map((t) => (
-                  <DropdownMenu.Item key={t.to} asChild>
-                    <Link
-                      to={t.to as string}
-                      className="block rounded-[9px] px-3 py-2 text-[14px] outline-none data-[highlighted]:bg-fill"
-                    >
-                      {t.label}
-                    </Link>
-                  </DropdownMenu.Item>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        ) : null}
-        <div className="ml-auto flex items-center gap-1">
-          <span className="mr-1 hidden text-[13px] text-muted md:inline">{me?.user?.name}</span>
-          {me?.businesses.length ? (
-            <Link
-              to="/"
-              className="rounded-full px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-text-2 hover:bg-fill-2"
-            >
-              My business
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            aria-label={dark ? "Daytime" : "Night"}
-            title={dark ? "Daytime" : "Night"}
-            onClick={() => setTheme(theme === "dark" || dark ? "light" : "dark")}
-            className="rounded-full p-2 text-text-2 hover:bg-fill-2"
-          >
-            {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
-          </button>
-          <button
-            type="button"
-            aria-label="Sign out"
-            title="Sign out"
-            onClick={async () => {
-              await api.post("/api/v1/auth/logout");
-              window.location.href = "/login";
-            }}
-            className="rounded-full p-2 text-text-2 hover:bg-fill-2"
-          >
-            <LogOut className="size-[18px]" />
-          </button>
-        </div>
-      </header>
-      {map ? (
-        <div className="min-h-0 flex-1">
-          <Outlet />
-        </div>
-      ) : (
-        <main className="mx-auto w-full max-w-[1000px] px-4 py-6 sm:px-8 sm:py-8">
-          <Outlet />
-        </main>
-      )}
-    </div>
-  );
-}
 
 /* ---------------------------------------------------------------- how work is done */
 
@@ -526,10 +398,7 @@ export function TeamPage() {
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-fill-2">
                   <div
-                    className={cn(
-                      "h-full rounded-full",
-                      r.businesses >= r.capacity ? "bg-[#eb9a22]" : "bg-accent-fill",
-                    )}
+                    className={cn("h-full rounded-full", r.businesses >= r.capacity ? "bg-warning" : "bg-accent-fill")}
                     style={{ width: `${Math.min(100, (100 * r.businesses) / Math.max(1, r.capacity))}%` }}
                   />
                 </div>

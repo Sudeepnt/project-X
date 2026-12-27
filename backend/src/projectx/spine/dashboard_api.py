@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
@@ -17,13 +15,14 @@ from projectx.kernel.money import Money, format_money
 from projectx.kernel.time import utcnow
 from projectx.spine import dashboard
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.look import INK, page_templates
 from projectx.spine.routing.models import RoutingKey
 from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/public-dashboard", tags=["public dashboard"])
 public_router = APIRouter(prefix="/api/v1/public/dashboards", tags=["public"])
 NAMESPACE = "dashboard"
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
+templates = page_templates()
 
 
 def _settings(business: Business) -> dict[str, Any]:
@@ -114,7 +113,7 @@ async def read(slug: str, request: Request, services: ServicesDep) -> Response:
             {
                 "business": business,
                 "tiles": _tiles(numbers),
-                "primary": "#0071e3",
+                "primary": INK,
                 "as_of": f"{now:%d %b %Y, %H:%M} UTC",
             },
         )

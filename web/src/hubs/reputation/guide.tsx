@@ -40,7 +40,7 @@ export function GuideText({ text }: { text: string }) {
         const key = `${b.kind}-${i}`;
         if (b.kind === "title")
           return (
-            <h3 key={key} className="text-[20px] font-bold tracking-[-0.02em]">
+            <h3 key={key} className="text-[20px] font-semibold tracking-[-0.02em]">
               {b.text}
             </h3>
           );

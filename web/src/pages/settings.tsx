@@ -397,7 +397,7 @@ function AutonomyTab({ bid }: { bid: string }) {
                     </div>
                     <div className="text-[13px] text-muted">{r.description}</div>
                     {r.threshold && RANK[r.level] < RANK[r.max_level] ? (
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-faint">
+                      <div className="mt-1.5 flex items-center gap-2 text-[12px] text-faint">
                         <div className="h-1 w-28 overflow-hidden rounded-full bg-fill-2">
                           <div
                             className="h-full rounded-full bg-good"
@@ -1085,7 +1085,7 @@ function ActivityTab({ bid }: { bid: string }) {
       <ol className="divide-y divide-[var(--hairline)]">
         {rows.map((r) => (
           <li key={r.seq} className="flex items-start gap-3 px-5 py-2.5 text-[13px]">
-            <span className="w-10 shrink-0 pt-px text-right font-mono text-[11px] text-faint">#{r.seq}</span>
+            <span className="w-10 shrink-0 pt-px text-right font-mono text-[12px] text-faint">#{r.seq}</span>
             <div className="min-w-0 flex-1">
               <div className="font-medium">{sentence(r.type.split(".").slice(1).join(" "))}</div>
               <div className="text-[12px] text-muted">

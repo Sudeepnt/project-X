@@ -9,13 +9,11 @@ import hmac
 import time
 import uuid
 from datetime import timedelta
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 
 from projectx.api.deps import client_ip
@@ -46,13 +44,14 @@ from projectx.spine.identity.security import hash_ip, throttle
 from projectx.spine.jobs.queue import enqueue
 from projectx.spine.ledger.service import Actor
 from projectx.spine.lifecycle import queue_email
+from projectx.spine.look import INK, dead_link, message_page, page_templates
 from projectx.spine.mail import render
 from projectx.spine.routing.models import RoutingKey
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.models import Contact
 
 router = APIRouter(include_in_schema=False)
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[3] / "templates"))
+templates = page_templates()
 
 
 def _services(request: Request) -> Services:
@@ -91,7 +90,7 @@ async def _brand(session: Any, business_id: uuid.UUID) -> dict[str, Any]:
     primary = next((c.get("hex") for c in colors if c.get("role") == "primary"), None) or (
         colors[0].get("hex") if colors else None
     )
-    return {"primary": primary or "#0071e3"}
+    return {"primary": primary or INK}
 
 
 def _form_token(secret: str, page_id: uuid.UUID, ts: int) -> str:
@@ -105,17 +104,6 @@ def form_token_valid(settings: Settings, presented: str, page_id: uuid.UUID, ts:
     )
 
 
-def _message_page(
-    request: Request, *, title: str, body: str, business: Business, status_code: int = 200, primary: str = "#0071e3"
-) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request,
-        "public/message.html",
-        {"title": title, "body": body, "business": business, "primary": primary},
-        status_code=status_code,
-    )
-
-
 # ----------------------------------------------------------------- tracked links
 
 
@@ -125,11 +113,11 @@ async def follow_link(slug: str, request: Request) -> Response:
     async with services.db.session() as session:
         route = await session.get(RoutingKey, ("link", slug[:16]))
     if route is None or route.target_id is None:
-        return HTMLResponse("<h1>Link not found</h1>", status_code=404)
+        return dead_link(request)
     async with services.db.tenant(route.business_id) as session:
         link = await session.get(TrackedLink, route.target_id)
         if link is None:
-            return HTMLResponse("<h1>Link not found</h1>", status_code=404)
+            return dead_link(request)
         click_id = await record_click(
             session,
             link,
@@ -223,7 +211,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
     page, variants = await _load_page(services, business, page_slug)
     form = await request.form()
     values = {k: str(v).strip() for k, v in form.items()}
-    primary = "#0071e3"
+    primary = INK
     # Spam defences: honeypot field, signed render timestamp (too fast or too old = bot), per-IP limit.
     try:
         ts = int(values.get("ts", "0"))
@@ -232,10 +220,10 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
     age = time.time() - ts
     bot = bool(values.get("website")) or not form_token_valid(services.settings, values.get("tk", ""), page.id, ts)
     if bot or age < 1.5 or age > 86400:
-        return _message_page(request, title="Thanks!", body="We got your message.", business=business)
+        return message_page(request, title="Thanks!", body="We got your message.", business=business)
     email = values.get("email", "").lower()
     if "@" not in email or len(email) > 254:
-        return _message_page(
+        return message_page(
             request,
             title="Please check your email address",
             body="That doesn't look like a valid email. Go back and try again.",
@@ -247,7 +235,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
         try:
             await throttle(session, f"landing:{page.id}:{ip_hash}", limit=10, window=timedelta(hours=1))
         except RateLimited:
-            return _message_page(
+            return message_page(
                 request,
                 title="Too many tries",
                 body="Please wait a little and try again.",
@@ -341,7 +329,7 @@ async def submit_landing_page(business_slug: str, page_slug: str, request: Reque
     redirect_url = page.settings.get("redirect_url")
     if redirect_url:
         return RedirectResponse(redirect_url, status_code=303)
-    return _message_page(request, title="Thank you", body=thank_you, business=business, primary=primary)
+    return message_page(request, title="Thank you", body=thank_you, business=business, primary=primary)
 
 
 @router.get("/c/{token}")
@@ -349,16 +337,16 @@ async def confirm_subscription(token: str, request: Request) -> Response:
     services = _services(request)
     parsed = parse_confirm_token(keys.checking(services.settings, "confirm"), token)
     if parsed is None:
-        return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
+        return dead_link(request, status_code=400)
     business_id, contact_id, _page_id = parsed
     async with services.db.session() as session:
         business = await session.get(Business, business_id)
     if business is None:
-        return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
+        return dead_link(request, status_code=400)
     async with services.db.tenant(business_id) as session:
         contact = await session.get(Contact, contact_id)
         if contact is None or contact.erased_at is not None:
-            return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
+            return dead_link(request, status_code=400)
         pending = (contact.attributes or {}).get("pending_consent")
         if pending:
             await grant_consent(
@@ -376,7 +364,7 @@ async def confirm_subscription(token: str, request: Request) -> Response:
                 {"contact_id": str(contact.id), "event": "stage_entered", "value": contact.stage},
                 business_id=business_id,
             )
-    return _message_page(
+    return message_page(
         request,
         title="You're subscribed",
         body=f"Thanks for confirming. Welcome to {business.name}.",
@@ -402,10 +390,10 @@ async def unsubscribe_page(token: str, request: Request) -> Response:
     services = _services(request)
     target = await _unsubscribe_target(services, token)
     if target is None:
-        return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
+        return dead_link(request, status_code=400)
     business, _ = target
     return templates.TemplateResponse(
-        request, "public/unsubscribe.html", {"business": business, "token": token, "primary": "#0071e3"}
+        request, "public/unsubscribe.html", {"business": business, "token": token, "primary": INK}
     )
 
 
@@ -414,14 +402,14 @@ async def unsubscribe(token: str, request: Request) -> Response:
     services = _services(request)
     target = await _unsubscribe_target(services, token)
     if target is None:
-        return HTMLResponse("<h1>This link is invalid</h1>", status_code=400)
+        return dead_link(request, status_code=400)
     business, contact_id = target
     async with services.db.tenant(business.id) as session:
         contact = await session.get(Contact, contact_id)
         if contact is not None and contact.unsubscribed_at is None:
             await revoke_consent(session, contact, channel="email", source="unsubscribe_link", actor=Actor.public())
             await stop_enrollments(session, business.id, contact.id, reason="unsubscribed")
-    return _message_page(
+    return message_page(
         request,
         title="You're unsubscribed",
         body=f"You won't get marketing emails from {business.name} any more.",

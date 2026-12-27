@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
-from html import escape
-from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 
@@ -25,11 +22,12 @@ from projectx.modules.gtm.models import BrandBook, ChannelAccount, DataRequest
 from projectx.modules.gtm.nurture.newsletter import subscribers
 from projectx.services import Services
 from projectx.spine.ledger.service import Actor
+from projectx.spine.look import INK, dead_link, message_page, page_templates
 from projectx.spine.tenancy.models import Business
 
 router = APIRouter(prefix="/api/v1/b/{business_id}/gtm", tags=["gtm: compliance & sales"])
 public_router = APIRouter(include_in_schema=False)
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[3] / "templates"))
+templates = page_templates()
 
 
 class DataRequestIn(BaseModel):
@@ -144,23 +142,23 @@ async def meta_data_deletion(request: Request) -> Response:
 
 
 @public_router.get("/privacy/deletion/{code}")
-async def deletion_status(code: str) -> HTMLResponse:
-    return HTMLResponse(
-        f"<!doctype html><title>Deletion request</title><main style='font-family:system-ui;"
-        f"max-width:560px;margin:15vh auto'><h1>Deletion request received</h1><p>Reference "
-        f"{escape(code[:40])}. Personal data linked to this account has been erased.</p></main>"
+async def deletion_status(code: str, request: Request) -> HTMLResponse:
+    return message_page(
+        request,
+        title="Deletion request received",
+        body=f"Reference {code[:40]}. Personal data linked to this account has been erased.",
     )
 
 
 @public_router.get("/legal/{business_slug}/{page}")
 async def legal_page(business_slug: str, page: str, request: Request) -> Response:
     if page not in ("privacy", "terms", "data-deletion"):
-        return HTMLResponse("<h1>Not found</h1>", status_code=404)
+        return dead_link(request)
     services: Services = request.app.state.services
     async with services.db.session() as session:
         business = await session.scalar(select(Business).where(Business.slug == business_slug))
     if business is None:
-        return HTMLResponse("<h1>Not found</h1>", status_code=404)
+        return dead_link(request)
     if page in ("privacy", "terms"):  # once the business publishes its own, that is the only one anybody sees
         from projectx.modules.legal.drafting import PolicyDoc
 
@@ -172,7 +170,7 @@ async def legal_page(business_slug: str, page: str, request: Request) -> Respons
     return templates.TemplateResponse(
         request,
         f"public/legal_{page.replace('-', '_')}.html",
-        {"business": business, "contact": contact, "primary": "#0071e3", "updated": utcnow().strftime("%d %B %Y")},
+        {"business": business, "contact": contact, "primary": INK, "updated": utcnow().strftime("%d %B %Y")},
     )
 
 
@@ -251,5 +249,5 @@ async def public_media_kit(business_slug: str, request: Request) -> Response:
         return await landing_page(business_slug, "media-kit", request)
     data = await media_kit_data(services, business)
     return templates.TemplateResponse(
-        request, "public/media_kit.html", {"business": business, "kit": data, "primary": "#0071e3"}
+        request, "public/media_kit.html", {"business": business, "kit": data, "primary": INK}
     )

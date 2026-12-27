@@ -11,6 +11,7 @@ import {
   PageHeader,
   PlatformMark,
   platformLabel,
+  ScrollX,
   Segmented,
   Switch,
   Tabs,
@@ -121,12 +122,12 @@ function ChannelTable({ rows }: { rows: Overview["channels"] }) {
   if (!rows.length)
     return <EmptyState title="No channel data yet" body="Numbers arrive a few hours after posts go out." />;
   return (
-    <div className="overflow-x-auto">
+    <ScrollX label="Numbers in a table">
       <table className="w-full min-w-[640px] text-[13px]">
         <thead>
-          <tr className="text-left text-[12px] text-muted hairline-b">
+          <tr className="caps text-start text-muted hairline-b">
             {["Channel", "Posts", "Reach", "Engagement", "Clicks", "Leads", "Customers"].map((h, i) => (
-              <th key={h} className={i ? "px-3 py-2.5 text-right font-medium" : "px-5 py-2.5 font-medium"}>
+              <th key={h} className={i ? "px-3 py-2.5 text-end font-normal" : "px-5 py-2.5 font-medium"}>
                 {h}
               </th>
             ))}
@@ -151,7 +152,7 @@ function ChannelTable({ rows }: { rows: Overview["channels"] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -469,7 +470,7 @@ function Experiments({ bid }: { bid: string }) {
               );
             })}
           </ul>
-          <p className="mt-3 text-[11px] text-faint">
+          <p className="mt-3 text-[12px] text-faint">
             Indicative: versions post on different days. A winner needs {data.min_reach.toLocaleString()} people reached
             on each and a {formatPercent(data.confidence, 0)} chance of being better.
           </p>
@@ -569,14 +570,14 @@ export function Analytics() {
                   subtitle="Last 90 days. First touch credits who found them; last touch credits who converted them."
                 />
                 {attribution.data?.campaigns.length ? (
-                  <div className="overflow-x-auto pb-2">
+                  <ScrollX label="Campaigns and the leads they brought" className="pb-2">
                     <table className="w-full min-w-[560px] text-[13px]">
                       <thead>
-                        <tr className="text-left text-[12px] text-muted hairline-b">
-                          <th className="px-5 py-2.5 font-medium">Campaign</th>
-                          <th className="px-3 py-2.5 text-right font-medium">First-touch leads</th>
-                          <th className="px-3 py-2.5 text-right font-medium">Last-touch leads</th>
-                          <th className="px-5 py-2.5 text-right font-medium">Revenue</th>
+                        <tr className="caps text-start text-muted hairline-b">
+                          <th className="px-5 py-2.5 font-normal">Campaign</th>
+                          <th className="px-3 py-2.5 text-end font-normal">First-touch leads</th>
+                          <th className="px-3 py-2.5 text-end font-normal">Last-touch leads</th>
+                          <th className="px-5 py-2.5 text-end font-normal">Revenue</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--hairline)]">
@@ -592,7 +593,7 @@ export function Analytics() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </ScrollX>
                 ) : (
                   <p className="px-5 pb-5 text-[14px] text-muted">No attributed results yet.</p>
                 )}
@@ -660,7 +661,7 @@ export function Report() {
         {sentence(r.kind)} review · {formatDate(r.period_start, { day: "numeric", month: "long" })} –{" "}
         {formatDate(r.period_end, { day: "numeric", month: "long" })}
       </p>
-      <h1 className="mt-1 mb-6 text-[30px] font-bold tracking-[-0.03em]">This week</h1>
+      <h1 className="mt-1 mb-6 text-[30px] font-semibold tracking-[-0.032em]">This week</h1>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Leads" value={formatNumber(d.leads)} delta={change(d.leads, d.leads_prev)} />
         <StatTile

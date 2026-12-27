@@ -127,7 +127,7 @@ export function HousePanel({
       <Line label="Rating">
         {member.rating ? (
           <span className="inline-flex items-center gap-1">
-            <Star className="size-3.5 fill-[#eb9a22] text-[#eb9a22]" />
+            <Star className="size-3.5 fill-star text-star" />
             {member.rating.toFixed(1)}
             {rep?.ratings ? <span className="text-muted">from {rep.ratings}</span> : null}
           </span>

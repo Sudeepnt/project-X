@@ -43,7 +43,7 @@ export function AnswerCard({ answer, quiet }: { answer: AskAnswer; quiet?: boole
   // An earlier answer is a reminder of what was said; the links belong to the answer just given.
   const links = quiet ? [] : answer.links;
   return (
-    <div className={cn("rounded-[14px] bg-fill-2 px-4 py-3.5", quiet && "bg-transparent px-0 py-0")}>
+    <div className={cn("rounded-card bg-fill-2 px-4 py-3.5", quiet && "bg-transparent px-0 py-0")}>
       <p className="flex items-start gap-2 text-[13px] text-muted">
         <CornerDownRight className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span className="min-w-0 break-words">
@@ -136,7 +136,7 @@ export function AskBox({
     <section aria-label="Ask" className={className}>
       <form
         onSubmit={submit}
-        className="flex items-center gap-2 rounded-[18px] bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
+        className="flex items-center gap-2 rounded-card bg-surface p-2 ps-4 shadow-[var(--shadow-sm)] ring-1 ring-hairline focus-within:ring-2 focus-within:ring-accent"
       >
         <Sparkles className="size-[18px] shrink-0 text-accent" aria-hidden />
         <label htmlFor={id} className="sr-only">
@@ -144,6 +144,7 @@ export function AskBox({
         </label>
         <input
           id={id}
+          data-ask
           ref={input}
           autoFocus={autoFocus}
           value={text}
@@ -152,7 +153,7 @@ export function AskBox({
           autoComplete="off"
           enterKeyHint="send"
           placeholder="Ask anything, or say what you want done"
-          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-faint focus-visible:outline-none!"
+          className="h-10 min-w-0 flex-1 bg-transparent text-[16px] text-ellipsis placeholder:text-faint focus-visible:outline-none!"
         />
         <Button
           type="submit"
@@ -198,7 +199,7 @@ export function AskBox({
 
       <div aria-live="polite" className="mt-3 empty:mt-0">
         {ask.isPending ? (
-          <p className="flex items-center gap-2 rounded-[14px] bg-fill-2 px-4 py-3.5 text-[14px] text-muted">
+          <p className="flex items-center gap-2 rounded-card bg-fill-2 px-4 py-3.5 text-[14px] text-muted">
             <Spinner className="size-4" /> Working on it
           </p>
         ) : answer ? (

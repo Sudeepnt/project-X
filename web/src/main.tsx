@@ -33,7 +33,13 @@ createRoot(document.getElementById("root")!).render(
       <TooltipProvider>
         <RouterProvider router={router} context={{ queryClient }} />
         <ConfirmHost />
-        <Toaster position="bottom-right" toastOptions={{ className: "!rounded-[14px] !text-[14px]" }} />
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            className:
+              "!rounded-[14px] !border-0 !bg-elevated !text-[14px] !text-text !shadow-[var(--shadow-lg)] !ring-1 !ring-hairline",
+          }}
+        />
       </TooltipProvider>
     </QueryClientProvider>
   </StrictMode>,

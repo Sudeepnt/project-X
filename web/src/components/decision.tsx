@@ -104,7 +104,7 @@ export function DecisionRow({ d, onOpen, open = false }: { d: Decision; onOpen: 
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] font-medium">{d.title}</div>
+        <div className="line-clamp-2 text-[14px] leading-snug font-medium sm:line-clamp-1">{d.title}</div>
         <div className="truncate text-[13px] text-muted">{d.why_now ?? d.summary}</div>
       </div>
       {d.cost_minor ? (
@@ -423,7 +423,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
               {d.result && Object.keys(d.result).length ? (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-muted">What the system noted</summary>
-                  <pre className="mt-1 overflow-x-auto font-mono text-[11px] text-muted">
+                  <pre className="mt-1 overflow-x-auto font-mono text-[12px] text-muted">
                     {JSON.stringify(d.result, null, 2)}
                   </pre>
                 </details>

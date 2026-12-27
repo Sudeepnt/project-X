@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, Globe, Sparkles } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
+import { Halftone } from "@/components/halftone";
 import { Button, Field, Input, Select, Switch, Textarea } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -37,8 +38,8 @@ function Steps({ step }: { step: number }) {
         <li key={label} className="flex items-center gap-2">
           <span
             className={cn(
-              "flex size-6 items-center justify-center rounded-full text-[12px] font-semibold",
-              i < step ? "bg-good text-white" : i === step ? "bg-accent-fill text-white" : "bg-fill text-muted",
+              "flex size-6 items-center justify-center rounded-full font-mono text-[12px] font-medium",
+              i <= step ? "bg-accent-fill text-on-accent" : "bg-fill text-text-2",
             )}
           >
             {i < step ? <Check className="size-3.5" /> : i + 1}
@@ -119,8 +120,9 @@ export function Onboarding() {
       setForm({ ...form, [k]: e.target.value });
 
   return (
-    <div className="min-h-dvh bg-bg px-4 py-12">
-      <div className="mx-auto max-w-[560px]">
+    <main className="relative isolate min-h-dvh px-4 py-10 sm:py-14">
+      <Halftone className="fixed inset-x-0 bottom-0 -z-10 h-[46dvh] w-full opacity-[0.16] [mask-image:linear-gradient(transparent,#000_45%)]" />
+      <div className="mx-auto max-w-[580px]">
         <Steps step={step} />
         <div
           className="rounded-[22px] bg-surface p-7 shadow-[var(--shadow-md)] ring-1 ring-hairline sm:p-9 animate-in"
@@ -129,7 +131,9 @@ export function Onboarding() {
           {step === 0 ? (
             <form onSubmit={create} className="space-y-5">
               <div>
-                <h1 className="text-[26px] font-bold tracking-[-0.03em]">Tell us about your business</h1>
+                <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
+                  Tell us about your business
+                </h1>
                 <p className="mt-1 text-[14px] text-muted">Two minutes. Everything can be changed later.</p>
               </div>
               <Field label="Business name">
@@ -142,11 +146,12 @@ export function Onboarding() {
                     <button
                       key={m.value}
                       type="button"
+                      aria-pressed={form.business_model === m.value}
                       onClick={() => setForm({ ...form, business_model: m.value })}
                       className={cn(
-                        "rounded-[12px] px-3.5 py-3 text-left ring-1 transition-all",
+                        "rounded-control px-3.5 py-3 text-left ring-1 ring-inset transition-colors",
                         form.business_model === m.value
-                          ? "bg-accent-soft ring-accent"
+                          ? "bg-accent-soft ring-2 ring-accent"
                           : "ring-hairline hover:bg-fill-2",
                       )}
                     >
@@ -222,7 +227,9 @@ export function Onboarding() {
                 <div className="mb-3 flex size-11 items-center justify-center rounded-[13px] bg-accent-soft text-accent">
                   <Sparkles className="size-5" />
                 </div>
-                <h1 className="text-[26px] font-bold tracking-[-0.03em]">Draft your brand book</h1>
+                <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
+                  Draft your brand book
+                </h1>
                 <p className="mt-1 text-[14px] text-muted">
                   Your voice, audience and positioning. Every post is checked against it. You'll review and approve it
                   before anything goes out.
@@ -275,7 +282,9 @@ export function Onboarding() {
               <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[var(--good-soft)] text-good">
                 <Check className="size-7" />
               </div>
-              <h1 className="text-[26px] font-bold tracking-[-0.03em]">{business?.name} is set up</h1>
+              <h1 className="font-display text-[30px] leading-tight font-semibold tracking-[-0.022em]">
+                {business?.name} is set up
+              </h1>
               <p className="text-[14px] text-muted">
                 Next: approve your brand book, connect channels, and set one main goal. Your home walks you through it.
               </p>
@@ -291,6 +300,6 @@ export function Onboarding() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

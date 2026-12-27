@@ -6,6 +6,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Badge, Button, Field, Segmented, Select, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { sentence } from "@/lib/format";
 import { useAction, useApi } from "@/lib/queries";
@@ -19,7 +20,7 @@ import { waited } from "@/village/words";
 import { LoadError } from "./system";
 
 type Tab = "work" | "join" | "disputes";
-const MARKS: Mark[] = [{ id: "office", kind: "office", name: "Project X" }];
+const MARKS: Mark[] = [{ id: "office", kind: "office", name: BRAND.name }];
 
 const late = (h: DeskHouse) => h.urgent > 0 || h.oldest_minutes >= 120;
 
@@ -36,11 +37,7 @@ function Queue({ items, onOpen }: { items: QueueItem[]; onOpen: (q: QueueItem) =
             <span
               className={cn(
                 "size-2.5 shrink-0 rounded-full",
-                q.mine
-                  ? "bg-accent-fill"
-                  : q.priority <= 30 || q.waiting_minutes >= 120
-                    ? "bg-critical"
-                    : "bg-[#eb9a22]",
+                q.mine ? "bg-accent-fill" : q.priority <= 30 || q.waiting_minutes >= 120 ? "bg-critical" : "bg-warning",
               )}
             />
             <span className="min-w-0 flex-1">
@@ -155,7 +152,7 @@ export function Desk() {
   const close = () => go({ tab: asked });
   const side = !!(work || dispute || chosen);
   const inset = small
-    ? { left: 0, right: 0, bottom: Math.round((window.innerHeight - 56) * 0.52) }
+    ? { left: 0, right: 0, bottom: Math.round((window.innerHeight - 60) * 0.52) }
     : { left: 376, right: side ? 376 : 0, bottom: 0 };
 
   return (
@@ -222,15 +219,13 @@ export function Desk() {
                 <>
                   {mine.length ? (
                     <>
-                      <h3 className="mb-1 text-[13px] font-semibold text-text-2">In your hands</h3>
+                      <h3 className="caps mb-1.5 text-muted">In your hands</h3>
                       <Queue items={mine} onOpen={open} />
                     </>
                   ) : null}
                   {waiting.length ? (
                     <>
-                      <h3 className={cn("mb-1 text-[13px] font-semibold text-text-2", mine.length && "mt-4")}>
-                        Next for you
-                      </h3>
+                      <h3 className={cn("caps mb-1.5 text-muted", mine.length && "mt-5")}>Next for you</h3>
                       <Queue items={waiting} onOpen={open} />
                     </>
                   ) : null}

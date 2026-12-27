@@ -2,8 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { Halftone } from "@/components/halftone";
 import { Button, Field, Input } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { useMe } from "@/lib/queries";
 
 function AuthLayout({
@@ -17,18 +19,36 @@ function AuthLayout({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const name = (
+    <span className="flex items-center gap-2.5">
+      <img src="/favicon.svg" alt="" className="size-9 dark:invert" />
+      <span className="font-display text-[21px] font-semibold tracking-[-0.018em]">{BRAND.name}</span>
+    </span>
+  );
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
-      <div className="mb-8 flex items-center gap-2.5">
-        <img src="/favicon.svg" alt="" className="size-9" />
-        <span className="text-[19px] font-semibold tracking-[-0.02em]">Project X</span>
+    <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="relative hidden p-3 lg:block">
+        <div className="relative h-full overflow-hidden rounded-[22px] bg-panel shadow-[var(--shadow-sm)] ring-1 ring-hairline">
+          <Halftone className="absolute inset-0 size-full opacity-85" />
+          <div className="relative p-9">
+            {name}
+            <p className="mt-10 max-w-[13em] font-display text-[clamp(30px,3.1vw,44px)] leading-[1.08] font-medium tracking-[-0.024em]">
+              Your business, run for you. You say yes or no.
+            </p>
+          </div>
+        </div>
       </div>
-      <div className="w-full max-w-[400px] rounded-[22px] bg-surface p-7 shadow-[var(--shadow-md)] ring-1 ring-hairline sm:p-8 animate-in">
-        <h1 className="text-[24px] font-bold tracking-[-0.03em]">{title}</h1>
-        {subtitle ? <p className="mt-1.5 text-[14px] text-muted">{subtitle}</p> : null}
-        <div className="mt-6">{children}</div>
+      <div className="flex flex-col items-center justify-center px-5 py-12 sm:px-8">
+        <div className="w-full max-w-[380px] animate-in">
+          <div className="mb-10 lg:hidden">{name}</div>
+          <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.022em]">{title}</h1>
+          {subtitle ? <p className="mt-1.5 text-[15px] text-muted">{subtitle}</p> : null}
+          <div className="mt-7">{children}</div>
+          {footer ? (
+            <div className="mt-7 border-t border-hairline pt-5 text-center text-[14px] text-muted">{footer}</div>
+          ) : null}
+        </div>
       </div>
-      {footer ? <div className="mt-6 text-[14px] text-muted">{footer}</div> : null}
     </main>
   );
 }
@@ -41,7 +61,7 @@ function useNext(): string {
 
 function FormError({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="rounded-[10px] bg-[var(--critical-soft)] px-3 py-2 text-[13px] text-critical">
+    <p role="alert" className="rounded-control bg-[var(--critical-soft)] px-3.5 py-2.5 text-[13.5px] text-critical">
       {error}
     </p>
   ) : null;

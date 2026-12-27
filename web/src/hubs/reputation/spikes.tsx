@@ -23,7 +23,7 @@ export function SpikeNow({ bid, spike }: { bid: string; spike: Spike }) {
   return (
     <div
       role="status"
-      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-[var(--critical-soft)] px-5 py-4"
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-card bg-[var(--critical-soft)] px-5 py-4"
     >
       <div className="flex min-w-0 items-start gap-3">
         <TriangleAlert className="mt-0.5 size-5 shrink-0 text-critical" aria-hidden />

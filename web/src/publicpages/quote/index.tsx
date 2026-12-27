@@ -1,13 +1,15 @@
 /** A quote, as the customer sees it: what is offered, the total, and two answers. No sign-in. */
+
 import { useState } from "react";
 import { Loaded } from "@/components/kit";
+import { Message, PublicFrame } from "@/components/public";
 import { Button, Field, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { ApiError, api } from "@/lib/api";
+import { BRAND } from "@/lib/brand";
 import { formatDate, formatDateTime, formatMoney, sentence } from "@/lib/format";
 import { useParams } from "@/lib/nav";
 import { useAction, useApi } from "@/lib/queries";
-import { Message, PublicShell } from "./shell";
 
 interface PublicQuote {
   from: string;
@@ -80,7 +82,9 @@ function Offer({ q, token }: { q: PublicQuote; token: string }) {
     <>
       <div className="px-6 pt-7 pb-5">
         <p className="text-[13px] font-medium text-muted">Quote {q.number}</p>
-        <h1 className="mt-1 text-[24px] font-bold leading-tight tracking-[-0.02em] break-words">From {q.from}</h1>
+        <h1 className="mt-1 font-display text-[28px] leading-tight font-semibold tracking-[-0.02em] break-words">
+          From {q.from}
+        </h1>
         <p className="mt-1 text-[14px] text-text-2">Good until {formatDate(q.valid_until, FULL_DATE)}</p>
       </div>
       <ul className="divide-y divide-hairline border-y border-hairline">
@@ -162,7 +166,7 @@ export function Page() {
   const query = useApi<PublicQuote>(token ? `/api/v1/public/quotes/${encodeURIComponent(token)}` : null);
   const missing = query.error instanceof ApiError && query.error.status === 404;
   return (
-    <PublicShell>
+    <PublicFrame note={`Sent with ${BRAND.name}`}>
       {missing || !token ? (
         <Message mood="problem" title="This quote can't be found">
           The link may be incomplete, or the quote is not ready yet. Open it again from the email, or ask the sender for
@@ -175,6 +179,6 @@ export function Page() {
           </Loaded>
         </div>
       )}
-    </PublicShell>
+    </PublicFrame>
   );
 }

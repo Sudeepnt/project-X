@@ -90,45 +90,45 @@ interface Look {
 }
 
 const DAY: Look = {
-  sky: "#cfe8f1",
-  grass: "#a8cc7e",
-  edge: "#c9b48c",
-  road: "#f0e3c6",
-  water: "#8fcbdc",
+  sky: "#e3e6e2",
+  grass: "#bcc8a4",
+  edge: "#cdbf9f",
+  road: "#f1e9d8",
+  water: "#bccfd0",
   sun: "#fff1da",
   sunPower: 2.3,
-  sky2: "#eaf4f7",
-  ground: "#8fa56f",
+  sky2: "#f3f3ee",
+  ground: "#9aa584",
   hemi: 1.5,
   ambient: 0.45,
-  leaf: ["#5f9e4f", "#7fb257", "#4c8c55"],
-  dark: "#5f7480",
+  leaf: ["#7c9672", "#96a97c", "#65846a"],
+  dark: "#64716f",
   light: "#ffe7a8",
 };
 const NIGHT: Look = {
-  sky: "#141d2b",
-  grass: "#3f6350",
+  sky: "#191b1e",
+  grass: "#46554a",
   edge: "#5a564c",
-  road: "#8b887f",
-  water: "#213a50",
+  road: "#86837a",
+  water: "#26333a",
   sun: "#e3e8fa",
   sunPower: 1.15,
-  sky2: "#93a5bd",
-  ground: "#2a3f36",
+  sky2: "#9ea6ab",
+  ground: "#2f3a34",
   hemi: 1.25,
   ambient: 0.35,
-  leaf: ["#3e6b50", "#4a7a55", "#386049"],
-  dark: "#222c3d",
+  leaf: ["#456051", "#516c58", "#3b5447"],
+  dark: "#262b30",
   light: "#ffd27a",
 };
 
-const ROOFS = ["#c4694a", "#4f6d8f", "#7a8f4f", "#8a5a78", "#c7963f", "#3f8580", "#a34e4e", "#66628f"];
+const ROOFS = ["#bd7a5e", "#6b7f92", "#8a9669", "#8f6f80", "#c49b56", "#5f8781", "#a5655d", "#77749a"];
 const WALLS = ["#f6efe1", "#f3e4cf", "#e9ece8", "#f4dccb", "#e6e3f0", "#f7f3ea"];
 const TONES: Record<Tone, string> = {
-  accent: "#1c7be0",
-  good: "#28a765",
-  warning: "#eb9a22",
-  critical: "#db4a3f",
+  accent: "#4a7fb8",
+  good: "#4f9a70",
+  warning: "#d08a2c",
+  critical: "#c5493e",
   quiet: "#8b94a0",
 };
 
@@ -608,7 +608,7 @@ export class VillageScene {
       fountain.add(mesh);
     };
     add(new CylinderGeometry(2.5, 2.7, 0.7, 40), stone, 0.35);
-    add(new CylinderGeometry(2.15, 2.15, 0.1, 40), look === DAY ? "#7fbccb" : "#2d5a7a", 0.72, true);
+    add(new CylinderGeometry(2.15, 2.15, 0.1, 40), look === DAY ? "#a9c3c4" : "#33505a", 0.72, true);
     add(new CylinderGeometry(0.3, 0.45, 1.9, 16), stone, 1.4);
     add(new CylinderGeometry(1.05, 0.4, 0.4, 24), stone, 2.4);
     add(new TorusGeometry(2.45, 0.16, 8, 48).rotateX(Math.PI / 2), stone, 0.72);
@@ -650,13 +650,13 @@ export class VillageScene {
         part(new BoxGeometry(w, h, 4.4), "#f4ede0", 0, h / 2, 0);
         const roof = gable();
         roof.scale(w + 1, 2.3, 5.4);
-        part(roof, office ? "#1c5a9e" : "#28765f", 0, h, 0);
-        part(new BoxGeometry(1.3, 2, 0.12), office ? "#123c69" : "#1b5040", 0, 1, 2.23);
+        part(roof, office ? "#34363b" : "#4d7a68", 0, h, 0);
+        part(new BoxGeometry(1.3, 2, 0.12), office ? "#1f2024" : "#2f5145", 0, 1, 2.23);
         for (const px of office ? [-3, -1.7, 1.7, 3] : [-1.8, 1.8])
           for (const py of office ? [1.5, 3.9] : [1.7])
             part(new BoxGeometry(0.85, 1.1, 0.1), look.light, px, py, 2.23, true);
         part(new CylinderGeometry(0.42, 0.42, 1.2, 12), "#f4ede0", 0, h + 2.7, 0);
-        part(new ConeGeometry(0.7, 1, 12), office ? "#1c5a9e" : "#28765f", 0, h + 3.8, 0);
+        part(new ConeGeometry(0.7, 1, 12), office ? "#34363b" : "#4d7a68", 0, h + 3.8, 0);
         top = h + 5.4;
       }
       g.position.set(x, 0, z);

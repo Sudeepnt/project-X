@@ -13,6 +13,7 @@ from typing import Any
 from xml.sax.saxutils import escape
 
 from projectx.modules.product.offers import offers_in
+from projectx.spine.look import contrast
 
 
 def page_url(base: str, slug: str) -> str:
@@ -98,40 +99,6 @@ def json_ld(base: str, name: str, description: str, pages: list[Any], settings: 
 
 
 # ---------------------------------------------------------------- accessibility basics
-
-
-def _rgb(colour: str) -> tuple[float, float, float] | None:
-    value = colour.strip().lstrip("#")
-    if len(value) == 3:
-        value = "".join(c * 2 for c in value)
-    if len(value) != 6:
-        return None
-    try:
-        return int(value[0:2], 16) / 255, int(value[2:4], 16) / 255, int(value[4:6], 16) / 255
-    except ValueError:
-        return None
-
-
-def _luminance(colour: str) -> float | None:
-    rgb = _rgb(colour)
-    if rgb is None:
-        return None
-    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
-def contrast(a: str, b: str) -> float | None:
-    """The contrast between two colours, from 1 (the same) to 21 (black on white). None when one can't be read."""
-    la, lb = _luminance(a), _luminance(b)
-    if la is None or lb is None:
-        return None
-    hi, lo = max(la, lb), min(la, lb)
-    return round((hi + 0.05) / (lo + 0.05), 2)
-
-
-def on_colour(background: str) -> str:
-    """Black or white, whichever reads better on this colour (used for the words on a button)."""
-    return "#ffffff" if (contrast(background, "#ffffff") or 21) >= (contrast(background, "#111111") or 1) else "#111111"
 
 
 def accessibility(pages: list[Any], accent: str, background: str) -> list[dict[str, str]]:

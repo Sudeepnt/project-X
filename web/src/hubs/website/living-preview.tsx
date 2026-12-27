@@ -153,7 +153,7 @@ export function PreviewSection({ bid, site, state }: { bid: string; site: Site; 
 function Changed({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div className={cn("relative rounded-[10px] ring-2 ring-accent", className)}>
-      <span className="absolute -top-2.5 start-3 inline-flex items-center gap-1 rounded-full bg-accent-fill px-2 py-0.5 text-[12px] font-medium text-white">
+      <span className="absolute -top-2.5 start-3 inline-flex items-center gap-1 rounded-full bg-accent-fill px-2 py-0.5 text-[12px] font-medium text-on-accent">
         <Sparkles className="size-3" aria-hidden />
         {label}
       </span>
@@ -167,7 +167,7 @@ function FakeButton({ children, strong }: { children: ReactNode; strong?: boolea
     <span
       className={cn(
         "inline-block max-w-full truncate rounded-[9px] px-3 py-1.5 text-[13px] font-medium",
-        strong ? "bg-accent-fill text-white" : "bg-fill text-text",
+        strong ? "bg-accent-fill text-on-accent" : "bg-fill text-text",
       )}
     >
       {children}

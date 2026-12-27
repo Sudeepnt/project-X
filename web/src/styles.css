@@ -1,78 +1,96 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/geist-mono/index.css";
+@import "@fontsource-variable/newsreader/index.css";
 
 /* ------------------------------------------------------------------ design tokens
-   Apple-like: system type, quiet neutrals, one accent, hairline borders, soft depth.
-   Light and dark are each chosen, not flipped. Chart series colors are validated with the
-   dataviz palette checker against these exact surfaces. */
+   Warm paper, ink, one quiet green. Colour is kept for state and for charts; what can be pressed is ink.
+   Light and dark are each chosen, not flipped. Every text colour is at least 4.5:1 on every surface it sits on,
+   and the chart colours pass the dataviz palette checker on these exact surfaces. The rules: docs/DESIGN.md. */
 :root {
   color-scheme: light;
-  --bg: #f5f5f7;
+  --bg: #f5f4f0; /* the canvas the panels lie on */
+  --panel: #fcfbf9; /* the side panel */
   --surface: #ffffff;
-  --surface-2: #fbfbfd;
+  --surface-2: #faf9f6;
   --elevated: #ffffff;
-  --text: #1d1d1f;
-  --text-2: #424245;
-  --muted: #5c5c61;
-  --faint: #6b6b70;
-  --hairline: rgb(0 0 0 / 0.08);
-  --hairline-strong: rgb(0 0 0 / 0.14);
-  --fill: rgb(118 118 128 / 0.12);
-  --fill-2: rgb(118 118 128 / 0.08);
-  --accent: #0062c4;
-  --accent-hover: #006ad3;
-  --accent-soft: rgb(0 113 227 / 0.1);
-  --accent-fill: #0062c4;
+  --text: #1b1b1d;
+  --text-2: #3b3b40;
+  --muted: #5f5f66;
+  --faint: #64646b;
+  --hairline: rgb(40 38 28 / 0.09);
+  --hairline-strong: rgb(40 38 28 / 0.15);
+  --fill: rgb(58 56 47 / 0.1);
+  --fill-2: rgb(58 56 47 / 0.055);
+  --accent: #1b1b1d; /* links and icons that can be pressed: ink, underlined */
+  --accent-soft: rgb(58 56 47 / 0.1); /* what is chosen or open */
+  --accent-fill: #202123; /* the main button */
   --on-accent: #ffffff;
-  --good: #066b06;
-  --warning: #974400;
-  --critical: #b42a2a;
-  --good-soft: rgb(12 163 12 / 0.12);
-  --warning-soft: rgb(250 178 25 / 0.18);
-  --critical-soft: rgb(208 59 59 / 0.12);
-  --series-1: #0071e3;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --grid: rgb(0 0 0 / 0.06);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
-  --shadow-md: 0 4px 24px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.04);
-  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.14), 0 4px 12px rgb(0 0 0 / 0.06);
+  --info: #465463;
+  --info-soft: rgb(90 107 128 / 0.11);
+  --good: #2b6847;
+  --warning: #85540f;
+  --critical: #a5362d;
+  --critical-fill: #a83a32; /* behind white text */
+  --good-soft: rgb(43 104 71 / 0.1);
+  --warning-soft: rgb(192 138 53 / 0.18);
+  --critical-soft: rgb(165 54 45 / 0.09);
+  --series-1: #2a8259;
+  --series-2: #bd7f22;
+  --series-3: #4a7fb8;
+  --star: #b9771c; /* a rating, and nothing else */
+  --tick: #454644; /* the filled ticks of a meter */
+  --grid: rgb(40 38 28 / 0.07);
+  --shadow-sm: 0 1px 2px rgb(40 38 28 / 0.05);
+  --shadow-md: 0 6px 24px rgb(40 38 28 / 0.08), 0 1px 3px rgb(40 38 28 / 0.05);
+  --shadow-lg: 0 28px 70px rgb(40 38 28 / 0.2), 0 6px 18px rgb(40 38 28 / 0.08);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #1c1c1e;
-  --surface-2: #161618;
-  --elevated: #2c2c2e;
-  --text: #f5f5f7;
-  --text-2: #d2d2d7;
-  --muted: #a1a1a6;
-  --faint: #9a9aa0;
-  --hairline: rgb(255 255 255 / 0.1);
+  --bg: #131315;
+  --panel: #1b1b1d;
+  --surface: #232427;
+  --surface-2: #1e1f21;
+  --elevated: #28292c;
+  --text: #f4f3ef;
+  --text-2: #d5d4cf;
+  --muted: #a8a8ad;
+  --faint: #a4a4aa;
+  --hairline: rgb(255 255 255 / 0.09);
   --hairline-strong: rgb(255 255 255 / 0.16);
-  --fill: rgb(118 118 128 / 0.24);
-  --fill-2: rgb(118 118 128 / 0.16);
-  --accent: #5cafff; /* text and links: readable on dark surfaces */
-  --accent-hover: #6bb4ff;
-  --accent-fill: #0a6fd6; /* filled buttons: white text stays readable */
-  --accent-soft: rgb(10 132 255 / 0.16);
-  --good: #30d158;
-  --warning: #ffb340;
-  --critical: #ff6961;
-  --good-soft: rgb(48 209 88 / 0.16);
-  --warning-soft: rgb(255 179 64 / 0.16);
-  --critical-soft: rgb(255 105 97 / 0.16);
-  --series-1: #0a84ff;
-  --series-2: #d95926;
-  --series-3: #199e70;
+  --fill: rgb(255 255 255 / 0.11);
+  --fill-2: rgb(255 255 255 / 0.06);
+  --accent: #f4f3ef;
+  --accent-soft: rgb(255 255 255 / 0.11);
+  --accent-fill: #f6f5f1;
+  --on-accent: #1b1b1d;
+  --info: #b9c6d6;
+  --info-soft: rgb(150 172 200 / 0.15);
+  --good: #9ccab0;
+  --warning: #e0b77a;
+  --critical: #f0a199;
+  --critical-fill: #b0433a;
+  --good-soft: rgb(156 202 176 / 0.13);
+  --warning-soft: rgb(224 183 122 / 0.15);
+  --critical-soft: rgb(240 161 153 / 0.14);
+  --series-1: #4fa078;
+  --series-2: #bf8530;
+  --series-3: #5f93cc;
+  --star: #e0a94a;
+  --tick: #dcdbd6;
   --grid: rgb(255 255 255 / 0.07);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 4px 24px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 24px 60px rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 6px 24px rgb(0 0 0 / 0.36);
+  --shadow-lg: 0 28px 70px rgb(0 0 0 / 0.6);
 }
+
+/* Light or dark is the person's choice, kept on <html>; the device only decides when they left it to the device. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-panel: var(--panel);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-elevated: var(--elevated);
@@ -81,20 +99,61 @@
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
   --color-fill: var(--fill);
   --color-fill-2: var(--fill-2);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-star: var(--star);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-good: var(--good);
   --color-warning: var(--warning);
   --color-critical: var(--critical);
+  --color-critical-fill: var(--critical-fill);
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
-  --radius-control: 10px;
-  --radius-card: 18px;
+    "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --font-display: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --radius-control: 11px;
+  --radius-card: 16px;
+}
+
+/* The small typewriter label above a group, a number or a column. A few words, never a sentence. */
+@utility caps {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+@layer base {
+  /* A grid with one column is never wider than the page, however long a word or a name in it is. */
+  .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  /* A column's name starts where its words start. */
+  th {
+    text-align: start;
+  }
+  /* Icons are drawn as thin as the letters beside them. */
+  svg.lucide {
+    stroke-width: 1.65;
+  }
+  /* Ink alone doesn't say "press me": a link written in ink is underlined, unless it sits in a filled shape. */
+  :where(a, button).text-accent:not([class*="bg-"]) {
+    text-decoration-line: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3.5px;
+  }
+  :where(a, button).text-accent:not([class*="bg-"]):hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 html {
@@ -108,10 +167,9 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.47;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv11", "ss01";
 }
 .tabular {
   font-variant-numeric: tabular-nums;
@@ -120,15 +178,14 @@ body {
   background: var(--accent-soft);
 }
 :focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
 }
 * {
   -webkit-tap-highlight-color: transparent;
 }
 .glass {
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }

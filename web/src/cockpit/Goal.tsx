@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui";
+import { Badge, Meter } from "@/components/ui";
 import { formatNumber, formatPercent, sentence } from "@/lib/format";
 import { Link } from "@/lib/nav";
 import type { Goal } from "@/lib/types";
@@ -25,12 +25,12 @@ export function GoalSummary({ goal, bid }: { goal: Goal; bid: string }) {
   return (
     <Link
       to={`/b/${bid}/goals/${goal.id}` as string}
-      className="block rounded-[18px] bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
+      className="block rounded-card bg-surface p-5 shadow-[var(--shadow-sm)] ring-1 ring-hairline transition-shadow hover:shadow-[var(--shadow-md)]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[13px] text-muted">Main goal</div>
-          <div className="mt-0.5 truncate text-[17px] font-semibold tracking-[-0.02em]">{goal.title}</div>
+          <div className="caps text-muted">Main goal</div>
+          <div className="mt-1.5 truncate text-[17px] font-semibold tracking-[-0.02em]">{goal.title}</div>
         </div>
         {pace ? (
           <Badge tone={PACE_TONE[pace] ?? "neutral"}>{sentence(pace)}</Badge>
@@ -39,27 +39,17 @@ export function GoalSummary({ goal, bid }: { goal: Goal; bid: string }) {
         ) : null}
       </div>
       <div className="mt-4 flex flex-wrap items-end gap-x-2 gap-y-1">
-        <span className="text-[34px] font-semibold leading-none tracking-[-0.03em] tabular">
+        <span className="text-[34px] font-semibold leading-none tracking-[-0.045em] tabular">
           {formatNumber(goal.current_value)}
         </span>
         <span className="pb-1 text-[14px] text-muted">
           of {formatNumber(goal.target_value)} {goal.metric_label.toLowerCase()}
         </span>
       </div>
-      <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-fill-2"
-        role="progressbar"
-        aria-label={`${goal.metric_label} progress`}
-        aria-valuenow={Math.round(progress * 100)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div
-          className="h-full rounded-full bg-accent-fill transition-[width] duration-700"
-          style={{ width: `${progress * 100}%` }}
-        />
+      <div className="mt-4">
+        <Meter value={progress} label={`${goal.metric_label} progress`} />
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-muted">
         <span>{daysLeft === 1 ? "1 day left" : `${formatNumber(daysLeft)} days left`}</span>
         {forecast ? (
           <span>
