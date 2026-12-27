@@ -5,10 +5,16 @@ BACKEND := cd backend &&
 WEB := cd web &&
 
 .PHONY: help setup db-start db-stop db-setup db-reset migrate api worker seed test lint fmt typecheck \
-        web-install web-dev web-build web-check openapi check
+        web-install web-dev web-build web-check openapi check look look-stop
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2}'
+
+look:  ## See the whole product: starts everything, prints one address and the sign-ins
+	./infra/scripts/look.sh
+
+look-stop:  ## Stop what `make look` started
+	./infra/scripts/look.sh stop
 
 setup: db-start db-setup migrate web-install  ## First-time setup: database, migrations, web dependencies
 	$(BACKEND) uv sync

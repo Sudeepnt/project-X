@@ -46,3 +46,4 @@ var/
 
 # --- Cloud session database (infra/scripts/cloud-start.sh) ---
 .pgdata/
+.look/

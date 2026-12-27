@@ -26,6 +26,15 @@ department. The first module is **GTM** (go-to-market).
 Requirements: macOS or Linux, [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/),
 PostgreSQL 18 with pgvector (`brew install postgresql@18 pgvector uv pnpm`).
 
+To look around, one command starts everything (its own database, the API, the cockpit, the worker, practice
+businesses) and prints one address with the sign-ins:
+
+```bash
+make look        # http://localhost:8010, or the next free port · stop it: make look-stop
+```
+
+To work on the code:
+
 ```bash
 make setup     # start Postgres, create the app role and databases, migrate, install web deps
 make api       # API on http://localhost:8010  (docs at /api/docs)

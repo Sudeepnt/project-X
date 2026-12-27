@@ -67,6 +67,8 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-27 — One command to see the whole product: `make look` (`infra/scripts/look.sh`). Its own database, port and
+  folder, four sign-ins, no real key, every email caught. Tried from a fresh copy as an ordinary user on Linux.
 - 2026-12-27 — A new look for every screen, page and email, from the owner's pictures (`docs/DESIGN.md`): paper, white
   sheets, ink, one floating side panel for clients and for our employees, small capitals for labels, a serif for names.
   Three typefaces come with the app, nothing is loaded from outside. The look of what the server makes is in one place

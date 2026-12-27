@@ -368,6 +368,13 @@ customers pay about 1 month after invoice.
 
 ## How to run
 
+**To see the whole product (any Mac or Linux computer, not as root):** `make look`, or `infra/scripts/look.sh`. It
+installs, builds, starts its own PostgreSQL on port 55433, fills it with practice businesses, and prints one address
+(http://localhost:8010, or the next free port up to 8014) with four sign-ins: two clients, our employee, our staff.
+Everything it makes is in `.look/` (never committed; the sign-ins are in `.look/sign-in.txt`, the emails it writes in
+`.look/mail/`). It reads no `.env`, so no real key is used. `look.sh stop` keeps the data; `look.sh reset` throws it
+away. Give the owner that address after every piece of work they may want to try.
+
 **Cloud session:** `.claude/settings.json` runs `infra/scripts/cloud-start.sh` at start. It installs uv and the
 backend's packages and starts PostgreSQL 18 + pgvector on port 5433 with the non-superuser role `projectx` and the
 databases `projectx` and `projectx_test`, and sets `PX_TEST_DATABASE_URL`. Its log is in `/tmp/projectx-start/`. If it

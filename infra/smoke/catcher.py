@@ -1,4 +1,7 @@
-"""A local mail catcher for the smoke run: accepts every mail on 127.0.0.1:1025 and saves it, envelope included."""
+"""A local mail catcher (smoke run, look.sh): takes every mail on 127.0.0.1 and saves it, envelope included.
+
+Usage: catcher.py [folder] [port]
+"""
 
 from __future__ import annotations
 
@@ -8,6 +11,7 @@ import sys
 import time
 
 OUT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "mail")
+PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 1025
 
 
 async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -41,7 +45,7 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> 
 
 
 async def main() -> None:
-    server = await asyncio.start_server(handle, "127.0.0.1", 1025)
+    server = await asyncio.start_server(handle, "127.0.0.1", PORT)
     async with server:
         await server.serve_forever()
 
