@@ -70,7 +70,8 @@ Future modules (finance, legal, people…) plug in the same way.
 - 2026-12-27 — Social media posts, from idea to posted, on both sides (`docs/POSTS.md`): own words and own files, a
   look at each platform, the yes on the post itself, change the time, stop, take down, post by hand; a desk page over
   every business our people look after, and the list of what each platform still needs from us. Fixed: a moved post
-  kept its old time, a post that was put away still went out, and with several accounts the choice was left to chance.
+  kept its old time, a post that was put away still went out, with several accounts the choice was left to chance, and
+  the card in "Waiting for you" showed neither the pictures nor the later parts of a thread.
 - 2026-12-26 — The last small gaps: trademarks, licences, talks, journalists, events, calendar events and websites can
   be corrected and removed (`tests/test_change_and_remove.py`); a website has its own contact details, colour and a
   line per page for search engines; partners are emailed our answer, see what they earned, and staff record what was

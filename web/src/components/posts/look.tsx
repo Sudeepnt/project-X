@@ -28,7 +28,7 @@ export interface LookProps {
   missing?: string;
 }
 
-function Files({ media, tall, rounded }: { media: PostFile[]; tall?: boolean; rounded?: boolean }) {
+export function PostFiles({ media, tall, rounded }: { media: PostFile[]; tall?: boolean; rounded?: boolean }) {
   const [at, setAt] = useState(0);
   const [broken, setBroken] = useState<string | null>(null);
   const m = media[Math.min(at, media.length - 1)];
@@ -119,7 +119,7 @@ export function PostLook({ platform, name, handle, title, text, thread = [], med
     return (
       <section aria-label={label} className="rounded-[16px] bg-surface p-5 ring-1 ring-hairline">
         {title ? <h3 className="mb-2 text-[18px] font-semibold tracking-[-0.01em] break-words">{title}</h3> : null}
-        <Files media={media} rounded />
+        <PostFiles media={media} rounded />
         <Words platform={platform} text={[text, ...thread].join("\n\n")} />
       </section>
     );
@@ -128,7 +128,7 @@ export function PostLook({ platform, name, handle, title, text, thread = [], med
       <section aria-label={label} className="flex gap-2.5 rounded-[16px] bg-fill-2 p-4">
         <Face name={name} />
         <div className="min-w-0 flex-1 overflow-hidden rounded-[16px] rounded-tl-[4px] bg-surface ring-1 ring-hairline">
-          <Files media={media} />
+          <PostFiles media={media} />
           <div className="px-3.5 py-2.5">
             {who}
             <div className="mt-1">
@@ -146,7 +146,7 @@ export function PostLook({ platform, name, handle, title, text, thread = [], med
           {who}
         </div>
         {media.length ? (
-          <Files media={media} tall />
+          <PostFiles media={media} tall />
         ) : (
           <div className="flex h-40 items-center justify-center bg-fill-2 px-4 text-center text-[13px] text-muted">
             {missing ??
@@ -179,7 +179,7 @@ export function PostLook({ platform, name, handle, title, text, thread = [], med
               </div>
               {i === 0 && media.length ? (
                 <div className="mt-2.5">
-                  <Files media={media} rounded />
+                  <PostFiles media={media} rounded />
                 </div>
               ) : null}
             </div>

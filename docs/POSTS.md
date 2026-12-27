@@ -12,6 +12,8 @@ One place for how posting works, for whoever changes it next. The code is in `ba
 3. **Checks** run: brand, claims, the same text posted before, the platform's limits. A failed check stops it.
 4. **One card asks for a yes** (`gtm.publish_post`), or one per platform a person has to post on by hand
    (`gtm.publish_manual`). The yes covers the exact words and pictures (`content/approval.py`); an edit asks again.
+   So every place that takes the yes shows all of it: each part of a thread and each picture, on the post itself and on
+   the card in "Waiting for you" (`web/src/__tests__/postCard.test.tsx`).
 5. **It goes out** at its time (`Post` rows and `gtm.publish` jobs), is read back, and its numbers come in.
 
 ## Where a post stands

@@ -6,6 +6,8 @@
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatDateTime, formatMoney, sentence } from "@/lib/format";
+import type { PostFile } from "@/lib/types";
+import { PostFiles } from "./posts/look";
 
 type Bag = Record<string, unknown>;
 
@@ -88,6 +90,10 @@ export function CardPreview({
         {Array.isArray(sections) ? sections.map((s) => sectionText(s)).join("\n\n") : null}
       </Letter>,
     );
+  const media = take("media");
+  if (Array.isArray(media) && media.some((m) => isBag(m) && (m.url || m.kind)))
+    parts.push(<PostFiles key="media" media={media.filter(isBag) as PostFile[]} rounded />);
+
   const thread = take("thread");
   if (Array.isArray(thread) && thread.length)
     parts.push(

@@ -18,7 +18,8 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useMe, useSees } from "@/lib/queries";
-import type { Check as CheckT, Decision } from "@/lib/types";
+import type { Check as CheckT, Decision, PostFile } from "@/lib/types";
+import { PostFiles } from "./posts/look";
 import { CardPreview } from "./preview";
 
 const INVALIDATE = (bid: string) => [
@@ -35,6 +36,7 @@ interface PreviewVariant {
   text: string;
   title?: string;
   thread?: string[];
+  media?: PostFile[];
   spec?: { brand?: CheckT; specs?: CheckT; ai_label?: string };
   ab?: "B";
 }
@@ -354,6 +356,15 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
           {variants.length ? (
             <div className="space-y-4">
               <ChecksList checks={(d.preview?.checks as Record<string, CheckT>) ?? undefined} />
+              {d.subject_type === "content" && d.subject_id ? (
+                <Link
+                  to={`/b/${bid}/content` as never}
+                  search={{ item: d.subject_id } as never}
+                  className="inline-block text-[13px] font-medium text-accent hover:underline"
+                >
+                  Open the post: see how it looks, change its time
+                </Link>
+              ) : null}
               {variants.map((v) => (
                 <div key={v.id} className="overflow-hidden rounded-[16px] ring-1 ring-hairline">
                   <div className="flex items-center gap-2 px-4 py-2.5 hairline-b">
@@ -373,6 +384,24 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
                     value={edits[v.id] ?? v.text}
                     onChange={(e) => setEdits({ ...edits, [v.id]: e.target.value })}
                   />
+                  {v.thread?.length ? (
+                    <ol className="space-y-2 px-4 pb-3 text-[14px]">
+                      {v.thread.map((part, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a thread only have their place
+                        <li key={i} dir="auto" className="rounded-[12px] bg-fill-2 px-3 py-2 break-words">
+                          <span className="block text-[12px] text-muted">
+                            Then, post {i + 2} of {(v.thread?.length ?? 0) + 1}
+                          </span>
+                          <span className="whitespace-pre-wrap">{part}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : null}
+                  {v.media?.length ? (
+                    <div className="px-4 pb-4">
+                      <PostFiles media={v.media} rounded />
+                    </div>
+                  ) : null}
                   {v.spec?.specs?.issues.length ? (
                     <div className="px-4 pb-3">
                       <ChecksList checks={{ specs: v.spec.specs }} />
