@@ -12,7 +12,8 @@ import importlib
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
 from fastapi import APIRouter
@@ -49,6 +50,29 @@ class BriefingItem:
 
 
 @dataclass
+class WorkItem:
+    """One piece of work a department has going on or has planned, for the live view (`spine.floor`).
+
+    Say only what a record says: a piece of work that is waiting is waiting, and `done`/`of` are filled in only where
+    the steps can be counted."""
+
+    key: str  # "<kind>:<id>": the same while the work moves on, so a screen can show it moving
+    agent: str  # the pack whose work it is, or the department's own key when its head does it
+    title: str  # as the business knows it; may name a customer, so only the business itself reads it
+    plain: str  # the same without any name: what our own people read
+    step: str = ""  # what is happening to it now, in a few words
+    column: Literal["next", "working", "needs_you"] = "working"
+    at: datetime | date | None = None
+    when: Literal["since", "due", "starts"] = "since"  # what `at` is
+    done: int | None = None
+    of: int | None = None
+    person_id: uuid.UUID | None = None  # the member of the business who has it in hand
+    late: bool = False
+    private_step: bool = False  # the step's words quote the record itself (a clause, a plan): the business's only
+    waits: bool = False  # the next step is someone else's, outside: a customer, a supplier, a date
+
+
+@dataclass
 class Module:
     key: str
     title: str
@@ -61,6 +85,9 @@ class Module:
     on_manual_task_done: Callable[[Services, uuid.UUID, Decision], Awaitable[None]] | None = None
     briefing: Callable[[AsyncSession, uuid.UUID], Awaitable[list[BriefingItem]]] | None = None
     numbers: Callable[[AsyncSession, uuid.UUID], Awaitable[dict[str, Any]]] | None = None
+    # What is going on and what comes next, from the department's own records. The last argument: whether the reader may
+    # see what only the owner and admins do (pay, candidates, reviews).
+    at_work: Callable[[AsyncSession, uuid.UUID, datetime, bool], Awaitable[list[WorkItem]]] | None = None
     # Live counts of things a plan limits ("contacts", "platforms", …), for quotas and the usage page.
     usage_counts: Callable[[AsyncSession, uuid.UUID], Awaitable[dict[str, int]]] | None = None
 

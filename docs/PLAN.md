@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — Live, asked for by the owner ("what's happening with departments, what's happening in other agents", and for
+  a client "what our employees are doing"), after a video of another product that shows its agents at work. What we took from
+  it is in `docs/DESIGN.md`; how ours works is in `docs/LIVE.md`.
+  *Client*: a new fixed place in the menu, Live: a chart of everyone (the owner and their team, the assistant, nine
+  departments with 84 agents as small signs, the Project X people), a board per department whose cards move from next to
+  done, the latest real work in small windows, one yes for several plain cards, and a page for what our people do for them.
+  Home's "Your team" card is now "What everyone is doing" and changes by itself. *Our employees*: Live on the desk: each of
+  us, on what and for whom, and every client's departments without their customers' names or words.
+  No table was added: it reads the cards, the help items, the jobs, the ledger and a new `at_work` of each department.
+  CI had failed on the support work because two test files each filled the practice village in one database; they share one
+  now. 13 server tests and 12 screen tests; 36 views checked for contrast, names, order and target size.
+
 - 2026-12-28 — Support, asked for by the owner ("a section for support tickets or solving customers' or clients'
   queries"), in both directions.
   *A client's customers ask the client* (`modules/ops`, `/b/<id>/support`): every question is a numbered conversation,

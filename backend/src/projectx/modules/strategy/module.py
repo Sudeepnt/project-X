@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from projectx.modules.strategy import ask, demand, outside, risks, service, steering  # noqa: F401  (events and jobs)
 from projectx.modules.strategy.api import router
+from projectx.modules.strategy.at_work import at_work
 from projectx.modules.strategy.engine import opinions, questions  # noqa: F401  (jobs, the schedule and events)
 from projectx.modules.strategy.engine.api import router as engine_router
 from projectx.modules.strategy.engine.ask_api import desk_router as ask_desk_router
@@ -44,6 +45,7 @@ MODULE = register_module(
         key="strategy",
         title="Strategy",
         description="The company in one view: numbers from every department, objectives, risks, weekly review.",
+        at_work=at_work,
         routers=[router, steering_router, engine_router, ask_router, world_router],
         public_routers=[ask_desk_router, world_desk_router],  # our own people, signed in
         weekly_cycle=weekly,

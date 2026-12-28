@@ -341,6 +341,7 @@ export function SideRow({
   active,
   count,
   strong,
+  alive,
 }: {
   icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   label: string;
@@ -350,6 +351,8 @@ export function SideRow({
   count?: string | null;
   /** The count waits for this person: it gets a chip. */
   strong?: boolean;
+  /** Something runs behind it this very moment: a small beating dot, and in words what it is. */
+  alive?: string | null;
 }) {
   const folded = useIsFolded();
   const look = cn(
@@ -367,6 +370,15 @@ export function SideRow({
         <Count strong={strong} className={strong ? "h-[18px] rounded-full" : "-me-1"}>
           {count}
         </Count>
+      ) : null}
+      {alive ? (
+        <span className={cn("inline-flex items-center gap-1.5", folded && "absolute end-1.5 top-1.5")}>
+          <span aria-hidden className="relative flex size-2">
+            <span className="absolute inset-0 rounded-full bg-success-solid opacity-60 motion-safe:animate-ping" />
+            <span className="relative size-2 rounded-full bg-success-solid" />
+          </span>
+          <span className={folded ? "sr-only" : "text-xs text-success tabular"}>{alive}</span>
+        </span>
       ) : null}
       {count && folded ? (
         <>

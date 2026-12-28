@@ -157,7 +157,9 @@ async def test_invoice_pay_link_and_stripe_event_mark_it_paid(
     assert ok.status_code == 200 and ok.json()["recorded"] is True
     again = await client.post(f"/webhooks/stripe/{business['slug']}", content=raw, headers=headers)
     assert again.json()["recorded"] is False  # Stripe retries never double-count
-    await Worker(services).run_until_idle()
+    with respx.mock(assert_all_called=False) as mock:  # whatever the worker asks Stripe next stays in here
+        mock.route(url__startswith=STRIPE).mock(return_value=httpx.Response(404, json={"error": {"message": "gone"}}))
+        await Worker(services).run_until_idle()
     async with services.db.tenant(bid) as s:
         paid = await s.get(Invoice, inv.id)
     assert paid is not None and paid.status == "paid"  # matched to that invoice, even with no customer on file

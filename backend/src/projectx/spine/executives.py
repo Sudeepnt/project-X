@@ -325,7 +325,7 @@ async def executive_report(
         ).scalars():
             levels[str(state.level)] = levels.get(str(state.level), 0) + 1
     pending = (await session.execute(select(Decision).where(Decision.status == "pending", ~with_us()))).scalars().all()
-    mine = [d for d in pending if _owner_of(d.action_type) == module_key]
+    mine = [d for d in pending if owner_of(d.action_type) == module_key]
     oldest_days = max(((now - d.created_at).days for d in mine), default=0)
     incidents = (
         await session.scalar(
@@ -376,7 +376,7 @@ DONE = ("executed", "done")
 RECENT_SHOWN = 12
 
 
-def _owner_of(action_type: str) -> str:
+def owner_of(action_type: str) -> str:
     """The department whose lead answers for this action: its skill's, which is not always the first word of its key
     ("admin." and "success." work belongs to Legal and admin, and to Operations)."""
     from projectx.spine.packs.registry import PACKS
@@ -400,7 +400,7 @@ async def work_done(session: AsyncSession, since: datetime) -> dict[str, dict[st
     out: dict[str, dict[str, int]] = {}
     for action_type, status, edited, n in rows.tuples():
         row = out.setdefault(
-            _owner_of(action_type), {"done": 0, "changed": 0, "turned_down": 0, "undone": 0, "failed": 0}
+            owner_of(action_type), {"done": 0, "changed": 0, "turned_down": 0, "undone": 0, "failed": 0}
         )
         if status in DONE:
             row["done"] += n
@@ -417,7 +417,7 @@ async def recent_work(session: AsyncSession, module_key: str, limit: int = RECEN
     from projectx.spine.decisions.models import DECISION_KINDS, Decision
     from projectx.spine.policy.actions import all_actions
 
-    mine = [a.key for a in all_actions() if _owner_of(a.key) == module_key]
+    mine = [a.key for a in all_actions() if owner_of(a.key) == module_key]
     when = func.coalesce(Decision.executed_at, Decision.decided_at, Decision.updated_at)
     rows = await session.execute(
         select(Decision, when)

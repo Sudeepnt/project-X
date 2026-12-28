@@ -1,12 +1,13 @@
 /**
- * The frame around every client page. The menu is deliberately short: the ask box, the cockpit, what waits for a yes
- * and "Everything", plus the few areas a person pinned and the one that is open. Every other area is one step away
- * through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a phone the same four
- * sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
+ * The frame around every client page. The menu is deliberately short: the ask box, the cockpit, who is doing what
+ * right now, what waits for a yes and "Everything", plus the few areas a person pinned and the one that is open.
+ * Every other area is one step away through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a
+ * phone the same ones sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
  */
 import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import {
+  Activity,
   Bell,
   CheckCircle2,
   ChevronsUpDown,
@@ -25,6 +26,7 @@ import { target } from "@/cockpit/go";
 import { NotYours } from "@/cockpit/Lost";
 import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
+import { floorPath, type Pulse } from "@/components/floor/data";
 import { HiddenTabs } from "@/components/kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
 import { Badge, Kbd, Meter } from "@/components/ui";
@@ -447,7 +449,10 @@ export function AppShell() {
   };
 
   const map = at("village") && !closed;
-  const [folded, setFolded] = useFolded(map);
+  // Live is a board: like a map it needs the room, so the panel beside it starts folded too.
+  const live = at("live") && !closed;
+  const [folded, setFolded] = useFolded(map || live);
+  const running = useApi<Pulse>(floorPath(bid, "/pulse"), { refetchInterval: 12_000 }).data?.running ?? 0;
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
   const toggleAsk = useRef(() => {});
   toggleAsk.current = () => (ask.open ? setAsk({ open: false }) : openAsk());
@@ -485,7 +490,10 @@ export function AppShell() {
     </Fragment>
   );
   // An area that is open but not pinned still shows where the person is.
-  const visiting = here && !closed && here.id !== "decisions" && !pinned.some((a) => a.id === here.id) ? here : null;
+  const visiting =
+    here && !closed && here.id !== "decisions" && here.id !== "live" && !pinned.some((a) => a.id === here.id)
+      ? here
+      : null;
 
   return (
     <div className="min-h-dvh bg-background">
@@ -542,6 +550,13 @@ export function AppShell() {
           />
         ) : null}
         <SideRow to={`/b/${bid}/today`} label="Home" icon={LayoutGrid} active={at("today")} />
+        <SideRow
+          to={`/b/${bid}/live`}
+          label="Live"
+          icon={Activity}
+          alive={running ? `${formatNumber(running)} working` : null}
+          active={at("live")}
+        />
         <SideRow
           to={`/b/${bid}/decisions`}
           label="Waiting for you"
@@ -608,7 +623,10 @@ export function AppShell() {
         ) : (
           <main
             id="main"
-            className="mx-auto w-full max-w-[1240px] animate-in px-4 pt-5 pb-28 sm:px-7 lg:pt-9 lg:pb-14"
+            className={cn(
+              "mx-auto w-full animate-in px-4 pt-5 pb-28 sm:px-7 lg:pt-9 lg:pb-14",
+              live ? "max-w-[1560px]" : "max-w-[1240px]",
+            )}
             key={path}
           >
             {closed ? (
@@ -622,12 +640,13 @@ export function AppShell() {
         )}
       </div>
 
-      {/* A phone: the same four, under the thumb. */}
+      {/* A phone: the same ones, under the thumb. */}
       <nav
         aria-label="Main, at the bottom"
         className="glass fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_var(--border)] lg:hidden"
       >
         <BarLink bid={bid} id="today" label="Home" icon={LayoutGrid} active={at("today")} />
+        <BarLink bid={bid} id="live" label="Live" icon={Activity} active={at("live")} />
         <BarLink
           bid={bid}
           id="decisions"

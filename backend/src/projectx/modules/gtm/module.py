@@ -6,6 +6,7 @@ import importlib
 import uuid
 from typing import Any
 
+from projectx.modules.gtm.at_work import at_work
 from projectx.spine.modules import Module, register_module
 
 # Importing these registers ledger events, action types, executors and job handlers.
@@ -82,6 +83,7 @@ MODULE = register_module(
         key="gtm",
         title="Go-to-market",
         description="Brand, goals, campaigns, content, publishing, CRM, nurture, analytics and learning.",
+        at_work=at_work,
         routers=[
             crm_router,
             growth_router,

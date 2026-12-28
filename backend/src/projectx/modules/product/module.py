@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.modules.product import live, live_numbers, reliability, service
 from projectx.modules.product.api import router
+from projectx.modules.product.at_work import at_work
 from projectx.modules.product.live_api import public_router as live_public_router
 from projectx.modules.product.live_api import router as live_router
 from projectx.modules.product.reliability_api import public_router as rel_public
@@ -36,6 +37,7 @@ MODULE = register_module(
         key="product",
         title="Product",
         description="Roadmap, specs, releases, website, monitoring, bug fixing and analytics.",
+        at_work=at_work,
         routers=[router, site_router, live_router, rel_router],
         # The living site's fixed addresses (/s/<name>/_live, robots.txt, …) come before the page route, which
         # would otherwise take them for a page of the site.

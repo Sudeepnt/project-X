@@ -29,3 +29,11 @@ def department(key: str) -> str:
 def count(n: int, one: str, many: str) -> str:
     """ "1 card", "3 cards"."""
     return f"{n:,} {one if n == 1 else many}"
+
+
+def listed(names: list[str], most: int = 3) -> str:
+    """Names in a sentence: "X, Instagram and LinkedIn", and past a few "X, Instagram and 3 more"."""
+    names = list(dict.fromkeys(names))
+    if len(names) > most:
+        names = [*names[: most - 1], f"{len(names) - most + 1} more"]
+    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]])) if names else ""

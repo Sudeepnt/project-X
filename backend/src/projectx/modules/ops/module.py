@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.modules.ops import delivery, service, success, support
 from projectx.modules.ops.api import router
+from projectx.modules.ops.at_work import at_work
 from projectx.modules.ops.delivery_api import router as delivery_router
 from projectx.modules.ops.success_api import router as success_router
 from projectx.modules.ops.support_public import router as support_public_router
@@ -35,6 +36,7 @@ MODULE = register_module(
         key="ops",
         title="Operations",
         description="Customer support and success, delivery projects and operations.",
+        at_work=at_work,
         routers=[router, success_router, delivery_router, work_router],
         public_routers=[support_public_router],
         daily_cycle=_daily,

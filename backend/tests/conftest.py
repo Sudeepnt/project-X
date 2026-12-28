@@ -82,6 +82,18 @@ async def services(settings: Settings) -> AsyncIterator[Services]:
 
 
 @pytest.fixture(scope="session")
+async def practice_village(services: Services) -> dict[str, str]:
+    """The practice village, made once for the whole run, and each person's password. Several tests look around in it,
+    in any order; a test that needs an untouched business makes its own."""
+    from projectx import seed_support, seed_village
+
+    assert await seed_support.seed(services) is False  # no practice village yet: nothing to add to
+    passwords = await seed_village.seed(services)
+    assert passwords is not None and await seed_village.seed(services) is None  # a second run changes nothing
+    return passwords
+
+
+@pytest.fixture(scope="session")
 def app(settings: Settings, services: Services) -> Any:
     application = create_app(settings, services)
     application.state.services = services

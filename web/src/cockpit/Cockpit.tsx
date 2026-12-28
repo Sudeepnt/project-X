@@ -234,8 +234,8 @@ function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
         <div className="min-w-0 space-y-4">
           <Setup bid={bid} />
           <Waiting bid={bid} c={c} />
-          <SimOpinions bid={bid} />
           <Departments bid={bid} />
+          <SimOpinions bid={bid} />
         </div>
         <div className="min-w-0 space-y-4">
           {goals.data?.active ? <GoalSummary goal={goals.data.active} bid={bid} /> : null}

@@ -462,20 +462,19 @@ async def test_the_desk_counts_customers_who_wait_and_shows_no_words(
     assert (row["open"], row["late"]) == (1, 1) and "Secret" not in str(seen) and "private" not in str(seen)
 
 
-async def test_the_practice_questions_fill_every_part_of_the_section_once(services: Services, app: Any) -> None:
+async def test_the_practice_questions_fill_every_part_of_the_section_once(
+    services: Services, app: Any, practice_village: dict[str, str]
+) -> None:
     import httpx
 
     from projectx import seed_support, seed_village
 
-    assert await seed_support.seed(services) is False  # no practice village yet: nothing to add to
-    passwords = await seed_village.seed(services)
-    assert passwords is not None
     assert await seed_support.seed(services) is True
     assert await seed_support.seed(services) is False
 
     async def enter(email: str) -> tuple[httpx.AsyncClient, dict[str, Any]]:
         c = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
-        res = await c.post("/api/v1/auth/login", json={"email": email, "password": passwords[email]})
+        res = await c.post("/api/v1/auth/login", json={"email": email, "password": practice_village[email]})
         assert res.status_code == 200, res.text
         return c, res.json()
 

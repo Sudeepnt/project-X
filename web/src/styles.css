@@ -333,6 +333,18 @@ body {
     background-position: 200% 0;
   }
 }
+/* Something runs this very moment, and nobody can say how far it is. */
+@keyframes px-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+@utility animate-sweep {
+  animation: px-sweep 1.5s cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
 .animate-in {
   animation: px-fade-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }

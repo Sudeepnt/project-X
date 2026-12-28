@@ -93,6 +93,12 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **Live: who is doing what right now** (`docs/LIVE.md`; the owner: "mainly I need … look and feel, you know what's
+  happening with departments, what's happening in other agents", and for a client what our employees are doing).
+  - *Client* (Live, a fixed place in the menu; Home, "What everyone is doing"): the chart of everyone, a moving board per
+    department, the real work in small windows, one yes for several plain cards, and the Project X people at work for them.
+  - *Our employees* (Desk, Live): each of us and on what, every client and what its agents did last; one client's boards.
+  - Code: `spine/floor/`, `modules/*/at_work.py`, `web/src/components/floor/`, `web/src/hubs/live`, `web/src/deskhubs/floor`.
 - 2026-12-28 **Support, in both directions** (the owner: "a section for support tickets or solving customers' or clients'
   queries").
   - *Client* (Support): questions as conversations, help articles, how it's going, set-up; the three ways to answer. One
@@ -330,6 +336,12 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**Live (2026-12-28):** it is the fourth fixed place in a client's menu, after Home · nothing moves for show: a beat only while
+a job runs, a bar only where steps can be counted, so a quiet business looks quiet · what waits for a customer or a supplier
+is not counted as working · "say yes to several" offers only cards with nothing to pay, choose or write down, lists each one
+first, and never includes one that came in meanwhile · a client sees the first names of our people who work for them, whether
+they are at their desk and what they did, and how many minutes it took · our people see a client's work by kind, never a
+customer's name or a message · "here now" means used in the last few minutes, and is not kept as a history.
 **Support (2026-12-28):** the public help page is closed until the client opens it · replies are promised in 2, 8, 24 and
 72 hours (urgent, high, normal, low); each client can change them · a question that stays quiet for 7 days after an answer
 closes by itself (0 = never) and opens again when the customer writes · the customer's page works for 90 days after it is

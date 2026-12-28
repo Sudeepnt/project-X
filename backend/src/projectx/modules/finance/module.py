@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.modules.finance import bank, books, books_sync, planning, selling, service
 from projectx.modules.finance.api import router
+from projectx.modules.finance.at_work import at_work
 from projectx.modules.finance.bank_api import router as bank_router
 from projectx.modules.finance.books_sync_api import router as books_sync_router
 from projectx.modules.finance.money_api import router as money_router
@@ -40,6 +41,7 @@ MODULE = register_module(
         key="finance",
         title="Finance",
         description="Billing and collections, double-entry accounting, and tax.",
+        at_work=at_work,
         routers=[router, bank_router, more_router, books_sync_router, money_router],
         public_routers=[public_router, more_public],
         weekly_cycle=planning.weekly,

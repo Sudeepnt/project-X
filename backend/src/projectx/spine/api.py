@@ -40,7 +40,7 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def _own_decisions(ctx: BusinessDep) -> list[ColumnElement[bool]]:
+def own_decisions(ctx: BusinessDep) -> list[ColumnElement[bool]]:
     """A member limited to some departments sees and answers only those departments' decisions, and only the owner and
     admins those that say what people are paid."""
     own: list[ColumnElement[bool]] = []
@@ -119,7 +119,7 @@ async def list_decisions(
 ) -> dict[str, Any]:
     """`who`: only what waits for the business itself, or only what the Project X team has."""
     n = clamp_limit(limit)
-    stmt = select(Decision).where(Decision.business_id == ctx.business_id, *_own_decisions(ctx))
+    stmt = select(Decision).where(Decision.business_id == ctx.business_id, *own_decisions(ctx))
     if status == "closed":
         stmt = stmt.where(Decision.status != "pending")
     elif status:
@@ -157,7 +157,7 @@ async def _counts(ctx: BusinessDep) -> dict[str, int]:
         await ctx.session.execute(
             select(func.count().filter(~review.with_us()), func.count().filter(review.with_us()))
             .select_from(Decision)
-            .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
+            .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *own_decisions(ctx))
         )
     ).one()
     return {"pending": int(row[0]), "with_projectx": int(row[1])}
@@ -542,7 +542,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
                     Decision.business_id == ctx.business_id,
                     Decision.status == "pending",
                     ~review.with_us(),
-                    *_own_decisions(ctx),
+                    *own_decisions(ctx),
                 )
                 .order_by(Decision.priority, Decision.created_at.desc())
                 .limit(8)

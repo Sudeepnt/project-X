@@ -64,6 +64,16 @@ export function timeAgo(iso: string | null | undefined): string {
   return "just now";
 }
 
+/** The same where there is room for a word: "now", "12 min", "3 h", "5 days", then the day. */
+export function shortAgo(iso: string): string {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} h`;
+  const days = Math.floor(minutes / 1440);
+  return days === 1 ? "1 day" : days < 14 ? `${days} days` : formatDate(iso);
+}
+
 export function formatDate(
   iso: string | null | undefined,
   opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from projectx.modules.legal import admin, drafting, service
 from projectx.modules.legal.admin_api import router as admin_router
 from projectx.modules.legal.api import router
+from projectx.modules.legal.at_work import at_work
 from projectx.modules.legal.drafting_api import public_router as drafting_public
 from projectx.modules.legal.drafting_api import router as drafting_router
 from projectx.services import Services
@@ -39,6 +40,7 @@ MODULE = register_module(
         key="legal",
         title="Legal and admin",
         description="Contracts and obligations; accounts, software, domains and devices; access and security.",
+        at_work=at_work,
         routers=[router, drafting_router, admin_router],
         weekly_cycle=admin.weekly,
         public_routers=[drafting_public],

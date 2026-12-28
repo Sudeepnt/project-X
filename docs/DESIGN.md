@@ -83,14 +83,32 @@ It lies on the grey ground; the page beside it is a sheet whose edge stays put w
 
 1. The business (or "Project X, Desk") on top, with the switch between businesses.
 2. Search (`⌘K`) and one main action: **Ask anything** for a client (`⌘J`), **Take the next one** for our employees.
-3. Three fixed places for a client: Home, Waiting for you, Everything. This is the "just a cockpit" rule: a new area
-   goes behind Everything and search, never into this list.
+3. Four fixed places for a client: Home, Live, Waiting for you, Everything. This is the "just a cockpit" rule: a new
+   area goes behind Everything and search, never into this list. Live is there because the owner asked mainly for it.
 4. **Pinned**: what the person starred. It never moves by itself.
 5. **Open now**: the area they are in and its tabs as a small tree, only when it isn't pinned.
 6. The person, with light and dark, settings and sign out, at the foot.
 
-It folds to icons (remembered per person; pages with a map start folded). On a phone it becomes a bar at the bottom
+It folds to icons (remembered per person; pages with a map and the live boards start folded, for the room). On a phone it becomes a bar at the bottom
 for clients and a drawer for our employees.
+
+## Work that is seen happening
+
+On 2026-12-28 the owner sent another product's video as the level to reach for showing agents at work. What it does well,
+in our own words, and what we took from it (nothing of its words, names or drawings):
+
+1. **One picture of everyone, then one room.** The whole company on one page, and a press opens a department. Ours had
+   lists of departments with a status, and no page where the agents themselves were seen.
+2. **A face for every agent.** A small sign in its department's colour, always the same one: on the chart, on its cards, in
+   its window. Grey has nothing to do, amber waits for a person.
+3. **Work as cards that move.** A card is the same thing from "next" to "done" and flies between the columns, so a look
+   tells what changed. Ours were lists that changed without a trace.
+4. **What needs a person stands out once.** One amber column, one amber count. Nothing else on the page is amber.
+5. **The real work in sight.** Small windows with the post, the letter, the conversation itself.
+6. **Always there.** How many are at it shows in the menu on every page.
+
+What we do differently: our people are on the same chart as the agents, as people, with whether they are at their desk; and
+nothing moves unless it is true (`docs/LIVE.md`, "What the words mean").
 
 ## Rules every screen meets
 

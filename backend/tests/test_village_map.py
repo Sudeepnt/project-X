@@ -125,19 +125,16 @@ async def test_the_desk_shows_an_operator_their_round_and_staff_the_whole_villag
     assert every["disputes"] == [] or all("buyer" in d for d in every["disputes"])
 
 
-async def test_the_practice_village_has_a_deal_in_every_state_and_work_waiting_and_is_made_once(
-    services: Services, app: Any
+async def test_the_practice_village_has_a_deal_in_every_state_and_work_waiting(
+    app: Any, practice_village: dict[str, str]
 ) -> None:
     import httpx
 
-    from projectx.seed_village import FOUNDER, OPERATOR, STAFF, seed
-
-    passwords = await seed(services)
-    assert passwords is not None and await seed(services) is None  # a second run changes nothing
+    from projectx.seed_village import FOUNDER, OPERATOR, STAFF
 
     async def enter(email: str) -> tuple[httpx.AsyncClient, dict[str, Any]]:
         c = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
-        res = await c.post("/api/v1/auth/login", json={"email": email, "password": passwords[email]})
+        res = await c.post("/api/v1/auth/login", json={"email": email, "password": practice_village[email]})
         assert res.status_code == 200, res.text
         return c, res.json()
 

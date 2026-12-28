@@ -49,7 +49,9 @@ export function DeskShell() {
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const map = path === "/desk" || path === "/desk/";
-  const [folded, setFolded] = useFolded(map);
+  // One client's boards need the room, as a map does.
+  const board = useRouterState({ select: (s) => path === "/desk/floor" && "business" in s.location.search });
+  const [folded, setFolded] = useFolded(map || board);
   const [menu, setMenu] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: going somewhere closes the menu
   useEffect(() => setMenu(false), [path]);
@@ -162,7 +164,10 @@ export function DeskShell() {
           <main
             id="main"
             key={path}
-            className="mx-auto w-full max-w-[1240px] animate-in px-4 pt-5 pb-12 sm:px-7 lg:pt-9 lg:pb-14"
+            className={cn(
+              "mx-auto w-full animate-in px-4 pt-5 pb-12 sm:px-7 lg:pt-9 lg:pb-14",
+              board ? "max-w-[1560px]" : "max-w-[1240px]",
+            )}
           >
             <Outlet />
           </main>

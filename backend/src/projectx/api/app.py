@@ -45,6 +45,8 @@ from projectx.spine.dashboard_api import router as dashboard_router
 from projectx.spine.desk.api import pro_router as desk_pro_router
 from projectx.spine.desk.api import router as desk_router
 from projectx.spine.executives_api import router as executives_router
+from projectx.spine.floor.api import router as floor_router
+from projectx.spine.floor.desk import router as floor_desk_router
 from projectx.spine.founder_channels_api import router as founder_channels_router
 from projectx.spine.founder_channels_api import webhooks as founder_webhooks
 from projectx.spine.gateway.own_models_api import business_router as learning_router
@@ -178,6 +180,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(region_router)
     app.include_router(open_questions_router)
     app.include_router(executives_router)
+    app.include_router(floor_router)
+    app.include_router(floor_desk_router)
     app.include_router(twin_router)
     app.include_router(founder_channels_router)
     app.include_router(founder_webhooks)
