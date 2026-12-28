@@ -244,10 +244,27 @@ export const LEGACY: HubMeta[] = [
     area: "strategy",
     tabs: [
       { id: "ask", label: "Ask" },
+      {
+        id: "world",
+        label: "World outside",
+        keywords: [
+          "new tools",
+          "AI",
+          "rivals",
+          "competitors",
+          "released",
+          "news",
+          "market",
+          "inflation",
+          "exchange rate",
+        ],
+      },
       { id: "history", label: "Asked before" },
       { id: "campaigns", label: "Change a campaign" },
+      { id: "knows", label: "What it knows", keywords: ["departments", "data", "fresh", "up to date", "sources"] },
       { id: "working", label: "The working", keywords: ["opinions", "track record"] },
     ],
     keywords: ["simulation", "forecast", "scenario", "odds", "chance"],
+    opensIn: { outside: { tab: "world", param: "item" } },
   },
 ];

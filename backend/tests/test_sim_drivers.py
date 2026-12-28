@@ -243,7 +243,7 @@ async def test_drivers_read_only_the_businesss_own_records(
                         stage_key="won" if won else "lost",
                         status="won" if won else "lost",
                         value_minor=150_000,
-                        currency="USD",
+                        currency="INR",  # the money this business counts in
                         deal_type="retainer" if i == 0 else "one_time",
                         won_at=now - timedelta(days=30) if won else None,
                         lost_at=None if won else now - timedelta(days=30),

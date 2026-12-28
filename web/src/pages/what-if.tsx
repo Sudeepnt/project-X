@@ -10,14 +10,16 @@ import { AskPanel } from "@/sim/Ask";
 import { Campaigns } from "@/sim/Campaigns";
 import { type Asking, clientPlace, useAsk, useOpinions } from "@/sim/data";
 import { QuestionHistory } from "@/sim/History";
+import { Knows } from "@/sim/Knows";
 import { OpinionsCard } from "@/sim/Opinions";
 import type { OpinionAction } from "@/sim/types";
 import { Working } from "@/sim/Working";
+import { WorldOutside } from "@/sim/World";
 
 export function WhatIf() {
   const bid = useBid();
   const place = clientPlace(bid);
-  const search = useSearch({ strict: false }) as { q?: string; try?: string };
+  const search = useSearch({ strict: false }) as { q?: string; try?: string; item?: string };
   const navigate = useNavigate();
   /** Change the address in one go: the open tab, the question on show, and anything to clear. */
   const go = (change: Record<string, string | null>) =>
@@ -59,7 +61,7 @@ export function WhatIf() {
   return (
     <HubPage
       title="What if"
-      subtitle="Try a change on ten thousand possible futures before you make it. Every number comes from your own records."
+      subtitle="Try a change on ten thousand possible futures before you make it. Every number comes from your own records, set beside what happens outside."
       tabs={[
         {
           id: "ask",
@@ -76,6 +78,11 @@ export function WhatIf() {
               <OpinionsCard place={place} onTry={tryOpinion} always />
             </div>
           ),
+        },
+        {
+          id: "world",
+          label: "World outside",
+          render: () => <WorldOutside place={place} item={search.item} busy={ask.isPending} onTry={tryIt} />,
         },
         {
           id: "history",
@@ -99,6 +106,7 @@ export function WhatIf() {
             </Section>
           ),
         },
+        { id: "knows", label: "What it knows", render: () => <Knows place={place} /> },
         { id: "working", label: "The working", render: () => <Working place={place} /> },
       ]}
     />

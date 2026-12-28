@@ -55,6 +55,7 @@ def settings() -> Settings:
         env="test",
         database_url=TEST_DB_URL,
         scheduler_enabled=False,
+        world_enabled=False,  # no test goes online; the ones about the world outside switch it on and answer for it
         db_pool_size=5,
         llm_small="offline:draft-small",
         llm_mid="offline:draft-mid",

@@ -29,6 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import today_in, utcnow
+from projectx.modules.strategy import outside
+from projectx.modules.strategy import sells as selling
 from projectx.modules.strategy.engine import campaigns as camp
 from projectx.modules.strategy.engine import card as cards
 from projectx.modules.strategy.engine import run as engine_run
@@ -46,13 +48,14 @@ from projectx.spine.notifications.service import notify
 from projectx.spine.tenancy.models import Business
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime
 
     from projectx.services import Services
 
 log = structlog.get_logger("opinions")
 
-ENGINE_VERSION = "v2.2"  # change it when the engine's maths changes: every business then gets a fresh look
+ENGINE_VERSION = "v2.3"  # change it when the engine's maths changes: every business then gets a fresh look
 MAX_AGE_DAYS = 7  # with nothing changed, look again anyway after this long: a deadline has come closer
 MAX_SHOWN = 3
 OUTLOOK_MONTHS = 3
@@ -66,7 +69,7 @@ LABEL = "Estimates worked out from your own records, each with its chance. Not p
 
 class OpinionsRefreshed(EventData):
     run_id: str
-    trigger: str  # daily | goal | campaign | asked: what set the look off
+    trigger: str  # daily | goal | campaign | sales | money | people | ... | asked: what set the look off
     opinions: int
     changed: int
 
@@ -99,7 +102,7 @@ def _goal_mark(goal: Any) -> list[Any]:
     ]
 
 
-def fingerprint(history: History, goal: Any | None, flagged: list[str]) -> str:
+def fingerprint(history: History, goal: Any | None, flagged: list[str], news: list[Any] | None = None) -> str:
     """The business's numbers as one short code. It moves when a record the engine reads is added or changed, and
     not because a day went by. Counts and sums only."""
     h = history
@@ -124,6 +127,16 @@ def fingerprint(history: History, goal: Any | None, flagged: list[str]) -> str:
         "cash": sum(v for _, v in h.cash),
         "income": sum(v for _, v in h.income),
         "expenses": sum(v for _, v in h.expenses),
+        "open": [sum(1 for d in h.deals if d.won is None), sum(d.value_minor for d in h.deals if d.won is None)],
+        "expected": sorted(d.expected.isoformat() for d in h.deals if d.won is None and d.expected),
+        "owing": sum(v for _, v in h.owing),
+        "bills": [len(h.bills), sum(b.amount_minor for b in h.bills), sum(1 for b in h.bills if b.paid_on)],
+        "sold": [len(h.sold), sum(x.amount_minor for x in h.sold), sum(1 for x in h.sold if x.billed)],
+        "people": [len(h.people), sum(x.monthly_minor for x in h.people), sum(1 for x in h.people if x.end)],
+        "payroll": len(h.payroll),
+        "contracts": sorted([c.ends.isoformat(), c.value_minor, c.renews] for c in h.contracts),
+        "prices": h.prices_per_year,
+        "news": news or [],
         "goal": None if goal is None else _goal_mark(goal),
         "flagged": sorted(flagged),
     }  # fmt: skip
@@ -208,13 +221,14 @@ def build(
     goal: Goal | None,
     today: date,
     sources: dict[str, camp.Source],
+    news: Draft | None = None,
 ) -> list[Draft]:
     """The opinions worth a glance today, most important first. Plain code over the engine's answers."""
     ds, start = loaded.ds, loaded.start
     cur = ds.currency
     d = engine_run.compute_defaults(loaded, goal, goal_row is not None, today)
     odds, forecast, move = d["goal_odds"], d["forecast"], d["cheapest_change"]
-    out: list[Draft] = []
+    out: list[Draft] = [news] if news is not None else []
     horizon = goal_row.deadline if goal_row is not None else today + timedelta(days=OUTLOOK_DAYS)
 
     # 1. the goal, as things are
@@ -370,7 +384,7 @@ def build(
                 )
 
     # 5. nothing to go on yet: say so, and say what to record. Never a figure.
-    if not out:
+    if not [o for o in out if o.slot != "outside"]:
         needs = to_record(forecast["result"].get("missing", []))
         out.append(
             Draft(
@@ -386,6 +400,46 @@ def build(
     for o in sorted(out, key=lambda o: o.rank):
         by_slot.setdefault(o.slot, o)
     return list(by_slot.values())[:MAX_SHOWN]
+
+
+def from_outside(row: Any, e: dict[str, Any], today: date) -> Draft:
+    """Something came out that does what this business sells: what it means and what to charge, as an opinion."""
+    said = outside.meaning(row, e)
+    share = e["share"] or 0.0
+    big = share >= outside.BIG_SHARE or e["shows"] == "showing"
+    who = "found by Project X, not checked by a person yet" if not row.checked else "checked by our team"
+    took = f"{e['take']:.0%} of the customers for this work go to it, as your deals since then show."
+    if not e["measured"]:
+        took = "1 in 4 of the customers for this work go to it: assumed, nobody can know this yet."
+    work_name = str(e["work_name"]).lower()
+    based = [f"Where it was found: {row.source}{f', {row.published_on.isoformat()}' if row.published_on else ''}."]
+    if e["share"] is not None:
+        based.append(f"Your won deals in the last year: {e['won_deals']} name {work_name}.")
+    since, half_year = e["after"]["closed"], e["before"]["closed"]
+    based.append(f"Such deals closed since it came out: {since}; in the half year before: {half_year}.")
+    return Draft(
+        slot="outside",
+        rank=5 if big else 25,
+        level="warning" if big else "info",
+        say=f"New outside: “{row.title[:140]}”. {said['means']}"[:600],
+        reason=said["do"] or f"It was {who}.",
+        trust="medium" if row.checked and e["measured"] else "low",
+        trust_reason=f"It was {who}. How many customers will go to it "
+        + ("is read from few deals." if e["measured"] else "is an assumption."),
+        based_on=based,
+        missing=[] if e["share"] is not None else ["Won deals with a title that says what was sold"],
+        rests_on=[took, "A lower price keeps half of those who would go.", CARRY_ON],
+        claim={
+            "kind": "outside",
+            "id": str(row.id),
+            "work": row.work,
+            "share": round(share, 2),
+            "from": e["since"],
+            "to": (today + timedelta(days=OUTLOOK_DAYS)).isoformat(),
+        },
+        action={"label": "See what to charge", "area": "what-if", "record": {"kind": "outside", "id": str(row.id)}},
+        check_on=today + timedelta(days=OUTLOOK_DAYS),
+    )
 
 
 def _no_odds(reason: str) -> Draft:
@@ -526,7 +580,7 @@ def judge(claim: dict[str, Any] | None, history: History, goals: dict[str, Any],
     return "cannot_tell", "There is nothing on record to set it beside."
 
 
-async def check_due(session: AsyncSession, business_id: uuid.UUID, history: History, today: date) -> int:
+async def check_due(session: AsyncSession, business: Business, history: History, today: date) -> int:
     """Mark every opinion whose date has come as held up or not. Replaced ones are checked too: they were said."""
     from projectx.modules.gtm.models.strategy import Goal as GtmGoal
 
@@ -541,11 +595,15 @@ async def check_due(session: AsyncSession, business_id: uuid.UUID, history: Hist
     }
     now = utcnow()
     for o in due:
-        o.outcome, o.outcome_note = judge(o.detail.get("claim"), history, goals, today)
+        claim = o.detail.get("claim") or {}
+        if claim.get("kind") == "outside":
+            o.outcome, o.outcome_note = await outside.judge(session, business, claim)
+        else:
+            o.outcome, o.outcome_note = judge(claim, history, goals, today)
         o.checked_at = now
         await append(
             session,
-            business_id=business_id,
+            business_id=business.id,
             type="strategy.opinion.checked",
             actor=AGENT,
             subject=("opinion", o.id),
@@ -564,6 +622,8 @@ def _same(old: Opinion, new: Draft) -> bool:
     if old.say == new.say:
         return True
     a, b = (old.detail.get("claim") or {}), (new.claim or {})
+    if a.get("kind") == b.get("kind") == "outside":
+        return a.get("id") == b.get("id") and abs(float(a["share"]) - float(b["share"])) < SAME_ODDS
     for key in ("odds", "odds_lasts"):
         if key in a and key in b and a.get("goal_id") == b.get("goal_id"):
             return abs(float(a[key]) - float(b[key])) < SAME_ODDS
@@ -571,7 +631,18 @@ def _same(old: Opinion, new: Draft) -> bool:
 
 
 async def refresh(services: Services, business_id: uuid.UUID, *, trigger: str = "daily") -> dict[str, Any]:
-    """One automatic look. Returns what it did: `unchanged` (nothing was run) or `refreshed`."""
+    """One automatic look. Returns what it did: `unchanged` (nothing was run) or `refreshed`.
+
+    Two looks can run at the same moment, for two reasons. The one that finds, when it wants to write, that another
+    wrote since it read may hold the older view, so it reads everything again."""
+    for _ in range(3):
+        out = await _refresh(services, business_id, trigger)
+        if out["status"] != "overtaken":
+            break
+    return out
+
+
+async def _refresh(services: Services, business_id: uuid.UUID, trigger: str) -> dict[str, Any]:
     from projectx.modules.gtm.models.strategy import Goal as GtmGoal
 
     async with services.db.tenant(business_id) as session:
@@ -580,19 +651,23 @@ async def refresh(services: Services, business_id: uuid.UUID, *, trigger: str = 
             return {"status": "skipped"}
         today = today_in(business.timezone)
         loaded = await engine_run.load(session, business)
-        checked = await check_due(session, business_id, loaded.history, today)
+        checked = await check_due(session, business, loaded.history, today)
         goal_row = (await session.scalars(select(GtmGoal).where(GtmGoal.status == "active"))).first()
         goal = engine_run.goal_from(goal_row, today) if goal_row is not None else None
-        mark = fingerprint(loaded.history, goal_row, loaded.flagged)
+        found = await outside.strongest(session, business, await selling.read(session, business))
+        news = from_outside(*found, today) if found is not None else None
+        seen = [str(found[0].id), found[0].checked, news.claim, news.reason] if found and news else []
+        mark = fingerprint(loaded.history, goal_row, loaded.flagged, seen)
         last = await _last_run(session)
         if last is not None and last.fingerprint == mark and (today - last.as_of).days < MAX_AGE_DAYS:
             last.checked_at = utcnow()
             last.unchanged += 1
             return {"status": "unchanged", "checked": checked, "run_id": str(last.id)}
+        read_after = last.id if last is not None else None
         if goal_row is not None:
             session.expunge(goal_row)
     sources = camp.measure(loaded.history, loaded.ds.as_of)
-    drafts = await asyncio.to_thread(build, loaded, goal_row, goal, today, sources)
+    drafts = await asyncio.to_thread(build, loaded, goal_row, goal, today, sources, news)
 
     async with services.db.tenant(business_id) as session:
         # one writer at a time for a business; a second look that arrives meanwhile finds the work done
@@ -602,6 +677,8 @@ async def refresh(services: Services, business_id: uuid.UUID, *, trigger: str = 
         last = await _last_run(session)
         if last is not None and last.fingerprint == mark and last.as_of == today:
             return {"status": "unchanged", "checked": checked, "run_id": str(last.id)}
+        if (last.id if last is not None else None) != read_after:
+            return {"status": "overtaken"}
         now = utcnow()
         run = OpinionRun(
             business_id=business_id, trigger=trigger[:20], fingerprint=mark, as_of=today, opinions=len(drafts)
@@ -642,7 +719,8 @@ async def refresh(services: Services, business_id: uuid.UUID, *, trigger: str = 
             )
             session.add(row)
             fresh.append(row)
-            if new.level == "warning" and (old is None or old.level != "warning"):
+            told = new.slot == "outside"  # that notice went out when the news itself was told
+            if new.level == "warning" and not told and (old is None or old.level != "warning"):
                 await notify(
                     session,
                     business_id,
@@ -695,7 +773,14 @@ async def schedule(services: Services, now: datetime) -> None:
 
 @job("strategy.opinions.refresh", max_attempts=3, timeout_s=300, priority=80)
 async def refresh_job(ctx: JobContext) -> dict[str, Any] | None:
-    return await refresh(ctx.services, ctx.require_business(), trigger=str(ctx.payload.get("trigger") or "daily"))
+    """What the business sells may have changed, and so may the world: that is looked at first. A page that can't be
+    read or a source that is down never keeps the opinions waiting."""
+    business_id = ctx.require_business()
+    try:
+        await outside.look(ctx.services, business_id)
+    except Exception as exc:
+        log.warning("outside.look_failed", business_id=str(business_id), error=type(exc).__name__)
+    return await refresh(ctx.services, business_id, trigger=str(ctx.payload.get("trigger") or "daily"))
 
 
 async def queue_look(session: AsyncSession, business_id: uuid.UUID, trigger: str, *, wait_s: int = 0) -> bool:
@@ -713,18 +798,32 @@ async def queue_look(session: AsyncSession, business_id: uuid.UUID, trigger: str
     return queued is not None
 
 
-def _when_it_changes(event_type: str, trigger: str) -> None:
-    @on(event_type, f"strategy.opinions_on_{event_type.replace('.', '_')}")
+def _when_it_changes(event_type: str, trigger: str, when: Callable[[dict[str, Any]], bool] | None = None) -> None:
+    @on(event_type, f"strategy.opinions_on_{event_type.replace('.', '_')}", when=when)
     async def look_again(ctx: BusContext) -> dict[str, Any] | None:
         async with ctx.services.db.tenant(ctx.business_id) as session:
             return {"queued": await queue_look(session, ctx.business_id, trigger, wait_s=120)}
 
 
-# A new or changed goal, or a campaign that starts or stops, is worth a fresh look at once; everything else the
-# daily look picks up. Not on every new contact: an import would queue thousands of looks.
+# What changes the answer is worth a fresh look at once, whichever department it happens in; everything else the daily
+# look picks up. Not on every new contact: an import would queue thousands of looks. Looks for one reason inside ten
+# minutes are one look.
 _when_it_changes("gtm.goal.created", "goal")
 _when_it_changes("gtm.goal.changed", "goal")
 _when_it_changes("gtm.campaign.changed", "campaign")
+_when_it_changes("gtm.deal.changed", "sales", lambda d: d.get("status") in ("won", "lost"))
+_when_it_changes("finance.invoice.paid", "money")
+_when_it_changes("finance.bill.created", "money")
+_when_it_changes("finance.subscription.changed", "money")
+_when_it_changes("people.payroll.approved", "people")
+_when_it_changes("people.employee.hired", "people")
+_when_it_changes("people.employee.leaving", "people")
+_when_it_changes("legal.contract.signed", "contract")
+_when_it_changes("ops.milestone.completed", "work")
+_when_it_changes("strategy.price.changed", "price")
+_when_it_changes("strategy.outside.answered", "outside")
+_when_it_changes("gtm.brand_book.approved", "sells")
+_when_it_changes("product.site.changed", "sells", lambda d: d.get("change") == "published")
 
 
 # ---------------------------------------------------------------- what the screens read

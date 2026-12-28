@@ -111,6 +111,56 @@ Instagram campaign".
   after. The card's second line says it in words ("Compared with carrying on as now… new contacts about 17 instead of
   224").
 
+## What it reads: every department, as it is now
+
+Every run reads the business's records again; nothing is copied aside. `engine/knows.py` is the list, by department:
+what is read, what it is used for, how many there are, the newest one, and what to add when there is nothing. A
+department adds its own line with `register(Known(...))` from its module. `GET /world/knows` returns it, and the screen is What if →
+"What it knows": each department is up to date, getting old, empty, or stopped (a connected tool that broke).
+
+Besides the averages, a run starts from what is already on its way (`engine/ahead.py`), so an empty order book and one
+with ten offers out are not the same: open deals with their own amount and age, contacts that haven't become a deal yet,
+work sold and not billed, bills, tax and pay already booked, people who join or leave, and prices rising in that country.
+With too few closed deals to tell how long one takes, the open deals are left out and the answer says so. An amount in
+another currency counts only when its rate is known.
+
+## The world outside: what came out, and what it means for this business
+
+If something is released that does what a client sells, they hear it from us, with what it could cost them and what to
+charge instead. It runs by itself, daily and whenever the business changes what it sells.
+
+1. **What the business sells** (`strategy/sells.py`) is read from its price list, website, brand book and won deals,
+   and matched to kinds of work (`spine/world/work.py`: 'data and lead lists', 'bookkeeping', 'translation', ...).
+2. **Collecting** (`spine/world/collect.py`) is shared by all clients. It reads free public sources that need no key:
+   Hacker News, world news (GDELT), GitHub, and any news feed our staff add. Only the general
+   words for a kind of work are sent out, never who asks. Words a client adds are sent as typed; the screen says so, and
+   anything with an e-mail address or a long number is refused.
+3. **Weighing** (`spine/world/weigh.py`) is plain code over word lists. Text by strangers is cut, cleaned and matched. It
+   is never run, never followed and never given to a model. A plain case (a release, and clearly this kind of work) is
+   told at once and marked "Not checked by a person yet"; a doubtful one waits for our people on the desk.
+4. **What it means** (`strategy/outside.py`) comes only from the business's own figures: how much of the money won came
+   from that work, what is lost if 1 in 10, 1 in 4 or half of those customers go, and the price that earns more than
+   leaving it. Nobody can know yet how many will go, so the reader picks, and an answer that rests on it is never marked
+   "Trust this". Once enough deals have closed since it came out, the real drop in wins is used instead.
+5. **Telling them**: a notice (one a day at most), the first opinion on Home, and What if → "World outside". From there a
+   price is lowered as a test on half of the new proposals, or for everyone after a yes. Nothing changes by itself.
+
+Price rises (World Bank) and exchange rates (European Central Bank) come in the same way and are shown with their source
+and date. A figure too old to use is left out.
+
+| Call | What it does |
+|---|---|
+| `GET /world`, `GET /world/answered` | What came out for this business with its meaning, what is watched, the public figures; and what was answered |
+| `GET /world/knows` | Every department: what is read and how fresh it is |
+| `POST /world/{id}/answer` `{"answer": "watching"}` or `not_us` | Keep an eye on it, or not about us |
+| `POST /world/{id}/price` | A lower price for one line: a test, or a card that waits for a yes |
+| `POST /world/watch`, `DELETE /world/watch/{id}` | Watch a kind of work, own words or a price page (read once a day), or stop |
+| `POST /world/look` | Look again now |
+| `/api/v1/bench/world...` | The desk: check, leave out or add an item, the sources and their state, feeds (staff), one client's list |
+
+Switch it off with `PX_WORLD_ENABLED=false`. A new source is one `register(Source(...))` in `spine/world/sources.py`; a new
+kind of work is one entry in `spine/world/work.py`.
+
 ## Opinions it gives by itself
 
 The simulation does not wait to be asked. A schedule queues one small job per active business (once per local
@@ -122,8 +172,8 @@ stops, queues a look a couple of minutes later. Each look (`engine/opinions.py`)
 2. Takes a fingerprint of the business's numbers (counts and sums of what the engine reads, the active goal,
    the engine's version). If it is the same as at the last look, it stops there: nothing is run. After seven days
    it looks again anyway, because a deadline has come closer.
-3. Otherwise runs the standing questions and keeps **at most three opinions**, one per slot: the goal's chance as
-   things are, the smallest single change that would get there, one campaign worth a look (one that could stop
+3. Otherwise runs the standing questions and keeps **at most three opinions**, one per slot: something new outside
+   that does what the business sells, the goal's chance as things are, the smallest single change that would get there, one campaign worth a look (one that could stop
    without hurting the goal, or the one the goal leans on), the next three months, whether the cash lasts, or,
    with nothing to go on, one line saying what to record. Never a figure it could not work out.
 

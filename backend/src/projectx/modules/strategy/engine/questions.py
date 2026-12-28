@@ -36,6 +36,8 @@ from projectx.kernel.errors import NotFound, RateLimited, ValidationFailed
 from projectx.kernel.money import per_whole
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.kernel.time import today_in, utcnow
+from projectx.modules.strategy import outside
+from projectx.modules.strategy import sells as selling
 from projectx.modules.strategy.engine import campaigns as camp
 from projectx.modules.strategy.engine import converse, opinions, whatifs
 from projectx.modules.strategy.engine import run as engine_run
@@ -380,6 +382,9 @@ async def _work_out(
                 "reader": "cache",
                 "fingerprint": mark,
             }
+        sold = await selling.read(session, business)
+        money = await outside.read_money(session, business, sold)
+        shares = {k: money.share(k, today)[0] for k in sold.kinds}
     world = World(
         ds=loaded.ds,
         start=loaded.start,
@@ -388,6 +393,7 @@ async def _work_out(
         goal=goal,
         currency=loaded.ds.currency,
         today=today,
+        mix={k: v for k, v in shares.items() if v is not None},
     )
     if what is not None:
         reading: BaseModel = whatifs.form().model_validate({k: v for k, v in what.items() if k != "v"})
@@ -448,6 +454,7 @@ async def _work_out(
     if compared and compared.get("goals"):  # each goal's chance is already in the table, before and after
         lines = [x for x in lines if x not in {g["text"] for g in card.get("goals", [])}]
     summary = await _word(services, business_id, [card["headline"], *([compared["text"]] if compared else [])])
+    level = card["confidence"]["level"]
     plain = " ".join([card["headline"], *([compared["text"]] if compared else [])])
     return {
         **base,
@@ -462,8 +469,8 @@ async def _work_out(
                 {"label": g["goal"].get("label") or "", "text": g["text"], "probability": g["goal"].get("probability")}
                 for g in card.get("goals", [])
             ],
-            "trust": card["confidence"]["level"],
-            "trust_reasons": card["confidence"].get("reasons", [])[:2],
+            "trust": "medium" if plan.guess and level == "high" else level,
+            "trust_reasons": [*([plan.guess] if plan.guess else []), *card["confidence"].get("reasons", [])][:2],
             "assumed": result.get("assumptions", []),
             "unavailable": list(result.get("unavailable", {}).values()),
             "months": result["months"],

@@ -42,6 +42,7 @@ from projectx.modules.strategy.engine.montecarlo import (
     Start,
 )
 from projectx.spine.gateway.contracts import ModelRequest
+from projectx.spine.world import work as works
 
 # What to put on record for each number the engine can be missing, in plain words.
 RECORD: dict[str, str] = {
@@ -90,6 +91,7 @@ class World:
     goal: Goal | None  # the active growth goal, as the engine scores it
     currency: str
     today: date
+    mix: dict[str, float] = field(default_factory=dict)  # kind of work -> its share of the money won in a year
 
     def measured(self, key: str) -> bool:
         d = self.ds.drivers.get(key)
@@ -113,6 +115,7 @@ class Plan:
     notes: list[str] = field(default_factory=list)  # the guesses, carried onto the card
     ran: list[str] = field(default_factory=list)  # "what I ran", written by code
     kinds: list[str] = field(default_factory=list)
+    guess: str = ""  # what nobody can measure yet and the answer hangs on: it is never trusted more than halfway
     start_change: Callable[[Start], Start] | None = None
 
     def factor(self, key: str, by: float) -> None:
@@ -175,6 +178,7 @@ def form() -> type[BaseModel]:
 # ---------------------------------------------------------------- figures must be the person's own
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_ONE_IN = re.compile(r"\b(\d{1,2}) (?:in|out of) (\d{1,3})\b")
 _WORDS = {
     "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "twelve": 12, "twenty": 20, "double": 2, "twice": 2, "triple": 3, "half": 5, "halve": 5,
@@ -195,6 +199,7 @@ def grounded(value: float, text: str | None) -> bool:
     low = text.lower()
     said = {_sig(float(n.replace(",", ""))) for n in _NUMBER.findall(low)}
     said |= {_sig(v) for w, v in _WORDS.items() if re.search(rf"\b{w}\b", low)}
+    said |= {_sig(int(a) / int(b) * 100) for a, b in _ONE_IN.findall(low) if int(b)}
     return _sig(value) in said
 
 
@@ -580,6 +585,76 @@ def _churn_rules(text: str, ctx: dict[str, Any]) -> dict[str, Any] | None:
     return {"change_pct": pct} if pct else None
 
 
+class RivalAsk(BaseModel):
+    takes_pct: float = Field(gt=0, le=100, description="25 when a quarter of the customers go to the tool or rival")
+    work: str = Field(default="", max_length=40, description="leave empty unless a kind of work is named exactly")
+    cut_pct: float = Field(
+        default=0, ge=0, le=90, description="your own price for that work lowered by this; 0 if not said"
+    )
+
+
+def _rival(p: RivalAsk, plan: Plan, w: World, text: str | None) -> None:
+    if not w.measured("win_rate"):
+        raise Cannot(
+            "There are no won or lost deals on record yet, so I can't say what losing customers would do.",
+            ["win_rate"],
+        )
+    _need(p.takes_pct, text, "how many customers would go")
+    _need(p.cut_pct, text, "a price change")
+    kind = p.work if works.get(p.work) is not None else next(iter(works.kinds_in(text or "")), "")
+    name = works.name_of(kind).lower() if kind else ""
+    share = w.mix.get(kind) if kind else 1.0
+    if share is None:
+        raise Cannot(
+            f"I can't tell how much of your money comes from {name}: too few won deals say what was sold.",
+            ["Won deals with a title that says what was sold"],
+        )
+    plan.factor("win_rate", 1 - share * p.takes_pct / 100)
+    if p.cut_pct:
+        for key in ("one_time_deal_size", "retainer_monthly_fee"):
+            if w.measured(key):
+                plan.factor(key, 1 - share * p.cut_pct / 100)
+    who = f"your {name} customers" if name else "your customers"
+    of_all = f", which is {share:.0%} of the money you win" if name else ""
+    plan.ran.append(f"a new tool or rival takes {p.takes_pct:g}% of {who}{of_all}")
+    if p.cut_pct:
+        plan.ran.append(f"your prices for {name or 'your work'} down {p.cut_pct:g}%")
+    plan.guess = "How many customers will go to it is your own guess."
+    plan.notes.append("Assumed: those customers choose it instead of you from now on, and the rest stay as they are.")
+    if any(r.ended is None for r in w.history.retainers):
+        plan.notes.append(
+            "Customers who already pay you every month are left as they are: losing some would add to it."
+        )
+
+
+_RIVAL_WHO = (
+    r"(?:tool|a\.?i\.?|app|software|robot|bot|agent|rival|competitor|chatgpt|platform|product|machine|company|"
+    r"someone)s?"
+)
+_RIVAL_PART = r"(?:(\d{1,2}(?:\.\d)?)\s?%|(\d{1,2}) (?:in|out of) (\d{1,3})|(half|a third|a quarter))"
+_RIVAL = re.compile(
+    rf"\b{_RIVAL_WHO}\b.{{0,60}}?\b(?:takes?|took|steals?|grabs?|wins?|gets?)\b.{{0,20}}?{_RIVAL_PART}.{{0,40}}?"
+    r"\b(?:customers?|clients?|deals?|business|work|sales)\b"
+    rf"|\b(?:los\w+)\b.{{0,20}}?{_RIVAL_PART}.{{0,40}}?\b(?:customers?|clients?|deals?|business|work|sales)\b.{{0,30}}?"
+    rf"\bto\b.{{0,40}}?\b{_RIVAL_WHO}\b"
+)
+_PARTS = {"half": 50.0, "a third": 33.0, "a quarter": 25.0}
+
+
+def _rival_rules(text: str, ctx: dict[str, Any]) -> dict[str, Any] | None:
+    m = _RIVAL.search(text.lower())
+    if m is None:
+        return None
+    pct, a, b, word = next(g for g in (m.groups()[:4], m.groups()[4:]) if any(g))
+    if word:
+        takes = _PARTS[word]
+    elif a:
+        takes = int(a) / max(int(b), 1) * 100
+    else:
+        takes = float(pct)
+    return {"takes_pct": min(takes, 100.0)} if takes > 0 else None
+
+
 class DriverAsk(BaseModel):
     driver: Literal[
         "qualify_rate", "win_rate", "retainer_share", "one_time_deal_size", "retainer_monthly_fee",
@@ -647,6 +722,12 @@ for _w in (
         "churn", "ops", "Fewer customers cancelling", "What if 20% fewer retainers cancel?",
         "repeating customers cancelling more or less often, as a percentage",
         ChurnAsk, _churn, _churn_rules,
+    ),
+    WhatIf(
+        "rival", "strategy", "A new tool or rival takes customers",
+        "What if a new AI tool takes 1 in 4 of our customers?",
+        "a new tool, an AI product or a competitor taking a share of the customers",
+        RivalAsk, _rival, _rival_rules,
     ),
     WhatIf(
         "driver", "strategy", "Nudge one measured number", "What if we win 10% more of our deals?",
@@ -748,4 +829,4 @@ def what_i_ran(plan: Plan, spec: Spec) -> str:
 
 
 CAN_ASK = "I can try a target, more or fewer leads, a campaign stopped or grown, a price change, hiring, a change "
-CAN_ASK += "in costs, your biggest customer leaving, and whether the cash lasts."
+CAN_ASK += "in costs, your biggest customer leaving, a new tool or rival taking customers, and whether the cash lasts."

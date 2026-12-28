@@ -19,6 +19,10 @@ export interface Place {
   ideas: string | null;
   earlier: string | null;
   look: string | null;
+  /** What came out in the world about what this business sells, and what is watched for it. */
+  world: string;
+  /** What the simulation reads from each department. At the desk it comes with `world`. */
+  knows: string | null;
 }
 
 export function clientPlace(bid: string, surface = "what_if"): Place {
@@ -32,6 +36,8 @@ export function clientPlace(bid: string, surface = "what_if"): Place {
     ideas: `${base}/what-ifs`,
     earlier: `${base}/opinions/earlier`,
     look: `${base}/opinions/look`,
+    world: bpath(bid, "/strategy/world"),
+    knows: bpath(bid, "/strategy/world/knows"),
   };
 }
 
@@ -46,6 +52,8 @@ export function deskPlace(bid: string): Place {
     ideas: null,
     earlier: null,
     look: null,
+    world: `/api/v1/bench/world/businesses/${bid}`,
+    knows: null,
   };
 }
 

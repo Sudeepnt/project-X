@@ -109,7 +109,8 @@ def load_modules() -> list[Module]:
         import projectx.spine.platform_health  # our own engine: heartbeat, checks, mail to our staff
         import projectx.spine.playbooks  # weekly playbook update for every pack
         import projectx.spine.sops  # how the work is done: steps per pack (events)
-        import projectx.spine.tracing  # noqa: F401
+        import projectx.spine.tracing
+        import projectx.spine.world.figures  # what happens outside: the schedule, the sources, public figures  # noqa: F401
 
         for package in MODULE_PACKAGES:
             importlib.import_module(f"{package}.module")

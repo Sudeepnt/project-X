@@ -47,6 +47,9 @@ export interface HubMeta {
    * A notification or a link that names a record finds its screen through this, wherever screens move later.
    */
   opens?: string[];
+  /** Kinds of record that open inside one of its tabs instead of at an address of their own: the tab, and the name
+   * the record's id goes by in the address. */
+  opensIn?: Record<string, { tab: string; param: string }>;
 }
 
 /**

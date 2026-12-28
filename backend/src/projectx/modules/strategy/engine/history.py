@@ -42,6 +42,7 @@ class DealRec:
     lead_key: int | None = None
     lead_arrived: date | None = None
     lost_reason: str | None = None
+    expected: date | None = None  # the day the person selling it expects an answer
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,43 @@ class RetainerRec:
 class ProjectRec:
     due: date
     done: date | None = None
+
+
+@dataclass(frozen=True)
+class SoldWork:
+    """Work already sold and billed later: a milestone of a project, or an invoice written and not sent."""
+
+    known: date  # when it went on record (a project's start, an invoice's day)
+    due: date  # the day it is planned to be billed
+    amount_minor: int
+    billed: date | None = None  # the day it was
+    milestone: bool = True
+
+
+@dataclass(frozen=True)
+class BillRec:
+    known: date
+    due: date
+    amount_minor: int
+    paid_on: date | None = None
+
+
+@dataclass(frozen=True)
+class PersonRec:
+    """Someone on the payroll: dates and what they are paid, never who."""
+
+    known: date
+    start: date
+    monthly_minor: int
+    end: date | None = None
+
+
+@dataclass(frozen=True)
+class ContractRec:
+    known: date
+    ends: date
+    value_minor: int
+    renews: bool = False
 
 
 @dataclass(frozen=True)
@@ -120,3 +158,13 @@ class History:
     cash: list[tuple[date, int]] = field(default_factory=list)  # signed daily movements in the cash account
     income: list[tuple[date, int]] = field(default_factory=list)  # daily revenue booked
     expenses: list[tuple[date, int]] = field(default_factory=list)  # daily costs booked
+    owing: list[tuple[date, int]] = field(default_factory=list)  # signed daily changes in what the business owes
+    bills: list[BillRec] = field(default_factory=list)  # when what is owed falls due
+    sold: list[SoldWork] = field(default_factory=list)
+    people: list[PersonRec] = field(default_factory=list)
+    payroll: list[date] = field(default_factory=list)  # the days pay was booked: is pay part of the measured costs?
+    contracts: list[ContractRec] = field(default_factory=list)  # signed customer contracts with an end date
+    prices_per_year: float | None = None  # how fast prices rise where the business is (0.05 = 5% a year), from outside
+    prices_note: str = ""  # where that figure comes from, in plain words
+    rates: dict[str, float] = field(default_factory=dict)  # other currency -> its worth in this one, from outside
+    money_notes: list[str] = field(default_factory=list)  # what was turned into this currency, and what was left out

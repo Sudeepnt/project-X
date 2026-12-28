@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — The simulation reads every department and the world outside, asked for by the owner. New `spine/world/`
+  (kinds of work, free sources, weighing by word lists, price rises, exchange rates), `strategy/sells.py` and `outside.py`
+  (what a release means in the client's own figures, and the price to charge), `engine/ahead.py` (open deals, bills, tax,
+  pay, people) and `engine/knows.py` (how fresh each department is); migration 0074. Screens: What if → "World outside" and
+  "What it knows"; Desk → "World outside". Fixed on the way: amounts in a currency without a rate were counted as if they
+  were the business's own; two looks at the same moment could wipe the newest opinion. Tests: `test_world.py`,
+  `test_sim_ahead.py`, `world.test.tsx`. The outside sources themselves were not reachable from the build network.
 - 2026-12-28 — Three ways to review, asked for by the owner: every waiting card offers "Review it myself", "Send to
   Project X team" and "Always send to Project X team" (`spine/bench/review.py`, `POST /decisions/{id}/review`,
   `GET /help/kinds`, migration 0073). Cards with our people leave the client's counts, reminders and the cockpit, and

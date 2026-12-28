@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Float, Index, String, func, text
+from sqlalchemy import Float, ForeignKey, Index, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
@@ -122,7 +122,7 @@ class Opinion(IdMixin, TenantMixin, TimestampMixin, Base):
         Index("ix_strategy_opinions_due", "business_id", "outcome", "check_on"),
     )
 
-    slot: Mapped[str] = mapped_column(String(20))  # goal | outlook | move | campaign | cash | data
+    slot: Mapped[str] = mapped_column(String(20))  # goal | outlook | move | campaign | cash | outside | data
     rank: Mapped[int] = mapped_column(default=50)  # lower is shown first
     status: Mapped[str] = mapped_column(String(10), default="current")  # current | replaced
     level: Mapped[str] = mapped_column(String(10), default="info")  # info | good | warning
@@ -141,6 +141,64 @@ class Opinion(IdMixin, TenantMixin, TimestampMixin, Base):
     outcome: Mapped[str] = mapped_column(String(12), default="none")  # none | open | held | missed | cannot_tell
     outcome_note: Mapped[str] = mapped_column(String(400), default="")
     checked_at: Mapped[datetime | None]
+
+
+class Watch(IdMixin, TenantMixin, TimestampMixin, Base):
+    """One thing this business wants watched outside: a kind of work it sells, words of its own, or a page (what a
+    rival charges). Kinds of work are filled in by themselves from what the business sells; a person can add to them
+    and switch any of them off."""
+
+    __tablename__ = "strategy_watch"
+    __table_args__ = (Index("uq_strategy_watch", "business_id", "kind", "value", unique=True),)
+
+    kind: Mapped[str] = mapped_column(String(6))  # work | words | page
+    value: Mapped[str] = mapped_column(String(500))  # a kind of work's key, the words, or the page's address
+    label: Mapped[str] = mapped_column(String(120), default="")
+    origin: Mapped[str] = mapped_column(String(8), default="auto")  # auto | person
+    active: Mapped[bool] = mapped_column(default=True, server_default="true")
+    added_by: Mapped[uuid.UUID | None]
+    seen: Mapped[dict[str, Any]] = mapped_column(
+        default=dict, server_default="{}"
+    )  # a page: {prices, read_at, problem}
+
+
+class Outside(IdMixin, TenantMixin, TimestampMixin, Base):
+    """Something that happened outside, and what it means for this business. It holds its own copy of the story, so it
+    can still be read when the shared one is gone.
+
+    How long rows live: kept while the business is active: it is the record of what the business was told and when."""
+
+    __tablename__ = "strategy_outside"
+    __table_args__ = (
+        Index("uq_strategy_outside_key", "business_id", "key", unique=True),
+        Index("ix_strategy_outside_state", "business_id", "state", "found_on"),
+    )
+
+    key: Mapped[str] = mapped_column(String(100))  # one per story and kind of work
+    item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("world_items.id", ondelete="SET NULL"))
+    watch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("strategy_watch.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(12))  # release | price | rule | news
+    work: Mapped[str] = mapped_column(String(100), default="")  # the kind of work it does, a key; empty for a page
+    title: Mapped[str] = mapped_column(String(300))
+    says: Mapped[str] = mapped_column(String(1000), default="")  # what it says about itself
+    url: Mapped[str] = mapped_column(String(800))
+    source: Mapped[str] = mapped_column(String(80), default="")  # where it was found, in plain words
+    published_on: Mapped[date | None]
+    found_on: Mapped[date]
+    price_text: Mapped[str] = mapped_column(String(60), default="")
+    price_minor: Mapped[int | None]
+    price_currency: Mapped[str | None] = mapped_column(String(3))
+    price_per: Mapped[str] = mapped_column(String(8), default="")
+    strength: Mapped[str] = mapped_column(String(8), default="possible")
+    checked: Mapped[bool] = mapped_column(default=False, server_default="false")  # one of our people looked at it
+    note: Mapped[str] = mapped_column(String(600), default="")  # what they say about it
+    # waiting: with our people first · told: the business was told · answered · old: never told, no longer news
+    state: Mapped[str] = mapped_column(String(10), default="waiting")
+    told_at: Mapped[datetime | None]
+    answer: Mapped[str] = mapped_column(String(10), default="")  # watching | not_us | acted
+    answered_at: Mapped[datetime | None]
+    answered_by: Mapped[uuid.UUID | None]
+    effect: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")  # the figures last worked out
 
 
 class DemandCheck(IdMixin, TenantMixin, TimestampMixin, Base):

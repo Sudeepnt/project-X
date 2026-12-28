@@ -24,6 +24,10 @@ Rules (from the brief):
   lets step 3 tell a real effect from noise.
 - Ranges, not points: p10 / p50 / p90 per month, and a probability for each goal with its own margin of error.
 - It never acts. It returns numbers; proposals still go through the policy engine.
+
+What is already on its way (deals still open, work sold and not billed, bills and tax to pay, people joining or
+leaving) comes from `ahead.py` and is added to the futures: a win from a new contact lands after the days your wins
+take, and the deals open today fill the months before that.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
+from projectx.modules.strategy.engine.ahead import NOTHING, Ahead, Pipeline, look
 from projectx.modules.strategy.engine.drivers import Distribution, Driver, DriverSet
 from projectx.modules.strategy.engine.history import History
 
@@ -144,6 +149,7 @@ class Start:
     retainer_mrr_minor: float
     receivable_minor: float
     receivable_in_months: float  # how far away the typical unpaid invoice's due date is (0 = already due)
+    ahead: Ahead = NOTHING  # what is already settled or in progress
 
 
 def start_state(history: History, ds: DriverSet) -> Start:
@@ -166,6 +172,7 @@ def start_state(history: History, ds: DriverSet) -> Start:
         float(sum(r.monthly_minor for r in active)),
         owed,
         months,
+        look(history, as_of, ds.half_life_weeks),
     )
 
 
@@ -341,6 +348,8 @@ def simulate(ds: DriverSet, start: Start, spec: Spec) -> Outcome:
         money = cash_ok = profit_ok = False
     if missing:
         return Outcome("needs_data", spec, seed, missing, notes, {}, unavailable)
+    if money:
+        notes.extend(start.ahead.notes(spec.months, ds.currency))
     for g in spec.goals:
         if g.kind in FUNNEL and not _present(ds, FUNNEL[g.kind][0]):
             stage = FUNNEL[g.kind][1]
@@ -353,7 +362,7 @@ def simulate(ds: DriverSet, start: Start, spec: Spec) -> Outcome:
     for g in spec.goals:
         if g.by_month > spec.months:
             notes.append(f"'{g.label or g.kind}' is checked at month {spec.months}, the end of the run.")
-    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(12)]
+    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(13)]
     parts: list[dict[str, np.ndarray]] = []
     left = spec.runs
     while left > 0:
@@ -362,6 +371,55 @@ def simulate(ds: DriverSet, start: Start, spec: Spec) -> Outcome:
         left -= n
     series = {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
     return Outcome("ok", spec, seed, [], notes, series, unavailable)
+
+
+def _by_month(rows: tuple[tuple[int, int], ...], months: int) -> np.ndarray:
+    out = np.zeros(months)
+    for m, v in rows:
+        if m < months:
+            out[m] += v
+    return out
+
+
+def _waiting(p: Pipeline, q: np.ndarray, months: int, n: int) -> np.ndarray:
+    """How many recent contacts without a deal are expected to still become one, by the month the answer falls."""
+    out = np.zeros((n, months))
+    for w in p.waiting:
+        still = q[:, 0] * w.held
+        chance = still / np.maximum(still + 1 - q[:, 0], 1e-9)
+        for m, share in enumerate(w.lands[:months]):
+            out[:, m] += w.count * chance * share
+    return out
+
+
+def _open_deals(
+    p: Pipeline, d: dict[str, Distribution], w: np.ndarray, months: int, n: int, rng: np.random.Generator, has_ret: bool
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The deals open today, each won or not in each future and in the month one of its age usually is: wins, one-time
+    money, new retainers and their monthly fees."""
+    won, once = np.zeros((n, months), dtype=np.int64), np.zeros((n, months))
+    ret, fee = np.zeros((n, months), dtype=np.int64), np.zeros((n, months))
+    runs = np.arange(n)
+    for deal in p.open_deals:
+        lands = rng.choice(np.array(deal.waits), size=n)
+        inside = lands < months
+        month = np.minimum(lands, months - 1)
+        rate = w[runs, month]
+        yes = rate * deal.held_if_won
+        chance = yes / np.maximum(yes + (1 - rate) * deal.held_if_lost, 1e-9)
+        hit = inside & (rng.random(n) < chance)
+        won[runs[hit], month[hit]] += 1
+        kind = "retainer_monthly_fee" if deal.retainer else "one_time_deal_size"
+        if deal.value_minor > 0:
+            worth: np.ndarray | float = float(deal.value_minor)  # its own price: already said to the customer
+        else:
+            worth = d[kind].sample(rng, n)[hit] if kind in d else 0.0
+        if deal.retainer and has_ret:
+            ret[runs[hit], month[hit]] += 1
+            fee[runs[hit], month[hit]] += worth
+        elif not deal.retainer:
+            once[runs[hit], month[hit]] += worth
+    return won, once, ret, fee
 
 
 def _block(
@@ -375,7 +433,8 @@ def _block(
     money: bool = True,
 ) -> dict[str, np.ndarray]:
     M, lv = spec.months, spec.levers
-    g_rate, g_leads, g_deals, g_won, g_split, g_size, g_fee, g_churn, g_cost, g_lag, g_misc, g_reach = gen
+    g_rate, g_leads, g_deals, g_won, g_split, g_size, g_fee, g_churn, g_cost, g_lag, g_misc, g_reach, g_ahead = gen
+    ahead = start.ahead
     d = {k: dr.distribution for k, dr in ds.drivers.items() if dr.distribution is not None}
 
     def beta_run(key: str, g: np.random.Generator) -> np.ndarray:
@@ -414,8 +473,16 @@ def _block(
 
     # ---- deals, won, split
     q, w = rate("qualify_rate", g_rate), rate("win_rate", g_rate)
-    deals = g_deals.binomial(leads, q)
-    won = g_won.binomial(deals, w)
+    if ahead.pipeline is None:
+        deals = g_deals.binomial(leads, q)
+        won = g_won.binomial(deals, w)
+    else:  # a win lands some time after the contact arrives: count the contacts whose answer falls in each month
+        due = np.zeros_like(month_mean)
+        for k, part in enumerate(ahead.pipeline.lag[:M]):
+            due[:, k:] += part * month_mean[:, : M - k]
+        waiting = _waiting(ahead.pipeline, q, M, n)
+        deals = g_deals.binomial(g_ahead.poisson(due), q) + g_ahead.poisson(waiting)
+        won = g_won.binomial(deals, w)
     if lv.extra_won_deals_per_month:
         ramp = np.ones(M)
         for m in range(M):
@@ -450,6 +517,16 @@ def _block(
         if "retainer_churn_monthly" in d
         else np.zeros((n, M))
     )
+    if ahead.pipeline is not None and ahead.pipeline.open_deals:
+        more_won, more_once, more_ret, more_fee = _open_deals(ahead.pipeline, d, w, M, n, g_ahead, has_ret)
+        won, ot_rev = won + more_won, ot_rev + more_once
+        new_ret, new_fee = new_ret + more_ret, new_fee + more_fee
+    if ahead.by_milestone:  # work billed in parts: the money of a new deal comes in over the months of its project
+        parts = np.zeros_like(ot_rev)
+        for k, part in enumerate(ahead.milestone_lag[:M]):
+            parts[:, k:] += part * ot_rev[:, : M - k]
+        ot_rev = (1 - ahead.by_milestone) * ot_rev + ahead.by_milestone * parts
+    ot_rev = ot_rev + _by_month(ahead.sold, M)[None, :]
     count = np.full(n, start.retainer_count, dtype=np.int64)
     mrr = np.full(n, start.retainer_mrr_minor, dtype=float)
     recurring = np.zeros((n, M))
@@ -468,9 +545,13 @@ def _block(
         c = d["monthly_costs"].params
         extra_cost = np.zeros(M)
         extra_cost[lv.from_month - 1 :] = lv.extra_monthly_cost_minor
+        extra_cost += np.cumsum(_by_month(ahead.pay, M))
         cf = _month_factor(spec, "monthly_costs")
+        if ahead.prices_per_year is not None and M >= 6:
+            cf = cf * (1 + ahead.prices_per_year) ** (np.arange(1, M + 1) / 12)
         costs = np.maximum(
-            g_cost.normal(c["mean"] * cf + extra_cost, max(c["sd"], 0.0) * cf, (n, M)), c.get("floor", 0.0)
+            g_cost.normal(np.maximum(c["mean"] * cf + extra_cost, 0.0), max(c["sd"], 0.0) * cf, (n, M)),
+            c.get("floor", 0.0),
         )
         out["profit"] = revenue - costs
         if cash_ok:
@@ -494,6 +575,7 @@ def _block(
                     cash_in[:, k0] += start.receivable_minor * p_on
                 if k0 + 1 < M:
                     cash_in[:, k0 + 1] += start.receivable_minor * (1 - p_on)
+            cash_in = cash_in - _by_month(ahead.owed, M)[None, :]
             cash_start = float(start.cash_minor or 0.0) + lv.cash_injection_minor
             out["cash"] = cash_start + np.cumsum(cash_in - costs, axis=1)
     return out

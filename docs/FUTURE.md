@@ -12,6 +12,7 @@ there is a sign it is needed. The aim: anything on this list arriving is an addi
 | A screen library is dropped or replaced | Screens use only our own parts (`components/kit`, `components/ui`, `lib/nav`) | Change those few files |
 | A new AI model or company | One gateway; providers are one map | A builder in `gateway/providers.py`, its price in `PX_LLM_PRICES` |
 | AI prices jump, or a model is withdrawn | Each kind of work has a rung with fallbacks, a daily limit per business and a known price | Change the setting |
+| A tool comes out that does what a client sells | Found, weighed and told with their own figures (`spine/world/`) | A source or a kind of work: one entry |
 | A new country or tax | Rules are data and adapters, never typed into a screen | A rule set, a tax adapter |
 | A new way to pay, post or message | Each sits behind an interface with a registry | One adapter file |
 | A law asks who agreed to what | Every visitor and contact carries consent by purpose, where it came from and when | A new purpose |

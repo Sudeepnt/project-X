@@ -2,7 +2,7 @@
 import { CornerDownRight } from "lucide-react";
 import { Badge, Button, ScrollX, Spinner } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
-import { formatMoney, formatNumber, formatPercent, timeAgo } from "@/lib/format";
+import { decimalsOf, formatMoney, formatNumber, formatPercent, timeAgo } from "@/lib/format";
 import { stillWorking } from "./data";
 import type { Answer, Question } from "./types";
 import { isMoney, statusWord, trustWord, typicalWord } from "./words";
@@ -28,7 +28,10 @@ function Compare({ answer }: { answer: Answer }) {
   const rows = Object.entries(answer.compared?.typical ?? {});
   const goals = answer.compared?.goals ?? [];
   if (!rows.length && !goals.length) return null;
-  const say = (k: string, v: number) => (isMoney(k) ? formatMoney(Math.round(v), answer.currency) : formatNumber(v));
+  // An estimate has no cents: whole units of the money, like the words above the table.
+  const per = 10 ** decimalsOf(answer.currency ?? "USD");
+  const say = (k: string, v: number) =>
+    isMoney(k) ? formatMoney(Math.round(v / per) * per, answer.currency) : formatNumber(v);
   return (
     <ScrollX label="As now, and with the change">
       <table className="w-full text-sm">

@@ -149,6 +149,8 @@ class Settings(BaseSettings):
     worker_poll_interval_s: float = 1.0
     worker_lease_s: int = 120
     scheduler_enabled: bool = True
+    # Look outside (new tools, news, prices rising, exchange rates) at free public sources, with general words only.
+    world_enabled: bool = True
     daily_cycle_hour_local: int = 6
 
     # --- platform apps (empty until each platform approves our app) ---

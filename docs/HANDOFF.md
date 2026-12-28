@@ -89,10 +89,19 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-28)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0073`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0074`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **The simulation reads every department, and the world outside** (`docs/SIMULATION.md`; the owner: "if we
+  don't tell them they will never know"). When something is released that does what a client sells, they are told what it
+  is, how much of their own money it touches, what they could lose, and what to charge instead.
+  - *Client* (What if): "World outside" (each item with the figures, lower the price as a test or after a yes, keep an eye
+    on it, not about us, what is watched) and "What it knows" (every department and how fresh it is). The strongest one
+    is the first opinion on Home.
+  - *Our employees* (Desk, World outside): check, leave out or add an item, and see where we look and what is broken.
+    "Ask the simulation" also shows the client's list and what the simulation knows about them.
+  - A run now also starts from what is on its way: open deals, bills, tax, pay, people joining or leaving, price rises.
 - 2026-12-28 **Three ways to review** (the owner's words: review it, send it to our employees, always send it to
   them). Every card that waits for a yes opens with the three: *Review it myself* · *Send to Project X team* · *Always
   send to Project X team* (this kind, or everything; also what waits now, if they tick it). `spine/bench/review.py`,
@@ -230,6 +239,11 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+- The outside sources (Hacker News, GDELT, GitHub, World Bank, European Central Bank) have not been tried live: the build
+  network does not allow them. The readers are tested against made-up answers in the format we expect, so the first
+  day on a real server needs a look at Desk, World outside, "Where we look": it shows each source and its last problem.
+- They cover technology and world news well, and local trades (a new shop in town) hardly at all. A paid news service can
+  be added as one more source if the owner agrees to its cost.
 - "Send to Project X team" is ready, but a real client pays for it from their help balance and adding money isn't
   switched on (the Dodo products are missing). Until then staff add credit by hand on the desk's client page.
 - The new look was checked in one browser (Chromium) with practice data. Safari on an iPhone and a screen reader have
@@ -299,6 +313,11 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**The world outside (2026-12-28):** something that plainly does the client's work is told at once, marked "Not checked by
+a person yet"; the doubtful ones wait for our people · at most 3 new items a day per kind of work and one notice a day ·
+until the deals show it, 1 in 4 of those customers is assumed to go (they can pick 1 in 10 or half) and a lower price to
+keep half of them · the price we suggest is halfway to the lowest one that still pays · words are written once for every
+client who sells that work, so they never name a client · only free sources without a key · nothing older than 45 days.
 **Three ways to review (2026-12-28):** our people answer *for* the client: a yes from them sends it, and they may fix
 the words first · it costs what any touch costs (25 cents, `PX_HELP_TOUCH_PRICE_USD_CENTS`), from the help balance,
 and only when it is done · with an empty balance nothing goes over: the card stays with the client and they are told,

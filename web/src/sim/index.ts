@@ -26,5 +26,7 @@ export {
   useQuestions,
 } from "./data";
 export { QuestionHistory } from "./History";
+export { Knows } from "./Knows";
 export { OpinionItem, OpinionsCard, SimOpinions } from "./Opinions";
 export type { Answer, Idea, Opinion, OpinionAction, Opinions, Question } from "./types";
+export { WorldAtDesk, WorldOutside } from "./World";

@@ -78,6 +78,7 @@ DEPARTMENT_MODELS = (
     "projectx.spine.founder_channels",
     "projectx.spine.executives",
     "projectx.spine.open_questions",
+    "projectx.spine.world.models",
     "projectx.modules.network.models",
     "projectx.modules.network.village_models",
 )

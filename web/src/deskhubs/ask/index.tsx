@@ -9,7 +9,7 @@ import { Section, useParam } from "@/components/kit";
 import { Card, EmptyState, Input, PageHeader, Select, Skeleton } from "@/components/ui";
 import { useApi } from "@/lib/queries";
 import type { OpinionAction } from "@/sim";
-import { AskPanel, deskPlace, OpinionsCard, QuestionHistory, useAsk, useOpinions } from "@/sim";
+import { AskPanel, deskPlace, Knows, OpinionsCard, QuestionHistory, useAsk, useOpinions, WorldAtDesk } from "@/sim";
 
 interface Business {
   business_id: string;
@@ -57,6 +57,7 @@ function OneBusiness({ bid }: { bid: string }) {
         title={name ? `What the simulation thinks about ${name}` : "What the simulation thinks"}
         subtitle="Written for the owner, from the business's own records. Estimates with their chance, not professional advice."
       />
+      <WorldAtDesk place={place} busy={ask.isPending} onTry={(a) => !ask.isPending && ask.mutate(a)} />
       <Section title="Asked from the desk" subtitle="What our team asked about this business, newest first" flush>
         <QuestionHistory
           place={place}
@@ -64,6 +65,7 @@ function OneBusiness({ bid }: { bid: string }) {
           empty="Questions the team asks about this business are kept here. The owner's own questions are theirs and are not shown."
         />
       </Section>
+      <Knows place={place} />
     </div>
   );
 }

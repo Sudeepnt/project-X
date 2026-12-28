@@ -59,6 +59,9 @@ PLATFORM: tuple[Rule, ...] = (
     Rule("platform_mail_sent", "sent_at", 30, "matching delivery reports to mail"),
     Rule("handshake_invites", "expires_at", 30, "invitations that ran out"),
     Rule("content_fingerprints", "created_at", 400, "catching the same post on two accounts"),
+    Rule("world_items", "seen_at", 400, "outside news; what a business was told is kept in its own record"),
+    Rule("world_searches", "wanted_at", 60, "words nobody looks for any more"),
+    Rule("world_figures", "wanted_at", 400, "rates and price rises nobody needs any more"),
 )
 
 # ---- rows of one business: cleared by its daily cycle

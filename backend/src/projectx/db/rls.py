@@ -27,6 +27,7 @@ RLS_EXEMPT: dict[str, str] = {
     "agent_keys": "public signing keys, published so anyone can verify a mandate; the private half is in the vault",
     "platform_mail_sent": "delivery reports reach the platform before the business is known; a message id and a keyed "
     "hash of the address only",
+    "world_reach": "our own people see which businesses an outside item touches; ids and a state only",
 }
 
 TENANT_PREDICATE = "business_id = NULLIF(current_setting('app.business_id', true), '')::uuid"

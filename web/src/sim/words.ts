@@ -41,6 +41,14 @@ const SET_OFF: Record<string, string> = {
   goal: "a change to your goal",
   campaign: "a campaign starting or stopping",
   asked: "someone asking for a fresh look",
+  sales: "a deal won or lost",
+  money: "money coming in or a bill",
+  people: "someone joining, leaving or being paid",
+  contract: "a signed contract",
+  work: "a finished piece of work",
+  price: "a change to your prices",
+  sells: "a change to what you sell",
+  outside: "something new outside, or your answer to it",
 };
 export const setOffBy = (key: string | null | undefined): string | null =>
   key ? (SET_OFF[key] ?? sentence(key).toLowerCase()) : null;
@@ -54,3 +62,34 @@ const TYPICAL: Record<string, string> = {
 };
 export const typicalWord = (key: string): string => TYPICAL[key] ?? sentence(key);
 export const isMoney = (key: string): boolean => key === "revenue" || key === "profit";
+
+/** What came out: the kind of thing, as the server names it. */
+const NEWS: Record<string, Word> = {
+  release: { label: "New tool", tone: "accent" },
+  price: { label: "New price", tone: "accent" },
+  rule: { label: "New rule", tone: "warning" },
+  news: { label: "News", tone: "neutral" },
+};
+export const newsWord = (key: string): Word => NEWS[key] ?? { label: sentence(key), tone: "neutral" };
+
+const ANSWER: Record<string, string> = {
+  watching: "You keep an eye on it",
+  not_us: "Not about you",
+  acted: "You changed a price",
+};
+export const answerWord = (key: string): string => ANSWER[key] ?? sentence(key);
+
+const FRESH: Record<string, Word> = {
+  current: { label: "Up to date", tone: "good" },
+  old: { label: "Getting old", tone: "warning" },
+  none: { label: "Nothing yet", tone: "neutral" },
+  broken: { label: "Stopped coming in", tone: "critical" },
+};
+/** How fresh what the simulation reads is. */
+export const freshWord = (key: string): Word => FRESH[key] ?? { label: sentence(key), tone: "neutral" };
+
+/** A share of customers the way people say it. */
+export function inWords(share: number): string {
+  const known: Record<string, string> = { "0.1": "1 in 10", "0.25": "1 in 4", "0.5": "half" };
+  return known[String(share)] ?? `${Math.round(share * 100)}%`;
+}

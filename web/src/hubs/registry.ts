@@ -39,7 +39,12 @@ export function hubFor(kind: string): HubMeta | undefined {
 }
 export const recordPath = (bid: string, kind: string, id: string): string | null => {
   const hub = hubFor(kind);
-  return hub ? `/b/${bid}/${hub.id}/${id}` : null;
+  if (hub) return `/b/${bid}/${hub.id}/${id}`;
+  for (const area of [...HUBS, ...LEGACY]) {
+    const inside = area.opensIn?.[kind];
+    if (inside) return `/b/${bid}/${area.id}?tab=${inside.tab}&${inside.param}=${encodeURIComponent(id)}`;
+  }
+  return null;
 };
 
 export const GROUPS: { id: HubMeta["group"]; title: string }[] = [
