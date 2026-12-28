@@ -2,8 +2,10 @@
  * The one ask box: a person types anything in plain words and gets one answer, with the places it talks
  * about one tap away. The same box sits on the cockpit and in the sheet the menu opens from anywhere.
  */
+
 import { ArrowUp, CornerDownRight, Sparkles } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { CardHere } from "@/components/review";
 import { Badge, Button, Sheet, Spinner } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { sentence, timeAgo } from "@/lib/format";
@@ -34,7 +36,7 @@ export function readable(reply: string, most = 6): { say: string; items: string[
   return { say: reply.slice(0, cut + 1), items: all.slice(0, most), more: Math.max(0, all.length - most) };
 }
 
-export function AnswerCard({ answer, quiet }: { answer: AskAnswer; quiet?: boolean }) {
+export function AnswerCard({ bid, answer, quiet }: { bid: string; answer: AskAnswer; quiet?: boolean }) {
   const trust = answer.trust
     ? (TRUST[answer.trust] ?? { label: sentence(answer.trust), tone: "neutral" as const })
     : null;
@@ -63,6 +65,23 @@ export function AnswerCard({ answer, quiet }: { answer: AskAnswer; quiet?: boole
           {more ? <li className="text-muted-foreground">{more === 1 ? "And 1 more." : `And ${more} more.`}</li> : null}
         </ul>
       ) : null}
+      {quiet
+        ? null
+        : answer.cards?.map((id) => (
+            <CardHere
+              key={id}
+              bid={bid}
+              id={id}
+              className="mt-3"
+              otherwise={
+                <p className="mt-3 text-[13px]">
+                  <Link to={`/b/${bid}/decisions/${id}` as string} className="font-medium text-link hover:underline">
+                    See the decision
+                  </Link>
+                </p>
+              }
+            />
+          ))}
       {trust || links.length ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {trust ? <Badge tone={trust.tone}>{trust.label}</Badge> : null}
@@ -201,7 +220,7 @@ export function AskBox({
             <Spinner className="size-4" /> Working on it
           </p>
         ) : answer ? (
-          <AnswerCard answer={answer} />
+          <AnswerCard bid={bid} answer={answer} />
         ) : null}
       </div>
 
@@ -217,7 +236,7 @@ export function AskBox({
             <ul className="space-y-3">
               {older.map((t) => (
                 <li key={t.id}>
-                  <AnswerCard answer={answerFromTurn(bid, t)} quiet />
+                  <AnswerCard bid={bid} answer={answerFromTurn(bid, t)} quiet />
                 </li>
               ))}
             </ul>

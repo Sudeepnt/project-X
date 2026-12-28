@@ -1,6 +1,8 @@
 /** The week: seven columns on a laptop, a list of days on a phone. */
+
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { useMemo, useState } from "react";
+import { CardHere, useCard } from "@/components/review";
 import { Badge, Button, PlatformMark } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -157,37 +159,44 @@ export function PostCalendar({ bid, onOpen }: { bid: string; onOpen: (id: string
 }
 
 /** One line of a list of posts. */
-export function PostRow({ item, onOpen }: { item: ContentItem; onOpen: () => void }) {
+export function PostRow({ bid, item, onOpen }: { bid: string; item: ContentItem; onOpen: () => void }) {
   const s = stateOf(item.state);
   const marks = platformsOf(item);
+  // Where only they can post it, the row itself is the way in and needs no buttons.
+  const d = useCard(bid, item.card_id ?? Object.values(item.hand_cards)[0]);
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-start hover:bg-muted sm:gap-4 sm:px-5"
-    >
-      <span className="flex shrink-0 gap-1">
-        {marks.slice(0, 3).map((p) => (
-          <PlatformMark key={p} platform={p} size={22} />
-        ))}
-        {marks.length > 3 ? (
-          <span className="self-center text-xs text-muted-foreground">+{marks.length - 3}</span>
-        ) : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span dir="auto" className="line-clamp-2 text-sm font-medium break-words sm:line-clamp-1">
-          {item.title}
+    <div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full items-center gap-3 px-4 py-3.5 text-start hover:bg-muted sm:gap-4 sm:px-5"
+      >
+        <span className="flex shrink-0 gap-1">
+          {marks.slice(0, 3).map((p) => (
+            <PlatformMark key={p} platform={p} size={22} />
+          ))}
+          {marks.length > 3 ? (
+            <span className="self-center text-xs text-muted-foreground">+{marks.length - 3}</span>
+          ) : null}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          {item.planned_for ? formatDateTime(item.planned_for) : "No time yet"}
-          <Badge tone={s.tone} className="sm:hidden">
-            {s.word}
-          </Badge>
+        <span className="min-w-0 flex-1">
+          <span dir="auto" className="line-clamp-2 text-sm font-medium break-words sm:line-clamp-1">
+            {item.title}
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {item.planned_for ? formatDateTime(item.planned_for) : "No time yet"}
+            <Badge tone={s.tone} className="sm:hidden">
+              {s.word}
+            </Badge>
+          </span>
         </span>
-      </span>
-      <Badge tone={s.tone} className="hidden sm:inline-flex">
-        {s.word}
-      </Badge>
-    </button>
+        <Badge tone={s.tone} className="hidden sm:inline-flex">
+          {s.word}
+        </Badge>
+      </button>
+      {d?.choices?.may_send || d?.review?.with === "projectx" ? (
+        <CardHere bid={bid} d={d} onReview={onOpen} className="-mt-1 px-4 pb-3.5 sm:px-5" />
+      ) : null}
+    </div>
   );
 }

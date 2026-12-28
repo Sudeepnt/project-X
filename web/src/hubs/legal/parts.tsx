@@ -3,7 +3,7 @@
 import { ArrowLeft, Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Badge, Button, Input, Skeleton } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -106,9 +106,9 @@ export function Notice({
 /** "Waiting for your yes", with the way to the card. Nothing has happened yet, and the screen says so. */
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
-    <Notice tone="warning">
-      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
-    </Notice>
+    <WaitsHere bid={bid} id={id} className="mb-4">
+      {children}
+    </WaitsHere>
   );
 }
 

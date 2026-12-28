@@ -211,6 +211,32 @@ async def test_a_calendar_clash_wakes_it_up(services: Services, founder: Any, bu
     assert note.title.startswith("Clash at") and "Design review" in note.title and event.title == "Design review"
 
 
+async def test_an_invitation_not_sent_leads_to_its_own_card(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    """The notice asks for one yes, so it carries that card: the choices stand under it, nothing to look for."""
+    base = f"/api/v1/b/{business['id']}"
+    bid, uid = uuid.UUID(business["id"]), uuid.UUID(founder.user["id"])
+    await founder.put(f"{base}/assistant/settings", json=ALWAYS_AWAKE)
+    made = await founder.post(
+        f"{base}/calendar/events",
+        json={
+            "title": "Tasting",
+            "starts_at": (utcnow() + timedelta(hours=6)).isoformat(),
+            "attendees": [{"email": "guest@shop.example", "name": "Guest"}],
+        },
+    )
+    assert made.status_code == 201, made.text
+    async with services.db.tenant(bid) as s:
+        await proactive.wake_soon(s, bid, uid, reason="test", key="invite")
+        wakeup_id = (await s.execute(select(AgentWakeup.id).where(AgentWakeup.dedupe_key == "invite"))).scalar_one()
+    out = await proactive.run_wakeup(services, bid, wakeup_id)
+    assert out["outcome"] == "delivered" and out["signals"][0].startswith("invite:")
+    async with services.db.tenant(bid) as s:
+        note = (await s.execute(select(Notification).where(Notification.kind == "assistant.nudge"))).scalars().one()
+    assert note.link == f"/decisions/{out['signals'][0].removeprefix('invite:')}"
+
+
 async def test_quiet_hours_and_switching_off_are_respected(
     services: Services, founder: Any, business: dict[str, Any]
 ) -> None:

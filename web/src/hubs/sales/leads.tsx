@@ -1,7 +1,9 @@
 /** The people who might buy: how well each fits, and whether a first email or a deal is under way. */
+
 import { Plus, UserSearch } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, LoadedList, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Segmented, Sheet } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -106,6 +108,11 @@ export function LeadsTab({ bid, info }: { bid: string; info: Overview }) {
               rows={rows}
               columns={columns}
               rowKey={(p) => p.id}
+              under={(p) =>
+                p.first_email?.status === "draft" && p.first_email.decision_id ? (
+                  <CardHere bid={bid} id={p.first_email.decision_id} />
+                ) : null
+              }
               onRowClick={(p) => go(ownRecord(bid, p.id))}
               hasMore={list.hasMore}
               onMore={list.more}

@@ -1,7 +1,7 @@
 /** Answering a decision card without leaving this area: saying no with a reason, or reading it and choosing. */
 import { useEffect, useState } from "react";
 import { FormSheet, Loaded } from "@/components/kit";
-import { HandOver } from "@/components/review";
+import { HandHere, WithUs } from "@/components/review";
 import { Button, Field, Select, Sheet, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { bpath, useAction, useApi } from "@/lib/queries";
@@ -97,7 +97,7 @@ export function CardSheet({ bid, id, onClose }: { bid: string; id: string | null
               <Note>You chose to send these yourself. Copy it into your own email, send it, then tell us.</Note>
             ) : null}
             {d.status === "pending" && d.review?.with === "projectx" ? (
-              <HandOver bid={bid} d={d} />
+              <WithUs bid={bid} d={d} />
             ) : d.status === "pending" ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {d.kind === "manual_task" ? <CopyButton text={d.summary} label="Copy the email" done="Copied" /> : null}
@@ -105,7 +105,7 @@ export function CardSheet({ bid, id, onClose }: { bid: string; id: string | null
                   {d.kind === "manual_task" ? "I have sent it" : "Approve and send"}
                 </Button>
                 <SayNo bid={bid} id={d.id} onDone={onClose} />
-                <HandOver bid={bid} d={d} onSent={onClose} />
+                <HandHere bid={bid} d={d} onSent={onClose} />
               </div>
             ) : (
               <Pill word={cardWord(d.status)} />

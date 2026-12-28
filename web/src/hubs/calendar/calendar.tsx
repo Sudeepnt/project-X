@@ -1,10 +1,12 @@
 /** The calendar itself: the week as a grid, or everything coming up as a list. */
+
 import { Bell, CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, Card, EmptyState, Segmented } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { bpath, useApi, useList } from "@/lib/queries";
-import { decisionPath, Go, ListsLoaded, More, Notice, Pill, useNarrow } from "./parts";
+import { Go, ListsLoaded, More, Notice, Pill, useNarrow } from "./parts";
 import { useReminderActions } from "./reminder-actions";
 import { bucketOf } from "./reminders";
 import { addDays, dayLabel, dayName, dayOf, isDay, otherZone, timeLabel, today, weekStart, zoneName } from "./time";
@@ -114,11 +116,17 @@ export function CalendarTab({
           {waiting.length === 1
             ? "1 invitation here has not gone out: it waits for a yes."
             : `${waiting.length} invitations here have not gone out: they wait for a yes.`}{" "}
-          {waiting.length === 1 && waiting[0]?.invite_decision_id ? (
-            <Go to={decisionPath(bid, waiting[0].invite_decision_id)}>Open the card</Go>
-          ) : (
-            <Go to={`/b/${bid}/decisions`}>Open your decisions</Go>
-          )}
+          {waiting.slice(0, 2).map((e) => (
+            <div key={e.id} className="mt-2.5">
+              {waiting.length > 1 ? <p className="mb-1 truncate font-medium">{e.title}</p> : null}
+              <CardHere bid={bid} id={e.invite_decision_id} />
+            </div>
+          ))}
+          {waiting.length > 2 ? (
+            <p className="mt-2.5">
+              <Go to={`/b/${bid}/decisions`}>See all of them</Go>
+            </p>
+          ) : null}
         </Notice>
       ) : null}
 

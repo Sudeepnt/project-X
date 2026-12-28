@@ -1,7 +1,9 @@
 /** One request: where it stands, the one thing to do next, the case file, the work, and what was signed. */
+
 import { Star } from "lucide-react";
 import { useState } from "react";
 import { Facts, FormSheet, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, Field, PageHeader, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -106,6 +108,7 @@ export function RequestPage({ bid, r }: { bid: string; r: ExpertRequest }) {
                     ? `, ${formatMoney(p.action.amount_minor, p.action.currency)}`
                     : null}
                 </p>
+                <CardHere bid={bid} id={r.decision_id} className="mt-2" />
               </div>
             ) : null}
             {p.facts ? <Written label="What they should know">{p.facts}</Written> : null}

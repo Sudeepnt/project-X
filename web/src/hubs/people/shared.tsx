@@ -1,12 +1,13 @@
 /** Small pieces every tab of People uses, and the one place it says what to read again after a change. */
+
 import { ArrowLeft, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { WaitsHere } from "@/components/review";
 import { Badge, Button, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
 import { bpath, useAction, useApi } from "@/lib/queries";
-import { decisionPath } from "./links";
 import type { Card, Cockpit } from "./types";
 import type { Word } from "./words";
 
@@ -93,16 +94,9 @@ export function Go({ to, className, children }: { to: string; className?: string
   );
 }
 
-/** "This waits for a yes", with the way to the card. Never shown as done. */
-export function Waiting({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
-  return (
-    <Note tone="warning" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span>{children}</span>
-      <Link to={decisionPath(bid, id) as never} className="font-medium underline underline-offset-4">
-        Open the card
-      </Link>
-    </Note>
-  );
+/** Waits for a yes: said plainly, with the yes and the two ways to hand it over right there. Never shown as done. */
+export function Waiting(p: { bid: string; id: string; yes?: ReactNode; children: ReactNode }) {
+  return <WaitsHere {...p} />;
 }
 
 /** A line of help under a section's heading, full width. */

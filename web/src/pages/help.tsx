@@ -1,7 +1,8 @@
 /** People who help: what needs a person, who it goes to, and what that costs. */
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { HeartHandshake } from "lucide-react";
+import { Eye, Hand, HeartHandshake } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { asBefore, type Press, Price, SendAll, SendWays, TEAM } from "@/components/review";
 import {
   Badge,
   Button,
@@ -32,6 +33,8 @@ interface Item {
   pack: string | null;
   decision_id: string | null;
   handler: "founder" | "team" | "projectx";
+  /** What "always" on this one would stand for. Nothing when it is of no kind. */
+  always: string | null;
   assignee_id: string | null;
   status: "open" | "claimed" | "done" | "cancelled";
   returned_reason: string | null;
@@ -61,6 +64,7 @@ interface Minutes {
 }
 interface Rule {
   scope: string;
+  title: string;
   to: string;
   assignee_id: string | null;
 }
@@ -82,9 +86,12 @@ const where = (i: Item, people: Person[]) =>
 function Ask({ bid, open, onClose }: { bid: string; open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
-  const send = useAction(() => api.post(bpath(bid, "/help"), { title, details, to: "projectx" }), {
+  const send = useAction(() => api.post<Item>(bpath(bid, "/help"), { title, details, to: "projectx" }), {
     invalidate: [bpath(bid, "/help"), bpath(bid, "/wallet")],
-    success: "Sent. You'll hear when it's done.",
+    success: (r) =>
+      r.handler === "projectx"
+        ? "Sent. You'll hear when it's done."
+        : "Written down. It goes to them by itself once you add to your help balance.",
     onSuccess: () => {
       setTitle("");
       setDetails("");
@@ -128,6 +135,49 @@ function Ask({ bid, open, onClose }: { bid: string; open: boolean; onClose: () =
   );
 }
 
+/** Hand a piece of work to our people from where it stands: this one, or every one like it from now on. */
+function SendWork({
+  bid,
+  i,
+  onOpen,
+  onSent,
+}: {
+  bid: string;
+  i: Item;
+  /** Opens it to be done, where it isn't open yet. */
+  onOpen?: () => void;
+  onSent?: () => void;
+}) {
+  const press = (always: boolean): Press => ({
+    path: `/help/${i.id}/send`,
+    always,
+    body: { to: "projectx", always },
+    said: () =>
+      always ? `“${i.always}” always goes to the ${TEAM} now.` : `Sent to the ${TEAM}. You'll hear when it's done.`,
+    back: async (r) => {
+      await asBefore(bid, r);
+      await api.post(bpath(bid, `/help/${i.id}/send`), { to: "me" });
+    },
+  });
+  return (
+    <SendWays
+      bid={bid}
+      name={i.title}
+      first={
+        onOpen
+          ? i.decision_id
+            ? { word: "Review", icon: <Eye />, press: onOpen }
+            : { word: "Do it myself", icon: <Hand />, press: onOpen }
+          : undefined
+      }
+      once={press(false)}
+      always={i.always ? { ...press(true), kind: i.always } : null}
+      hint="One of our people does it for you."
+      onSent={onSent}
+    />
+  );
+}
+
 function ItemSheet({
   bid,
   id,
@@ -141,21 +191,15 @@ function ItemSheet({
 }) {
   const { data: item } = useApi<Item>(id ? bpath(bid, `/help/${id}`) : null);
   const navigate = useNavigate();
-  const [to, setTo] = useState("projectx");
-  const [always, setAlways] = useState(false);
   const [note, setNote] = useState("");
   const again = {
     invalidate: [bpath(bid, "/help"), bpath(bid, "/wallet"), bpath(bid, "/decisions")],
     onSuccess: onClose,
   };
-  const send = useAction(
-    () =>
-      api.post(bpath(bid, `/help/${id}/send`), {
-        to: to === "me" || to === "projectx" ? to : "team",
-        assignee_id: to === "me" || to === "projectx" ? null : to,
-        always,
-      }),
-    { ...again, success: "Sent" },
+  const give = useAction(
+    (to: string) =>
+      api.post<Item>(bpath(bid, `/help/${id}/send`), to === "me" ? { to } : { to: "team", assignee_id: to }),
+    { ...again, success: (r) => (r.handler === "team" ? "Given to them" : "It's back with you") },
   );
   const done = useAction(() => api.post(bpath(bid, `/help/${id}/done`), { note }), {
     ...again,
@@ -211,26 +255,36 @@ function ItemSheet({
           ) : null}
           {open ? (
             <div className="space-y-3 rounded-xl bg-muted p-4">
-              <Field label="Who should do this?">
-                {(fid) => (
-                  <Select id={fid} value={to} onChange={(e) => setTo(e.target.value)}>
-                    <option value="projectx">A Project X person</option>
-                    <option value="me">Me</option>
-                    {people.map((p) => (
-                      <option key={p.user_id} value={p.user_id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-                Always send this kind of work there
-              </label>
-              <Button loading={send.isPending} onClick={() => send.mutate()}>
-                Send it
-              </Button>
+              {item.handler === "projectx" ? (
+                <Button size="sm" loading={give.isPending} onClick={() => give.mutate("me")}>
+                  Take it back
+                </Button>
+              ) : (
+                <div>
+                  <SendWork bid={bid} i={item} onSent={onClose} />
+                  <Price bid={bid} each={false} className="mt-1.5 block text-[13px] text-muted-foreground" />
+                </div>
+              )}
+              {people.length && item.handler !== "projectx" ? (
+                <Field label="Or give it to someone in your business">
+                  {(fid) => (
+                    <Select
+                      id={fid}
+                      value={item.handler === "team" ? (item.assignee_id ?? "") : ""}
+                      disabled={give.isPending}
+                      onChange={(e) => e.target.value && give.mutate(e.target.value)}
+                    >
+                      <option value="">Choose a person</option>
+                      {people.map((p) => (
+                        <option key={p.user_id} value={p.user_id}>
+                          {p.name}
+                        </option>
+                      ))}
+                      {item.handler === "team" ? <option value="me">Me</option> : null}
+                    </Select>
+                  )}
+                </Field>
+              ) : null}
             </div>
           ) : null}
           {open && item.handler !== "projectx" && !item.decision_id ? (
@@ -257,6 +311,7 @@ export function Help() {
   const { data: minutes } = useApi<Minutes>(bpath(bid, "/help/minutes"));
   const { data: rules } = useApi<{ rules: Rule[] }>(bpath(bid, "/help/rules"));
   const { data: members } = useApi<Person[]>(bpath(bid, "/members"));
+  const away = (rules?.rules ?? []).filter((r) => r.to !== "founder" && r.to !== "me"); // what they keep isn't sent on
   const people = (members ?? []).filter((p) => p.user_id !== me?.user?.id && p.role !== "viewer");
   const stop = useAction((scope: string) => api.delete(bpath(bid, `/help/rules/${encodeURIComponent(scope)}`)), {
     invalidate: [bpath(bid, "/help/rules")],
@@ -311,6 +366,7 @@ export function Help() {
                 />
               }
             />
+            {show === "open" ? <SendAll bid={bid} className="mb-2" /> : null}
             {data.items.length ? (
               <ul className="px-2 pb-2">
                 {data.items.map((i) => (
@@ -335,6 +391,19 @@ export function Help() {
                         </span>
                       ) : null}
                     </button>
+                    {i.status === "open" && i.handler === "founder" ? (
+                      <div className="px-3 pb-3">
+                        <SendWork
+                          bid={bid}
+                          i={i}
+                          onOpen={() =>
+                            i.decision_id
+                              ? navigate({ to: `/b/${bid}/decisions/${i.decision_id}` as string })
+                              : open(i.id)
+                          }
+                        />
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -386,15 +455,13 @@ export function Help() {
                 </div>
               </Card>
             ) : null}
-            {rules?.rules.length ? (
+            {away.length ? (
               <Card className="p-5">
                 <p className="mb-1 text-[13px] font-medium text-foreground/80">Sent on without asking you</p>
-                {rules.rules.map((r) => (
+                {away.map((r) => (
                   <div key={r.scope} className="flex items-center justify-between gap-2 py-1.5 text-sm">
                     <span className="min-w-0">
-                      <span className="block truncate">
-                        {r.scope === "*" ? "Everything" : sentence(r.scope.replace(/\./g, ": "))}
-                      </span>
+                      <span className="block truncate">{r.title}</span>
                       <span className="block text-xs text-muted-foreground">
                         to{" "}
                         {r.to === "projectx"

@@ -1,8 +1,10 @@
 /** Businesses connected to yours, the meetings agreed between you, and who to keep in touch with. */
+
 import { Copy, Link2, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DataTable, FormSheet, Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Segmented, Select, Sheet, Switch } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { areaPath } from "@/hubs/registry";
@@ -10,7 +12,7 @@ import { api } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { KeepInTouch } from "./keep";
-import { decisionPath, Go, Note, Pill } from "./parts";
+import { Go, Note, Pill } from "./parts";
 import type { Connection, Meeting } from "./types";
 import { meetingWord, type Word } from "./words";
 
@@ -124,6 +126,7 @@ function Meetings({ bid }: { bid: string }) {
             label="Meetings with connected businesses"
             rows={items}
             rowKey={(m) => m.ref}
+            under={(m) => (m.status === "proposed" && m.decision_id ? <CardHere bid={bid} id={m.decision_id} /> : null)}
             empty={<p className="border-t border-border px-5 py-4 text-sm text-muted-foreground">No meetings yet.</p>}
             columns={[
               {
@@ -140,12 +143,7 @@ function Meetings({ bid }: { bid: string }) {
               {
                 header: "",
                 align: "right",
-                cell: (m) =>
-                  m.status === "proposed" && m.decision_id ? (
-                    <Go to={decisionPath(bid, m.decision_id)}>Answer them</Go>
-                  ) : m.status === "booked" ? (
-                    <Go to={areaPath(bid, "calendar")}>See your calendar</Go>
-                  ) : null,
+                cell: (m) => (m.status === "booked" ? <Go to={areaPath(bid, "calendar")}>See your calendar</Go> : null),
               },
             ]}
           />

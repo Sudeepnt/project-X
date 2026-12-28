@@ -144,6 +144,28 @@ describe("the columns of a department", () => {
     fireEvent.click(screen.getByRole("button", { name: /Card x/ }));
     expect(onClick).toHaveBeenCalled();
   });
+
+  it("keeps the buttons of a card beside the card, so pressing one doesn't open it", () => {
+    const onClick = vi.fn();
+    const send = vi.fn();
+    render(
+      <Board
+        columns={[{ id: "w", title: "W", empty: "", total: 2, cards: [card("x"), card("y")] }]}
+        asOf={1}
+        opens={() => ({ onClick })}
+        ways={(c) =>
+          c.key === "x" ? (
+            <button type="button" onClick={send}>
+              Send
+            </button>
+          ) : null
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(send).toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });
 
 describe("what is on their desks", () => {

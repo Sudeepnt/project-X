@@ -132,8 +132,11 @@ async def give_to(session: AsyncSession, ticket: Ticket, user_id: uuid.UUID | No
         )
 
 
-async def hand_to_us(session: AsyncSession, ticket: Ticket, by: uuid.UUID, *, always: bool = False) -> HelpItem:
-    """Send it to a Project X person: with its drafted answer if there is one, else to write the answer."""
+async def hand_to_us(
+    session: AsyncSession, ticket: Ticket, by: uuid.UUID, *, always: bool = False, when_paid: bool = False
+) -> HelpItem:
+    """Send it to a Project X person: with its drafted answer if there is one, else to write the answer.
+    `when_paid`: the balance is empty and they are adding to it, so it goes over once the money is in."""
     if ticket.status == "solved":
         raise Conflict("This question is solved. Open it again first.")
     if always:
@@ -143,7 +146,9 @@ async def hand_to_us(session: AsyncSession, ticket: Ticket, by: uuid.UUID, *, al
         item = await _raise(session, ticket, actor=Actor.user(by), send_to="projectx")
     elif item.handler != "projectx":
         await bench.route(session, item, "projectx", routed_by="founder", actor=Actor.user(by))
-    if item.handler != "projectx":  # the help balance can't pay for it: it stayed here, and they were told why
+    if (
+        item.handler != "projectx" and not when_paid
+    ):  # the help balance can't pay for it: it stayed here, and they were told why
         raise Conflict(
             "Your help balance is empty, so this stays with you. Add to it, then send it again.", code="wallet_empty"
         )

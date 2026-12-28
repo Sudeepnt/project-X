@@ -93,6 +93,12 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **The three choices right there, one press each** (the owner: "it has to be right there", "make sure founder
+  gets to click as less as possible"). Review, send to our team, always send: on every row, card, notice and answer that
+  waits, in every section. No dialog, no tick box; the price is beside them and "Undo" follows. "Send all" and "Always send
+  everything" stand above Waiting, Home and People who help. With the keyboard the place moves on to the next card.
+  - Code: `web/src/components/review.tsx` (`CardHere`, `HandHere`, `SendWays`, `SendAll`), `web/src/lib/cards.ts` (many cards in one
+    question), `spine/bench/review.py` (`send`, `send_all`, `take_back`, `terms`), `GET /decisions?ids=`, `/decisions/{terms,send,take-back}`.
 - 2026-12-28 **Live: who is doing what right now** (`docs/LIVE.md`; the owner: "mainly I need … look and feel, you know what's
   happening with departments, what's happening in other agents", and for a client what our employees are doing).
   - *Client* (Live, a fixed place in the menu; Home, "What everyone is doing"): the chart of everyone, a moving board per
@@ -122,9 +128,8 @@ Built from the founder's mandate, newest first (details in the `docs/PLAN.md` st
     "Ask the simulation" also shows the client's list and what the simulation knows about them.
   - A run now also starts from what is on its way: open deals, bills, tax, pay, people joining or leaving, price rises.
 - 2026-12-28 **Three ways to review** (the owner's words: review it, send it to our employees, always send it to
-  them). Every card that waits for a yes opens with the three: *Review it myself* · *Send to Project X team* · *Always
-  send to Project X team* (this kind, or everything; also what waits now, if they tick it). `spine/bench/review.py`,
-  `web/src/components/review.tsx`; it is the human help that was there, now one tap on the card.
+  them). Every card that waits for a yes has the three: *Review* · *Send to Project X team* · *Always send* (this kind, and
+  the ones that wait now). `spine/bench/review.py`, `web/src/components/review.tsx`; it is the human help that was there.
   - *Client*: a card that went over leaves every count, reminder and "waiting for you" list, and shows under "With
     Project X" with who has it, "Take it back" and "Review this kind myself from now on". The same line is on a post,
     a calendar invitation, a review's answer and a message in the inbox. "Who reviews what" is one list of every kind.
@@ -365,8 +370,10 @@ keep half of them · the price we suggest is halfway to the lowest one that stil
 client who sells that work, so they never name a client · only free sources without a key · nothing older than 45 days.
 **Three ways to review (2026-12-28):** our people answer *for* the client: a yes from them sends it, and they may fix
 the words first · it costs what any touch costs (25 cents, `PX_HELP_TOUCH_PRICE_USD_CENTS`), from the help balance,
-and only when it is done · with an empty balance nothing goes over: the card stays with the client and they are told,
-once a day · anyone who may answer a card can send that one; only the owner or an admin can choose "always" · the
+and only when it is done · one press sends, because the price stands beside the button and "Undo" follows it · with an
+empty balance nothing goes over: pressing opens the way to add money and it goes once that is in; what a standing choice
+would send stays with the client and they are told, once a day · "always" takes the ones of that kind that wait now too ·
+"Send all" takes the most urgent first, as far as the balance reaches, up to 1,000 in one press · anyone who may answer a card can send that one; only the owner or an admin can choose "always" · the
 newest choice wins: "everything" also covers the kind it was pressed on · a post the client puts out by hand from their
 own login never goes to us · large payments still need their second yes · an answer that didn't come in time goes back
 as missed, with a notice · the practice company starts with 15 USD of practice credit so the choices can be tried.

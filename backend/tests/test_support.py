@@ -307,8 +307,10 @@ async def test_handing_a_question_to_our_people(
     res = await founder.post(b(business, f"/ops/tickets/{t}/hand"), json={})
     assert res.status_code == 409 and res.json()["code"] == "wallet_empty"
     assert (await _see(founder, business, t))["with_us"] is None
+    # They add money from the same press, and it goes over when the money is in.
+    assert (await _do(founder, business, t, "hand", when_paid=True))["with_us"] is None
     await _top_up(services, settings, bid, 1500)
-    seen = await _do(founder, business, t, "hand")
+    seen = await _see(founder, business, t)
     assert seen["with_us"] and not seen["with_us"]["in_hand"]
     listed = (await founder.get(b(business, "/ops/tickets?who=projectx"))).json()["items"]
     assert [x["id"] for x in listed] == [t] and listed[0]["with_projectx"]
@@ -338,7 +340,8 @@ async def test_handing_a_question_to_our_people(
     assert "Asha" not in sent[-1]["text"]  # the customer deals with the business
 
     # Always: the next question no article answers goes to them by itself; one they keep can be taken back.
-    await _do(founder, business, await _asks(founder, business, contact), "hand", always=True)
+    went = await _do(founder, business, await _asks(founder, business, contact), "hand", always=True)
+    assert went["rule_scope"] == "ops.reply_ticket" and went["before"] == []  # what taking the press back needs
     third = await _asks(founder, business, contact, subject="And dogs?", body="May we bring a dog?")
     await Worker(services).run_until_idle()
     seen = await _see(founder, business, third)

@@ -123,22 +123,27 @@ describe("the first card on Home", () => {
   it("shows the words that would go out once, and its yes says what it does", async () => {
     const fetch = vi.fn(
       async (_url: RequestInfo | URL, _init?: RequestInit) =>
-        new Response("{}", { headers: { "content-type": "application/json" } }),
+        new Response(JSON.stringify({ businesses: [] }), { headers: { "content-type": "application/json" } }),
     );
     vi.stubGlobal("fetch", fetch);
     show(card());
     expect(screen.getByText("Yes, any day before Wednesday.")).toBeInTheDocument();
     expect(screen.getAllByText(/^“?Can I move my dates\?”?$/)).toHaveLength(1);
+    // The card has only just come up under the finger: a press that quick belongs to the one before it.
     fireEvent.click(screen.getByRole("button", { name: "Approve and send" }));
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(String(fetch.mock.calls[0]?.[0])).toBe("/api/v1/b/b1/decisions/d1/approve");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/approve"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Approve and send" }));
+    await waitFor(() =>
+      expect(fetch.mock.calls.map(([url]) => String(url))).toContain("/api/v1/b/b1/decisions/d1/approve"),
+    );
   });
 
   it("asks to open a card a yes alone does not answer", () => {
     const open = vi.fn();
     show(card({ plain: false, yes: "Approve this payment", cost_minor: 5000, currency: "INR" }), open);
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open and answer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(open).toHaveBeenCalled();
   });
 

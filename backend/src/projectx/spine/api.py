@@ -59,8 +59,11 @@ async def _their_decision(ctx: BusinessDep, decision_id: uuid.UUID) -> Decision:
     return d
 
 
-def decision_view(d: Decision, reviewed: dict[str, Any] | None = None) -> dict[str, Any]:
-    """`reviewed`: who has the card, or that our people answered it (`review.standing`)."""
+def decision_view(
+    d: Decision, reviewed: dict[str, Any] | None = None, choices: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """`reviewed`: who has the card, or that our people answered it (`review.standing`). `choices`: what the three
+    choices of who reviews it say (`review.choices_for`); none when only the business itself can answer."""
     return {
         "id": str(d.id),
         "action_type": d.action_type,
@@ -105,10 +108,32 @@ def decision_view(d: Decision, reviewed: dict[str, Any] | None = None) -> dict[s
         "created_at": _iso(d.created_at),
         "wanted_by": _iso(d.wanted_by),
         "review": reviewed,
+        "choices": choices,
     }
 
 
+async def decision_views(ctx: BusinessDep, cards: list[Decision]) -> list[dict[str, Any]]:
+    """Cards as a list shows them: who has each, and the three choices, so that each is one press right there."""
+    who_has = await review.standing(ctx.session, ctx.business_id, [d.id for d in cards])
+    choices = await review.choices_for(
+        ctx.session,
+        ctx.services.settings,
+        ctx.business_id,
+        cards,
+        whole=_whole(ctx),
+        admin=role_at_least(ctx.role, "admin"),
+    )
+    return [decision_view(d, who_has.get(d.id), choices.get(d.id)) for d in cards]
+
+
+def _whole(ctx: BusinessDep) -> bool:
+    """They may spend the business's money and set rules for all of it."""
+    return not ctx.areas and role_at_least(ctx.role, "editor")
+
+
 # ---------------------------------------------------------------- decisions
+
+MANY = 100  # cards asked for by their ids at once
 
 
 @router.get("/decisions")
@@ -117,12 +142,24 @@ async def list_decisions(
     status: str | None = None,
     kind: str | None = None,
     who: Literal["you", "projectx"] | None = None,
+    ids: str | None = None,
     cursor: str | None = None,
     limit: int | None = None,
 ) -> dict[str, Any]:
-    """`who`: only what waits for the business itself, or only what the Project X team has."""
+    """`who`: only what waits for the business itself, or only what the Project X team has. `ids`: these cards, whole,
+    as one at a time would give them (a page that shows many asks once)."""
     n = clamp_limit(limit)
     stmt = select(Decision).where(Decision.business_id == ctx.business_id, *own_decisions(ctx))
+    if ids is not None:
+        try:
+            wanted = {uuid.UUID(i) for i in ids.split(",")[:MANY]}
+        except ValueError as e:
+            raise ValidationFailed("Give the cards by their ids") from e
+        found = list((await ctx.session.scalars(stmt.where(Decision.id.in_(wanted)))).all())
+        whole = [
+            {**v, "preview": with_pictures(v["preview"], ctx.services.blobs)} for v in await decision_views(ctx, found)
+        ]
+        return {"items": whole, "next_cursor": None}
     if status == "closed":
         stmt = stmt.where(Decision.status != "pending")
     elif status:
@@ -145,14 +182,31 @@ async def list_decisions(
         stmt = stmt.order_by(Decision.created_at.desc(), Decision.id.desc())
     rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
     next_cursor = encode_cursor(rows[n - 1].created_at, rows[n - 1].id) if len(rows) > n else None
-    who_has = await review.standing(ctx.session, ctx.business_id, [d.id for d in rows[:n]])
-    return {"items": [decision_view(d, who_has.get(d.id)) for d in rows[:n]], "next_cursor": next_cursor}
+    return {"items": await decision_views(ctx, rows[:n]), "next_cursor": next_cursor}
 
 
 @router.get("/decisions/count")
 async def count_decisions(ctx: BusinessDep) -> dict[str, int]:
     """How many wait for the business, for the badge on every page, and how many the Project X team has."""
     return await _counts(ctx)
+
+
+@router.get("/decisions/terms")
+async def sending_terms(ctx: BusinessDep) -> dict[str, Any]:
+    """What sending work to the Project X team costs, whether the help balance covers it, and how many could go now."""
+    return await review.terms(
+        ctx.session,
+        ctx.services.settings,
+        ctx.business_id,
+        whole=_whole(ctx),
+        admin=role_at_least(ctx.role, "admin"),
+        hidden=_not_theirs(ctx),
+    )
+
+
+def _not_theirs(ctx: BusinessDep) -> frozenset[str] | set[str]:
+    """What people are paid is for the owner and admins: nobody else sends it, or learns that it waits."""
+    return set() if role_at_least(ctx.role, "admin") else set(areas.pay_actions())
 
 
 async def _counts(ctx: BusinessDep) -> dict[str, int]:
@@ -174,20 +228,8 @@ async def reject_reasons(ctx: BusinessDep) -> list[dict[str, str]]:
 @router.get("/decisions/{decision_id}")
 async def get_decision(decision_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     d = await _their_decision(ctx, decision_id)
-    who_has = await review.standing(ctx.session, ctx.business_id, [d.id])
-    view = decision_view(d, who_has.get(d.id))
-    return {
-        **view,
-        "preview": with_pictures(view["preview"], ctx.services.blobs),
-        "choices": await review.choices(
-            ctx.session,
-            ctx.services.settings,
-            ctx.business_id,
-            d,
-            whole=not ctx.areas and role_at_least(ctx.role, "editor"),
-            admin=role_at_least(ctx.role, "admin"),
-        ),
-    }
+    (view,) = await decision_views(ctx, [d])
+    return {**view, "preview": with_pictures(view["preview"], ctx.services.blobs)}
 
 
 class ReviewIn(BaseModel):
@@ -195,16 +237,14 @@ class ReviewIn(BaseModel):
     always: bool = False  # and from now on, this kind of work by itself
     everything: bool = False  # with `always`: every kind of work, not only this one
     waiting_too: bool = False  # with `always`: also the ones that wait now
+    when_paid: bool = False  # the balance is empty and they are adding to it: it goes as soon as the money is in
 
 
 @router.post("/decisions/{decision_id}/review")
 async def choose_reviewer(decision_id: uuid.UUID, body: ReviewIn, ctx: EditorDep) -> dict[str, Any]:
     """Review it myself, send it to the Project X team, or always send this kind there (paid from the help balance)."""
     d = await _their_decision(ctx, decision_id)
-    if ctx.areas:  # it spends the business's money and sets rules for all of it
-        raise Forbidden("Ask someone who runs the whole business to send this to the Project X team")
-    if body.always:
-        ctx.require("admin")  # a standing choice is a setting
+    _may_send(ctx, body.always)
     out = await review.send(
         ctx.session,
         ctx.services.settings,
@@ -215,9 +255,66 @@ async def choose_reviewer(decision_id: uuid.UUID, body: ReviewIn, ctx: EditorDep
         always=body.always,
         everything=body.everything,
         waiting_too=body.waiting_too,
+        when_paid=body.when_paid,
     )
-    who_has = await review.standing(ctx.session, ctx.business_id, [d.id])
-    return {"sent": out.sent, "left": out.left, "scope": out.scope, "decision": decision_view(d, who_has.get(d.id))}
+    return {**out.view(), "decision": (await decision_views(ctx, [d]))[0]}
+
+
+def _may_send(ctx: BusinessDep, for_good: bool) -> None:
+    if ctx.areas:  # it spends the business's money and sets rules for all of it
+        raise Forbidden("Ask someone who runs the whole business to send this to the Project X team")
+    if for_good:
+        ctx.require("admin")  # a standing choice is a setting
+
+
+class SendAllIn(BaseModel):
+    always: bool = False  # and everything from now on
+    when_paid: bool = False
+
+
+@router.post("/decisions/send")
+async def send_all_decisions(body: SendAllIn, ctx: EditorDep) -> dict[str, Any]:
+    """Everything that waits goes to the Project X team in one press; with `always`, everything from now on too."""
+    _may_send(ctx, body.always)
+    out = await review.send_all(
+        ctx.session,
+        ctx.services.settings,
+        ctx.business_id,
+        ctx.user.id,
+        always=body.always,
+        when_paid=body.when_paid,
+        hidden=_not_theirs(ctx),
+    )
+    return out.view()
+
+
+class RuleBefore(BaseModel):
+    scope: str = Field(min_length=1, max_length=100)
+    to: Literal["founder", "team", "projectx"]
+    assignee_id: uuid.UUID | None = None
+
+
+class TakeBackIn(BaseModel):
+    """The `undo` that sending answered with."""
+
+    ids: list[uuid.UUID] = Field(default_factory=list, max_length=review.AT_ONCE + 1)
+    scope: str | None = Field(default=None, max_length=100)
+    before: list[RuleBefore] = Field(default_factory=list, max_length=200)
+
+
+@router.post("/decisions/take-back")
+async def take_decisions_back(body: TakeBackIn, ctx: EditorDep) -> dict[str, int]:
+    """Undo a press: the cards come back, and the standing choices are what they were before it."""
+    _may_send(ctx, body.scope is not None)
+    back = await review.take_back(
+        ctx.session,
+        ctx.business_id,
+        ctx.user.id,
+        body.ids,
+        scope=body.scope,
+        before=[r.model_dump() for r in body.before],
+    )
+    return {"back": back}
 
 
 class ApproveIn(BaseModel):
@@ -553,7 +650,6 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         ).scalars()
     )
     counts = await _counts(ctx)
-    who_has = await review.standing(ctx.session, ctx.business_id, [d.id for d in pending])
     return {
         "business": {
             "id": str(ctx.business_id),
@@ -574,7 +670,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         "decisions": {
             "count": counts["pending"],
             "with_projectx": counts["with_projectx"],  # they review these, so nothing here waits for the business
-            "items": [decision_view(d, who_has.get(d.id)) for d in pending],
+            "items": await decision_views(ctx, pending),
         },
     }
 

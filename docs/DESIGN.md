@@ -113,6 +113,14 @@ in our own words, and what we took from it (nothing of its words, names or drawi
    waits, already open with its words and its yes. Ours made you open a card to read it.
 9. **A yes that says what it does.** "Approve and send", never a bare "Approve" when something leaves the house. The words
    sit with the action (`yes` in `spine/policy/actions.py`), so every screen says the same.
+10. **The three choices stand on the thing itself.** Wherever something waits for a person (a row, a card, a notice, an
+    answer from Ask), its choices are right there: *Review* · *Send to Project X team* · *Always send*. Each is one press,
+    with nothing to open, tick or confirm first. The owner's reason: a client pays so that our people do most of it.
+    So: the price stands beside the buttons, "Undo" follows every press, an empty balance opens the one place to add
+    money, and "Send all" stands above a list. "Waiting for a yes" as a word alone is not enough on any screen.
+    Use `CardHere` (all three), `HandHere` (sending only), `SendWays` (work without a card) from
+    `web/src/components/review.tsx`, and `under` on a `DataTable` for rows. What only the client may do by law or by their
+    own sign-in shows no sending; the server decides (`choices` on the card).
 
 What we do differently: our people are on the same chart as the agents, as people, with whether they are at their desk; and
 nothing moves unless it is true (`docs/LIVE.md`, "What the words mean"). A yes on Home is there only for a card a yes alone

@@ -1,7 +1,9 @@
 /** Investors: who gets the monthly update, the updates themselves, and the data room with its share links. */
+
 import { Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DataTable, Loaded, Section, useParam } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Sheet, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -129,7 +131,7 @@ function UpdateSheet({ bid, item, onClose }: { bid: string; item: InvestorUpdate
           </Field>
           {item.decision_id && pending ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <TextLink to={cardPath(bid, item.decision_id)}>Open the card instead</TextLink>
+              <HandHere bid={bid} id={item.decision_id} onSent={onClose} className="w-auto flex-1 basis-72" />
               <Button
                 variant="primary"
                 icon={<Send className="size-4" aria-hidden />}

@@ -151,18 +151,29 @@ async def test_a_waiting_card_is_a_help_item_with_the_founder_and_costs_nothing_
 
 
 async def test_an_empty_wallet_keeps_the_work_with_the_founder_and_says_top_up(
-    services: Services, founder: Any, business: dict[str, Any]
+    services: Services, settings: Settings, founder: Any, business: dict[str, Any]
 ) -> None:
     bid = uuid.UUID(business["id"])
     decision_id = await _card(services, bid)
     item = await _item_for(services, bid, decision_id)
-    sent = await founder.post(b(business, f"/help/{item.id}/send"), json={"to": "projectx"})
+    send = b(business, f"/help/{item.id}/send")
+    empty = await founder.post(send, json={"to": "projectx", "always": True})
+    assert empty.status_code == 409 and empty.json()["code"] == "wallet_empty"  # the screen offers to add money
+    assert (await founder.get(b(business, "/help/rules"))).json()["rules"] == []  # and nothing half done stays
+    sent = await founder.post(send, json={"to": "projectx", "when_paid": True})  # they are adding to it
     assert sent.status_code == 200, sent.text
-    assert sent.json()["handler"] == "founder" and sent.json()["routed_by"] == "wallet_empty"
+    assert sent.json()["handler"] == "founder" and sent.json()["routed_by"] == "when_paid"
     async with services.db.tenant(bid) as s:
         kinds = (await s.scalars(select(Notification.kind).where(Notification.business_id == bid))).all()
         assert "help.wallet_empty" in kinds
         assert await s.get(BenchQueueItem, item.id) is None  # nothing reached an operator
+
+    # They pressed once. The moment there is money it goes over, without a second press.
+    await _top_up(services, settings, bid, 1500)
+    assert (await _item_for(services, bid, decision_id)).handler == "projectx"
+    async with services.db.tenant(bid) as s:
+        said = (await s.scalars(select(Notification.body).where(Notification.kind == "wallet.topped_up"))).all()
+    assert said == ["1 thing that waited for it is with the Project X team now."]
 
 
 async def test_top_ups_come_only_from_verified_payments_once_and_never_touch_the_plan(
@@ -218,6 +229,7 @@ async def test_always_send_to_project_x_then_an_operator_claims_edits_approves_a
     sent = await founder.post(b(business, f"/help/{item.id}/send"), json={"to": "projectx", "always": True})
     assert sent.status_code == 200, sent.text
     assert sent.json()["handler"] == "projectx" and sent.json()["rule_scope"] == "test.help_send_email"
+    assert sent.json()["before"] == []  # no choice stood here: taking the press back leaves none
     w = (await founder.get(b(business, "/wallet"))).json()
     assert w["held_minor"] == 25 and w["available_minor"] == 1475  # one touch set aside, not yet charged
 
@@ -400,7 +412,14 @@ async def test_team_members_get_work_by_name_and_standing_rules_can_point_at_the
     nxt = await _item_for(services, bid, await _card(services, bid))
     assert nxt.handler == "team" and nxt.assignee_id == uuid.UUID(meera.user["id"]) and nxt.routed_by == "rule"
     rules = (await founder.get(b(business, "/help/rules"))).json()["rules"]
-    assert rules == [{"scope": "test.help_send_email", "to": "team", "assignee_id": meera.user["id"]}]
+    assert rules == [
+        {
+            "scope": "test.help_send_email",
+            "title": "Send a drafted email",
+            "to": "team",
+            "assignee_id": meera.user["id"],
+        }
+    ]
     assert (await meera.put(b(business, "/help/rules"), json={"scope": "*", "to": "projectx"})).status_code == 403
     assert (await founder.delete(b(business, "/help/rules/test.help_send_email"))).status_code == 204
 
@@ -473,7 +492,7 @@ async def test_agents_ask_for_a_person_to_finalise_and_the_founder_can_ask_for_h
         b(business, "/help"), json={"title": "Find me three printers in Pune", "details": "Quotes by Friday"}
     )
     assert asked.status_code == 201, asked.text
-    assert asked.json()["kind"] == "ask" and asked.json()["routed_by"] == "wallet_empty"  # no wallet yet
+    assert asked.json()["kind"] == "ask" and asked.json()["routed_by"] == "when_paid"  # no wallet yet
     cancelled = await founder.post(b(business, f"/help/{asked.json()['id']}/cancel"))
     assert cancelled.json()["status"] == "cancelled"
 

@@ -50,7 +50,9 @@ class HelpItem(IdMixin, TenantMixin, TimestampMixin, Base):
     priority: Mapped[int] = mapped_column(SmallInteger, default=50)
     handler: Mapped[str] = mapped_column(String(12), default="founder")
     assignee_id: Mapped[uuid.UUID | None]  # the team member, or the operator who claimed it
-    routed_by: Mapped[str] = mapped_column(String(20), default="default")  # default | rule | founder | wallet_empty
+    routed_by: Mapped[str] = mapped_column(
+        String(20), default="default"
+    )  # default | rule | founder | wallet_empty | when_paid
     status: Mapped[str] = mapped_column(String(12), default="open")
     returned_reason: Mapped[str | None] = mapped_column(Text)
     opened_at: Mapped[datetime | None]  # when its current handler first opened it

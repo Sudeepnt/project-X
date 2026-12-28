@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Facts, FormSheet } from "@/components/kit";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Button, Field, Sheet, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -13,8 +13,6 @@ import {
   CustomerPicker,
   cleanLines,
   type DraftLine,
-  decisionPath,
-  Go,
   hubPath,
   LinesEditor,
   linesTotal,
@@ -113,10 +111,9 @@ export function NewInvoice({
         ) : (
           <div className="mt-6 space-y-4">
             {card ? (
-              <p className="rounded-xl bg-warning/12 px-4 py-3 text-sm">
-                <WhoseYes bid={bid} id={card} /> It goes to the customer once you approve it.{" "}
-                <Go to={decisionPath(bid, card)}>Open the card</Go>
-              </p>
+              <WaitsHere bid={bid} id={card}>
+                It goes to the customer once you say yes.
+              </WaitsHere>
             ) : (
               <p className="rounded-xl bg-muted px-4 py-3 text-sm">
                 You let invoices go out by themselves, so this one is on its way.

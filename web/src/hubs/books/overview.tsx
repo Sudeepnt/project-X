@@ -1,6 +1,8 @@
 /** The first tab: the four numbers, the next 13 weeks of cash, and what is waiting for a person. */
+
 import { Landmark } from "lucide-react";
 import { Loaded, Section, Stat, Stats, useTab } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState } from "@/components/ui";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { bpath, useApi, useList } from "@/lib/queries";
@@ -58,7 +60,7 @@ export function OverviewTab({ bid }: { bid: string }) {
   const drafts = (updates.data?.items ?? []).filter((u) => u.status === "draft");
   const cardsWaiting = open.filter((b) => b.status === "open" && b.decision_id).length;
 
-  const needs: { key: string; text: string; to: string }[] = [];
+  const needs: { key: string; text: string; to: string; card?: string }[] = [];
   if (unsorted === 1) needs.push({ key: "sort", text: "1 bank line is waiting to be sorted", to: here("bank") });
   if (unsorted > 1)
     needs.push({
@@ -67,7 +69,12 @@ export function OverviewTab({ bid }: { bid: string }) {
       to: here("bank"),
     });
   if (lastClose?.status === "proposed" && lastClose.decision_id)
-    needs.push({ key: "close", text: `Closing ${monthName(month)} is waiting for a yes`, to: here("month") });
+    needs.push({
+      key: "close",
+      text: `Closing ${monthName(month)} is waiting for a yes`,
+      to: here("month"),
+      card: lastClose.decision_id,
+    });
   else if (check.data?.ready && lastClose?.status !== "closed")
     needs.push({ key: "close", text: `${monthName(month)} is ready to be closed`, to: here("month") });
   for (const t of toFile.slice(0, 2))
@@ -163,9 +170,12 @@ export function OverviewTab({ bid }: { bid: string }) {
         <Section title="Needs you" flush>
           <ul className="divide-y divide-border border-t border-border">
             {needs.map((n) => (
-              <li key={n.key} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
-                <span>{n.text}</span>
-                <TextLink to={n.to}>Open</TextLink>
+              <li key={n.key} className="px-5 py-3 text-sm">
+                <span className="flex items-center justify-between gap-4">
+                  <span>{n.text}</span>
+                  <TextLink to={n.to}>Open</TextLink>
+                </span>
+                {n.card ? <CardHere bid={bid} id={n.card} className="mt-2" /> : null}
               </li>
             ))}
           </ul>

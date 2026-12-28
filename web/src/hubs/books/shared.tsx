@@ -1,12 +1,13 @@
 /** Small pieces every tab of the books uses. */
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { WaitsHere } from "@/components/review";
 import { Button, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
 import { bpath, useAction, useMe } from "@/lib/queries";
-import { cardPath, monthName, shiftMonth, thisMonth } from "./words";
+import { monthName, shiftMonth, thisMonth } from "./words";
 
 /** The business this page is for: its currency and what the person signed in may do there. */
 export function useBusiness(bid: string): { currency: string; name: string; role: string | undefined } {
@@ -71,16 +72,9 @@ export function Note({
   );
 }
 
-/** "This waits for a yes", with the way to the card. Never shown as done. */
-export function Waiting({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
-  return (
-    <Note tone="warning" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span>{children}</span>
-      <Link to={cardPath(bid, id) as never} className="font-medium underline underline-offset-4">
-        Open the card
-      </Link>
-    </Note>
-  );
+/** Waits for a yes: said plainly, with the yes and the two ways to hand it over right there. Never shown as done. */
+export function Waiting(p: { bid: string; id: string; yes?: ReactNode; children: ReactNode }) {
+  return <WaitsHere {...p} />;
 }
 
 /** A link written like the text around it. */

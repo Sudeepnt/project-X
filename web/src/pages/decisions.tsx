@@ -1,8 +1,9 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { CheckCircle2, UsersRound } from "lucide-react";
 import { useState } from "react";
+import { FirstCard } from "@/cockpit/First";
 import { DecisionList } from "@/components/decision";
-import { TEAM } from "@/components/review";
+import { SendAll, TEAM, useLooking } from "@/components/review";
 import { Button, Card, EmptyState, PageHeader, Segmented } from "@/components/ui";
 import { WhoReviews } from "@/components/who-reviews";
 import { BRAND } from "@/lib/brand";
@@ -23,7 +24,7 @@ const EMPTY: Record<Filter, [string, string]> = {
   pending: ["You're all caught up", "New decisions appear here and on your home."],
   approval: ["You're all caught up", "New decisions appear here and on your home."],
   manual_task: ["Nothing to do by hand", "Tasks only you can do appear here."],
-  projectx: [`Nothing is with the ${TEAM}`, "Open a card and choose to send it. You see here who has it."],
+  projectx: [`Nothing is with the ${TEAM}`, "Send anything that waits, in one press. You see here who has it."],
   history: ["No history yet", "What you answered shows here."],
 };
 
@@ -53,6 +54,10 @@ export function Decisions() {
   const one = useApi<Decision>(elsewhere ? bpath(bid, `/decisions/${id}`) : null);
   const open = (did: string | null) =>
     navigate({ to: did ? `/b/${bid}/decisions/${did}` : `/b/${bid}/decisions`, search: search(filter) });
+
+  // The first one stands open: its words, its yes, and the two ways to hand it over.
+  const looking = useLooking(bid);
+  const first = filter === "pending" && !id && !looking ? items?.[0] : undefined;
 
   return (
     <div>
@@ -84,7 +89,7 @@ export function Decisions() {
       />
       <WhoReviews bid={bid} open={choosing} onClose={() => setChoosing(false)} />
       {elsewhere && one.data ? (
-        <Card className="mb-5 overflow-hidden">
+        <Card className="mb-5 overflow-clip">
           <DecisionList bid={bid} items={[one.data]} openId={one.data.id} onToggle={open} />
         </Card>
       ) : elsewhere && one.error ? (
@@ -97,9 +102,15 @@ export function Decisions() {
       ) : !items ? (
         <Loading />
       ) : (
-        <Card className="overflow-hidden">
-          {items?.length ? (
-            <DecisionList bid={bid} items={items} openId={id ?? null} onToggle={open} />
+        <Card className="overflow-clip">
+          {items.length && !["projectx", "history"].includes(filter) ? <SendAll bid={bid} /> : null}
+          {first ? (
+            <div className="pt-3 pb-1">
+              <FirstCard key={first.id} bid={bid} d={first} onOpen={() => open(first.id)} />
+            </div>
+          ) : null}
+          {items.length ? (
+            <DecisionList bid={bid} items={first ? items.slice(1) : items} openId={id ?? null} onToggle={open} />
           ) : (
             <EmptyState icon={<CheckCircle2 className="size-6" />} title={EMPTY[filter][0]} body={EMPTY[filter][1]} />
           )}

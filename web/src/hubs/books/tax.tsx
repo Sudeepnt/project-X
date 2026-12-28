@@ -1,6 +1,8 @@
 /** Tax: the returns worked out after each period, and marking one as filed. */
+
 import { Landmark } from "lucide-react";
 import { DataTable, Facts, Loaded, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Sheet } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { formatDateTime, formatMoney } from "@/lib/format";
@@ -40,30 +42,35 @@ function ReturnSheet({ bid, item, onClose }: { bid: string; item: TaxReturn | un
           />
           {waiting && item.decision_id ? (
             <>
-              <Waiting bid={bid} id={item.decision_id}>
-                This return is waiting to be filed by a person.
+              <Waiting
+                bid={bid}
+                id={item.decision_id}
+                yes={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={approve.isPending}
+                    onClick={async () => {
+                      const reference = await ask({
+                        title: "Mark this return as filed?",
+                        body: "File it with the tax office yourself first. Then type the reference they gave you.",
+                        confirmLabel: "Mark as filed",
+                        input: { label: "Reference from the tax office", required: true },
+                      });
+                      if (reference)
+                        approve.mutate({ id: item.decision_id as string, body: { result: { reference } } });
+                    }}
+                  >
+                    I have filed it
+                  </Button>
+                }
+              >
+                This return has to be filed by a person.
               </Waiting>
-              <div>
-                <Button
-                  variant="primary"
-                  loading={approve.isPending}
-                  onClick={async () => {
-                    const reference = await ask({
-                      title: "Mark this return as filed?",
-                      body: "File it with the tax office yourself first. Then type the reference they gave you.",
-                      confirmLabel: "Mark as filed",
-                      input: { label: "Reference from the tax office", required: true },
-                    });
-                    if (reference) approve.mutate({ id: item.decision_id as string, body: { result: { reference } } });
-                  }}
-                >
-                  I have filed it
-                </Button>
-                <p className="mt-2 text-[13px] text-muted-foreground">
-                  Nothing is sent to the tax office from here. After you mark it filed, the tax to pay is added to your
-                  bills.
-                </p>
-              </div>
+              <p className="text-[13px] text-muted-foreground">
+                Nothing is sent to the tax office from here. After it is marked filed, the tax to pay is added to your
+                bills.
+              </p>
             </>
           ) : item.status === "ready" ? (
             <Note>
@@ -93,6 +100,7 @@ export function TaxTab({ bid }: { bid: string }) {
               label="Tax returns"
               rows={d.items}
               rowKey={(t) => t.id}
+              under={(t) => (t.status === "ready" && t.decision_id ? <CardHere bid={bid} id={t.decision_id} /> : null)}
               onRowClick={(t) => setOpen(t.id)}
               columns={[
                 { header: "Period", cell: period },

@@ -1,5 +1,7 @@
 /** One message to a person at a time: who goes first, and what waits behind it. */
+
 import { Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
@@ -41,6 +43,7 @@ export function TurnsTab({ bid }: { bid: string }) {
                     <p className="mt-0.5 text-[13px] text-muted-foreground">
                       Waits until this is decided: <Go to={decisionPath(bid, w.waits_for)}>{w.waits_for_title}</Go>
                     </p>
+                    <CardHere bid={bid} id={w.waits_for} className="mt-2" />
                   </li>
                 ))}
               </ul>

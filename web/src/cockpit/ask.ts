@@ -25,6 +25,8 @@ export interface AskAnswer {
   /** How far to trust a simulation's answer, as the server names it (high, medium, low, none). */
   trust?: string;
   links: AskLink[];
+  /** Cards it made or found, by id. Those that still wait show their choices under the answer. */
+  cards?: string[];
   at?: string | null;
 }
 
@@ -54,11 +56,7 @@ function placeLinks(bid: string, text: string): AskLink[] {
 export function answerFromTurn(bid: string, t: Turn): AskAnswer {
   const results = t.results ?? [];
   const done = t.status === "done" || results.some((r) => r.ok);
-  const links: AskLink[] = [];
-  for (const r of results) {
-    if (r.decision_id) links.push({ label: "Waiting for your yes", to: `/b/${bid}/decisions/${r.decision_id}` });
-  }
-  links.push(...placeLinks(bid, t.text));
+  const links = placeLinks(bid, t.text);
   // When it could not do it, a person can: the way to hand it over is always offered.
   if (!done) links.push({ label: "Give this to a person", to: `/b/${bid}/help` });
   const says = [...new Set(results.map((r) => r.say).filter((s): s is string => !!s && !t.reply.includes(s)))];
@@ -69,6 +67,7 @@ export function answerFromTurn(bid: string, t: Turn): AskAnswer {
     outcome: done ? "done" : "unsure",
     lines: says,
     links,
+    cards: results.flatMap((r) => r.decision_id ?? []),
     at: t.created_at,
   };
 }

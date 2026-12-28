@@ -2,7 +2,7 @@
 import { Archive, CalendarClock, Check, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { ChecksList } from "@/components/decision";
-import { HandedBack, ReviewChoices, useCard, useChoice, WithUs } from "@/components/review";
+import { HandedBack, HandHere, useCard, WithUs } from "@/components/review";
 import { Badge, Button, Dialog, DialogContent, PlatformMark, Sheet, Skeleton, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -42,7 +42,6 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
   const [testing, setTesting] = useState<Variant | null>(null);
   const waits = ["to_approve", "with_us"].includes(item?.state ?? "");
   const card = useCard(bid, waits ? item?.card_id : null);
-  const [choice, setChoice] = useChoice(id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another post starts clean
   useEffect(() => {
     setDrafts({});
@@ -133,13 +132,13 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
           </Button>
         </>
       );
-    else if (state === "to_approve" && choice !== "me") footer = null;
     else if (state === "to_approve" && refusing)
       footer = <WhyNot bid={bid} card={item.card_id ?? ""} onDone={() => setRefusing(false)} />;
     else if (state === "to_approve")
       footer = (
         <>
-          <Button variant="ghost" className="me-auto" onClick={() => setRefusing(true)}>
+          {card ? <HandHere bid={bid} d={card} className="w-auto flex-1 basis-72" /> : null}
+          <Button variant="ghost" onClick={() => setRefusing(true)}>
             No
           </Button>
           {ahead ? (
@@ -247,12 +246,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
             ) : null}
           </div>
 
-          {card && can && state === "to_approve" && !edited.length ? (
-            <>
-              <HandedBack d={card} />
-              <ReviewChoices bid={bid} d={card} choice={choice} onChoice={setChoice} onSent={() => setChoice("me")} />
-            </>
-          ) : null}
+          {card && can && state === "to_approve" && !edited.length ? <HandedBack d={card} /> : null}
           {card && state === "with_us" ? <WithUs bid={bid} d={card} /> : null}
 
           {state === "blocked" ? <ChecksList checks={checks as never} /> : null}

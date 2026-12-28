@@ -2,6 +2,7 @@
 import { Link } from "@tanstack/react-router";
 import { Bot, Send, Star } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { HandHere } from "@/components/review";
 import { Badge, Button, Field, Input, Skeleton, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -214,12 +215,15 @@ export function DealRoom({
       );
     if (deal.status === "agreed")
       return (
-        <Link
-          to={`/b/${bid}/decisions${deal.decision_id ? `/${deal.decision_id}` : ""}` as string}
-          className="flex h-9 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:brightness-110"
-        >
-          Read and sign
-        </Link>
+        <div className="space-y-2">
+          <Link
+            to={`/b/${bid}/decisions${deal.decision_id ? `/${deal.decision_id}` : ""}` as string}
+            className="flex h-9 items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:brightness-110"
+          >
+            Read and sign
+          </Link>
+          <HandHere bid={bid} id={deal.decision_id} />
+        </div>
       );
     if (deal.status === "signed" && deal.role === "seller")
       return (

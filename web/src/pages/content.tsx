@@ -47,7 +47,7 @@ function PostList({ bid, view, onOpen }: { bid: string; view: string; onOpen: (i
     <>
       <Card className="divide-y divide-border overflow-hidden">
         {data.items.map((it) => (
-          <PostRow key={it.id} item={it} onOpen={() => onOpen(it.id)} />
+          <PostRow key={it.id} bid={bid} item={it} onOpen={() => onOpen(it.id)} />
         ))}
       </Card>
       {data.more && limit < 500 ? (

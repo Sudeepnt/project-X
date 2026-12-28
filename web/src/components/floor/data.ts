@@ -108,6 +108,8 @@ export interface WorkCard {
   person: { name: string; side: "team" | "projectx" } | null;
   decision_id: string | null;
   can_yes: boolean;
+  /** It waits for them, and our people could take it. */
+  can_send?: boolean;
   ref?: { kind: string; id: string } | null;
   earlier?: boolean;
   outcome?: string;

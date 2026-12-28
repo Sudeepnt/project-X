@@ -1,12 +1,14 @@
 /** Lessons the AI drew from its own wins and misses. Nothing is used before a yes. */
+
 import { GraduationCap } from "lucide-react";
 import { Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Switch } from "@/components/ui";
 import { api } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { formatDate, formatNumber } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
-import { decisionPath, Go, hubPath, Pill, useWho } from "./parts";
+import { Go, hubPath, Pill, useWho } from "./parts";
 import type { Lessons } from "./types";
 import { lessonsWord } from "./words";
 
@@ -27,8 +29,8 @@ function Card({ bid, v }: { bid: string; v: Lessons }) {
       <p className="mt-1.5 text-[13px] text-muted-foreground">
         {v.tested.decisions ? `Drawn from ${formatNumber(v.tested.decisions)} pieces of past work. ` : ""}
         {v.shipped_at ? `In use from ${formatDate(v.shipped_at)}. ` : ""}
-        {v.status === "proposed" && v.decision_id ? <Go to={decisionPath(bid, v.decision_id)}>Say yes or no</Go> : null}
       </p>
+      {v.status === "proposed" ? <CardHere bid={bid} id={v.decision_id} read className="mt-2.5" /> : null}
     </li>
   );
 }

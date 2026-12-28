@@ -231,12 +231,25 @@ export interface Column<T> {
   className?: string;
 }
 
+/** Holds the buttons of a record. It takes no room when there are none. */
+function Under({ className, children }: { className: string; children: ReactNode }) {
+  if (!children) return null;
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only keeps a press on a button here from opening the record
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the buttons inside answer to the keyboard themselves
+    <div onClick={(e) => e.stopPropagation()} className={cn("max-w-full [&:not(:empty)]:pt-1.5", className)}>
+      {children}
+    </div>
+  );
+}
+
 /** A table on a laptop; on a phone each record becomes a stacked card, first column as its title. */
 export function DataTable<T>({
   rows,
   columns,
   rowKey,
   onRowClick,
+  under,
   empty,
   label,
   hasMore,
@@ -247,6 +260,8 @@ export function DataTable<T>({
   columns: Column<T>[];
   rowKey: (row: T) => string;
   onRowClick?: (row: T) => void;
+  /** Buttons that belong to a record, under its name: pressing one doesn't open the record. */
+  under?: (row: T) => ReactNode;
   /** What to show when there is nothing: normally an <EmptyState>. */
   empty?: ReactNode;
   /** What the table lists, for screen readers. */
@@ -304,7 +319,7 @@ export function DataTable<T>({
                     "cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none",
                 )}
               >
-                {columns.map((c) => (
+                {columns.map((c, i) => (
                   <td
                     key={c.header}
                     className={cn(
@@ -314,6 +329,7 @@ export function DataTable<T>({
                     )}
                   >
                     {c.cell(row)}
+                    {under && i === 0 ? <Under className="w-[19rem]">{under(row)}</Under> : null}
                   </td>
                 ))}
               </tr>
@@ -351,6 +367,7 @@ export function DataTable<T>({
               ) : (
                 <div className="px-4 py-3">{body}</div>
               )}
+              {under ? <Under className="-mt-1 px-4 pb-3">{under(row)}</Under> : null}
             </li>
           );
         })}

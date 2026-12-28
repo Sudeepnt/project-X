@@ -1,7 +1,9 @@
 /** Everything asked of a licensed person, with what waits for the founder first. */
+
 import { GraduationCap } from "lucide-react";
 import { useState } from "react";
 import { DataTable, LoadedList, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Segmented } from "@/components/ui";
 import { areaPath } from "@/hubs/registry";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -58,6 +60,9 @@ export function RequestsTab({ bid }: { bid: string }) {
               label="Requests to experts"
               rows={rows}
               rowKey={(r) => r.id}
+              under={(r) =>
+                r.status === "returned" && r.decision_id ? <CardHere bid={bid} id={r.decision_id} /> : null
+              }
               onRowClick={(r) => go(ownRecord(bid, r.id))}
               hasMore={list.hasMore}
               onMore={list.more}

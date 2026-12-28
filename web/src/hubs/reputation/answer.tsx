@@ -1,5 +1,7 @@
 /** The answer to one review: approve it, change its words, paste it, or write a new one. */
+
 import { useState } from "react";
+import { HandHere } from "@/components/review";
 import { Button, Field, platformLabel, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -60,6 +62,7 @@ export function AnswerBox({ bid, r }: { bid: string; r: Review }) {
           {byHand ? <SayNo bid={bid} id={r.decision_id as string} label="Don't answer" /> : null}
           {r.url ? <Out href={r.url}>Open the review</Out> : null}
         </div>
+        {byHand ? <HandHere bid={bid} id={r.decision_id} /> : null}
       </div>
     );
 
@@ -130,6 +133,7 @@ export function AnswerBox({ bid, r }: { bid: string; r: Review }) {
         )}
         {waiting ? <SayNo bid={bid} id={r.decision_id as string} label="Don't answer" /> : null}
       </div>
+      {waiting ? <HandHere bid={bid} id={r.decision_id} /> : null}
     </div>
   );
 }

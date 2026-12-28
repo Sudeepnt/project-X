@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { ChevronDown, Mail, Newspaper, Plus, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { CardHere } from "@/components/review";
 import {
   Badge,
   Button,
@@ -340,11 +340,12 @@ function Newsletter({ bid }: { bid: string }) {
                     </div>
                   ) : null}
                   {i.decision_id && i.status === "draft" ? (
-                    <Link to={`/b/${bid}/decisions/${i.decision_id}` as string}>
-                      <Button size="sm" variant="primary">
-                        Review
-                      </Button>
-                    </Link>
+                    <CardHere
+                      bid={bid}
+                      id={i.decision_id}
+                      className="basis-full sm:basis-[380px]"
+                      otherwise={<StatusBadge status={i.status} />}
+                    />
                   ) : (
                     <StatusBadge status={i.status} />
                   )}

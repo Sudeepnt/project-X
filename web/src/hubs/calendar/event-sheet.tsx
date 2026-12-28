@@ -1,7 +1,7 @@
 /** One event: everything about it, the invitation that may be waiting, and what can be done to it. */
 import { useState } from "react";
 import { Facts, Loaded } from "@/components/kit";
-import { HandOver } from "@/components/review";
+import { HandHere, WithUs } from "@/components/review";
 import { Button, Field, Input, Sheet, Skeleton } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
@@ -264,7 +264,7 @@ function InviteCard({
     success: yours ? "Marked as done. Nobody was emailed from here." : "You said yes. The email is being sent now.",
     onSuccess: onYes,
   });
-  if (card.data?.review?.with === "projectx") return <HandOver bid={bid} d={card.data} />;
+  if (card.data?.review?.with === "projectx") return <WithUs bid={bid} d={card.data} />;
   return (
     <Notice tone="warning">
       <p className="font-medium">{yours ? "Yours to do" : "Waiting for your yes"}</p>
@@ -285,7 +285,7 @@ function InviteCard({
           </Button>
         ) : null}
         <Go to={decisionPath(bid, id)}>{yours ? "Open the card" : "Open the card to say no or see more"}</Go>
-        <HandOver bid={bid} d={card.data} />
+        {canEdit ? <HandHere bid={bid} d={card.data} /> : null}
       </div>
     </Notice>
   );

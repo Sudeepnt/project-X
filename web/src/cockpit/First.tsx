@@ -1,13 +1,12 @@
 /**
  * The first card that waits, already open: what would go out, word for word, and a yes that says what it does. Only a
  * card a yes alone answers has it here. One that pays money, asks to choose or can't be taken back is opened first.
+ * Handing it to our people, once or always, is one press beside it.
  */
-import { Check } from "lucide-react";
 import { DecisionMark } from "@/components/decision";
-import { Button, platformLabel } from "@/components/ui";
-import { api } from "@/lib/api";
+import { ThreeWays, YesButton } from "@/components/review";
+import { platformLabel } from "@/components/ui";
 import { formatDateTime, formatMoney, timeAgo } from "@/lib/format";
-import { bpath, useAction } from "@/lib/queries";
 import type { Decision } from "@/lib/types";
 
 const said = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -21,10 +20,6 @@ export function wordsOf(d: Pick<Decision, "preview" | "payload">): { asked: stri
 }
 
 export function FirstCard({ bid, d, onOpen }: { bid: string; d: Decision; onOpen: () => void }) {
-  const yes = useAction(() => api.post(bpath(bid, `/decisions/${d.id}/approve`), {}), {
-    invalidate: [bpath(bid, "/decisions"), bpath(bid, "/cockpit"), bpath(bid, "/floor"), bpath(bid, "/notifications")],
-    success: `Yes given: ${d.title}`,
-  });
   const { asked, words, where } = wordsOf(d);
   // The reason is often the customer's own words, which stand below already.
   const why = [d.why_now, d.summary].find((w) => w && w.trim() !== asked && w.trim() !== words);
@@ -60,19 +55,14 @@ export function FirstCard({ bid, d, onOpen }: { bid: string; d: Decision; onOpen
         </div>
       ) : null}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
-        {d.plain ? (
-          <Button
-            variant="primary"
-            icon={<Check className="size-4" aria-hidden />}
-            loading={yes.isPending}
-            onClick={() => yes.mutate()}
-          >
-            {d.yes ?? "Approve"}
-          </Button>
-        ) : null}
-        <Button variant={d.plain ? "secondary" : "primary"} onClick={onOpen}>
-          {d.plain ? "Look closer" : "Open and answer"}
-        </Button>
+        <YesButton bid={bid} d={d} />
+        <ThreeWays
+          bid={bid}
+          d={d}
+          onReview={onOpen}
+          first={d.plain ? "Look closer" : undefined}
+          className="w-auto flex-1 basis-72"
+        />
         {d.wanted_by ? (
           <span className="ms-auto text-[13px] text-muted-foreground">Wanted by {formatDateTime(d.wanted_by)}</span>
         ) : null}

@@ -1,15 +1,15 @@
 /** What you charge: the price list, trying another price, and what your own deals say about it. */
+
 import { Plus, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FormSheet, Loaded, MoneyInput, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { bpath, useAction, useSees } from "@/lib/queries";
 import { spath, touched, useSettings } from "./data";
-import { decisionPath } from "./links";
-import { Go } from "./parts";
 import { PriceSays } from "./price-says";
 import { PriceTests, StartTest } from "./price-tests";
 import type { Overview, PriceLine, SalesSettings } from "./types";
@@ -89,10 +89,12 @@ function PriceList({ bid, s, onTest }: { bid: string; s: SalesSettings; onTest: 
                 <p className="text-sm font-medium break-words">{l.line}</p>
                 <p className="text-sm tabular">{formatMoney(l.price_minor, s.currency)}</p>
                 {l.waiting ? (
-                  <p className="mt-0.5 text-[13px] text-warning">
-                    {`A change to ${formatMoney(l.waiting.new_minor, s.currency)} waits for your yes.`}{" "}
-                    <Go to={decisionPath(bid, l.waiting.decision_id)}>Open the decision</Go>
-                  </p>
+                  <>
+                    <p className="mt-0.5 text-[13px] text-warning">
+                      {`A change to ${formatMoney(l.waiting.new_minor, s.currency)} waits for your yes.`}
+                    </p>
+                    <CardHere bid={bid} id={l.waiting.decision_id} read className="mt-2" />
+                  </>
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">

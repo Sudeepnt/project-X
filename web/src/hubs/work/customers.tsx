@@ -1,13 +1,15 @@
 /** Looking after the customers you have: how each is doing, getting new ones started, contracts ending soon. */
+
 import { CheckCircle2, Circle } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { DataTable, Loaded, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Segmented } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatMoney, sentence } from "@/lib/format";
 import { bpath, useAction, useList } from "@/lib/queries";
 import { listQuery, refresh } from "./data";
-import { contactPath, dealsPath, decisionPath, quotePath } from "./links";
+import { contactPath, dealsPath, quotePath } from "./links";
 import type { Health, Renewal, StartPlan, StartStep } from "./types";
 import { BandBadge, day, Go, RenewalBadge, today } from "./words";
 
@@ -93,6 +95,9 @@ function HealthSection({ bid, pulse, action }: { bid: string; pulse: number; act
             onMore={health.more}
             loadingMore={health.loadingMore}
             rowKey={(h) => h.contact_id}
+            under={(h) =>
+              h.alert_open && h.alert_decision_id ? <CardHere bid={bid} id={h.alert_decision_id} /> : null
+            }
             empty={
               band === "all" ? (
                 <EmptyState
@@ -145,15 +150,7 @@ function HealthSection({ bid, pulse, action }: { bid: string; pulse: number; act
                 header: "To do",
                 wide: true,
                 cell: (h) =>
-                  h.alert_open ? (
-                    h.alert_decision_id ? (
-                      <Go to={decisionPath(bid, h.alert_decision_id)}>Talk to them this week</Go>
-                    ) : (
-                      "Talk to them this week"
-                    )
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  ),
+                  h.alert_open ? "Talk to them this week" : <span className="text-muted-foreground">—</span>,
               },
             ]}
           />

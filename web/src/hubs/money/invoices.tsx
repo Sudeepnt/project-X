@@ -1,7 +1,9 @@
 /** The Invoices tab: every invoice, filtered and searched by the server, and the way to write one. */
+
 import { FileText, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Input, Segmented } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useNavigate } from "@/lib/nav";
@@ -111,6 +113,7 @@ export function InvoicesTab({ bid, info }: { bid: string; info: Receivables }) {
               rows={rows}
               columns={columns}
               rowKey={(i) => i.id}
+              under={(i) => (i.status === "draft" && i.decision_id ? <CardHere bid={bid} id={i.decision_id} /> : null)}
               onRowClick={open}
               hasMore={list.hasMore}
               onMore={list.more}

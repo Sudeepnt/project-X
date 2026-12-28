@@ -1,7 +1,9 @@
 /** Time off: what was asked for, the card that decides each request, and the way to ask for someone. */
+
 import { CalendarOff } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, Facts, FormSheet, LoadedList, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Select, Sheet } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -200,16 +202,22 @@ export function LeaveSheet({
                   </ul>
                 </Note>
               ) : null}
-              <Waiting bid={bid} id={leave.decision_id}>
-                This is waiting for a yes. To say no, open the card.
-              </Waiting>
-              <Button
-                variant="primary"
-                loading={approve.isPending}
-                onClick={() => approve.mutate(leave.decision_id as string)}
+              <Waiting
+                bid={bid}
+                id={leave.decision_id}
+                yes={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={approve.isPending}
+                    onClick={() => approve.mutate(leave.decision_id as string)}
+                  >
+                    Approve this time off
+                  </Button>
+                }
               >
-                Approve this time off
-              </Button>
+                To say no, open the card.
+              </Waiting>
             </>
           ) : leave.status === "pending" ? (
             <Note>The yes was given, or the card is being read. This updates in a moment.</Note>
@@ -275,6 +283,9 @@ export function TimeOffTab({ bid, team }: { bid: string; team: Employee[] }) {
               rows={rows}
               columns={columns}
               rowKey={(l) => l.id}
+              under={(l) =>
+                l.status === "pending" && l.decision_id ? <CardHere bid={bid} id={l.decision_id} /> : null
+              }
               onRowClick={(l) => setOpen(l.id)}
               hasMore={list.hasMore}
               onMore={list.more}

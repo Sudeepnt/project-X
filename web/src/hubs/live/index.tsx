@@ -9,7 +9,7 @@ import { ArrowRight, Crown } from "lucide-react";
 import type { ReactNode } from "react";
 import { areasOfDepartment, visibleAreas } from "@/cockpit/places";
 import { DecisionPanel } from "@/components/decision";
-import type { Opens } from "@/components/floor/board";
+import type { Opens, Ways } from "@/components/floor/board";
 import { OrgChart, OwnRow } from "@/components/floor/chart";
 import {
   type Day,
@@ -28,7 +28,7 @@ import { easyYes, RoomView, SideBlock } from "@/components/floor/room";
 import { Screens } from "@/components/floor/screens";
 import { Loaded, useParam } from "@/components/kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
-import { useCard } from "@/components/review";
+import { CardHere, Cost, useCard } from "@/components/review";
 import { Button, PageHeader, Segmented, Sheet } from "@/components/ui";
 import { areaPath, recordPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
@@ -266,6 +266,11 @@ function Department({ bid, module, onCard }: { bid: string; module: string; onCa
     const to = place(c.ref);
     return to ? { to } : null;
   };
+  // Review it, send it or always send it, on the card itself.
+  const ways: Ways = (c) =>
+    c.decision_id && c.can_send && !looking ? (
+      <CardHere bid={bid} id={c.decision_id} onReview={() => onCard(c.decision_id as string)} />
+    ) : null;
   return (
     <Loaded query={room} rows={5}>
       {(r) => {
@@ -278,6 +283,8 @@ function Department({ bid, module, onCard }: { bid: string; module: string; onCa
               label: today ? "Everyone's day" : "Everyone",
             }}
             opens={opens}
+            ways={ways}
+            cost={looking ? null : <Cost bid={bid} />}
             rest={`/b/${bid}/decisions`}
             aside={<ItsPages bid={bid} module={module} />}
             today={today ? <Today bid={bid} module={module} onCard={onCard} /> : null}

@@ -4,6 +4,7 @@
  * Every other area is one step away through Everything, search (Ctrl or Cmd + K) and the links on the cockpit. On a
  * phone the same ones sit in a bar at the bottom. All of it is drawn from the registry of areas: a new hub needs no line here.
  */
+
 import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import {
@@ -29,6 +30,7 @@ import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { floorPath, type Pulse } from "@/components/floor/data";
 import { HiddenTabs } from "@/components/kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
+import { CardHere, useCard } from "@/components/review";
 import { Badge, Kbd, Meter } from "@/components/ui";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { AREAS, areaById, areaPath, recordPath } from "@/hubs/registry";
@@ -127,6 +129,16 @@ function notificationTarget(bid: string, n: Notification): string | null {
   return record ?? (n.link ? `/b/${bid}${n.link}` : null);
 }
 
+/** The card a notice is about, when it is about one. */
+const cardOf = (n: Notification) => /^\/decisions\/([0-9a-f-]{36})/.exec(n.link ?? "")?.[1] ?? null;
+
+/** While that card still waits for them, the choices stand under the notice. */
+function NoticeWays({ bid, id, onReview }: { bid: string; id: string | null; onReview: () => void }) {
+  const d = useCard(bid, id);
+  if (d?.status !== "pending" || d.review?.with === "projectx") return null;
+  return <CardHere bid={bid} d={d} onReview={onReview} className="ps-[22px] pe-2 pb-2" />;
+}
+
 function Notifications({ bid, framed }: { bid: string; framed?: boolean }) {
   const { data } = useApi<{ items: Notification[]; unread: number }>(bpath(bid, "/notifications"), {
     refetchInterval: 30_000,
@@ -168,34 +180,39 @@ function Notifications({ bid, framed }: { bid: string; framed?: boolean }) {
         ) : null}
         {data?.items.map((n) => {
           const to = notificationTarget(bid, n);
+          const go = () => {
+            if (!to) return;
+            setOpen(false);
+            if (data?.unread) markRead.mutate();
+            navigate(target(to) as never);
+          };
+          // A short notice says the same in its title and its first line: once is enough.
+          const more = n.body?.startsWith(n.title) ? n.body.slice(n.title.length).trim() : n.body;
           return (
-            <button
-              key={n.id}
-              type="button"
-              disabled={!to}
-              onClick={() => {
-                if (!to) return;
-                setOpen(false);
-                if (data?.unread) markRead.mutate();
-                navigate(target(to) as never);
-              }}
-              className="block w-full rounded-lg px-2.5 py-2 text-start enabled:hover:bg-muted"
-            >
-              <div className="flex items-start gap-2">
-                {!n.read ? (
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand">
-                    <span className="sr-only">Unread</span>
-                  </span>
-                ) : (
-                  <span className="w-1.5 shrink-0" />
-                )}
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium leading-snug">{n.title}</div>
-                  {n.body ? <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{n.body}</div> : null}
-                  <div className="mt-0.5 text-xs text-muted-foreground">{timeAgo(n.created_at)}</div>
+            <Fragment key={n.id}>
+              <button
+                type="button"
+                disabled={!to}
+                onClick={go}
+                className="block w-full rounded-lg px-2.5 py-2 text-start enabled:hover:bg-muted"
+              >
+                <div className="flex items-start gap-2">
+                  {!n.read ? (
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand">
+                      <span className="sr-only">Unread</span>
+                    </span>
+                  ) : (
+                    <span className="w-1.5 shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium leading-snug">{n.title}</div>
+                    {more ? <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{more}</div> : null}
+                    <div className="mt-0.5 text-xs text-muted-foreground">{timeAgo(n.created_at)}</div>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+              <NoticeWays bid={bid} id={cardOf(n)} onReview={go} />
+            </Fragment>
           );
         })}
       </PopoverContent>

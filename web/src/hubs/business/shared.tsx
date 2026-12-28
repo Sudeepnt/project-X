@@ -1,7 +1,9 @@
 /** What every record on the map shows the same way: what is linked to it, what happened, and who looks after it. */
+
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { areaPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
 import { formatDateTime, sentence } from "@/lib/format";
@@ -182,6 +184,7 @@ export function Happened({
                   <p className="text-[13px] text-muted-foreground">{formatDateTime(d.at)}</p>
                 </div>
                 <Status value={d.status} />
+                {d.status === "pending" ? <CardHere bid={bid} id={d.id} className="basis-full" /> : null}
               </li>
             ))}
           </ul>

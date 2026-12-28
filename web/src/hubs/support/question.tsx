@@ -1,9 +1,11 @@
 /** One question from a customer: the whole conversation, a box to answer in, and who it is about. */
+
 import { BookOpen, Check, Copy, MoreHorizontal, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Composer, Conversation, Rating, type Said } from "@/components/chat";
 import { Facts, Loaded, Section } from "@/components/kit";
+import { Price } from "@/components/review";
 import { Badge, Button, PageHeader, Segmented, Select } from "@/components/ui";
 import { Avatar } from "@/components/ui/marks";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -15,7 +17,7 @@ import { ArticleSheet } from "./articles";
 import { contactPath, ownRecord, productItemPath } from "./links";
 import { type Contact, CustomerPicker, useMembers } from "./questions";
 import type { FullQuestion, Message } from "./types";
-import { type Way, WhoAnswers, WithOurPeople } from "./who";
+import { WhoAnswers, WithOurPeople } from "./who";
 import {
   afterAnswer,
   Back,
@@ -197,7 +199,6 @@ function QuestionView({ bid, t }: { bid: string; t: FullQuestion }) {
 /** Who answers, and the box to do it in: an answer, or a note only the business sees. */
 function Answer({ bid, t }: { bid: string; t: FullQuestion }) {
   const path = bpath(bid, `/ops/tickets/${t.id}`);
-  const [way, setWay] = useState<Way>("me");
   const [mode, setMode] = useState<"answer" | "note">("answer");
   const [text, setText] = useState(t.reply_draft ?? "");
   const [note, setNote] = useState("");
@@ -237,98 +238,97 @@ function Answer({ bid, t }: { bid: string; t: FullQuestion }) {
   const drafted = !!t.reply_draft && text.trim() === t.reply_draft.trim();
   return (
     <div className="space-y-4">
-      <WhoAnswers bid={bid} t={t} way={way} onWay={setWay} />
-      {way === "me" ? (
+      <div>
+        <WhoAnswers bid={bid} t={t} />
+        <Price bid={bid} each={false} className="mt-1.5 block text-[13px] text-muted-foreground" />
+      </div>
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "answer", label: "Answer" },
+          { value: "note", label: "Note for your team" },
+        ]}
+      />
+      {mode === "note" ? (
+        <Composer
+          note
+          rows={3}
+          label="Note for your team"
+          placeholder="Only people in your business see this."
+          value={note}
+          onChange={setNote}
+          onSend={() => note.trim() && keep.mutate()}
+        >
+          <span className="px-1 text-xs text-foreground/80">The customer never sees it.</span>
+          <Button size="sm" disabled={!note.trim()} loading={keep.isPending} onClick={() => keep.mutate()}>
+            Keep the note
+          </Button>
+        </Composer>
+      ) : (
         <>
-          <Segmented
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "answer", label: "Answer" },
-              { value: "note", label: "Note for your team" },
-            ]}
-          />
-          {mode === "note" ? (
-            <Composer
-              note
-              rows={3}
-              label="Note for your team"
-              placeholder="Only people in your business see this."
-              value={note}
-              onChange={setNote}
-              onSend={() => note.trim() && keep.mutate()}
-            >
-              <span className="px-1 text-xs text-foreground/80">The customer never sees it.</span>
-              <Button size="sm" disabled={!note.trim()} loading={keep.isPending} onClick={() => keep.mutate()}>
-                Keep the note
-              </Button>
-            </Composer>
-          ) : (
-            <>
-              <Composer
-                label="Your answer"
-                placeholder={byHand ? "What you told them" : `Write to ${t.customer?.name ?? "the customer"}…`}
-                value={text}
-                onChange={setText}
-                onSend={() => send()}
+          <Composer
+            label="Your answer"
+            placeholder={byHand ? "What you told them" : `Write to ${t.customer?.name ?? "the customer"}…`}
+            value={text}
+            onChange={setText}
+            onSend={() => send()}
+          >
+            {drafted ? (
+              <span className="px-1 text-xs text-foreground/80">Drafted by your AI. Nothing is sent yet.</span>
+            ) : text ? (
+              <span className="hidden px-1 text-xs text-muted-foreground sm:block">⌘↩ to send</span>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Sparkles className="size-3.5" />}
+                loading={draft.isPending}
+                onClick={() => draft.mutate()}
               >
-                {drafted ? (
-                  <span className="px-1 text-xs text-foreground/80">Drafted by your AI. Nothing is sent yet.</span>
-                ) : text ? (
-                  <span className="hidden px-1 text-xs text-muted-foreground sm:block">⌘↩ to send</span>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Sparkles className="size-3.5" />}
-                    loading={draft.isPending}
-                    onClick={() => draft.mutate()}
-                  >
-                    Write it for me
-                  </Button>
-                )}
-                <span className="ms-auto flex flex-wrap justify-end gap-2">
-                  <Button size="sm" disabled={!text.trim() || answer.isPending} onClick={() => send(true)}>
-                    {byHand ? "Write down and solve" : "Send and solve"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={!text.trim()}
-                    loading={answer.isPending}
-                    onClick={() => send()}
-                  >
-                    {byHand ? "Write it down" : "Send answer"}
-                  </Button>
-                </span>
-              </Composer>
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
-                {canEmail ? (
-                  <label className="inline-flex min-h-6 cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-brand"
-                      checked={told}
-                      onChange={(e) => setTold(e.target.checked)}
-                    />
-                    I already told them, only write it down
-                  </label>
-                ) : (
-                  <span>
-                    There is no email address for them, so nothing can be sent. Tell them yourself and write down what
-                    you said.
-                  </span>
-                )}
-                {drafted && t.article ? (
-                  <span>
-                    From your article <Go to={ownRecord(bid, t.article.id)}>{t.article.title}</Go>
-                  </span>
-                ) : null}
-              </div>
-            </>
-          )}
+                Write it for me
+              </Button>
+            )}
+            <span className="ms-auto flex flex-wrap justify-end gap-2">
+              <Button size="sm" disabled={!text.trim() || answer.isPending} onClick={() => send(true)}>
+                {byHand ? "Write down and solve" : "Send and solve"}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!text.trim()}
+                loading={answer.isPending}
+                onClick={() => send()}
+              >
+                {byHand ? "Write it down" : "Send answer"}
+              </Button>
+            </span>
+          </Composer>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
+            {canEmail ? (
+              <label className="inline-flex min-h-6 cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-brand"
+                  checked={told}
+                  onChange={(e) => setTold(e.target.checked)}
+                />
+                I already told them, only write it down
+              </label>
+            ) : (
+              <span>
+                There is no email address for them, so nothing can be sent. Tell them yourself and write down what you
+                said.
+              </span>
+            )}
+            {drafted && t.article ? (
+              <span>
+                From your article <Go to={ownRecord(bid, t.article.id)}>{t.article.title}</Go>
+              </span>
+            ) : null}
+          </div>
         </>
-      ) : null}
+      )}
     </div>
   );
 }

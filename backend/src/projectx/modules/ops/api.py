@@ -239,6 +239,7 @@ async def change_ticket(ticket_id: uuid.UUID, body: TicketChange, ctx: EditorDep
 
 class HandIn(BaseModel):
     always: bool = False  # and from now on every question that needs a person
+    when_paid: bool = False  # the balance is empty and they are adding to it: it goes once the money is in
 
 
 @router.post("/tickets/{ticket_id}/hand")
@@ -247,8 +248,10 @@ async def hand(ticket_id: uuid.UUID, body: HandIn, ctx: EditorDep) -> dict[str, 
     if body.always:
         ctx.require("admin")  # a standing rule is a setting
     t = await _ticket(ctx, ticket_id)
-    await support.hand_to_us(ctx.session, t, ctx.user.id, always=body.always)
-    return await _full(ctx, t)
+    scopes = [ops.REPLY.key] if body.always else []
+    before = await bench.rules_at(ctx.session, ctx.business_id, scopes)
+    await support.hand_to_us(ctx.session, t, ctx.user.id, always=body.always, when_paid=body.when_paid)
+    return {**await _full(ctx, t), "rule_scope": ops.REPLY.key if body.always else None, "before": before}
 
 
 @router.post("/tickets/{ticket_id}/take-back")

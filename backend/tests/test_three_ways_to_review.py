@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.settings import Settings
-from projectx.spine.bench.models import BenchQueueItem, HelpItem, HelpRule
+from projectx.spine.bench.models import BenchQueueItem, HelpItem, HelpRule, Wallet
 from projectx.spine.decisions.jobs import expire_decisions
 from projectx.spine.decisions.models import Decision
 from projectx.spine.jobs.worker import Worker
@@ -239,6 +239,7 @@ async def test_our_person_sees_the_post_changes_it_and_the_client_hears_the_answ
         "since": "",
         "always": False,
         "handed_back": None,
+        "when_paid": False,
         "answered_by_us": False,
     }
     packet = (await asha.get(path)).json()
@@ -311,3 +312,138 @@ async def test_a_post_only_they_can_put_up_is_never_sent(
         assert await s.scalar(select(HelpItem.handler).where(HelpItem.decision_id == out.decision_id)) == "founder"
     assert (await _read(founder, business, out.decision_id))["choices"] is None
     assert (await _choose(founder, business, out.decision_id, to="projectx")).json()["code"] == "yours_only"
+
+
+async def _list(who: Any, business: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    got = (await who.get(b(business, "/decisions?status=pending&who=you&limit=50"))).json()["items"]
+    return {d["id"]: d for d in got}
+
+
+async def test_every_list_carries_the_three_choices(
+    services: Services, settings: Settings, founder: Any, business: dict[str, Any], app: Any
+) -> None:
+    bid = uuid.UUID(business["id"])
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Decision).where(Decision.business_id == bid).values(status="cancelled"))
+    cards = [await _card(services, bid) for _ in range(2)]
+    other = await _card(services, bid, action="test.help_breaks")
+    await _top_up(services, settings, bid, 1500)
+    listed = await _list(founder, business)
+    # The same words on the row as on the open card, so nothing has to be opened first.
+    for card in (*cards, other):
+        assert listed[str(card)]["choices"] == (await _read(founder, business, card))["choices"]
+    first = listed[str(cards[0])]["choices"]
+    assert (first["waiting_like_it"], first["waiting_in_all"], first["enough_for"]) == (1, 2, 60)
+    # A page with many of them asks once, and gets what asking one by one would give.
+    many = await founder.get(b(business, f"/decisions?ids={cards[0]},{other},{uuid.uuid4()}"))
+    got = {d["id"]: d for d in many.json()["items"]}
+    assert set(got) == {str(cards[0]), str(other)}
+    assert got[str(other)] == await _read(founder, business, other)
+    assert (await founder.get(b(business, "/decisions?ids=nonsense"))).status_code == 422
+    home = (await founder.get(b(business, "/cockpit"))).json()["decisions"]["items"]
+    assert all(d["choices"]["may_send"] and d["choices"]["may_always"] for d in home)
+    terms = (await founder.get(b(business, "/decisions/terms"))).json()
+    assert terms["waiting"] == 3 and terms["price_minor"] == 25 and terms["enough_for"] == 60
+    assert terms["everything"] == "founder" and terms["may_send"] and terms["topup_options_minor"]
+
+    looking = await other_user(app, "Looks only")
+    async with services.db.session() as s:
+        s.add(Membership(user_id=uuid.UUID(looking.user["id"]), business_id=bid, role="viewer"))
+    assert not any(d["choices"]["may_send"] for d in (await _list(looking, business)).values())
+    terms = (await looking.get(b(business, "/decisions/terms"))).json()
+    assert terms["waiting"] == 0 and not terms["may_send"] and not terms["may_always"]
+    assert (await looking.post(b(business, "/decisions/send"), json={})).status_code == 403
+
+
+async def test_everything_in_one_press_and_back_as_it_was(
+    services: Services, settings: Settings, founder: Any, business: dict[str, Any]
+) -> None:
+    bid = uuid.UUID(business["id"])
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Decision).where(Decision.business_id == bid).values(status="cancelled"))
+    emails = [await _card(services, bid) for _ in range(2)]
+    other = await _card(services, bid, action="test.help_breaks")
+    await _top_up(services, settings, bid, 1500)
+
+    # All that wait, this once: what comes later still waits for them.
+    res = (await founder.post(b(business, "/decisions/send"), json={})).json()
+    assert res["sent"] == 3 and res["left"] == 0 and res["scope"] is None
+    assert await _count(founder, business) == (0, 3)
+    later = await _card(services, bid)
+    assert (await _item_for(services, bid, later)).handler == "founder"
+    back = await founder.post(b(business, "/decisions/take-back"), json=res["undo"])
+    assert back.json() == {"back": 3} and await _count(founder, business) == (4, 0)
+
+    # Everything, always: also the kind they had kept for themselves. Undone, their own choice is there again.
+    await _choose(founder, business, other, to="me", always=True)
+    res = (await founder.post(b(business, "/decisions/send"), json={"always": True})).json()
+    assert res["sent"] == 4 and res["scope"] == "*"
+    assert (await founder.get(b(business, "/decisions/terms"))).json()["everything"] == "projectx"
+    assert (await _item_for(services, bid, await _card(services, bid, action="test.help_breaks"))).handler == "projectx"
+    assert (await founder.post(b(business, "/decisions/take-back"), json=res["undo"])).json() == {"back": 4}
+    rules = (await founder.get(b(business, "/help/rules"))).json()["rules"]
+    kept = {"scope": "test.help_breaks", "title": "Sync an invoice that breaks", "to": "founder", "assignee_id": None}
+    assert rules == [kept]
+    w = (await founder.get(b(business, "/wallet"))).json()
+    assert w["balance_minor"] == 1500 and w["held_minor"] == 25  # only the one that went over by itself
+
+    # The same for one kind.
+    res = (await _choose(founder, business, emails[0], to="projectx", always=True, waiting_too=True)).json()
+    assert res["sent"] == 3 and len(res["undo"]["ids"]) == 3
+    assert (await founder.post(b(business, "/decisions/take-back"), json=res["undo"])).json() == {"back": 3}
+    assert (await founder.get(b(business, "/help/rules"))).json()["rules"] == rules
+
+
+async def test_pressed_with_an_empty_balance_it_goes_once_the_money_is_in(
+    services: Services, settings: Settings, founder: Any, business: dict[str, Any]
+) -> None:
+    bid = uuid.UUID(business["id"])
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Decision).where(Decision.business_id == bid).values(status="cancelled"))
+    card, second, third = [await _card(services, bid) for _ in range(3)]
+    res = await founder.post(b(business, "/decisions/send"), json={"always": True})
+    assert res.status_code == 409 and res.json()["code"] == "wallet_empty"
+
+    # They press send, then add money: one is remembered, and nothing has moved yet.
+    res = await _choose(founder, business, card, to="projectx", when_paid=True)
+    assert res.status_code == 200 and res.json()["sent"] == 0 and res.json()["left"] == 1
+    assert res.json()["decision"]["review"]["when_paid"] and await _count(founder, business) == (3, 0)
+    await _top_up(services, settings, bid, 1500)
+    assert await _count(founder, business) == (2, 1)
+    assert (await _item_for(services, bid, card)).routed_by == "founder"
+
+    # A balance for two of three: the third goes by itself after the next top-up, while the standing choice stands.
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Wallet).where(Wallet.business_id == bid).values(balance_minor=50))
+    res = (await _choose(founder, business, second, to="projectx", always=True, waiting_too=True)).json()
+    assert res["sent"] == 1 and res["left"] == 1 and len(res["undo"]["ids"]) == 2
+    assert (await _read(founder, business, third))["review"]["when_paid"]
+    await founder.delete(b(business, f"/help/rules/{res['scope']}"))
+    await _top_up(services, settings, bid, 1500, ref="pay_2")
+    assert (await _item_for(services, bid, third)).handler == "founder"  # they stopped it, so it stays
+    await _choose(founder, business, third, to="projectx", always=True)
+    assert (await _item_for(services, bid, third)).handler == "projectx"
+
+
+async def test_pay_stays_with_those_who_may_see_it(
+    services: Services, settings: Settings, founder: Any, business: dict[str, Any], app: Any
+) -> None:
+    from projectx.spine.tenancy.areas import pay_actions
+
+    bid = uuid.UUID(business["id"])
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Decision).where(Decision.business_id == bid).values(status="cancelled"))
+    card = await _card(services, bid)
+    pay = await _card(services, bid)
+    async with services.db.tenant(bid) as s:
+        await s.execute(update(Decision).where(Decision.id == pay).values(action_type=pay_actions()[0]))
+        await s.execute(update(HelpItem).where(HelpItem.decision_id == pay).values(action_type=pay_actions()[0]))
+    await _top_up(services, settings, bid, 1500)
+    helper = await other_user(app, "Editor")
+    async with services.db.session() as s:
+        s.add(Membership(user_id=uuid.UUID(helper.user["id"]), business_id=bid, role="editor"))
+    terms = (await helper.get(b(business, "/decisions/terms"))).json()
+    assert terms["waiting"] == 1 and terms["may_send"] and not terms["may_always"]
+    assert (await helper.post(b(business, "/decisions/send"), json={"always": True})).status_code == 403
+    assert (await helper.post(b(business, "/decisions/send"), json={})).json()["undo"]["ids"] == [str(card)]
+    assert (await _item_for(services, bid, pay)).handler == "founder"

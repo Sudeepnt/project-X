@@ -1,7 +1,9 @@
 /** Software seats that are paid for and not used, found a month before each renewal. */
+
 import { Armchair } from "lucide-react";
 import { useState } from "react";
 import { FormSheet, Loaded, Section } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Button, EmptyState, Field, Input } from "@/components/ui";
 import { formatDay, formatMoney } from "@/lib/format";
 import { bpath, useApi } from "@/lib/queries";
@@ -68,7 +70,10 @@ export function SeatsTab({ bid, onOpen }: { bid: string; onOpen: (id: string) =>
                         )}
                       </div>
                       {r.status !== "done" && waits(r) && r.decision_id ? (
-                        <Button onClick={() => setCutting(r)}>I changed it</Button>
+                        <>
+                          <Button onClick={() => setCutting(r)}>I changed it</Button>
+                          <HandHere bid={bid} id={r.decision_id} className="basis-full" />
+                        </>
                       ) : null}
                     </li>
                   ))}

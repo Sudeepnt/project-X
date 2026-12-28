@@ -1,12 +1,16 @@
 /**
  * Who reviews a waiting card. The client has three choices: review it themselves, send this one to the Project X
- * team, or always send this kind there. Used wherever a yes is asked for, so it looks and works the same everywhere.
+ * team, or always send this kind there. All three stand on the thing itself, one press each, wherever a yes is asked
+ * for: nobody opens a card only to hand it over. A press says what it costs beside it and can be taken back.
  */
-import { Eye, Repeat2, Send, Undo2, UsersRound } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Eye, Hand, ListChecks, Repeat2, Send, Undo2, UsersRound } from "lucide-react";
+import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button, Dialog, DialogContent } from "@/components/ui";
-import { api } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
+import { oneOfMany } from "@/lib/cards";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, timeAgo } from "@/lib/format";
 import { Link } from "@/lib/nav";
@@ -17,211 +21,575 @@ export const TEAM = `${BRAND.name} team`;
 /** Sending a card away, or taking it back, shows on every list and count of the business. */
 const EVERYTHING_HERE = (bid: string) => [bpath(bid, "/")];
 
-export type Choice = "me" | "once" | "always";
+/** What sending costs, whether there is money for it, and how many could go now. */
+export interface Terms {
+  price_minor: number;
+  currency: string;
+  enough_for: number | null;
+  can_top_up: boolean;
+  topup_options_minor: number[];
+  may_send: boolean;
+  may_always: boolean;
+  waiting: number;
+  everything: "founder" | "team" | "projectx";
+}
+export const useTerms = (bid: string, on = true) =>
+  useApi<Terms>(on ? bpath(bid, "/decisions/terms") : null, { refetchInterval: 60_000 }).data;
 
+/** Someone who may only look. */
+export const useLooking = (bid: string) => useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
+
+/* ------------------------------------------------------------------ one press */
+
+interface Undo {
+  ids: string[];
+  scope: string | null;
+  before: unknown[];
+}
+/** What the server says a press did. A question or a piece of work answers with itself and the choice that stood. */
 interface Sent {
   sent: number;
   left: number;
   scope: string | null;
+  /** The name of the kind that now always goes over. */
+  kind?: string | null;
+  undo: Undo;
+  rule_scope?: string | null;
+  before?: unknown[];
 }
-interface Ask {
-  to: "me" | "projectx";
-  always?: boolean;
-  everything?: boolean;
-  waiting_too?: boolean;
+/** What a press asks for: where it goes, and whether it is for good. */
+export interface Press {
+  path: string;
+  always: boolean;
+  body?: Record<string, unknown>;
+  /** What was sent, said afterwards. */
+  said: (r: Sent) => string;
+  /** How it is taken back, where it isn't the usual way. */
+  back?: (r: Sent) => Promise<unknown>;
 }
 
-const useSend = (bid: string, id: string, success: (r: Sent) => string, onDone?: () => void) =>
-  useAction((body: Ask) => api.post<Sent>(bpath(bid, `/decisions/${id}/review`), body), {
-    invalidate: EVERYTHING_HERE(bid),
-    success,
-    onSuccess: onDone,
-  });
+const others = (r: Sent) =>
+  r.left ? ` ${r.left === 1 ? "1 goes" : `${formatNumber(r.left)} go`} over once you add to your balance.` : "";
 
-/** One of the three, as a tile. */
-export function ChoiceTile({
-  name,
-  on,
-  icon,
-  children,
-  onPick,
-}: {
-  name: string;
-  on: boolean;
-  icon: ReactNode;
-  children: ReactNode;
-  onPick: () => void;
-}) {
+export const pressOne = (d: Pick<Decision, "id">, always: boolean): Press => ({
+  path: `/decisions/${d.id}/review`,
+  always,
+  body: { to: "projectx", ...(always ? { always: true, waiting_too: true } : {}) },
+  said: (r) =>
+    always
+      ? `${r.kind ? `“${r.kind}”` : "This kind"} always goes to the ${TEAM} now.${
+          r.sent > 1 ? ` ${formatNumber(r.sent)} went over.` : ""
+        }${others(r)}`
+      : `Sent to the ${TEAM}. You hear what they say.`,
+});
+/** Puts back the standing choice that an "always" took the place of. */
+export const asBefore = (bid: string, r: Sent) =>
+  r.rule_scope
+    ? api.post(bpath(bid, "/decisions/take-back"), { ids: [], scope: r.rule_scope, before: r.before ?? [] })
+    : Promise.resolve();
+export const pressAll = (always: boolean): Press => ({
+  path: "/decisions/send",
+  always,
+  body: { always },
+  said: (r) =>
+    `${
+      always
+        ? `Everything goes to the ${TEAM} from now on.${r.sent ? ` ${formatNumber(r.sent)} went over.` : ""}`
+        : `${r.sent === 1 ? "1 went" : `${formatNumber(r.sent)} went`} to the ${TEAM}.`
+    }${others(r)}`,
+});
+
+/**
+ * Sends on the first press and says so, with the way to take it back. With an empty balance it opens the one place to
+ * add money, and what was pressed goes over by itself once that is in. Render `money` beside the buttons.
+ */
+export function useSending(bid: string, onSent?: () => void) {
+  const qc = useQueryClient();
+  const [short, setShort] = useState<Press | null>(null);
+  const refresh = () =>
+    qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0] ?? "").startsWith(bpath(bid, "/")) });
+  const undo = async (p: Press, r: Sent) => {
+    try {
+      await (p.back ? p.back(r) : api.post(bpath(bid, "/decisions/take-back"), r.undo));
+      toast.success(p.always ? "Stopped. They wait for you again." : "It's back with you");
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+    refresh();
+  };
+  const [busy, setBusy] = useState<Press | null>(null);
+  const press = async (p: Press) => {
+    setBusy(p);
+    try {
+      const r = await api.post<Sent>(bpath(bid, p.path), p.body ?? {});
+      toast.success(p.said(r), { duration: 9_000, action: { label: "Undo", onClick: () => void undo(p, r) } });
+      refresh();
+      onSent?.();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "wallet_empty") setShort(p);
+      else toast.error(errorMessage(e));
+    }
+    setBusy(null);
+  };
+  return {
+    press,
+    busy: !!busy,
+    /** Which of the two is on its way. */
+    busyWith: busy ? (busy.always ? "always" : "once") : null,
+    money: <AddMoney bid={bid} press={short} onClose={() => setShort(null)} />,
+  } as const;
+}
+
+/** The balance is empty: pick an amount, and what was pressed goes over once the money is in. */
+function AddMoney({ bid, press, onClose }: { bid: string; press: Press | null; onClose: () => void }) {
+  const t = useTerms(bid, !!press);
+  const pay = useAction(
+    async (amount: number) => {
+      if (press) await api.post(bpath(bid, press.path), { ...press.body, when_paid: true });
+      return api.post<{ url: string }>(bpath(bid, "/wallet/topup"), { amount_minor: amount });
+    },
+    { invalidate: EVERYTHING_HERE(bid), onSuccess: (r) => r.url && window.location.assign(r.url) },
+  );
   return (
-    <label
-      className={cn(
-        "relative flex min-h-[74px] cursor-pointer flex-col gap-1.5 rounded-xl bg-card px-2.5 py-2.5 text-[13px] leading-[1.3] font-medium ring-1 transition-shadow sm:min-h-0 sm:flex-row sm:items-center sm:gap-2.5 sm:px-3.5 sm:py-3",
-        "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
-        on ? "text-foreground ring-2 ring-brand" : "text-foreground/80 ring-border hover:ring-foreground/25",
-      )}
-    >
-      <input type="radio" name={name} checked={on} onChange={onPick} className="absolute size-px opacity-0" />
-      <span aria-hidden className={cn("shrink-0 [&_svg]:size-[18px]", on ? "text-brand" : "text-muted-foreground")}>
-        {icon}
-      </span>
-      {children}
-    </label>
+    <Dialog open={!!press} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title="Your help balance is empty"
+        description={
+          t
+            ? `Each one costs ${formatMoney(t.price_minor, t.currency)}, only when it's done.${
+                t.can_top_up ? " Pick an amount, and this goes over by itself as soon as the money is in." : ""
+              }`
+            : "One moment"
+        }
+      >
+        {!t ? null : t.can_top_up ? (
+          <div className="flex flex-wrap gap-2">
+            {t.topup_options_minor.map((amount) => (
+              <Button
+                key={amount}
+                loading={pay.isPending && pay.variables === amount}
+                disabled={pay.isPending}
+                onClick={() => pay.mutate(amount)}
+              >
+                Add {formatMoney(amount, t.currency)}
+                <span className="font-normal text-muted-foreground">
+                  for {formatNumber(Math.floor(amount / Math.max(1, t.price_minor)))}
+                </span>
+              </Button>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm">Adding money isn't switched on yet. Until then this stays with you.</p>
+            <Link to={`/b/${bid}/help` as never} className="text-sm font-medium text-link hover:underline">
+              See your balance
+            </Link>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** The three choices, and what the second and third do when they are picked. The first leaves the card as it is. */
-export function ReviewChoices({
+/** What sending costs and how far the balance reaches, in one quiet line beside the buttons. */
+export function Price({
+  bid,
+  className,
+  each = true,
+  short,
+}: {
+  bid: string;
+  className?: string;
+  each?: boolean;
+  /** Where the words beside it already say who gets it. */
+  short?: boolean;
+}) {
+  const t = useTerms(bid);
+  if (!t?.may_send) return null;
+  const price = formatMoney(t.price_minor, t.currency);
+  const none = t.enough_for !== null && t.enough_for < 1;
+  return (
+    <span className={className}>
+      {short ? "" : `Sending to the ${TEAM} costs `}
+      {price}
+      {each ? " each" : ""}, only when it's done.{" "}
+      {none ? (
+        <Link to={`/b/${bid}/help` as never} className="font-medium text-link hover:underline">
+          Your balance is empty
+        </Link>
+      ) : t.enough_for === null ? null : (
+        `You have enough for ${formatNumber(t.enough_for)}.`
+      )}
+    </span>
+  );
+}
+
+/** The same in a few words, where there is only room for those. */
+export function Cost({ bid }: { bid: string }) {
+  const t = useTerms(bid);
+  return t?.may_send ? (
+    <>
+      Send one to {BRAND.name} for {formatMoney(t.price_minor, t.currency)}, paid when it's done.
+    </>
+  ) : null;
+}
+
+/* ------------------------------------------------------------------ the buttons */
+
+const SEGMENT =
+  "inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-[13px] @max-2xs:flex-1 @max-2xs:px-1 font-medium transition-colors first:rounded-s-[7px] last:rounded-e-[7px] hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60 pointer-coarse:min-h-10 [&_svg]:size-3.5 [&_svg]:text-muted-foreground";
+
+/** A few choices that belong together, as one piece. */
+export function Joined({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset can't be laid out as one row of joined buttons everywhere
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        "inline-flex max-w-full divide-x divide-border rounded-lg bg-card shadow-xs ring-1 ring-border",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** One of the two ways to hand something over, as a button of a joined row. */
+interface Way {
+  press: Press;
+  /** What a screen reader calls it. */
+  label: string;
+  /** What it means and costs, on hover. */
+  title: string;
+}
+/**
+ * After a press with a key the card leaves the list, and the place on the page with it: go on to the next card's
+ * buttons, or back to this one's when it stays.
+ */
+async function goOn(from: HTMLElement, after: HTMLElement[]) {
+  for (let tries = 0; tries < 20; tries++) {
+    await new Promise((r) => setTimeout(r, 100));
+    if (document.activeElement && document.activeElement !== document.body) return; // they went on themselves
+    const to = from.isConnected ? (tries < 19 ? null : from) : after.find((el) => el.isConnected);
+    if (to) return to.querySelector<HTMLElement>("button, a")?.focus();
+  }
+}
+
+/**
+ * The row itself: what the reader can do themselves first, then "Send to Project X", then "Always send". It fits the
+ * room it is given, down to a card on a board.
+ */
+function Ways({
+  label,
+  first,
+  once,
+  always,
+  sending: s,
+  className,
+}: {
+  label: string;
+  first?: ReactNode;
+  once?: Way | null;
+  always?: Way | null;
+  sending: ReturnType<typeof useSending>;
+  className?: string;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const press = async (e: MouseEvent, p: Press) => {
+    const here = row.current;
+    const all = e.detail === 0 ? [...document.querySelectorAll<HTMLElement>("[data-ways]")] : null; // 0: a key, no mouse
+    await s.press(p);
+    if (all && here) void goOn(here, all.slice(all.indexOf(here) + 1));
+  };
+  return (
+    <div ref={row} data-ways="" className={cn("@container w-full min-w-0", className)}>
+      <Joined label={label} className="@max-2xs:flex">
+        {first}
+        {once ? (
+          <button
+            type="button"
+            disabled={s.busy}
+            aria-label={once.label}
+            title={once.title}
+            onClick={(e) => press(e, once.press)}
+            className={SEGMENT}
+          >
+            <Send aria-hidden className="@max-md:hidden" />
+            {s.busyWith === "once" ? (
+              "Sending…"
+            ) : (
+              <span>
+                Send<span className="@max-2xs:hidden"> to {BRAND.name}</span>
+                <span className="@max-md:hidden"> team</span>
+              </span>
+            )}
+          </button>
+        ) : null}
+        {always ? (
+          <button
+            type="button"
+            disabled={s.busy}
+            aria-label={always.label}
+            title={always.title}
+            onClick={(e) => press(e, always.press)}
+            className={SEGMENT}
+          >
+            <Repeat2 aria-hidden className="@max-md:hidden" />
+            {s.busyWith === "always" ? (
+              "Sending…"
+            ) : (
+              <span>
+                Always<span className="@max-2xs:hidden"> send</span>
+              </span>
+            )}
+          </button>
+        ) : null}
+      </Joined>
+      {s.money}
+    </div>
+  );
+}
+
+/** The word on the first of the three: what opening the card is for. */
+export const reviewWord = (d: Pick<Decision, "kind">) =>
+  d.kind === "manual_task" ? "Do it myself" : d.kind === "choice" ? "Choose" : "Review";
+
+/**
+ * The choices on a card that waits: review it here (`onReview`, or a way to it), send it, always send it. Shows only
+ * what this person may do; nothing when the card isn't waiting for them.
+ */
+export function ThreeWays({
   bid,
   d,
-  choice,
-  onChoice,
+  onReview,
+  to,
+  open,
+  first,
   onSent,
+  className,
 }: {
   bid: string;
   d: Decision;
-  choice: Choice;
-  onChoice: (c: Choice) => void;
+  onReview?: () => void;
+  to?: string;
+  /** The card is open already, by this very button. */
+  open?: boolean;
+  /** Other words for the first of the three. */
+  first?: string;
   onSent?: () => void;
+  className?: string;
 }) {
-  const name = useId();
-  const [all, setAll] = useState(false);
-  const [too, setToo] = useState(false);
-  const send = useSend(
-    bid,
-    d.id,
-    (r) =>
-      r.scope
-        ? `${r.scope === "*" ? "Everything" : `“${d.choices?.kind}”`} now goes to the ${TEAM} first.${
-            r.sent > 1 ? ` ${formatNumber(r.sent)} went over.` : ""
-          }${r.left ? ` ${formatNumber(r.left)} stay with you: your balance ran out.` : ""}`
-        : `Sent to the ${TEAM}. You'll hear what they say.`,
-    onSent,
-  );
-  const c = d.choices;
-  if (!c?.may_send) return null;
+  const looking = useLooking(bid);
+  const s = useSending(bid, onSent);
+  if (d.status !== "pending" || d.review?.with === "projectx") return null;
+  const c = looking ? null : d.choices;
+  if (!onReview && !to && !c?.may_send) return null;
   const task = d.kind === "manual_task";
-  const price = formatMoney(c.price_minor, c.currency);
-  const others = all ? c.waiting_in_all : c.waiting_like_it;
-  const short = c.enough_for !== null && c.enough_for < 1;
+  const Icon = task ? Hand : d.kind === "choice" ? ListChecks : Eye;
+  const inside = (
+    <>
+      <Icon aria-hidden className="@max-md:hidden" />
+      {first ?? (looking ? "Look" : reviewWord(d))}
+    </>
+  );
+  const price = c ? formatMoney(c.price_minor, c.currency) : "";
+  const too = c?.waiting_like_it ?? 0;
   return (
-    <div className="space-y-3">
-      <fieldset>
-        <legend className="mb-2 text-[13px] font-medium text-foreground/80">
-          {task ? "Who does this?" : "Who reviews this?"}
-        </legend>
-        <div className="grid grid-cols-3 gap-2">
-          <ChoiceTile name={name} on={choice === "me"} icon={<Eye />} onPick={() => onChoice("me")}>
-            {task ? "Do it myself" : "Review it myself"}
-          </ChoiceTile>
-          <ChoiceTile name={name} on={choice === "once"} icon={<Send />} onPick={() => onChoice("once")}>
-            {`Send to ${TEAM}`}
-          </ChoiceTile>
-          <ChoiceTile name={name} on={choice === "always"} icon={<Repeat2 />} onPick={() => onChoice("always")}>
-            {`Always send to ${TEAM}`}
-          </ChoiceTile>
-        </div>
-      </fieldset>
-      {choice === "me" ? null : (
-        <div className="space-y-4 rounded-xl bg-muted p-4 text-sm">
-          <p className="text-foreground/80">
-            {choice === "once"
-              ? task
-                ? "One of our people does it for you, or hands it back and says why."
-                : "One of our people reads it, fixes what is off, and says yes or no for you. You hear the answer."
-              : "From now on our people get these first. They fix what is off and say yes or no for you. You can take any of them back, or stop this, whenever you like."}
-          </p>
-          {choice === "always" && c.may_always ? (
-            <fieldset className="space-y-2">
-              <legend className="mb-1.5 text-[13px] font-medium text-foreground/80">
-                What should always go to them?
-              </legend>
-              {[
-                { on: !all, set: () => setAll(false), title: c.kind, more: "Only this kind" },
-                {
-                  on: all,
-                  set: () => setAll(true),
-                  title: "Everything",
-                  more: "Every kind that waits for a yes. Large payments still need a second yes.",
-                },
-              ].map((o) => (
-                <label key={o.title} className="flex cursor-pointer items-start gap-2.5">
-                  <input
-                    type="radio"
-                    name={`${name}-what`}
-                    checked={o.on}
-                    onChange={o.set}
-                    className="mt-0.5 size-4 shrink-0 accent-brand"
-                  />
-                  <span>
-                    <span className="block font-medium">{o.title}</span>
-                    <span className="block text-[13px] text-muted-foreground">{o.more}</span>
-                  </span>
-                </label>
-              ))}
-              {others ? (
-                <label className="flex cursor-pointer items-start gap-2.5 border-t border-border pt-3">
-                  <input
-                    type="checkbox"
-                    checked={too}
-                    onChange={(e) => setToo(e.target.checked)}
-                    className="mt-0.5 size-4 shrink-0 accent-brand"
-                  />
-                  <span>
-                    {others === 1
-                      ? "Also send the other one that waits now"
-                      : `Also send the ${formatNumber(others)} others that wait now`}
-                    <span className="text-muted-foreground"> ({formatMoney(c.price_minor * others, c.currency)})</span>
-                  </span>
-                </label>
-              ) : null}
-            </fieldset>
-          ) : null}
-          {choice === "always" && !c.may_always ? (
-            <p className="font-medium">Only the owner or an admin can choose this. You can still send this one.</p>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <p className="min-w-0 text-[13px] text-foreground/80">
-                {short ? (
-                  <>
-                    <span className="font-medium">Your help balance is empty.</span> Each one costs {price}.{" "}
-                    {c.can_top_up ? null : "Adding money isn't switched on yet. "}
-                    <Link to={`/b/${bid}/help` as never} className="font-medium text-link hover:underline">
-                      {c.can_top_up ? "Add money" : "See your balance"}
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    {choice === "once" ? price : `${price} each`}, from your help balance, only when it's done.
-                    {c.enough_for === null ? "" : ` You have enough for ${formatNumber(c.enough_for)}.`}
-                  </>
-                )}
-              </p>
-              <Button
-                variant="primary"
-                disabled={short}
-                loading={send.isPending}
-                onClick={() =>
-                  send.mutate(
-                    choice === "once"
-                      ? { to: "projectx" }
-                      : { to: "projectx", always: true, everything: all, waiting_too: too && others > 0 },
-                  )
-                }
-              >
-                {choice === "once" ? "Send it" : "Always send"}
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
+    <Ways
+      label={`Who reviews: ${d.title}`}
+      sending={s}
+      className={className}
+      first={
+        onReview ? (
+          <button type="button" aria-expanded={open} onClick={onReview} className={cn(SEGMENT, open && "bg-muted")}>
+            {inside}
+          </button>
+        ) : to ? (
+          <Link to={to as never} className={SEGMENT}>
+            {inside}
+          </Link>
+        ) : null
+      }
+      once={
+        c?.may_send
+          ? {
+              press: pressOne(d, false),
+              label: `Send to the ${TEAM}: ${d.title}`,
+              title: `One of our people ${task ? "does it" : "reads it, fixes what is off, and answers"} for you. ${price}, only when it's done.`,
+            }
+          : null
+      }
+      always={
+        c?.may_always
+          ? {
+              press: pressOne(d, true),
+              label: `Always send “${c.kind}” to the ${TEAM}`,
+              title: `From now on “${c.kind}” goes to our people first${
+                too
+                  ? `, with the ${too === 1 ? "other one that waits" : `${formatNumber(too)} others that wait`} now`
+                  : ""
+              }. ${price} each, only when it's done.`,
+            }
+          : null
+      }
+    />
+  );
+}
+
+/** The same two buttons for something that isn't a card: a customer's question, a piece of work for a person. */
+export function SendWays({
+  bid,
+  name,
+  first,
+  once,
+  always,
+  hint,
+  onSent,
+  className,
+}: {
+  bid: string;
+  /** What is sent, for a screen reader. */
+  name: string;
+  /** What they can do with it themselves. */
+  first?: { word: string; icon: ReactNode; press: () => void };
+  once: Press;
+  /** Left out where "always" would mean nothing. */
+  always?: (Press & { kind: string }) | null;
+  /** What our people do with it. */
+  hint: string;
+  onSent?: () => void;
+  className?: string;
+}) {
+  const t = useTerms(bid);
+  const s = useSending(bid, onSent);
+  if (!t?.may_send) return null;
+  const price = formatMoney(t.price_minor, t.currency);
+  return (
+    <Ways
+      label={`Who does it: ${name}`}
+      sending={s}
+      first={
+        first ? (
+          <button type="button" onClick={first.press} className={SEGMENT}>
+            <span aria-hidden className="contents [&_svg]:@max-md:hidden">
+              {first.icon}
+            </span>
+            {first.word}
+          </button>
+        ) : null
+      }
+      className={className}
+      once={{ press: once, label: `Send to the ${TEAM}: ${name}`, title: `${hint} ${price}, only when it's done.` }}
+      always={
+        always && t.may_always
+          ? {
+              press: always,
+              label: `Always send “${always.kind}” to the ${TEAM}`,
+              title: `From now on “${always.kind}” goes to our people first. ${price} each, only when it's done.`,
+            }
+          : null
+      }
+    />
+  );
+}
+
+/** Everything that waits, in one press: this once, or from now on too. Above every list of cards. */
+export function SendAll({ bid, className }: { bid: string; className?: string }) {
+  const t = useTerms(bid);
+  const s = useSending(bid);
+  const stop = useAction(() => api.delete(bpath(bid, `/help/rules/${encodeURIComponent("*")}`)), {
+    invalidate: EVERYTHING_HERE(bid),
+    success: "New ones wait for you again",
+  });
+  if (!t?.may_send) return null;
+  const always = t.everything === "projectx";
+  if (!t.waiting && !t.may_always) return null;
+  return (
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2.5 bg-brand/6 px-4 py-3 sm:px-5", className)}>
+      <UsersRound aria-hidden className="size-[18px] shrink-0 text-brand max-sm:hidden" />
+      <div className="min-w-0 flex-1 basis-60 text-[13px]">
+        <p className="font-medium">
+          {always
+            ? t.waiting
+              ? `${t.waiting === 1 ? "1 still waits" : `${formatNumber(t.waiting)} still wait`} for you. New ones go to the ${TEAM} first.`
+              : `Everything goes to the ${TEAM} first.`
+            : t.waiting > 1
+              ? `The ${TEAM} can take care of all ${formatNumber(t.waiting)} for you`
+              : `The ${TEAM} can take care of these for you`}
+        </p>
+        <Price bid={bid} short className="text-foreground/75" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {t.waiting > 1 || (always && t.waiting) ? (
+          <Button
+            size="sm"
+            icon={<Send className="size-3.5" aria-hidden />}
+            loading={s.busyWith === "once"}
+            disabled={s.busy}
+            onClick={() => s.press(pressAll(false))}
+          >
+            {t.waiting === 1 ? "Send it" : `Send all ${formatNumber(t.waiting)}`}
+          </Button>
+        ) : null}
+        {!t.may_always ? null : always ? (
+          <Button size="sm" variant="ghost" loading={stop.isPending} onClick={() => stop.mutate()}>
+            Review them myself
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            icon={<Repeat2 className="size-3.5" aria-hidden />}
+            loading={s.busyWith === "always"}
+            disabled={s.busy}
+            onClick={() => s.press(pressAll(true))}
+          >
+            Always send everything
+          </Button>
+        )}
+      </div>
+      {s.money}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ with our people */
+
+/** Take one card back, or stop sending its kind. */
+export function useTakeBack(bid: string, id: string) {
+  const back = useAction(() => api.post(bpath(bid, `/decisions/${id}/review`), { to: "me" }), {
+    invalidate: EVERYTHING_HERE(bid),
+    success: "It's back with you",
+  });
+  const stop = useAction(() => api.post(bpath(bid, `/decisions/${id}/review`), { to: "me", always: true }), {
+    invalidate: EVERYTHING_HERE(bid),
+    success: "You review these yourself again",
+  });
+  return { back, stop };
+}
+
+/** The way back, on the row itself. */
+export function TakeBack({ bid, d }: { bid: string; d: Decision }) {
+  const { back } = useTakeBack(bid, d.id);
+  const looking = useLooking(bid);
+  if (looking || d.status !== "pending" || d.review?.with !== "projectx" || !d.choices?.may_send) return null;
+  return (
+    <Button
+      size="sm"
+      aria-label={`Take it back: ${d.title}`}
+      icon={<Undo2 className="size-3.5" aria-hidden />}
+      loading={back.isPending}
+      onClick={() => back.mutate()}
+    >
+      Take it back
+    </Button>
   );
 }
 
 /** The card is with our people: who has it, and the way to take it back. */
 export function WithUs({ bid, d }: { bid: string; d: Decision }) {
-  const back = useSend(bid, d.id, () => "It's back with you");
-  const stop = useSend(bid, d.id, () => "You review these yourself again");
+  const { stop } = useTakeBack(bid, d.id);
   const looking = useLooking(bid);
   const r = d.review;
   if (r?.with !== "projectx") return null;
@@ -238,21 +606,9 @@ export function WithUs({ bid, d }: { bid: string; d: Decision }) {
         </p>
         {looking || !d.choices?.may_send ? null : (
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              icon={<Undo2 className="size-3.5" />}
-              loading={back.isPending}
-              onClick={() => back.mutate({ to: "me" })}
-            >
-              Take it back
-            </Button>
+            <TakeBack bid={bid} d={d} />
             {r.always && d.choices.may_always ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                loading={stop.isPending}
-                onClick={() => stop.mutate({ to: "me", always: true })}
-              >
+              <Button size="sm" variant="ghost" loading={stop.isPending} onClick={() => stop.mutate()}>
                 Review this kind myself from now on
               </Button>
             ) : null}
@@ -263,9 +619,16 @@ export function WithUs({ bid, d }: { bid: string; d: Decision }) {
   );
 }
 
-/** Our people gave it back, and why. */
+/** Our people gave it back, and why; or it only waits for money. */
 export function HandedBack({ d }: { d: Decision }) {
-  if (d.review?.with !== "you" || !d.review.handed_back) return null;
+  if (d.review?.with !== "you") return null;
+  if (d.review.when_paid)
+    return (
+      <p className="rounded-xl bg-muted p-4 text-sm">
+        This goes to the {TEAM} by itself once there is money in your help balance. You can still answer it here.
+      </p>
+    );
+  if (!d.review.handed_back) return null;
   return (
     <div className="rounded-xl bg-warning/12 p-4 text-sm">
       <p className="font-medium">Our people gave this back to you</p>
@@ -274,69 +637,176 @@ export function HandedBack({ d }: { d: Decision }) {
   );
 }
 
-/** Someone who may only look. */
-const useLooking = (bid: string) => useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
+/* ------------------------------------------------------------------ a card shown elsewhere */
 
-/**
- * The same three choices for a place that asks for a yes in its own words (an invitation, a letter): a quiet line that
- * opens them, or who has the card now.
- */
-export function HandOver({ bid, d, onSent }: { bid: string; d: Decision | undefined; onSent?: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState<Choice>("once");
-  const looking = useLooking(bid);
-  if (d?.status !== "pending") return null;
-  if (d.review?.with === "projectx") return <WithUs bid={bid} d={d} />;
-  if (looking || !d.choices?.may_send) return null;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setChoice("once");
-          setOpen(true);
-        }}
-        className="inline-flex min-h-6 items-center gap-1.5 text-[13px] font-medium text-link hover:underline"
-      >
-        <Send aria-hidden className="size-3.5" />
-        Send to {TEAM}
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title={d.title} wide>
-          <ReviewChoices
-            bid={bid}
-            d={d}
-            choice={choice}
-            onChoice={(c) => (c === "me" ? setOpen(false) : setChoice(c))}
-            onSent={() => {
-              setOpen(false);
-              onSent?.();
-            }}
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+/** The card behind something shown elsewhere (a post, an invitation). A page with many of them asks once. */
+export const useCard = (bid: string, id: string | null | undefined) =>
+  useQuery<Decision>({
+    queryKey: [id ? bpath(bid, `/decisions/${id}`) : null],
+    queryFn: () => oneOfMany(bid, id as string),
+    enabled: !!id,
+    refetchInterval: 30_000,
+  }).data;
+
+/** Their yes, given in one press where the card stands. It is carried out a few seconds later, so the page reads again. */
+export function useYes(bid: string, d: Pick<Decision, "id" | "title"> | undefined, onDone?: () => void) {
+  const again = useAction(async () => undefined, { invalidate: EVERYTHING_HERE(bid) });
+  return useAction(
+    (body: Record<string, unknown> | undefined) =>
+      api.post<Decision>(bpath(bid, `/decisions/${d?.id}/approve`), body ?? {}),
+    {
+      invalidate: EVERYTHING_HERE(bid),
+      success: (r) =>
+        r.status === "pending" ? "Your yes is in. It also needs a second person's yes." : `Yes given: ${d?.title}`,
+      onSuccess: () => {
+        for (const ms of [2_500, 6_000]) window.setTimeout(() => again.mutate(), ms);
+        onDone?.();
+      },
+    },
   );
 }
 
-/** Which of the three is picked on this card; another card starts at the first again. */
-export function useChoice(id: string | null | undefined) {
-  const [choice, setChoice] = useState<Choice>("me");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another card starts clean
-  useEffect(() => setChoice("me"), [id]);
-  return [choice, setChoice] as const;
+/** A second press of a double click must not land on the next card, which stands in the same place. */
+export function useSettled(): () => boolean {
+  const since = useRef(performance.now());
+  return () => performance.now() - since.current > 400;
 }
 
-/** The card behind something shown elsewhere (a post, an invitation). */
-export const useCard = (bid: string, id: string | null | undefined) =>
-  useApi<Decision>(id ? bpath(bid, `/decisions/${id}`) : null, { refetchInterval: 30_000 }).data;
+/** The yes, named after what it does. Only on a card a yes alone answers; anything else is opened first. */
+export function YesButton({
+  bid,
+  d,
+  size,
+  onDone,
+}: {
+  bid: string;
+  d: Decision;
+  size?: "sm" | "md";
+  onDone?: () => void;
+}) {
+  const yes = useYes(bid, d, onDone);
+  const settled = useSettled();
+  const looking = useLooking(bid);
+  if (looking || !d.plain || d.status !== "pending" || d.review?.with === "projectx") return null;
+  return (
+    <Button
+      size={size}
+      variant="primary"
+      icon={<Check className={size === "sm" ? "size-3.5" : "size-4"} aria-hidden />}
+      loading={yes.isPending}
+      onClick={() => settled() && yes.mutate(undefined)}
+    >
+      {d.yes ?? "Approve"}
+    </Button>
+  );
+}
 
-/** The first words of a note about something that waits: for them, or for our people when they have the card. */
-export function WhoseYes({ bid, id }: { bid: string; id: string }) {
+/**
+ * Everything one can do with a card, right where the thing it is about stands: its yes, a look at it, and the two ways
+ * to hand it over. With our people: who has it, and the way back.
+ */
+export function CardHere({
+  bid,
+  id,
+  d: given,
+  read = false,
+  yes,
+  onReview,
+  otherwise = null,
+  onSent,
+  className,
+}: {
+  bid: string;
+  id?: string | null;
+  d?: Decision;
+  /** The whole of it is on this screen already, so its yes can be given here. */
+  read?: boolean;
+  /** The page's own way to say yes, in its own words. */
+  yes?: ReactNode;
+  /** Opens it here instead of on its own page. */
+  onReview?: () => void;
+  /** Shown when nothing waits any more. */
+  otherwise?: ReactNode;
+  onSent?: () => void;
+  className?: string;
+}) {
+  const asked = useCard(bid, given ? null : id);
+  const d = given ?? asked;
+  if (!d) return null;
+  if (d.status !== "pending") return otherwise;
+  if (d.review?.with === "projectx")
+    return (
+      <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]", className)}>
+        <span className="text-foreground/80">With the {TEAM}</span>
+        <TakeBack bid={bid} d={d} />
+      </div>
+    );
+  const says = yes ?? (read && d.plain ? <YesButton bid={bid} d={d} size="sm" /> : null);
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+      {says}
+      <ThreeWays
+        bid={bid}
+        d={d}
+        onReview={onReview}
+        to={onReview ? undefined : `/b/${bid}/decisions/${d.id}`}
+        first={says ? "Open the card" : undefined}
+        onSent={onSent}
+        className="w-auto max-w-full flex-1 basis-72 text-start"
+      />
+    </div>
+  );
+}
+
+/** Beside a page's own yes and no: hand it to our people, once or always. With them: who has it, and the way back. */
+export function HandHere({
+  bid,
+  id,
+  d: given,
+  onSent,
+  className,
+}: {
+  bid: string;
+  id?: string | null;
+  d?: Decision;
+  onSent?: () => void;
+  className?: string;
+}) {
+  const asked = useCard(bid, given ? null : id);
+  const d = given ?? asked;
+  if (d?.status !== "pending") return null;
+  if (d.review?.with === "projectx") return <WithUs bid={bid} d={d} />;
+  return <ThreeWays bid={bid} d={d} onSent={onSent} className={className} />;
+}
+
+/**
+ * "Waiting for your yes", on the page of the thing that waits. Nothing has happened yet, and the screen says so; the
+ * yes and the other two choices are right under it, not a page further on.
+ */
+export function WaitsHere({
+  bid,
+  id,
+  yes,
+  children,
+  className,
+}: {
+  bid: string;
+  id: string;
+  /** The page's own way to say yes, in its own words. */
+  yes?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
   const d = useCard(bid, id);
   return (
-    <span className="font-medium">
-      {d?.review?.with === "projectx" ? `The ${TEAM} is reviewing this.` : "Waiting for your yes."}
-    </span>
+    <div className={cn("rounded-xl bg-warning/12 px-4 py-3 text-sm text-foreground", className)}>
+      <p>
+        <span className="font-medium">
+          {d?.review?.with === "projectx" ? `The ${TEAM} is reviewing this.` : "Waiting for your yes."}
+        </span>{" "}
+        {children}
+      </p>
+      <CardHere bid={bid} d={d} id={id} read yes={yes} className="mt-2.5" />
+    </div>
   );
 }

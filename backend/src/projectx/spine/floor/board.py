@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.time import start_of_day_utc, today_in, utcnow
 from projectx.spine.bench.models import HelpItem
-from projectx.spine.bench.review import standing, with_us
+from projectx.spine.bench.review import sendable, standing, with_us
 from projectx.spine.brain.words import department
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import DECISION_KINDS, Decision
@@ -535,6 +535,7 @@ def _card(
         "person": None,
         "decision_id": None,
         "can_yes": False,
+        "can_send": False,
         **more,
     }
 
@@ -578,6 +579,8 @@ def _of_decision(
         decision_id=str(d.id),
         # One yes for several at once is only for plain cards: nothing to choose, no money going out.
         can_yes=reader.names and decisions.plain(d) and not more.get("with_us"),
+        # The other two choices, right on the card: our people may answer it.
+        can_send=reader.names and d.status == "pending" and sendable(d) and not more.get("with_us"),
         cost_minor=d.cost_minor if reader.names else None,
         currency=d.currency if reader.names else None,
         **{k: v for k, v in more.items() if k != "with_us"},

@@ -1,7 +1,9 @@
 /** Suppliers and the orders sent to them. An order goes out only after a yes. */
+
 import { Truck } from "lucide-react";
 import { useState } from "react";
 import { DataTable, Facts, Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, PageHeader } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -38,6 +40,7 @@ export function SuppliersTab({ bid }: { bid: string }) {
               label="Orders to suppliers"
               rows={rows}
               rowKey={(o) => o.id}
+              under={(o) => (o.status === "draft" && o.decision_id ? <CardHere bid={bid} id={o.decision_id} /> : null)}
               onRowClick={(o) => go(workRecord(bid, o.id))}
               hasMore={orders.hasMore}
               onMore={orders.more}
@@ -217,10 +220,13 @@ function OrderView({ bid, o }: { bid: string; o: Order }) {
               : "Sent to the supplier. Mark it delivered when it arrives."}
           </Note>
         ) : o.status === "delivered" && o.pay_decision_id ? (
-          <Note>
-            Delivered, and the supplier's bill is booked.{" "}
-            <Go to={decisionPath(bid, o.pay_decision_id)}>See the payment</Go> that was put to you for a yes.
-          </Note>
+          <>
+            <Note>
+              Delivered, and the supplier's bill is booked.{" "}
+              <Go to={decisionPath(bid, o.pay_decision_id)}>See the payment</Go> that was put to you for a yes.
+            </Note>
+            <CardHere bid={bid} id={o.pay_decision_id} />
+          </>
         ) : null}
       </div>
       <Section title="The order">

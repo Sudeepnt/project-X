@@ -1,6 +1,8 @@
 /** What matters most this week, in order, and a short note on how the week went. */
+
 import { Coffee, Sun } from "lucide-react";
 import { Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, EmptyState } from "@/components/ui";
 import { bpath, useApi } from "@/lib/queries";
 import { Careful } from "./careful";
@@ -48,7 +50,13 @@ export function AgendaList({ bid, items }: { bid: string; items: AgendaItem[] })
                 {item.moves ? <Badge>{movesWord(item.moves)}</Badge> : null}
                 {item.carried_weeks ? <Badge tone="warning">{carried(item.carried_weeks)}</Badge> : null}
               </div>
-              {go ? (
+              <CardHere
+                bid={bid}
+                id={item.decision_ids?.[0]}
+                className="mt-2.5"
+                otherwise={go ? <Go to={go.to}>{go.label}</Go> : null}
+              />
+              {go && !item.decision_ids?.length ? (
                 <p className="mt-2 text-sm">
                   <Go to={go.to}>{go.label}</Go>
                 </p>

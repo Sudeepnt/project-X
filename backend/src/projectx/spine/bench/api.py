@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDep, ServicesDep
-from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine import sops
 from projectx.spine.bench import clients, review, wallet
@@ -35,6 +35,13 @@ To = Literal["me", "founder", "team", "projectx"]
 # ---------------------------------------------------------------- the business
 
 
+def _kind(pack: str | None, action_type: str | None) -> str | None:
+    """What "always" on this work would stand for, in plain words. None when it is of no kind: then it would mean
+    everything, which nobody should choose from one piece of work."""
+    scope = pack or action_type
+    return review.kind_title(scope) if scope else None
+
+
 @router.get("/help")
 async def list_help(ctx: BusinessDep, status: str | None = "open", mine: bool = False) -> dict[str, Any]:
     """What needs a person. `mine=true`: only what was given to me as a team member."""
@@ -42,7 +49,7 @@ async def list_help(ctx: BusinessDep, status: str | None = "open", mine: bool = 
         ctx.session, ctx.business_id, status=status or None, mine=ctx.user.id if mine else None
     )
     return {
-        "items": items,
+        "items": [{**i, "always": _kind(i["pack"], i["action_type"])} for i in items],
         "wallet": wallet.view(await wallet.get(ctx.session, ctx.business_id), ctx.services.settings),
     }
 
@@ -90,7 +97,12 @@ async def list_rules(ctx: BusinessDep) -> dict[str, Any]:
     ).all()
     return {
         "rules": [
-            {"scope": r.scope, "to": r.handler, "assignee_id": str(r.assignee_id) if r.assignee_id else None}
+            {
+                "scope": r.scope,
+                "title": review.kind_title(r.scope),
+                "to": r.handler,
+                "assignee_id": str(r.assignee_id) if r.assignee_id else None,
+            }
             for r in rows
         ]
     }
@@ -125,13 +137,14 @@ async def delete_rule(scope: str, ctx: AdminDep) -> None:
 async def get_help(item_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
     item = await bench.load(ctx.session, ctx.business_id, item_id, lock=True)
     await bench.opened(ctx.session, item, ctx.user.id)
-    return bench.item_view(item)
+    return {**bench.item_view(item), "always": _kind(item.pack, item.action_type)}
 
 
 class SendIn(BaseModel):
     to: To
     assignee_id: uuid.UUID | None = None
     always: bool = False  # and from now on, send this kind of work there by itself
+    when_paid: bool = False  # the balance is empty and they are adding to it: it goes as soon as the money is in
 
 
 @router.post("/help/{item_id}/send")
@@ -139,10 +152,14 @@ async def send(item_id: uuid.UUID, body: SendIn, ctx: EditorDep) -> dict[str, An
     """Do it myself, give it to someone on my team, or send it to a Project X person (paid from the wallet)."""
     if body.always:
         ctx.require("admin")  # a standing rule is a setting
+    wanted = await bench.load(ctx.session, ctx.business_id, item_id)
+    before = await bench.rules_at(ctx.session, ctx.business_id, [bench.scope_for(wanted)] if body.always else [])
     item, scope = await bench.for_founder(
         ctx.session, ctx.business_id, item_id, body.to, ctx.user.id, assignee_id=body.assignee_id, always=body.always
     )
-    return {**bench.item_view(item), "rule_scope": scope}
+    if body.to == "projectx" and item.handler != "projectx" and not body.when_paid:
+        raise Conflict(review.EMPTY, code="wallet_empty")
+    return {**bench.item_view(item), "rule_scope": scope, "before": before}
 
 
 class DoneIn(BaseModel):

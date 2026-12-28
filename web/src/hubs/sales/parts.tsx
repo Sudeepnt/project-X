@@ -3,7 +3,7 @@
 import { ArrowLeft, Check, Copy, Plus, Search, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Badge, Button, Field, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/format";
 import { Link, useNavigate } from "@/lib/nav";
 import { gpath, useAction, useApi } from "@/lib/queries";
 import { touched } from "./data";
-import { decisionPath, tabPath } from "./links";
+import { tabPath } from "./links";
 import type { MeetingNote, Person } from "./types";
 import type { Word } from "./words";
 
@@ -91,9 +91,9 @@ export function WaitingForYes({
   className?: string;
 }) {
   return (
-    <Note tone="warning" className={className}>
-      <WhoseYes bid={bid} id={decisionId} /> {children} <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
-    </Note>
+    <WaitsHere bid={bid} id={decisionId} className={className}>
+      {children}
+    </WaitsHere>
   );
 }
 

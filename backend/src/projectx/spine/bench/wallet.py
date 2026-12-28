@@ -188,15 +188,25 @@ async def credit_topup(
     if available(wallet) >= wallet.touch_price_minor * LOW_TOUCHES:
         wallet.low_warned = False
     await _entry(session, wallet, "topup", amount, provider_ref=provider_ref, note="Top-up")
+    went = await _send_what_waited(session, business_id)
     await notify(
         session,
         business_id,
         kind="wallet.topped_up",
         title=f"Wallet topped up: {format_money(amount, wallet.currency)}",
-        body="Project X people can take the work you send them.",
+        body=("1 thing that waited for it is" if went == 1 else f"{went} things that waited for it are")
+        + " with the Project X team now."
+        if went
+        else "Project X people can take the work you send them.",
         link="/help",
     )
     return True
+
+
+async def _send_what_waited(session: AsyncSession, business_id: uuid.UUID) -> int:
+    from projectx.spine.bench.service import send_once_paid  # it uses this module
+
+    return await send_once_paid(session, business_id)
 
 
 async def adjust(
@@ -212,6 +222,8 @@ async def adjust(
     await _entry(
         session, wallet, "refund" if amount > 0 else "adjust", abs(amount), note=note, by=by, actor=Actor.user(by)
     )
+    if amount > 0:
+        await _send_what_waited(session, business_id)
     return wallet
 
 

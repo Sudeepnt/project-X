@@ -3,7 +3,7 @@ import { Mail } from "lucide-react";
 import type { AskAnswer, AskLink } from "@/cockpit/ask";
 import { sentence, timeAgo } from "@/lib/format";
 import { recordPath } from "../registry";
-import { dayTime, decisionPath, Go, mailPath } from "./parts";
+import { dayTime, Go, mailPath } from "./parts";
 import type { FullTurn, Hit, Slot, StepResult } from "./types";
 
 const lines = (r: StepResult) => (r.items ?? []).filter((i): i is string => typeof i === "string");
@@ -18,15 +18,12 @@ function words(r: StepResult): string {
   return r.say ?? "";
 }
 
-/** The records one answer touched. The card of a decision is only surely still waiting right after it was made. */
-function linksOf(bid: string, results: StepResult[], fresh: boolean): AskLink[] {
+/** The records one answer touched. A card it made shows by itself, with its choices. */
+function linksOf(bid: string, results: StepResult[]): AskLink[] {
   return results.flatMap((r) => {
     const reminder = r.reminder_id ? recordPath(bid, "reminder", r.reminder_id) : null;
     const event = r.event_id ? recordPath(bid, "event", r.event_id) : null;
     return [
-      ...(r.decision_id
-        ? [{ label: fresh ? "Waiting for your yes" : "See the decision", to: decisionPath(bid, r.decision_id) }]
-        : []),
       ...(reminder ? [{ label: "Open the reminder", to: reminder }] : []),
       ...(event ? [{ label: "Open the meeting", to: event }] : []),
     ];
@@ -39,7 +36,7 @@ export function cardFor(bid: string, turn: FullTurn, answer: AskAnswer, fresh: b
   const said = results.map(words).filter(Boolean).join(" ");
   // When it could not help, the places it guessed and the way to a person are what is useful.
   const other = fresh && answer.outcome === "unsure" ? answer.links : [];
-  return { ...answer, reply: said || turn.reply, lines: [], links: [...linksOf(bid, results, fresh), ...other] };
+  return { ...answer, reply: said || turn.reply, lines: [], links: [...linksOf(bid, results), ...other] };
 }
 
 const AGENDA_SHOWN = 12;

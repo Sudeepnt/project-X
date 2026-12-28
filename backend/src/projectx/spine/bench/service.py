@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import statistics
 import uuid
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -64,6 +65,8 @@ LOW_TOUCHES = wallet.LOW_TOUCHES
 DUE_SOON = timedelta(hours=1)  # wanted this soon: everyone on the desk sees it, and it goes to the top
 DECISION_KIND = {"approval": "approve", "choice": "choose", "manual_task": "do"}
 OPEN = ("open", "claimed")
+# It stayed with the business only because the balance was empty: sent by a standing choice, or by a press of theirs.
+ONCE_PAID = ("wallet_empty", "when_paid")
 BY_HAND = ("do", "finalise", "take_over", "ask", "answer")
 
 
@@ -130,6 +133,15 @@ async def rule_for(
         ).all()
     }
     return next((rows[s] for s in scopes if s in rows), None)
+
+
+async def rules_at(session: AsyncSession, business_id: uuid.UUID, scopes: Iterable[str]) -> list[dict[str, Any]]:
+    """The standing choices for these kinds of work as they are now, to put them back if a press is undone."""
+    stmt = select(HelpRule).where(HelpRule.business_id == business_id, HelpRule.scope.in_(set(scopes)))
+    return [
+        {"scope": r.scope, "to": r.handler, "assignee_id": str(r.assignee_id) if r.assignee_id else None}
+        for r in (await session.scalars(stmt)).all()
+    ]
 
 
 async def set_rule(
@@ -263,7 +275,7 @@ async def route(
         held = await wallet.hold(session, item.business_id, item.id)
         if held is None:
             by_rule = routed_by == "rule"
-            handler, routed_by = "founder", "wallet_empty"
+            handler, routed_by = "founder", "wallet_empty" if by_rule else "when_paid"
             if not by_rule or not await _told_today(session, item.business_id, "help.wallet_empty"):
                 await notify(
                     session,
@@ -273,7 +285,8 @@ async def route(
                     title="Add to your help balance: work you send to Project X is staying with you"
                     if by_rule
                     else f"Top up to send “{item.title}” to a Project X person",
-                    body="Your human-help wallet can't cover a touch, so this stays with you for now.",
+                    body="Your help balance can't cover it, so it stays with you for now. It goes over by itself as "
+                    "soon as you add to it.",
                     link="/help" if by_rule else f"/help/{item.id}",
                 )
             quiet = True
@@ -368,6 +381,37 @@ async def _close_queue(session: AsyncSession, item_id: uuid.UUID, outcome: str, 
     row = await session.get(BenchQueueItem, item_id, with_for_update=True)
     if row is not None and row.status != "closed":
         row.status, row.outcome, row.closed_at, row.handled_seconds = "closed", outcome, utcnow(), seconds
+
+
+async def send_once_paid(session: AsyncSession, business_id: uuid.UUID) -> int:
+    """There is money again: what stayed only for want of it goes over now, the most urgent first, without another
+    press. What a standing choice would have sent goes only while that choice still stands."""
+    items = (
+        await session.scalars(
+            select(HelpItem)
+            .where(
+                HelpItem.business_id == business_id,
+                HelpItem.status == "open",
+                HelpItem.handler == "founder",
+                HelpItem.routed_by.in_(ONCE_PAID),
+            )
+            .order_by(HelpItem.priority, HelpItem.created_at)
+            .limit(200)
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    went = 0
+    for item in items:
+        if not wallet.can_pay_touch(await wallet.get(session, business_id)):
+            break
+        asked = item.routed_by == "when_paid"
+        if not asked:
+            rule = await rule_for(session, business_id, item.action_type, item.pack)
+            if rule is None or rule.handler != "projectx":
+                continue
+        await route(session, item, "projectx", routed_by="founder" if asked else "rule", actor=SYSTEM, quiet=True)
+        went += 1
+    return went
 
 
 async def for_founder(

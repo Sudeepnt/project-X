@@ -1,6 +1,7 @@
 /** One story: the words, and the email to each journalist, approved one by one. */
 import { useState } from "react";
 import { Loaded, Section } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -56,6 +57,7 @@ function OneEmail({ bid, p }: { bid: string; p: Pitch }) {
             </Button>
             <SayNo bid={bid} id={p.decision_id as string} label="Don't send this one" />
           </div>
+          <HandHere bid={bid} id={p.decision_id} />
         </div>
       ) : (
         <Reading className="mt-3 max-h-60 overflow-y-auto">{p.body}</Reading>
@@ -72,6 +74,7 @@ function OneEmail({ bid, p }: { bid: string; p: Pitch }) {
             </Button>
             <SayNo bid={bid} id={byHand} label="Don't send this one" />
           </div>
+          <HandHere bid={bid} id={byHand} />
         </div>
       ) : null}
     </li>

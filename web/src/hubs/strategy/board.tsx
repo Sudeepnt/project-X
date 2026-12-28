@@ -1,8 +1,10 @@
 /** The quarter on paper, for a board or investors. Nothing is emailed without a yes. */
+
 import { Copy, Download, FileText, Mail, Plus, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { type Column, DataTable, FormSheet, Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
@@ -176,6 +178,9 @@ export function BoardTab({ bid }: { bid: string }) {
               rows={items}
               columns={columns}
               rowKey={(p) => p.id}
+              under={(p) =>
+                p.status === "draft" && p.waiting && p.decision_id ? <CardHere bid={bid} id={p.decision_id} /> : null
+              }
               onRowClick={(p) => go(herePath(bid, p.id))}
               empty={
                 <EmptyState

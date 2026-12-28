@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { AREAS, areaPath, HUBS, recordPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
@@ -108,9 +108,9 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "war
 /** "Waiting for your yes", with the way to the card. Nothing has happened yet, and the screen says so. */
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
-    <Notice tone="warning">
-      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
-    </Notice>
+    <WaitsHere bid={bid} id={id} className="mb-4">
+      {children}
+    </WaitsHere>
   );
 }
 

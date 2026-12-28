@@ -1,6 +1,8 @@
 /** One episode: from an idea, to a recording with notes, to being out. */
+
 import { useEffect, useState } from "react";
 import { Facts, FormSheet, Loaded, Section } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -105,6 +107,7 @@ function One({ bid, e }: { bid: string; e: Episode }) {
             </Button>
             <SayNo bid={bid} id={waiting} label="Not yet" />
           </div>
+          <HandHere bid={bid} id={waiting} className="mt-2.5" />
         </Note>
       ) : null}
       {leaving ? <Note className="mb-5">You said yes. The episode is going out now.</Note> : null}

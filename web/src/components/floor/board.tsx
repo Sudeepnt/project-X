@@ -35,9 +35,24 @@ export const WORDS: Record<ColumnKey, { title: string; empty: string }> = {
 };
 
 export type Opens = (card: WorkCard) => { onClick?: () => void; to?: string } | null;
+/** What one can press on a card without opening it. */
+export type Ways = (card: WorkCard) => ReactNode;
 
 /** `asOf` is the answer the cards came in: a new one is when they may move. */
-export function Board({ columns, asOf, opens }: { columns: BoardColumn[]; asOf: unknown; opens: Opens }) {
+export function Board({
+  columns,
+  asOf,
+  opens,
+  ways,
+  note,
+}: {
+  columns: BoardColumn[];
+  asOf: unknown;
+  opens: Opens;
+  ways?: Ways;
+  /** Under the name of the column that waits: what the buttons on its cards cost. */
+  note?: ReactNode;
+}) {
   const board = useRef<HTMLDivElement>(null);
   useGlide(board, asOf);
   const wide = useMedia("(min-width: 768px)");
@@ -51,7 +66,7 @@ export function Board({ columns, asOf, opens }: { columns: BoardColumn[]; asOf: 
         style={wide ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` } : undefined}
       >
         {order.map((c) => (
-          <Column key={c.id} c={c} opens={opens} wide={wide} />
+          <Column key={c.id} c={c} opens={opens} ways={ways} note={c.tone ? note : null} wide={wide} />
         ))}
       </div>
     </div>
@@ -60,7 +75,19 @@ export function Board({ columns, asOf, opens }: { columns: BoardColumn[]; asOf: 
 
 const FEW = 4;
 
-function Column({ c, opens, wide }: { c: BoardColumn; opens: Opens; wide: boolean }) {
+function Column({
+  c,
+  opens,
+  ways,
+  note,
+  wide,
+}: {
+  c: BoardColumn;
+  opens: Opens;
+  ways?: Ways;
+  note?: ReactNode;
+  wide: boolean;
+}) {
   const [all, setAll] = useState(false);
   const amber = c.tone === "amber" && c.total > 0;
   const cards = wide || all ? c.cards : c.cards.slice(0, FEW);
@@ -86,13 +113,14 @@ function Column({ c, opens, wide }: { c: BoardColumn; opens: Opens; wide: boolea
         <span className="truncate">{c.title}</span>
         <span className={cn("font-medium tabular", !amber && "text-muted-foreground")}>{formatNumber(c.total)}</span>
       </h3>
+      {note && c.cards.length ? <p className="-mt-1 px-3 pb-2 text-xs leading-4 text-foreground/75">{note}</p> : null}
       <ul data-column={c.id} tabIndex={wide ? 0 : undefined} className="flex-1 space-y-2 px-2 pb-2 md:overflow-y-auto">
         {cards.map((card, i) => (
           <li key={card.key} data-card={card.key}>
             {i === part ? (
               <p className={cn("px-1 pb-1.5 text-xs text-muted-foreground", i && "pt-1.5")}>{partName}</p>
             ) : null}
-            <Piece card={card} amber={amber} done={c.id === "done"} opens={opens} />
+            <Piece card={card} amber={amber} done={c.id === "done"} opens={opens} foot={ways?.(card)} />
           </li>
         ))}
         {cards.length ? null : (
@@ -135,15 +163,26 @@ function timeOf(c: WorkCard): string | null {
     : formatDate(c.at);
 }
 
-function Piece({ card, amber, done, opens }: { card: WorkCard; amber: boolean; done: boolean; opens: Opens }) {
+function Piece({
+  card,
+  amber,
+  done,
+  opens,
+  foot,
+}: {
+  card: WorkCard;
+  amber: boolean;
+  done: boolean;
+  opens: Opens;
+  foot?: ReactNode;
+}) {
   const way = opens(card);
   const time = timeOf(card);
-  const look = cn(
-    "block w-full rounded-[10px] bg-card p-2.5 text-start shadow-xs ring-1",
-    amber ? "ring-tone-yellow-border" : "ring-border",
-    way &&
-      "transition-shadow hover:shadow-md hover:ring-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-  );
+  const paper = cn("rounded-[10px] bg-card shadow-xs ring-1", amber ? "ring-tone-yellow-border" : "ring-border");
+  const lift =
+    "transition-shadow hover:shadow-md hover:ring-foreground/20 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+  // With buttons of its own under it, the card is the paper and only its top half opens it.
+  const look = cn("block w-full p-2.5 text-start", foot ? "rounded-[10px]" : paper, way && lift, foot && "shadow-none");
   const failed = card.outcome === "failed";
   const inside: ReactNode = (
     <>
@@ -183,18 +222,23 @@ function Piece({ card, amber, done, opens }: { card: WorkCard; amber: boolean; d
       <Progress card={card} />
     </>
   );
-  if (way?.to)
-    return (
-      <Link to={way.to as string} className={look}>
-        {inside}
-      </Link>
-    );
-  return way?.onClick ? (
+  const face = way?.to ? (
+    <Link to={way.to as string} className={look}>
+      {inside}
+    </Link>
+  ) : way?.onClick ? (
     <button type="button" onClick={way.onClick} className={look}>
       {inside}
     </button>
   ) : (
     <div className={look}>{inside}</div>
+  );
+  if (!foot) return face;
+  return (
+    <div className={paper}>
+      {face}
+      <div className="px-2 pb-2">{foot}</div>
+    </div>
   );
 }
 

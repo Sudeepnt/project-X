@@ -94,9 +94,11 @@ export interface Decision {
     since: string | null;
     always: boolean;
     handed_back: string | null;
+    /** Sent already: it goes over as soon as there is money in the help balance. */
+    when_paid: boolean;
     answered_by_us: boolean;
   } | null;
-  /** On one card: what the three choices of who reviews it say. Null: only the business can answer it. */
+  /** What the three choices of who reviews it say, on every list too. Null: only the business can answer it. */
   choices?: {
     may_send: boolean;
     may_always: boolean;

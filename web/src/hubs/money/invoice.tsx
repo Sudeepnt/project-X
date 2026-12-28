@@ -1,7 +1,9 @@
 /** One invoice, whole: what it says, what was paid, and everything that can be done with it. */
+
 import { Download, Send } from "lucide-react";
 import { useState } from "react";
 import { Facts, Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, PageHeader } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -253,18 +255,19 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                               <p className="shrink-0 font-medium tabular">{formatMoney(c.amount_minor, c.currency)}</p>
                             </div>
                             <p className="mt-0.5 text-[13px] text-muted-foreground">{c.reason}</p>
-                            {c.decision_id ? (
-                              <p className="mt-1 text-[13px]">
-                                <Go to={decisionPath(bid, c.decision_id)}>Open the card to say yes or no</Go>
-                              </p>
-                            ) : null}
+                            {c.decision_id ? <CardHere bid={bid} id={c.decision_id} read className="mt-2" /> : null}
                             {c.refund_minor > 0 ? (
-                              <p className="mt-1 text-[13px] text-foreground/80">
+                              <div className="mt-1 text-[13px] text-foreground/80">
                                 {formatMoney(c.refund_minor, c.currency)} of it goes back to the customer as a refund.{" "}
                                 {c.refund_decision_id ? (
-                                  <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for a yes</Go>
+                                  <CardHere
+                                    bid={bid}
+                                    id={c.refund_decision_id}
+                                    className="mt-2"
+                                    otherwise={<Go to={decisionPath(bid, c.refund_decision_id)}>See the refund</Go>}
+                                  />
                                 ) : null}
-                              </p>
+                              </div>
                             ) : null}
                           </li>
                         ))}

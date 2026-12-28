@@ -1,7 +1,9 @@
 /** One contract: what it says, where it stands, the changes asked for, who has signed, and the dates in it. */
+
 import { CalendarClock, PenLine, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Facts, Section } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Button, EmptyState, PageHeader } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { formatDateTime, formatMoney } from "@/lib/format";
@@ -90,6 +92,7 @@ function ToSign({
           </Button>
         ) : null}
       </div>
+      <HandHere bid={bid} id={c.decision_id} className="mt-2.5" />
       {settings.data?.note ? <p className="mt-3 text-[13px] text-foreground/80">{settings.data.note}</p> : null}
     </Notice>
   );

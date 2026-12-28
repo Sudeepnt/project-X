@@ -9,6 +9,7 @@ import { timeAgo } from "@/lib/format";
 import { bpath, gpath, useAction, useApi, useList, useMe } from "@/lib/queries";
 import { ownRecord } from "./links";
 import type { Listed, Member, Question } from "./types";
+import { useMay, WhoAnswers } from "./who";
 import { afterAnswer, channelWord, isLate, KINDS, kindWord, PriorityBadge, promise, StatusWord, useGo } from "./words";
 
 const SHOW = {
@@ -41,6 +42,7 @@ export function QuestionsTab({ bid }: { bid: string }) {
   const me = useMe().data?.user?.id;
   const [adding, setAdding] = useState(false);
   const go = useGo();
+  const may = useMay(bid, "editor");
   const narrowed = !!(q || who || kind);
   const holder = (t: Question) =>
     t.with_projectx
@@ -119,6 +121,11 @@ export function QuestionsTab({ bid }: { bid: string }) {
               rows={rows}
               rowKey={(t) => t.id}
               onRowClick={(t) => go(ownRecord(bid, t.id))}
+              under={(t) =>
+                may && t.status === "open" && !t.with_projectx ? (
+                  <WhoAnswers bid={bid} t={t} onAnswer={() => go(ownRecord(bid, t.id))} />
+                ) : null
+              }
               hasMore={list.hasMore}
               onMore={list.more}
               loadingMore={list.loadingMore}

@@ -1,7 +1,9 @@
 /** Bills: what the business owes, and the yes it takes to pay each one. */
+
 import { ReceiptText } from "lucide-react";
 import { useState } from "react";
 import { DataTable, Facts, FormSheet, MoneyInput, Section, useParam, useTab } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Segmented, Select, Sheet, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -161,22 +163,26 @@ function BillSheet({
           />
           {waiting && bill.decision_id ? (
             <>
-              <Waiting bid={bid} id={bill.decision_id}>
-                Paying this bill is waiting for a yes.
+              <Waiting
+                bid={bid}
+                id={bill.decision_id}
+                yes={
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={approve.isPending}
+                    onClick={() => approve.mutate({ id: bill.decision_id as string })}
+                  >
+                    I have paid this
+                  </Button>
+                }
+              >
+                This bill is not paid yet.
               </Waiting>
-              <div>
-                <Button
-                  variant="primary"
-                  loading={approve.isPending}
-                  onClick={() => approve.mutate({ id: bill.decision_id as string })}
-                >
-                  I have paid this
-                </Button>
-                <p className="mt-2 text-[13px] text-muted-foreground">
-                  Pay it from your bank yourself. This only marks it paid in your books. If you upload the bank
-                  statement instead, the bill is marked paid by itself.
-                </p>
-              </div>
+              <p className="text-[13px] text-muted-foreground">
+                Pay it from your bank yourself. “I have paid this” only marks it paid in your books. If you upload the
+                bank statement instead, the bill is marked paid by itself.
+              </p>
             </>
           ) : bill.status === "open" && bill.decision_id && card.data ? (
             <Note>
@@ -245,6 +251,7 @@ export function BillsTab({ bid }: { bid: string }) {
             label="Bills"
             rows={bills.rows}
             rowKey={(b) => b.id}
+            under={(b) => (b.status === "open" && b.decision_id ? <CardHere bid={bid} id={b.decision_id} /> : null)}
             onRowClick={(b) => setOpen(b.id)}
             hasMore={bills.hasMore}
             onMore={bills.more}

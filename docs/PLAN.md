@@ -67,6 +67,13 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — The three choices right there, one press each (the owner: a client pays, so our people take care of most of it
+  and the founder clicks as little as possible). Review, send to our team, always send now stand on every row, card, notice
+  and answer that waits for a yes, in every section, instead of behind a card that had to be opened, and without the dialog
+  that asked again. "Send all" and "Always send everything" stand above Waiting, Home and People who help. Each press can be
+  undone, also "always", which puts back the choices as they were. An empty balance opens the way to add money, and what was
+  pressed goes over once it is in. A support question goes the same way from its list. New: `GET /decisions?ids=`,
+  `/decisions/terms`, `/decisions/send`, `/decisions/take-back`. A notice that asks for one yes carries that card.
 - 2026-12-28 — The day by the hour, Home at one glance, and a yes that says what it does: three more things the same product
   showed us, built our way (`docs/DESIGN.md`, "Work that is seen happening").
   *Today* (Live, beside the chart; in each department, a line per agent; on the desk for our own people and for one client):

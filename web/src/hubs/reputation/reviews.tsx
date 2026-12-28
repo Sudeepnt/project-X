@@ -1,7 +1,9 @@
 /** The first tab: how people feel about the business, and what to do about it now. */
+
 import { MessageSquarePlus, Plus, Send } from "lucide-react";
 import { useState } from "react";
 import { DataTable, LoadedList, Section, Stat, Stats } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, platformLabel, Segmented } from "@/components/ui";
 import { formatDate, formatNumber } from "@/lib/format";
 import { gpath, useApi, useList } from "@/lib/queries";
@@ -216,6 +218,11 @@ export function ReviewsTab({ bid }: { bid: string }) {
                 label="Customers you asked"
                 rows={rows}
                 rowKey={(a) => a.id}
+                under={(a) =>
+                  a.status === "pending" && a.decision_id ? (
+                    <CardHere bid={bid} id={a.decision_id} onReview={() => setCard(a.decision_id)} />
+                  ) : null
+                }
                 hasMore={asks.hasMore}
                 onMore={asks.more}
                 loadingMore={asks.loadingMore}
@@ -225,20 +232,7 @@ export function ReviewsTab({ bid }: { bid: string }) {
                   { header: "When", cell: (a) => formatDate(a.asked_at) },
                   {
                     header: "Where it stands",
-                    cell: (a) => (
-                      <span className="inline-flex flex-wrap items-center gap-2">
-                        <Pill word={cardWord(a.status)} />
-                        {a.status === "pending" && a.decision_id ? (
-                          <button
-                            type="button"
-                            className="font-medium text-link hover:underline"
-                            onClick={() => setCard(a.decision_id)}
-                          >
-                            Read and decide
-                          </button>
-                        ) : null}
-                      </span>
-                    ),
+                    cell: (a) => <Pill word={cardWord(a.status)} />,
                   },
                 ]}
               />

@@ -1,6 +1,8 @@
 /** The smaller cards of the cockpit: this week's priorities, what is coming up, and the briefing. */
+
 import { AlertTriangle, CalendarClock, CheckCircle2, Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { CardHere } from "@/components/review";
 import { Badge, Button, Card, CardHeader, Skeleton } from "@/components/ui";
 import { recordPath } from "@/hubs/registry";
 import { formatDay, formatMoney, formatNumber } from "@/lib/format";
@@ -74,6 +76,9 @@ export function ThisWeek({ bid, agenda }: { bid: string; agenda: Agenda | undefi
                 </span>
               </span>
             </Row>
+            {item.needs_founder && item.decision_ids?.[0] ? (
+              <CardHere bid={bid} id={item.decision_ids[0]} className="ps-11 pe-3 pb-2" />
+            ) : null}
           </li>
         ))}
       </ol>

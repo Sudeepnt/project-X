@@ -65,6 +65,7 @@ class Signal:
     key: str  # stable, so the same thing is said once
     priority: str  # high | medium | low | info
     line: str
+    card: uuid.UUID | None = None  # the yes it asks for: the choices then stand under the notice itself
 
 
 # ---------------------------------------------------------------- settings and delivery
@@ -209,6 +210,7 @@ async def situation(
                 f"invite:{d.id}",
                 "high",
                 f"“{e.title}” is at {at(e.starts_at)} but the invitation hasn't gone out. Approve it so they know.",
+                card=d.id,
             )
         )
     soon = [e for e in events if now < e.starts_at <= now + timedelta(minutes=45) and e.attendees]
@@ -279,9 +281,13 @@ async def situation(
     return signals
 
 
+def in_order(signals: list[Signal]) -> list[Signal]:
+    return sorted(signals, key=lambda s: -PRIORITY[s.priority])
+
+
 def compose(signals: list[Signal], *, brief: bool, first_name: str) -> tuple[str, str]:
     """Front-load what matters: the title and first line carry the most important thing."""
-    ordered = sorted(signals, key=lambda s: -PRIORITY[s.priority])
+    ordered = in_order(signals)
     top = ordered[0]
     title = f"Good morning{', ' + first_name if first_name else ''}: " + top.line if brief else top.line
     body = "\n".join(s.line for s in ordered)
@@ -511,6 +517,7 @@ async def run_wakeup(services: Services, business_id: uuid.UUID, wakeup_id: uuid
         channels = list(s.channels)
         user_id = w.user_id
         if outcome == "delivered":
+            card = None if brief else in_order(signals_out)[0].card
             await notify(
                 session,
                 business_id,
@@ -518,7 +525,7 @@ async def run_wakeup(services: Services, business_id: uuid.UUID, wakeup_id: uuid
                 level="warning" if any(x.priority == "high" for x in signals_out) else "info",
                 title=title,
                 body=body,
-                link="/today",
+                link=f"/decisions/{card}" if card else "/today",
                 user_id=user_id,
             )
         await append(

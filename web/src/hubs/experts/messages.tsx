@@ -1,7 +1,9 @@
 /** What other businesses' AIs wrote to yours, and what yours wrote to theirs. Nothing here binds anyone. */
+
 import { MessagesSquare } from "lucide-react";
 import { useState } from "react";
 import { DataTable, FormSheet, Loaded, MoneyInput, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Skeleton, Textarea } from "@/components/ui";
 import { areaPath } from "@/hubs/registry";
 import { api } from "@/lib/api";
@@ -86,6 +88,7 @@ export function MessagesTab({ bid }: { bid: string }) {
               label="Messages you sent to other businesses"
               rows={items}
               rowKey={(o) => o.id}
+              under={(o) => (o.status === "draft" && o.decision_id ? <CardHere bid={bid} id={o.decision_id} /> : null)}
               onRowClick={(o) => open(o.id, "out")}
               empty={
                 <p className="border-t border-border px-5 py-4 text-sm text-muted-foreground">

@@ -21,7 +21,7 @@ import { DecisionList } from "@/components/decision";
 import { type Floor, floorPath, useFloorLive } from "@/components/floor/data";
 import { StateDot } from "@/components/floor/marks";
 import { fromMinor, toMinor } from "@/components/kit";
-import { TEAM } from "@/components/review";
+import { SendAll, TEAM } from "@/components/review";
 import { Button, Card, CardHeader, EmptyState, Skeleton } from "@/components/ui";
 import { areaById, areaPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
@@ -152,7 +152,7 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
     <Card>
       <CardHeader
         title="Waiting for you"
-        subtitle="Approve, edit or decline. Each answer teaches the system."
+        subtitle={`Answer it here, or let the ${TEAM} take it. One press.`}
         action={
           c.decisions.count > 5 ? (
             <Link to={`/b/${bid}/decisions` as string} className="shrink-0">
@@ -163,6 +163,7 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
           ) : null
         }
       />
+      {c.decisions.items.length ? <SendAll bid={bid} className="mb-3" /> : null}
       {c.decisions.items.length ? (
         <div className="pb-2">
           {first ? <FirstCard key={first.id} bid={bid} d={first} onOpen={() => setOpen(first.id)} /> : null}

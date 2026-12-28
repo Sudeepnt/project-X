@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatDate, sentence } from "@/lib/format";
@@ -128,10 +128,9 @@ export function useGo(): (to: string, replace?: boolean) => void {
 /** Something that has not happened yet because it waits for the founder: said plainly, with the way to the card. */
 export function WaitingForYes({ bid, decisionId, children }: { bid: string; decisionId: string; children: ReactNode }) {
   return (
-    <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
-      <WhoseYes bid={bid} id={decisionId} /> {children}{" "}
-      <Go to={`/b/${bid}/decisions/${decisionId}`}>Open the decision</Go>
-    </p>
+    <WaitsHere bid={bid} id={decisionId}>
+      {children}
+    </WaitsHere>
   );
 }
 

@@ -1,14 +1,16 @@
 /** Work trips: asked for with a budget, approved, then added up against what was really spent. */
+
 import { Plane, Plus } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, MoneyInput, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDay, formatMoney } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { officePaths, PersonSelect, Pill } from "./parts";
 import type { Trip } from "./types";
-import { tripWord } from "./words";
+import { tripWord, waits } from "./words";
 
 const range = (t: Trip) =>
   t.start_date === t.end_date
@@ -65,6 +67,7 @@ export function TripsTab({ bid, currency, onOpen }: { bid: string; currency: str
               rows={d.items}
               columns={columns}
               rowKey={(t) => t.id}
+              under={(t) => (waits(t) && t.decision_id ? <CardHere bid={bid} id={t.decision_id} /> : null)}
               onRowClick={(t) => onOpen(t.id)}
               empty={
                 <EmptyState

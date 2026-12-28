@@ -1,7 +1,9 @@
 /** Expenses: what people paid for the business, the yes or no on each, and the way to hand one in. */
+
 import { Receipt } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, Facts, FormSheet, LoadedList, MoneyInput, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Segmented, Select, Sheet, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -303,6 +305,11 @@ export function ExpensesTab({
               rows={rows}
               columns={columns}
               rowKey={(c) => c.id}
+              under={(c) =>
+                c.status === "approved" && c.payment_decision_id ? (
+                  <CardHere bid={bid} id={c.payment_decision_id} />
+                ) : null
+              }
               onRowClick={(c) => setOpen(c.id)}
               hasMore={list.hasMore}
               onMore={list.more}

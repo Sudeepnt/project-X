@@ -1,14 +1,16 @@
 /** Jobs on websites: fixed lists of steps the AI does in a browser, where there is no other way to connect. */
+
 import { Globe, Plus } from "lucide-react";
 import { useState } from "react";
 import { Loaded, LoadedList, Section, useParam } from "@/components/kit";
+import { CardHere, WaitsHere } from "@/components/review";
 import { Badge, Button, EmptyState, Sheet } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { areaPath } from "@/hubs/registry";
 import { api } from "@/lib/api";
 import { formatDateTime, sentence, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useList } from "@/lib/queries";
-import { decisionPath, extrasPaths, Go, GoPath, Notice, OwnerOnly, Pill, Reach, useIsOwner } from "./parts";
+import { extrasPaths, GoPath, Notice, OwnerOnly, Pill, Reach, useIsOwner } from "./parts";
 import { DOES, stepSentence } from "./steps";
 import type { Job, Run } from "./types";
 import { JobForm } from "./web-task-form";
@@ -100,6 +102,9 @@ export function WebTasksTab({ bid }: { bid: string }) {
                         <Pill word={runWord(r)} />
                         <span className="text-[13px] text-muted-foreground">{timeAgo(r.created_at)}</span>
                       </button>
+                      {r.status === "waiting" && r.decision_status === "pending" ? (
+                        <CardHere bid={bid} id={r.decision_id} className="px-5 pb-3" />
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -266,16 +271,16 @@ function LeftToYou({ bid, r, readOnly, owner }: { bid: string; r: Run; readOnly?
     <Notice tone="warning">
       Your approval rules leave jobs like this to you, so it doesn't start by itself. That can also happen after
       something went wrong with one.
-      <span className="mt-3 flex flex-wrap items-center gap-3">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
         {owner && readOnly !== undefined ? (
           <Button size="sm" loading={letAsk.isPending} onClick={() => letAsk.mutate()}>
             Let it ask me instead
           </Button>
         ) : null}
         {r.decision_id && r.decision_status === "pending" ? (
-          <Go to={decisionPath(bid, r.decision_id)}>I'll do it myself</Go>
+          <CardHere bid={bid} id={r.decision_id} className="flex-1 basis-72" />
         ) : null}
-      </span>
+      </div>
     </Notice>
   );
 }
@@ -315,9 +320,9 @@ function RunSheet({
             <div className="space-y-6">
               <Pill word={runWord(r)} />
               {waiting && r.decision_id ? (
-                <Notice tone="warning">
-                  Nothing has been done yet. <Go to={decisionPath(bid, r.decision_id)}>Open the card</Go>
-                </Notice>
+                <WaitsHere bid={bid} id={r.decision_id}>
+                  Nothing has been done yet.
+                </WaitsHere>
               ) : null}
               {mine && r.status === "waiting" ? (
                 <LeftToYou bid={bid} r={r} readOnly={job?.read_only} owner={owner} />

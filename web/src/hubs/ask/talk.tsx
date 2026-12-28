@@ -208,7 +208,7 @@ function Exchange({
     // A what-if is worked out by the simulation, which keeps its own list; here it lasts until the page is left.
     return (
       <div className={EXCHANGE}>
-        <AnswerCard answer={answer} />
+        <AnswerCard bid={bid} answer={answer} />
       </div>
     );
   }
@@ -216,7 +216,7 @@ function Exchange({
   const understood = turn.understood && turn.understood !== turn.text ? turn.understood : null;
   return (
     <div className={EXCHANGE}>
-      <AnswerCard answer={cardFor(bid, turn, answer, fresh)} />
+      <AnswerCard bid={bid} answer={cardFor(bid, turn, answer, fresh)} />
       <div className="space-y-3 px-4 pb-3.5 empty:hidden">
         <Found bid={bid} zone={zone} turn={turn} onSlot={onSlot} />
         {children}

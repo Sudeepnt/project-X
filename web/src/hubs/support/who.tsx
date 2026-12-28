@@ -1,25 +1,15 @@
 /**
- * Who answers this question: the same three choices as on every card that waits for a yes. Do it yourself, send this
- * one to our people, or always send them the ones that need a person.
+ * Who answers a question: the same choices as on every card that waits for a yes, one press each. Answer it yourself,
+ * send this one to our people, or always send them the ones that need a person.
  */
-import { PenLine, Repeat2, Send, Undo2, UsersRound } from "lucide-react";
-import { useId } from "react";
-import { ChoiceTile, TEAM } from "@/components/review";
+import { PenLine, Undo2, UsersRound } from "lucide-react";
+import { asBefore, type Press, SendWays, TEAM } from "@/components/review";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatMoney, formatNumber } from "@/lib/format";
-import { bpath, useAction, useApi, useMe } from "@/lib/queries";
+import { bpath, useAction, useMe } from "@/lib/queries";
 import type { FullQuestion } from "./types";
-import { afterAnswer, Go } from "./words";
+import { afterAnswer } from "./words";
 
-export type Way = "me" | "once" | "always";
-
-interface Wallet {
-  currency: string;
-  touch_price_minor: number;
-  touches_left: number | null;
-  can_top_up: boolean;
-}
 /** The standing choice for answering customers, as "Who reviews what" names it. */
 export const RULE = "ops.reply_ticket";
 const RANK: Record<string, number> = { viewer: 0, editor: 1, admin: 2, owner: 3 };
@@ -28,79 +18,43 @@ export function useMay(bid: string, least: "editor" | "admin"): boolean {
   return (RANK[role] ?? 0) >= (RANK[least] as number);
 }
 
+/** Handing a question to our people: this one, or from now on every one that needs a person. */
+function handing(bid: string, id: string, always: boolean): Press {
+  return {
+    path: `/ops/tickets/${id}/hand`,
+    always,
+    body: { always },
+    said: () =>
+      always
+        ? `Questions that need a person now go to the ${TEAM}.`
+        : `Sent to the ${TEAM}. You'll see their answer here.`,
+    back: async (r) => {
+      await asBefore(bid, r);
+      await api.post(bpath(bid, `/ops/tickets/${id}/take-back`));
+    },
+  };
+}
+
+/** Who answers this question, right on it: yourself, one of our people, or always one of our people. */
 export function WhoAnswers({
   bid,
   t,
-  way,
-  onWay,
+  onAnswer,
 }: {
   bid: string;
-  t: FullQuestion;
-  way: Way;
-  onWay: (w: Way) => void;
+  t: Pick<FullQuestion, "id" | "subject">;
+  /** Opens it to be answered, where it isn't open yet. */
+  onAnswer?: () => void;
 }) {
-  const name = useId();
-  const mayAlways = useMay(bid, "admin");
-  const wallet = useApi<Wallet>(way === "me" ? null : bpath(bid, "/wallet")).data;
-  const hand = useAction(() => api.post(bpath(bid, `/ops/tickets/${t.id}/hand`), { always: way === "always" }), {
-    invalidate: afterAnswer(bid),
-    success:
-      way === "always"
-        ? `Questions that need a person now go to the ${TEAM}`
-        : `Sent to the ${TEAM}. You'll see their answer here.`,
-    onSuccess: () => onWay("me"),
-  });
-  const short = wallet?.touches_left != null && wallet.touches_left < 1;
-  const price = wallet ? formatMoney(wallet.touch_price_minor, wallet.currency) : "";
   return (
-    <div className="space-y-3">
-      <fieldset>
-        <legend className="mb-2 text-[13px] font-medium text-foreground/80">Who answers this?</legend>
-        <div className="grid grid-cols-3 gap-2">
-          <ChoiceTile name={name} on={way === "me"} icon={<PenLine />} onPick={() => onWay("me")}>
-            Answer it myself
-          </ChoiceTile>
-          <ChoiceTile name={name} on={way === "once"} icon={<Send />} onPick={() => onWay("once")}>
-            {`Send to ${TEAM}`}
-          </ChoiceTile>
-          <ChoiceTile name={name} on={way === "always"} icon={<Repeat2 />} onPick={() => onWay("always")}>
-            {`Always send to ${TEAM}`}
-          </ChoiceTile>
-        </div>
-      </fieldset>
-      {way === "me" ? null : (
-        <div className="space-y-4 rounded-xl bg-muted p-4 text-sm">
-          <p className="text-foreground/80">
-            {way === "once"
-              ? "One of our people reads this conversation and answers it in your name. They see this question and nothing else about the customer."
-              : "From now on our people get every question that needs a person, and answer in your name. You can take any of them back, or stop this, whenever you like."}
-          </p>
-          {way === "always" && !mayAlways ? (
-            <p className="font-medium">Only the owner or an admin can choose this. You can still send this one.</p>
-          ) : wallet ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-              <p className="min-w-0 text-[13px] text-foreground/80">
-                {short ? (
-                  <>
-                    <span className="font-medium">Your help balance is empty.</span> Each one costs {price}.{" "}
-                    {wallet.can_top_up ? null : "Adding money isn't switched on yet. "}
-                    <Go to={`/b/${bid}/help`}>{wallet.can_top_up ? "Add money" : "See your balance"}</Go>
-                  </>
-                ) : (
-                  <>
-                    {way === "once" ? price : `${price} each`}, from your help balance, only when it's done.
-                    {wallet.touches_left == null ? "" : ` You have enough for ${formatNumber(wallet.touches_left)}.`}
-                  </>
-                )}
-              </p>
-              <Button variant="primary" disabled={short} loading={hand.isPending} onClick={() => hand.mutate()}>
-                {way === "once" ? "Send it" : "Always send"}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      )}
-    </div>
+    <SendWays
+      bid={bid}
+      name={t.subject}
+      first={onAnswer ? { word: "Answer", icon: <PenLine />, press: onAnswer } : undefined}
+      once={handing(bid, t.id, false)}
+      always={{ ...handing(bid, t.id, true), kind: "Answering customers" }}
+      hint="One of our people reads this conversation and answers it in your name."
+    />
   );
 }
 

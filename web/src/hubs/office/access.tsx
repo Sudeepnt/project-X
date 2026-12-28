@@ -1,7 +1,9 @@
 /** Who can get into what, person by person, with the people who left and still have something at the top. */
+
 import { KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { FormSheet, LoadedList, Section } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Segmented } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { areaPath, recordPath } from "@/hubs/registry";
@@ -104,6 +106,7 @@ function Line({ bid, a, open }: { bid: string; a: Access; open?: string }) {
       <span className="flex flex-wrap items-center gap-1">
         <AccessActions bid={bid} a={a} />
       </span>
+      {waits(a) ? <HandHere bid={bid} id={a.decision_id} className="basis-full" /> : null}
     </li>
   );
 }

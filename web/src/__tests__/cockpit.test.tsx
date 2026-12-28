@@ -229,7 +229,7 @@ describe("the ask box", () => {
       results: [{ op: "schedule", ok: true, say: "Booked.", decision_id: "d9" }],
     });
     expect(done.outcome).toBe("done");
-    expect(done.links[0]).toEqual({ label: "Waiting for your yes", to: "/b/b1/decisions/d9" });
+    expect(done.cards).toEqual(["d9"]);
     expect(done.lines).toEqual([]);
 
     const unsure = answerFromTurn("b1", { id: "t2", text: "Do my taxes", status: "asked", reply: "I can't yet." });

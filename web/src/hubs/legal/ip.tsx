@@ -1,7 +1,9 @@
 /** Trademarks, patents, designs, copyrights and domain names, with the day each must be renewed. */
+
 import { Plus, Stamp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Segmented, Select } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -99,6 +101,7 @@ export function IpTab({ bid }: { bid: string }) {
                 rows={d.items}
                 columns={columns}
                 rowKey={(a) => a.id}
+                under={(a) => (a.renewal_decision_id ? <HandHere bid={bid} id={a.renewal_decision_id} /> : null)}
                 empty={
                   <EmptyState
                     icon={<Stamp className="size-5" aria-hidden />}

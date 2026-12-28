@@ -12,7 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { HandOver, useCard } from "@/components/review";
+import { CardHere, useCard, WithUs } from "@/components/review";
 import {
   Badge,
   Button,
@@ -201,17 +201,11 @@ function Detail({ bid, item, onBack }: { bid: string; item: Item; onBack: () => 
         ) : null}
         {item.decision_id && item.status === "drafted" ? (
           card?.review?.with === "projectx" ? (
-            <HandOver bid={bid} d={card} />
+            <WithUs bid={bid} d={card} />
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-3.5 py-2.5 text-[13px]">
-              <p>
-                A reply is waiting for approval.{" "}
-                <Link to={`/b/${bid}/decisions/${item.decision_id}` as string} className="font-medium text-link">
-                  Review it
-                </Link>
-                , or write your own below.
-              </p>
-              <HandOver bid={bid} d={card} />
+            <div className="space-y-2.5 rounded-xl bg-muted px-3.5 py-3 text-[13px]">
+              <p>A reply is written and waits for your yes. You can also change it below and send that.</p>
+              <CardHere bid={bid} d={card} />
             </div>
           )
         ) : null}

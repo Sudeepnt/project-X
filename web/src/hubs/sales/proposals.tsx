@@ -1,7 +1,9 @@
 /** Every proposal and how far it got. */
+
 import { FileSignature, Plus } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, LoadedList, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState } from "@/components/ui";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { useList } from "@/lib/queries";
@@ -58,6 +60,7 @@ export function ProposalsTab({ bid, info }: { bid: string; info: Overview }) {
             rows={rows}
             columns={columns}
             rowKey={(p) => p.id}
+            under={(p) => (p.status === "draft" && p.decision_id ? <CardHere bid={bid} id={p.decision_id} /> : null)}
             onRowClick={setReading}
             hasMore={list.hasMore}
             onMore={list.more}

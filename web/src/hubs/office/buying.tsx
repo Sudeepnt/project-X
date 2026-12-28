@@ -1,14 +1,16 @@
 /** Asking to buy something: what, why, what sellers quoted, and the yes. */
+
 import { Plus, ShoppingBag, X } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, FormSheet, Loaded, MoneyInput, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, formatMoney } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { officePaths, Pill, useOfficeSettings } from "./parts";
 import type { Purchase, Purchases } from "./types";
-import { BUY_KINDS, buyKind, purchaseWord } from "./words";
+import { BUY_KINDS, buyKind, purchaseWord, waits } from "./words";
 
 export function BuyingTab({ bid, currency, onOpen }: { bid: string; currency: string; onOpen: (id: string) => void }) {
   const list = useApi<Purchases>(bpath(bid, "/admin/purchases"));
@@ -68,6 +70,7 @@ export function BuyingTab({ bid, currency, onOpen }: { bid: string; currency: st
                 rows={d.items}
                 columns={columns}
                 rowKey={(p) => p.id}
+                under={(p) => (waits(p) && p.decision_id ? <CardHere bid={bid} id={p.decision_id} /> : null)}
                 onRowClick={(p) => onOpen(p.id)}
                 empty={
                   <EmptyState

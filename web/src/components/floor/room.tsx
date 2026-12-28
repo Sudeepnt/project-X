@@ -8,7 +8,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { Link } from "@/lib/nav";
-import { Board, type BoardColumn, type Opens, WORDS } from "./board";
+import { Board, type BoardColumn, type Opens, type Ways, WORDS } from "./board";
 import { COLUMNS, type ColumnKey, type FloorAgent, type Room, type WorkCard } from "./data";
 import { AgentMark, DepartmentMark, PersonMark, StateDot } from "./marks";
 import { Fresh, lineOf, PART, Tally, whereabouts } from "./parts";
@@ -89,6 +89,8 @@ export function RoomView({
   room,
   back,
   opens,
+  ways,
+  cost,
   actions,
   desk,
   aside,
@@ -99,6 +101,10 @@ export function RoomView({
   room: Room;
   back: { to: string; label: string };
   opens: Opens;
+  /** What one can press on a card without opening it. */
+  ways?: Ways;
+  /** What those cost, under the name of the column that waits. */
+  cost?: ReactNode;
   actions?: ReactNode;
   /** Our own people are looking at a client. */
   desk?: boolean;
@@ -177,7 +183,7 @@ export function RoomView({
               </button>
             </p>
           ) : null}
-          {today ? null : <Board columns={columns} asOf={columns} opens={opens} />}
+          {today ? null : <Board columns={columns} asOf={columns} opens={opens} ways={ways} note={cost} />}
           {children}
         </div>
       </div>

@@ -1,6 +1,8 @@
 /** Trying another price: half of the new proposals get it, and the one that earns more wins. */
+
 import { useEffect, useState } from "react";
 import { FormSheet, Loaded, MoneyInput, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Select } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -82,9 +84,16 @@ export function PriceTests({
                           : "It ended without an answer."}
                     </p>
                     {t.decision_id ? (
-                      <Go to={decisionPath(bid, t.decision_id)} className="text-[13px]">
-                        See the price change it led to
-                      </Go>
+                      <CardHere
+                        bid={bid}
+                        id={t.decision_id}
+                        className="mt-2"
+                        otherwise={
+                          <Go to={decisionPath(bid, t.decision_id)} className="text-[13px]">
+                            See the price change it led to
+                          </Go>
+                        }
+                      />
                     ) : null}
                   </div>
                   <div className="flex items-center gap-2">

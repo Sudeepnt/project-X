@@ -1,7 +1,9 @@
 /** Quotes: a price sent to a customer, who accepts or declines it on a page of their own. */
+
 import { Plus, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { type Column, DataTable, Facts, FormSheet, Loaded, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -110,6 +112,7 @@ export function QuotesTab({ bid, info }: { bid: string; info: Receivables }) {
               rows={rows}
               columns={columns}
               rowKey={(q) => q.id}
+              under={(q) => (q.status === "draft" && q.decision_id ? <CardHere bid={bid} id={q.decision_id} /> : null)}
               onRowClick={(q) => navigate({ to: hubPath(bid, q.id) as string })}
               hasMore={list.hasMore}
               onMore={list.more}

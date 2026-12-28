@@ -4,11 +4,10 @@ import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTab } from "@/components/kit";
-import { WhoseYes } from "@/components/review";
+import { WaitsHere } from "@/components/review";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
-import { decisionPath } from "./links";
 import type { Word } from "./words";
 
 /** A link to a page of the app, with what goes after the question mark kept apart. */
@@ -108,9 +107,9 @@ export function Notice({
 /** "Waiting for your yes", with the way to the request. Nothing has happened yet, and the screen says so. */
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
-    <Notice tone="warning">
-      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the request</Go>
-    </Notice>
+    <WaitsHere bid={bid} id={id} className="mb-4">
+      {children}
+    </WaitsHere>
   );
 }
 

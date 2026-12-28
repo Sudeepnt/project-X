@@ -1,7 +1,9 @@
 /** Deadlines: the filing calendar and the dates promised in contracts as one list by date, and marking one done. */
+
 import { CalendarCheck, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FormSheet, Loaded, Section, useParam } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Segmented } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -68,11 +70,12 @@ function ItemRow({ bid, i, onDone }: { bid: string; i: CalendarItem; onDone: () 
           <Badge>{areaWord(i.area)}</Badge>
           {i.reference ? <span className="text-[13px] text-foreground/80">Reference {i.reference}</span> : null}
         </div>
-        {!closed && i.professional && i.status !== "upcoming" ? (
+        {!closed && i.professional && i.status !== "upcoming" && !i.decision_id ? (
           <p className="mt-1.5 text-[13px] text-muted-foreground">
             Rather not do this yourself? <Go to={`/b/${bid}/help`}>Ask an expert on our desk</Go>
           </p>
         ) : null}
+        {!closed && i.decision_id ? <HandHere bid={bid} id={i.decision_id} className="mt-2" /> : null}
       </div>
       <div className="shrink-0">
         {!closed && i.decision_id ? (

@@ -1,13 +1,15 @@
 /** Freelancers: people you pay by invoice, their details, and the invoices recorded for them. */
+
 import { PenLine, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Column, DataTable, Facts, FormSheet, LoadedList, MoneyInput, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Button, EmptyState, Field, Input, Segmented, Select, Sheet } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { bpath, useAction, useList } from "@/lib/queries";
-import { billPath, decisionPath } from "./links";
+import { billPath } from "./links";
 import { Go, Note, Pill, refresh, Sub, useCurrency, Waiting } from "./shared";
 import type { Freelancer, FreelancerInvoice, InvoiceRecorded } from "./types";
 import { billWord, day, freelancerWord, isEmail, MAX_PAY_MINOR } from "./words";
@@ -219,10 +221,10 @@ function InvoiceRows({ bid, rows }: { bid: string; rows: FreelancerInvoice[] }) 
               · {formatMoney(i.amount_minor, i.currency)}, due {day(i.due_date)}
             </span>
           </span>
-          <span className="inline-flex items-center gap-2">
-            <Pill word={billWord(i.status)} />
-            {i.status === "open" && i.decision_id ? <Go to={decisionPath(bid, i.decision_id)}>Open the card</Go> : null}
-          </span>
+          <Pill word={billWord(i.status)} />
+          {i.status === "open" && i.decision_id ? (
+            <CardHere bid={bid} id={i.decision_id} className="basis-full" />
+          ) : null}
         </li>
       ))}
     </ul>
@@ -369,12 +371,7 @@ export function FreelancersTab({ bid }: { bid: string }) {
     { header: "Status", cell: (i) => <Pill word={billWord(i.status)} /> },
     {
       header: "",
-      cell: (i) =>
-        i.status === "open" && i.decision_id ? (
-          <Go to={decisionPath(bid, i.decision_id)}>Open the card</Go>
-        ) : billPath(bid, i.bill_id) ? (
-          <Go to={billPath(bid, i.bill_id) as string}>See the bill</Go>
-        ) : null,
+      cell: (i) => (billPath(bid, i.bill_id) ? <Go to={billPath(bid, i.bill_id) as string}>See the bill</Go> : null),
     },
   ];
   return (
@@ -445,6 +442,7 @@ export function FreelancersTab({ bid }: { bid: string }) {
             rows={invoices.rows}
             columns={invoiceColumns}
             rowKey={(i) => i.bill_id}
+            under={(i) => (i.status === "open" && i.decision_id ? <CardHere bid={bid} id={i.decision_id} /> : null)}
             hasMore={invoices.hasMore}
             onMore={invoices.more}
             loadingMore={invoices.loadingMore}

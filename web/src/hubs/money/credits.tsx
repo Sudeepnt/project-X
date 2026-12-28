@@ -1,6 +1,8 @@
 /** Credits given on invoices, and the refunds that came out of them. A credit always starts from its invoice. */
+
 import { Undo2 } from "lucide-react";
 import { type Column, DataTable, Section } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { EmptyState } from "@/components/ui";
 import { formatDate, formatMoney } from "@/lib/format";
 import { bpath, useList } from "@/lib/queries";
@@ -43,10 +45,8 @@ export function CreditsTab({ bid }: { bid: string }) {
       cell: (c) => (
         <span className="text-foreground/80">
           {outcome(c)}{" "}
-          {c.decision_id ? (
-            <Go to={decisionPath(bid, c.decision_id)}>Open the card</Go>
-          ) : c.refund_decision_id ? (
-            <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for a yes</Go>
+          {c.refund_decision_id && !c.decision_id ? (
+            <Go to={decisionPath(bid, c.refund_decision_id)}>See the refund</Go>
           ) : null}
         </span>
       ),
@@ -66,6 +66,11 @@ export function CreditsTab({ bid }: { bid: string }) {
             rows={rows}
             columns={columns}
             rowKey={(c) => c.id}
+            under={(c) =>
+              c.decision_id || c.refund_decision_id ? (
+                <CardHere bid={bid} id={c.decision_id ?? c.refund_decision_id} />
+              ) : null
+            }
             hasMore={list.hasMore}
             onMore={list.more}
             loadingMore={list.loadingMore}

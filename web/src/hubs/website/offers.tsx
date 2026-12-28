@@ -1,12 +1,14 @@
 /** What you sell: one list, read from the website and the brand book. The living site, quotes and what-ifs use it. */
+
 import { useEffect, useState } from "react";
 import { DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
+import { CardHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, Select, Switch, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { bpath, useAction, useApi } from "@/lib/queries";
 import { sitesPath, usePublish } from "./data";
-import { Go, Notice } from "./parts";
+import { Notice } from "./parts";
 import type { Item, Offer, OffersAnswer, Site } from "./types";
 import { kindWord, sourceWord } from "./words";
 
@@ -124,7 +126,7 @@ function WaitingToGoLive({ bid, site, items }: { bid: string; site: Site; items:
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="min-w-0 flex-1 basis-60">On your draft, not seen by visitors yet: {names}</span>
         {site.pending_decision_id ? (
-          <Go to={`/b/${bid}/decisions/${site.pending_decision_id}`}>Waiting for a yes</Go>
+          <CardHere bid={bid} id={site.pending_decision_id} read className="flex-1 basis-80" />
         ) : (
           <Button size="sm" variant="primary" loading={publish.isPending} onClick={() => publish.mutate()}>
             {site.status === "published" ? "Put it live" : "Put my website live"}

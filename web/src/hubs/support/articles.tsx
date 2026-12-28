@@ -1,12 +1,14 @@
 /** Help articles: what the AI may answer customers from, and the questions that still have no article. */
+
 import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DataTable, FormSheet, LoadedList, Section, useParam } from "@/components/kit";
+import { HandHere } from "@/components/review";
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Switch, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, sentence } from "@/lib/format";
 import { bpath, useAction, useList } from "@/lib/queries";
-import { decisionPath, ownRecord } from "./links";
+import { ownRecord } from "./links";
 import type { Article, Gap } from "./types";
 import { Back, GapBadge, Go, Note, refresh, useGo } from "./words";
 
@@ -98,6 +100,9 @@ export function ArticlesTab({ bid }: { bid: string }) {
               label="Questions that keep coming back"
               rows={rows}
               rowKey={(g) => g.id}
+              under={(g) =>
+                !g.article_id && g.status === "open" && g.decision_id ? <HandHere bid={bid} id={g.decision_id} /> : null
+              }
               empty={
                 <EmptyState
                   title="Nothing keeps coming back"
@@ -125,7 +130,6 @@ export function ArticlesTab({ bid }: { bid: string }) {
                       <Go to={ownRecord(bid, g.article_id)}>Read the article</Go>
                     ) : g.status === "open" ? (
                       <span className="inline-flex flex-wrap items-center justify-end gap-3">
-                        {g.decision_id ? <Go to={decisionPath(bid, g.decision_id)}>See the task</Go> : null}
                         <Button size="sm" onClick={() => start(sentence(g.topic))}>
                           Write this article
                         </Button>
