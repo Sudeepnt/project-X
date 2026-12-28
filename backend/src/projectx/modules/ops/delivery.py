@@ -52,6 +52,7 @@ SEND_PO = register_action(
         module="ops",
         pack="ops.vendors",
         title="Send a purchase order",
+        yes="Approve and send",
         description="Order work or goods from a vendor; it commits money.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

@@ -44,6 +44,7 @@ ACCEPT = register_action(
         module="network",
         pack="network.handshake",
         title="Accept a meeting from a linked business",
+        yes="Accept the meeting",
         description="Put a meeting the other business's assistant proposed on both calendars.",
         default_level=Level.ASK_FIRST,
         max_level=Level.RUN,

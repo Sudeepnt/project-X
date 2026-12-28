@@ -1,6 +1,6 @@
 /**
- * One yes for many cards. Only the ones a plain yes answers are offered: nothing that pays money, asks to choose, or
- * needs something written down. Every one is listed with its title and can be left out before the yes is given.
+ * One yes for many cards. Only the ones a plain yes answers are offered: nothing that pays money, asks to choose, needs
+ * something written down, or can't be taken back. Every one is listed with its title and can be left out before the yes is given.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCheck } from "lucide-react";
@@ -58,7 +58,7 @@ export function YesToAll({ bid, cards, waiting }: { bid: string; cards: WorkCard
           title="Say yes to these"
           description={
             other > 0
-              ? `Untick what you want to look at first. ${other === 1 ? "1 other pays money or needs" : `${formatNumber(other)} others pay money or need`} more than a yes, so ${other === 1 ? "it stays" : "they stay"} on the board.`
+              ? `Untick what you want to look at first. ${other === 1 ? "1 other needs" : `${formatNumber(other)} others need`} a closer look: money goes out, there is something to choose, or it can't be taken back. ${other === 1 ? "It stays" : "They stay"} on the board.`
               : "Untick what you want to look at first."
           }
         >

@@ -48,7 +48,7 @@ from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.models import Notification
 from projectx.spine.notifications.service import notify
-from projectx.spine.policy.actions import get_action
+from projectx.spine.policy.actions import get_action, yes_words
 from projectx.spine.tenancy.areas import about_pay
 from projectx.spine.tenancy.models import Business, Membership
 from projectx.spine.tenancy.service import role_at_least
@@ -933,6 +933,7 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
                     "wanted_by": d.wanted_by.isoformat() if d.wanted_by else None,
                     "expires_at": d.expires_at.isoformat() if d.expires_at else None,
                     "options": d.options,
+                    "yes": yes_words(d.action_type) if d.kind == "approval" else None,
                     "cost_minor": d.cost_minor,
                     "currency": d.currency,
                     "if_no": d.if_no,

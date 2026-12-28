@@ -155,6 +155,55 @@ export type Screen = {
   | { shape: "note"; text: string }
 );
 
+export type DayState = "done" | "now" | "planned" | "asked" | "late";
+
+export interface DayItem {
+  at: string;
+  title: string;
+  note: string;
+  agent: string | null;
+  agent_title: string | null;
+  decision_id: string | null;
+  ref: { kind: string; id: string } | null;
+}
+
+export interface DayBlock {
+  key: string;
+  state: DayState;
+  start: string;
+  end: string;
+  title: string;
+  note: string;
+  /** How many pieces of work; `items` names the newest of them. */
+  n: number;
+  agents: { key: string; title: string }[];
+  items: DayItem[];
+}
+
+export interface DayLane {
+  key: string;
+  name: string;
+  kind: "meetings" | "department" | "agent" | "projectx" | "team" | "us";
+  blocks: DayBlock[];
+  here?: boolean;
+  last_here?: string | null;
+  away?: boolean;
+  /** On the desk: how many clients' cards wait for this one of us. */
+  waiting?: number;
+  in_hand?: number;
+  me?: boolean;
+}
+
+/** Today by the hour, midnight to midnight where the business is. */
+export interface Day {
+  at: string;
+  day: string;
+  timezone: string;
+  from: string;
+  until: string;
+  lanes: DayLane[];
+}
+
 export interface Pulse {
   needs_you: number;
   with_us: number;

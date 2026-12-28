@@ -13,7 +13,7 @@ from projectx.kernel.time import utcnow
 from projectx.services import Services
 from projectx.spine.calendar.ics import build_invite
 from projectx.spine.calendar.models import CalendarEvent, Reminder
-from projectx.spine.calendar.service import send_due_reminders
+from projectx.spine.calendar.service import next_meeting, send_due_reminders
 from projectx.spine.calendar.timing import (
     Interval,
     advance,
@@ -24,6 +24,7 @@ from projectx.spine.calendar.timing import (
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.notifications.models import Notification
+from projectx.spine.tenancy.models import Business
 
 HOURS = {d: [["09:00", "17:00"]] for d in ("mon", "tue", "wed", "thu", "fri")}
 IST = ZoneInfo("Asia/Kolkata")
@@ -337,3 +338,28 @@ async def test_erasure_removes_attendee_emails(services: Services, business: dic
         await s.flush()
         await s.refresh(event)
         assert [a["email"] for a in event.attendees] == ["erased@invalid", "sam@example.com"]
+
+
+async def test_home_knows_the_next_meeting_of_the_day(
+    services: Services, founder: Any, business: dict[str, Any]
+) -> None:
+    base = f"/api/v1/b/{business['id']}"
+    start = _next_monday(10)
+    for title, hours in (("Later", 3), ("Sooner", 1)):
+        at = (start + timedelta(hours=hours)).isoformat()
+        res = await founder.post(f"{base}/calendar/events", json={"title": title, "starts_at": at})
+        assert res.status_code == 201, res.text
+    async with services.db.tenant(uuid.UUID(business["id"])) as s:
+        whose = await s.get(Business, uuid.UUID(business["id"]))
+        assert whose is not None
+
+        async def at(moment: datetime) -> tuple[str, bool] | None:
+            found = await next_meeting(s, whose, moment)
+            return (found["title"], found["now"]) if found else None
+
+        assert await at(start) == ("Sooner", False)
+        assert await at(start + timedelta(hours=1, minutes=5)) == ("Sooner", True)
+        assert await at(start + timedelta(hours=2)) == ("Later", False)
+        assert await at(start + timedelta(hours=5)) is None  # the rest of the day is free
+        assert await at(start - timedelta(days=1)) is None  # tomorrow's are not today's
+    assert "next_meeting" in (await founder.get(f"{base}/cockpit")).json()

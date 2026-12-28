@@ -55,6 +55,7 @@ SEND_OFFER = register_action(
         module="people",
         pack="people.hiring",
         title="Send a job offer",
+        yes="Approve and send",
         description="Email a candidate the offer: role, pay and start date. A hire is always the founder's decision.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

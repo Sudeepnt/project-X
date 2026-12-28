@@ -21,6 +21,7 @@ interface Packet {
         status: string;
         title: string;
         options: { key: string; label: string }[] | null;
+        yes?: string | null;
         wanted_by: string | null;
       })
     | null;
@@ -193,7 +194,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
                   disabled={!!d?.options?.length && !option}
                   onClick={() => send("approve", { payload_patch: changed ? patch : null, option: option || null })}
                 >
-                  {changed ? "Approve with my edits" : "Approve"}
+                  {changed ? "Approve with my edits" : (d?.yes ?? "Approve")}
                 </Button>
                 <Button onClick={() => setMode("reject")}>Reject</Button>
               </>

@@ -67,6 +67,16 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — The day by the hour, Home at one glance, and a yes that says what it does: three more things the same product
+  showed us, built our way (`docs/DESIGN.md`, "Work that is seen happening").
+  *Today* (Live, beside the chart; in each department, a line per agent; on the desk for our own people and for one client):
+  meetings, departments, agents and people as lines across the hours, done behind the line of the present, planned ahead of
+  it. A block opens what is in it, and each piece opens its card or its record. *Home*: the next meeting, four counts to
+  press, and the first waiting card open with the words that would go out. What waits now stands above "Get set up".
+  *The yes*: 43 actions name their button; a plain yes on Home or for several cards at once is no longer offered for what
+  can't be taken back. No table was added.
+  4 server tests and 8 screen tests; 48 views checked for contrast, names, order and target size.
+
 - 2026-12-28 — Live, asked for by the owner ("what's happening with departments, what's happening in other agents", and for
   a client "what our employees are doing"), after a video of another product that shows its agents at work. What we took from
   it is in `docs/DESIGN.md`; how ours works is in `docs/LIVE.md`.

@@ -65,6 +65,7 @@ CLOSE = register_action(
         module="finance",
         pack="finance.books",
         title="Close the month",
+        yes="Close the month",
         description="Lock a month's books once every bank line is matched and the books agree with the bank.",
         default_level=Level.ASK_FIRST,
         max_level=Level.RUN_AND_TELL,

@@ -6,12 +6,13 @@ import { ArrowLeft, ArrowUpRight, Search } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import type { Opens } from "@/components/floor/board";
 import { OrgChart } from "@/components/floor/chart";
-import type { Floor, Room } from "@/components/floor/data";
+import type { Day, Floor, Room } from "@/components/floor/data";
+import { DayLine } from "@/components/floor/day";
 import { AgentMark, DepartmentMark, PersonMark, StateDot } from "@/components/floor/marks";
 import { Fresh, Tally, whereabouts } from "@/components/floor/parts";
 import { RoomView } from "@/components/floor/room";
 import { Loaded, Stat, Stats, useParam } from "@/components/kit";
-import { Badge, Card, CardHeader, EmptyState, Input, PageHeader } from "@/components/ui";
+import { Badge, Card, CardHeader, EmptyState, Input, PageHeader, Segmented } from "@/components/ui";
 import { Tile } from "@/components/ui/marks";
 import { cn } from "@/lib/cn";
 import { formatNumber, formatWait, timeAgo } from "@/lib/format";
@@ -118,6 +119,7 @@ function Everyone() {
                 />
               </Card>
             )}
+            <OurDay />
             <Card className="overflow-hidden">
               <CardHeader
                 title={f.staff ? "Every client" : "Your clients"}
@@ -164,6 +166,52 @@ function Everyone() {
       </Loaded>
     </div>
   );
+}
+
+const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/** The day of each of us by the hour: what was done and for whom, what is in hand, and what is wanted by when. */
+function OurDay() {
+  const day = useApi<Day>(`${FLOOR}/day?tz=${encodeURIComponent(HERE)}`, { refetchInterval: 15_000 });
+  if (!day.data?.lanes.length) return null;
+  return (
+    <div className="mb-6">
+      <DayLine day={day.data} title="Our day" to={() => null} opens={() => null} />
+    </div>
+  );
+}
+
+/** A client's day, or one department's, without their customers' names. */
+function TheirDay({ id, module }: { id: string; module?: string }) {
+  const day = useApi<Day>(`${FLOOR}/${id}/day${module ? `?module=${module}` : ""}`, { refetchInterval: 15_000 });
+  return (
+    <Loaded query={day} rows={5}>
+      {(d) => (
+        <DayLine
+          day={d}
+          title="Their day"
+          to={(lane) => (lane.kind === "department" ? `${clientPath(id, lane.key)}&view=day` : null)}
+          opens={() => null}
+        />
+      )}
+    </Loaded>
+  );
+}
+
+function useView(first: string) {
+  const [view, setView] = useParam("view");
+  const today = view === "day";
+  const choose = (
+    <Segmented
+      value={today ? "day" : "now"}
+      onChange={(v) => setView(v === "day" ? "day" : null)}
+      options={[
+        { value: "now", label: first },
+        { value: "day", label: "Today" },
+      ]}
+    />
+  );
+  return [today, choose] as const;
 }
 
 function oldest(people: Colleague[]): string {
@@ -279,6 +327,7 @@ function ClientRow({ c }: { c: ClientLine }) {
 
 function Client({ id }: { id: string }) {
   const floor = useApi<Floor>(`${FLOOR}/${id}`, { refetchInterval: BEAT });
+  const [today, choose] = useView("Everyone");
   return (
     <div>
       <Back to="/desk/floor" label="Everyone" />
@@ -289,48 +338,55 @@ function Client({ id }: { id: string }) {
               title={f.business.name}
               subtitle="Their departments and agents as they see them, without their customers' names or words."
               actions={
-                <Link
-                  to={`/desk/clients?business=${id}` as string}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-link hover:bg-muted pointer-coarse:h-11"
-                >
-                  About this client
-                  <ArrowUpRight aria-hidden className="size-4" />
-                </Link>
+                <>
+                  {choose}
+                  <Link
+                    to={`/desk/clients?business=${id}` as string}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-link hover:bg-muted pointer-coarse:h-11"
+                  >
+                    About this client
+                    <ArrowUpRight aria-hidden className="size-4" />
+                  </Link>
+                </>
               }
             />
-            <OrgChart
-              desk
-              floor={f}
-              room={(key) => clientPath(id, key)}
-              top={
-                <div className="mx-auto flex w-fit max-w-full items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-border">
-                  <Tile name={f.business.name} size={36} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{f.business.name}</span>
-                    <span className="flex flex-wrap items-center gap-x-3">
-                      <Tally state="working" n={f.counts.working}>
-                        working
-                      </Tally>
-                      <Tally state="with_us" n={f.counts.with_us}>
-                        with us
-                      </Tally>
-                      <Tally state="needs_you" n={f.counts.needs_you}>
-                        wait for them
-                      </Tally>
+            {today ? (
+              <TheirDay id={id} />
+            ) : (
+              <OrgChart
+                desk
+                floor={f}
+                room={(key) => clientPath(id, key)}
+                top={
+                  <div className="mx-auto flex w-fit max-w-full items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-border">
+                    <Tile name={f.business.name} size={36} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{f.business.name}</span>
+                      <span className="flex flex-wrap items-center gap-x-3">
+                        <Tally state="working" n={f.counts.working}>
+                          working
+                        </Tally>
+                        <Tally state="with_us" n={f.counts.with_us}>
+                          with us
+                        </Tally>
+                        <Tally state="needs_you" n={f.counts.needs_you}>
+                          wait for them
+                        </Tally>
+                      </span>
                     </span>
-                  </span>
-                  {f.assistant ? (
-                    <Link
-                      to={clientPath(id, f.assistant.key) as string}
-                      className="ms-2 inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-link hover:bg-muted"
-                    >
-                      <DepartmentMark department="spine" size={24} />
-                      Their assistant
-                    </Link>
-                  ) : null}
-                </div>
-              }
-            />
+                    {f.assistant ? (
+                      <Link
+                        to={clientPath(id, f.assistant.key) as string}
+                        className="ms-2 inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-[13px] font-medium text-link hover:bg-muted"
+                      >
+                        <DepartmentMark department="spine" size={24} />
+                        Their assistant
+                      </Link>
+                    ) : null}
+                  </div>
+                }
+              />
+            )}
           </>
         )}
       </Loaded>
@@ -340,12 +396,22 @@ function Client({ id }: { id: string }) {
 
 function ClientRoom({ id, module }: { id: string; module: string }) {
   const room = useApi<Room>(`${FLOOR}/${id}/${module}`, { refetchInterval: BEAT });
+  const [today, choose] = useView("Board");
   const opens: Opens = (c) =>
     // What is with us opens where the work is done; the rest of a client's work is theirs.
     c.key.startsWith("help:") ? { to: `/desk?tab=work&house=${id}&work=${c.key.slice(5)}` } : null;
   return (
     <Loaded query={room} rows={5}>
-      {(r) => <RoomView desk room={r} back={{ to: clientPath(id), label: "Their departments" }} opens={opens} />}
+      {(r) => (
+        <RoomView
+          desk
+          room={r}
+          back={{ to: `${clientPath(id)}${today ? "&view=day" : ""}`, label: "Their departments" }}
+          opens={opens}
+          actions={choose}
+          today={today ? <TheirDay id={id} module={module} /> : null}
+        />
+      )}
     </Loaded>
   );
 }

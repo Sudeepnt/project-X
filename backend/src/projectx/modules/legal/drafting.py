@@ -57,6 +57,7 @@ SEND_FOR_SIGNATURE = register_action(
         module="legal",
         pack="legal.esign",
         title="Send a contract for signature",
+        yes="Approve and send",
         description="Email each signer a link to read and sign the contract.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

@@ -5,6 +5,7 @@
  */
 import {
   ChartNoAxesColumn,
+  Check,
   CheckCircle2,
   ChevronRight,
   HeartHandshake,
@@ -14,13 +15,16 @@ import {
   Users,
   UsersRound,
 } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { NumberCard } from "@/components/charts";
 import { DecisionList } from "@/components/decision";
+import { type Floor, floorPath, useFloorLive } from "@/components/floor/data";
+import { StateDot } from "@/components/floor/marks";
 import { fromMinor, toMinor } from "@/components/kit";
 import { TEAM } from "@/components/review";
-import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { Button, Card, CardHeader, EmptyState, Skeleton } from "@/components/ui";
 import { areaById, areaPath } from "@/hubs/registry";
+import { cn } from "@/lib/cn";
 import { formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
 import { Link } from "@/lib/nav";
 import { bpath, gpath, useApi, useBid, useMe } from "@/lib/queries";
@@ -29,6 +33,7 @@ import { LoadError, Loading } from "@/pages/system";
 import { SimOpinions } from "@/sim";
 import { AskBox } from "./AskBox";
 import { Departments } from "./Departments";
+import { FirstCard } from "./First";
 import { GoalSummary } from "./Goal";
 import { target } from "./go";
 import { PartHome } from "./PartHome";
@@ -139,6 +144,10 @@ function Customers({ bid }: { bid: string }) {
 
 export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
   const [open, setOpen] = useState<string | null>(null);
+  // The first card shows its words and its yes; opening it, or looking without a say, shows it as a row like the rest.
+  const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
+  const top = c.decisions.items[0];
+  const first = top && !looking && open !== top.id ? top : null;
   return (
     <Card>
       <CardHeader
@@ -156,7 +165,13 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
       />
       {c.decisions.items.length ? (
         <div className="pb-2">
-          <DecisionList bid={bid} items={c.decisions.items.slice(0, 5)} openId={open} onToggle={setOpen} />
+          {first ? <FirstCard key={first.id} bid={bid} d={first} onOpen={() => setOpen(first.id)} /> : null}
+          <DecisionList
+            bid={bid}
+            items={c.decisions.items.slice(first ? 1 : 0, 5)}
+            openId={open}
+            onToggle={(id) => setOpen(id)}
+          />
         </div>
       ) : (
         <EmptyState
@@ -173,8 +188,8 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
         >
           <UsersRound aria-hidden className="size-4 shrink-0 text-brand" />
           {c.decisions.with_projectx === 1
-            ? `1 is with the ${TEAM}`
-            : `${formatNumber(c.decisions.with_projectx)} are with the ${TEAM}`}
+            ? `1 card is with the ${TEAM}`
+            : `${formatNumber(c.decisions.with_projectx)} cards are with the ${TEAM}`}
           <ChevronRight aria-hidden className="ms-auto size-4 text-muted-foreground rtl:rotate-180" />
         </Link>
       ) : null}
@@ -194,8 +209,71 @@ export function Cockpit() {
   return c.areas?.length ? <PartHome bid={bid} c={c} /> : <WholeHome bid={bid} c={c} />;
 }
 
-/** The day, a greeting, and how much waits. */
-export function Hello({ c }: { c: CockpitData }) {
+const PILL =
+  "inline-flex min-h-8 items-center gap-2 rounded-full bg-card px-3 text-[13px] text-foreground/80 ring-1 ring-border transition-colors hover:bg-muted pointer-coarse:min-h-10";
+
+/** The whole business in one line: what needs a yes, who is at work, and what is done. It moves by itself. */
+function Glance({ bid, c }: { bid: string; c: CockpitData }) {
+  const floor = useFloorLive<Floor>(bid, floorPath(bid));
+  const f = floor.data;
+  const pill = (to: string, mark: ReactNode, n: number, words: string) =>
+    n ? (
+      <li>
+        <Link to={to as string} className={PILL}>
+          {mark}
+          <span>
+            <span className="font-semibold text-foreground tabular">{formatNumber(n)}</span> {words}
+          </span>
+        </Link>
+      </li>
+    ) : null;
+  const waits = c.decisions.count;
+  if (!f) return floor.error ? null : <Skeleton className="mt-3 h-8 max-w-md rounded-full" />;
+  return (
+    <ul aria-label="Your business right now" className="mt-3 flex flex-wrap gap-2">
+      {pill(`/b/${bid}/decisions`, <StateDot state="needs_you" />, waits, waits === 1 ? "needs you" : "need you")}
+      {pill(
+        `/b/${bid}/live`,
+        <StateDot state="working" beat={f.departments.some((d) => d.now?.now)} />,
+        f.counts.working,
+        f.counts.working === 1 ? "agent working" : "agents working",
+      )}
+      {pill(`/b/${bid}/live/projectx`, <StateDot state="with_us" />, f.counts.with_us, "with Project X")}
+      {pill(
+        `/b/${bid}/live?view=day`,
+        <Check aria-hidden className="size-3.5 text-success" />,
+        f.counts.done_today,
+        "done today",
+      )}
+    </ul>
+  );
+}
+
+/** The next thing on the calendar today, in one sentence. */
+function NextMeeting({ bid, c }: { bid: string; c: CockpitData }) {
+  const m = c.next_meeting;
+  if (!m) return null;
+  const clock = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: c.business.timezone,
+  });
+  return (
+    <p className="mt-1.5 text-sm text-pretty text-muted-foreground">
+      {m.now ? "On now: " : "Next: "}
+      <Link
+        to={areaPath(bid, "calendar") as string}
+        className="font-medium text-foreground underline-offset-4 hover:underline"
+      >
+        {m.title}
+      </Link>
+      {m.now ? `, until ${clock.format(new Date(m.ends_at))}.` : ` at ${clock.format(new Date(m.starts_at))}.`}
+    </p>
+  );
+}
+
+/** The day, a greeting, and how much waits. Those who see the whole business get all of it at one glance. */
+export function Hello({ c, whole }: { c: CockpitData; whole?: boolean }) {
   const bid = useBid();
   // Someone who may only look has nothing to decide.
   const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
@@ -207,7 +285,13 @@ export function Hello({ c }: { c: CockpitData }) {
       <h1 className="mt-1 font-display text-[30px] leading-[1.15] font-medium tracking-[-0.02em] sm:text-[34px]">
         {greeting()}, {c.user.name.split(" ")[0]}.
       </h1>
-      <p className="mt-1.5 text-sm text-muted-foreground">
+      {whole ? (
+        <>
+          <NextMeeting bid={bid} c={c} />
+          <Glance bid={bid} c={c} />
+        </>
+      ) : null}
+      <p className={cn("mt-1.5 text-sm text-muted-foreground", whole && c.decisions.count && "sr-only")}>
         {c.decisions.count === 0
           ? "Nothing needs you right now. Everything is running."
           : looking
@@ -226,14 +310,16 @@ function WholeHome({ bid, c }: { bid: string; c: CockpitData }) {
 
   return (
     <div>
-      <Hello c={c} />
+      <Hello c={c} whole />
       <AskBox bid={bid} className="mb-6" />
       <Numbers bid={bid} c={c} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-4">
-          <Setup bid={bid} />
+          {/* What waits for a yes comes first; a new business with nothing waiting starts with setting up. */}
+          {c.decisions.count ? null : <Setup bid={bid} />}
           <Waiting bid={bid} c={c} />
+          {c.decisions.count ? <Setup bid={bid} /> : null}
           <Departments bid={bid} />
           <SimOpinions bid={bid} />
         </div>

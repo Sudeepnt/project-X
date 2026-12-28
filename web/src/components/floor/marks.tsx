@@ -101,7 +101,7 @@ const DEPARTMENT: Record<string, { icon: LucideIcon; tone: Tone }> = {
   product: { icon: Globe, tone: "blue" },
   strategy: { icon: Compass, tone: "violet" },
   network: { icon: Store, tone: "green" },
-  compliance: { icon: CalendarCheck, tone: "yellow" },
+  compliance: { icon: CalendarCheck, tone: "cyan" },
   projectx: { icon: Headset, tone: "ink" },
 };
 /** The start of an agent's key names its department, but for these few that sit in another one. */
@@ -209,6 +209,11 @@ const TILE: Record<Tone, string> = {
   cyan: "bg-tone-cyan-bg text-tone-cyan-fg",
   yellow: "bg-tone-yellow-bg text-tone-yellow-fg",
   ink: "bg-primary text-primary-foreground",
+};
+/** The colours of a block that stands for an agent's work on a line of the day. */
+export const tileOf = (agent: string) => {
+  const tone = toneOf(agent);
+  return tone === "ink" ? "bg-muted ring-1 ring-border" : TILE[tone];
 };
 /** The colour of a thin bar or a cursor that belongs to an agent. */
 export const barColor = (agent: string) => {

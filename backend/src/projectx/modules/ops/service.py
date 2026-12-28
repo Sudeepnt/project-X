@@ -72,6 +72,7 @@ REPLY = register_action(
         module=M,
         pack="ops.support",
         title="Answer a support ticket",
+        yes="Approve and send",
         description="Email the customer an answer drawn from a published help article.",
         default_level=Level.ASK_FIRST,
         max_level=Level.RUN,

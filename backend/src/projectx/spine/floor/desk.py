@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any, cast
 
@@ -17,10 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.api.deps import AuthDep, ServicesDep
 from projectx.kernel.errors import NotFound
-from projectx.kernel.time import utcnow
+from projectx.kernel.time import is_valid_timezone, utcnow
 from projectx.spine.bench import clients
 from projectx.spine.bench.models import BenchQueueItem, Operator, OperatorAssignment
-from projectx.spine.floor import agents, board, people
+from projectx.spine.floor import agents, board, day, people
 from projectx.spine.jobs.models import Job
 from projectx.spine.packs.registry import PACKS
 from projectx.spine.tenancy.models import Business
@@ -215,6 +216,100 @@ async def floor(auth: AuthDep, services: ServicesDep, search: str = "") -> dict[
     }
 
 
+@router.get("/day")
+async def our_day(auth: AuthDep, services: ServicesDep, tz: str = "UTC") -> dict[str, Any]:
+    """Today by the hour for each of us: what we did and for whom, what we have in hand, and what is wanted by when.
+    `tz`: where the reader sits, which is what "today" means here."""
+    now = utcnow()
+    today, since, until = day.day_of(tz)
+    async with services.db.session() as session:
+        found, _ = await clients.looked_after(session, auth.user, limit=CLIENTS)
+        me = await session.scalar(select(Operator.id).where(Operator.user_id == auth.user.id))
+        ids = [b.id for b, _ in found]
+        if auth.user.is_staff:
+            names = dict((await session.execute(select(Business.id, Business.name))).tuples().all())
+        else:
+            names = {b.id: b.name for b, _ in found}
+        ours = await _our_people(session, now, None if auth.user.is_staff else me, ids, names)
+        first = dict(
+            (
+                await session.execute(
+                    select(OperatorAssignment.business_id, OperatorAssignment.operator_id).where(
+                        OperatorAssignment.role == "primary"
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+        items = await session.scalars(
+            select(BenchQueueItem).where(
+                or_(
+                    BenchQueueItem.status == "claimed",
+                    BenchQueueItem.closed_at >= since,
+                    (BenchQueueItem.status == "open") & (BenchQueueItem.due_at < until),
+                )
+            )
+        )
+        bits = _bits(items, first, names, now, since)
+    lanes = [
+        day.line(
+            day.Lane(
+                p["id"], p["name"], "us", {k: p[k] for k in ("me", "here", "last_here", "away", "waiting", "in_hand")}
+            ),
+            bits.get(p["id"], []),
+        )
+        for p in ours
+    ]
+    if auth.user.is_staff and bits.get(NOBODY):  # a client nobody looks after
+        lanes.append(day.line(day.Lane(NOBODY, "Nobody has it yet", "us"), bits[NOBODY]))
+    for lane in lanes:
+        for block in lane["blocks"]:
+            block["items"] = [day.item(b) for b in block["items"]]
+    return {
+        "at": now.isoformat(),
+        "day": today.isoformat(),
+        "timezone": tz if is_valid_timezone(tz) else "UTC",
+        "from": since.isoformat(),
+        "until": until.isoformat(),
+        "lanes": lanes,
+    }
+
+
+NOBODY = "nobody"
+
+
+def _bits(
+    items: Iterable[BenchQueueItem],
+    first: dict[uuid.UUID, uuid.UUID],
+    names: dict[uuid.UUID, str],
+    now: datetime,
+    since: datetime,
+) -> dict[str, list[day.Bit]]:
+    """Each piece of work on the line of whoever did it, has it, or should take it next."""
+    out: dict[str, list[day.Bit]] = defaultdict(list)
+    for i in items:
+        agent, what = _what(i)
+        whose = i.operator_id if i.status != "open" else first.get(i.business_id)
+        lane = str(whose) if whose else NOBODY
+        client = names.get(i.business_id)
+        if client is None and lane == NOBODY:
+            continue
+        bit = day.Bit(lane, "done", now, now, what, agent=agent, note=client or "Another client")
+        if i.status == "claimed":
+            bit.state, bit.start = "now", max(i.claimed_at or now, since)
+        elif i.status == "open" and i.due_at:
+            bit.state = "late" if i.due_at <= now else "planned"
+            bit.start = bit.end = max(i.due_at, since)
+        elif i.closed_at and i.outcome == "done":
+            bit.end = i.closed_at
+            bit.start = max(i.closed_at - timedelta(seconds=i.handled_seconds or 0), since)
+        else:  # taken back by the client, or handed back
+            continue
+        out[lane].append(bit)
+    return out
+
+
 FROM_OUTSIDE = board.Reader(names=False, private=False)
 
 
@@ -225,6 +320,19 @@ async def client(business_id: uuid.UUID, auth: AuthDep, services: ServicesDep) -
         business = await clients.their_client(session, auth.user, business_id)
     async with services.db.tenant(business_id) as session:
         return cast("dict[str, Any]", agents.theirs(await board.overview(session, business, FROM_OUTSIDE)))
+
+
+@router.get("/{business_id}/day")
+async def client_day(
+    business_id: uuid.UUID, auth: AuthDep, services: ServicesDep, module: str | None = None
+) -> dict[str, Any]:
+    async with services.db.session() as session:
+        business = await clients.their_client(session, auth.user, business_id)
+    async with services.db.tenant(business_id) as session:
+        found = await day.day(session, business, FROM_OUTSIDE, module)
+    if found is None:
+        raise NotFound("No department by that name")
+    return cast("dict[str, Any]", agents.theirs(found))
 
 
 @router.get("/{business_id}/{module}")

@@ -106,9 +106,17 @@ in our own words, and what we took from it (nothing of its words, names or drawi
 4. **What needs a person stands out once.** One amber column, one amber count. Nothing else on the page is amber.
 5. **The real work in sight.** Small windows with the post, the letter, the conversation itself.
 6. **Always there.** How many are at it shows in the menu on every page.
+7. **The day as a line.** A row for each, the hours across, a line where the time is now: what is over stands behind it
+   in colour, what is planned ahead of it as an outline on hatched ground. Ours had lists of what happened and a calendar of
+   meetings, and nothing that showed both on one line.
+8. **Home at one glance.** The greeting, the next meeting, and three or four counts to press; then the first thing that
+   waits, already open with its words and its yes. Ours made you open a card to read it.
+9. **A yes that says what it does.** "Approve and send", never a bare "Approve" when something leaves the house. The words
+   sit with the action (`yes` in `spine/policy/actions.py`), so every screen says the same.
 
 What we do differently: our people are on the same chart as the agents, as people, with whether they are at their desk; and
-nothing moves unless it is true (`docs/LIVE.md`, "What the words mean").
+nothing moves unless it is true (`docs/LIVE.md`, "What the words mean"). A yes on Home is there only for a card a yes alone
+answers: what pays money, asks to choose or can't be taken back is opened and read first.
 
 ## Rules every screen meets
 

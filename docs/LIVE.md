@@ -8,12 +8,15 @@ agent or kind of work needs so that it appears by itself.
 
 | Who | Where | What |
 |---|---|---|
+| Client | Home, under the greeting | the next meeting, and what needs a yes, who is at work, what is with us and what is done today, each one press away |
 | Client | Home, "What everyone is doing" | one row per department and one for our people: the thing it is on, what is wrong there, what waits |
 | Client | `/b/<id>/live` | the chart: the owner, their team and their assistant on top, then each department with its agents as small signs, and our people among them |
+| Client | `/b/<id>/live?view=day` | today by the hour: a line for the meetings, each department, each of our people and each of their own team |
+| Client | `/b/<id>/live/<department>?view=day` | the same for one department, a line per agent |
 | Client | `/b/<id>/live/<department>` | its goal, what it learned, who works there, a board of five columns, and the latest real work of up to four agents, word for word |
 | Client | `/b/<id>/live/projectx` | our people: who, at their desk or not, what they hold, what they did and how long it took |
-| Our employees | `/desk/floor` | everyone of us (here, on what, for whom, how full), and every client with what waits and what its agents did last |
-| Our employees | `/desk/floor?business=<id>` | a client's own chart and boards, without their customers' names or words |
+| Our employees | `/desk/floor` | everyone of us (here, on what, for whom, how full), our day by the hour, and every client with what waits and what its agents did last |
+| Our employees | `/desk/floor?business=<id>` | a client's own chart, day and boards, without their customers' names or words |
 
 ## What the words mean
 
@@ -24,10 +27,20 @@ agent or kind of work needs so that it appears by itself.
   where the steps can be counted. Nothing moves for show, and no work is made up to fill a column.
 - **Here now**: the person used the product in the last few minutes. It is read from their session, never tracked further.
 
+## The day by the hour
+
+`backend/src/projectx/spine/floor/day.py` reads one day, midnight to midnight where the business is (on the desk: where the
+reader is). Work that ended within half an hour of each other is one block: the last piece speaks for it, with "and 3 more".
+Meetings and planned work keep their own hour. A regular check is told only where nothing else was written down. **Done**
+stands behind the line of the present, **planned** ahead of it as an outline, **asked for a yes** is amber, **late** is red,
+and the word is always in what the block says of itself, never in the colour alone. Nothing is planned for show: it comes
+from the calendar, the posts with a time, the jobs with a time and each department's `at_work`. The screen is
+`web/src/components/floor/day.tsx`.
+
 ## Where it comes from
 
 `backend/src/projectx/spine/floor/`: `board.py` (a department's agents and columns), `people.py` (the client's own people
-and ours), `screens.py` (the little windows), `agents.py` (which agent did it, and how to say it), `api.py` and `desk.py`
+and ours), `screens.py` (the little windows), `day.py` (the day by the hour), `agents.py` (which agent did it, and how to say it), `api.py` and `desk.py`
 (the client's and our side). Nothing is stored for it: it reads the cards, the help items, the jobs, the ledger, and each
 department's `at_work` (`modules/<department>/at_work.py`), which names what that department has under way or planned.
 

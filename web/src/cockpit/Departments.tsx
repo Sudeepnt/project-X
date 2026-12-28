@@ -38,7 +38,7 @@ export function Departments({ bid }: { bid: string }) {
                 f.counts.our_people
                   ? ` and ${f.counts.our_people === 1 ? "1 person" : `${formatNumber(f.counts.our_people)} people`} at Project X`
                   : ""
-              }. ${f.counts.done_today ? `${formatNumber(f.counts.done_today)} things done today.` : "Nothing finished yet today."}`
+              }.`
             : "Every department, and what it is on right now."
         }
         action={

@@ -63,6 +63,7 @@ SIGN = register_action(
         module="network",
         pack="network.village",
         title="Sign a deal with another business",
+        yes="Approve and sign",
         description="Agree the terms both agents reached. It binds only when both founders have signed.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

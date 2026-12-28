@@ -93,6 +93,7 @@ export function RoomView({
   desk,
   aside,
   rest,
+  today,
   children,
 }: {
   room: Room;
@@ -105,6 +106,8 @@ export function RoomView({
   aside?: ReactNode;
   /** Where everything that waits for the business is. */
   rest?: string;
+  /** The day by the hour, shown in place of the board when it is given. */
+  today?: ReactNode;
   /** Under the board. */
   children?: ReactNode;
 }) {
@@ -158,7 +161,8 @@ export function RoomView({
           {aside}
         </aside>
         <div className="min-w-0">
-          {picked ? (
+          {today}
+          {picked && !today ? (
             <p className="mb-2.5 flex flex-wrap items-center gap-2 text-[13px]" aria-live="polite">
               <AgentMark agent={picked.key} state={picked.state} size={22} />
               <span>
@@ -173,7 +177,7 @@ export function RoomView({
               </button>
             </p>
           ) : null}
-          <Board columns={columns} asOf={columns} opens={opens} />
+          {today ? null : <Board columns={columns} asOf={columns} opens={opens} />}
           {children}
         </div>
       </div>

@@ -50,6 +50,7 @@ PUBLISH_EPISODE = register_action(
         module="gtm",
         pack="gtm.podcast",
         title="Publish a podcast episode",
+        yes="Approve and publish",
         description="Add the episode to the public podcast feed.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

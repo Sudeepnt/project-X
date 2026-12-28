@@ -98,7 +98,11 @@ Built from the founder's mandate, newest first (details in the `docs/PLAN.md` st
   - *Client* (Live, a fixed place in the menu; Home, "What everyone is doing"): the chart of everyone, a moving board per
     department, the real work in small windows, one yes for several plain cards, and the Project X people at work for them.
   - *Our employees* (Desk, Live): each of us and on what, every client and what its agents did last; one client's boards.
-  - Code: `spine/floor/`, `modules/*/at_work.py`, `web/src/components/floor/`, `web/src/hubs/live`, `web/src/deskhubs/floor`.
+  - *Both*: "Today", the day by the hour: a line for meetings, each department or agent, and each person, with what is over,
+    under way, asked for and planned. The desk has it for our own people and for one client.
+  - *Home at one glance*: the next meeting, counts to press, and the first waiting card open with its words and its yes. The
+    yes button names what happens ("Approve and send"), from the action itself (`yes` in `spine/policy/actions.py`).
+  - Code: `spine/floor/`, `modules/*/at_work.py`, `web/src/cockpit/First.tsx`, `web/src/components/floor/`, `web/src/hubs/live`, `web/src/deskhubs/floor`.
 - 2026-12-28 **Support, in both directions** (the owner: "a section for support tickets or solving customers' or clients'
   queries").
   - *Client* (Support): questions as conversations, help articles, how it's going, set-up; the three ways to answer. One
@@ -341,7 +345,10 @@ a job runs, a bar only where steps can be counted, so a quiet business looks qui
 is not counted as working · "say yes to several" offers only cards with nothing to pay, choose or write down, lists each one
 first, and never includes one that came in meanwhile · a client sees the first names of our people who work for them, whether
 they are at their desk and what they did, and how many minutes it took · our people see a client's work by kind, never a
-customer's name or a message · "here now" means used in the last few minutes, and is not kept as a history.
+customer's name or a message · "here now" means used in the last few minutes, and is not kept as a history · Today sits beside
+the chart on the Live page, not in the menu, and Home only links to it · Home shows "Get set up" under what waits, unless
+nothing waits · the yes on Home and "say yes to several" leave out what pays money and what can't be taken back: those are
+opened first · the button names what the yes does, from the action itself.
 **Support (2026-12-28):** the public help page is closed until the client opens it · replies are promised in 2, 8, 24 and
 72 hours (urgent, high, normal, low); each client can change them · a question that stays quiet for 7 days after an answer
 closes by itself (0 = never) and opens again when the customer writes · the customer's page works for 90 days after it is

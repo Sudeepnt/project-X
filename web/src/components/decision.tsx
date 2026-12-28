@@ -114,7 +114,8 @@ const ABOUT: [RegExp, LucideIcon, string][] = [
   [/^strategy\./, Compass, "bg-tone-blue-bg text-tone-blue-fg"],
 ];
 
-function About({ d }: { d: Decision }) {
+/** What a card is about, as a small sign. */
+export function DecisionMark({ d }: { d: Decision }) {
   const platforms = [...new Set(((d.preview?.variants as PreviewVariant[] | undefined) ?? []).map((v) => v.platform))];
   const [, Icon, tone] = ABOUT.find(([re]) => re.test(d.action_type)) ?? [null, Check, "bg-muted text-foreground/80"];
   return (
@@ -139,7 +140,7 @@ export function DecisionRow({ d, onOpen, open = false }: { d: Decision; onOpen: 
       aria-expanded={open}
       className="group flex w-full items-center gap-3.5 px-4 py-3 text-start transition-colors hover:bg-muted/60 sm:px-5"
     >
-      <About d={d} />
+      <DecisionMark d={d} />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-sm leading-snug font-medium sm:line-clamp-1">{d.title}</span>
         <span className="block truncate text-[13px] text-muted-foreground">
@@ -491,7 +492,7 @@ export function DecisionPanel({ bid, id, onClose }: { bid: string; id: string; o
                 ? "Approve with edits"
                 : d.kind === "promotion"
                   ? "Promote"
-                  : "Approve"}
+                  : (d.yes ?? "Approve")}
           </Button>
         </>
       )

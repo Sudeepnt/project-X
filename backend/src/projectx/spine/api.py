@@ -16,6 +16,7 @@ from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
 from projectx.spine.bench import review
 from projectx.spine.billing.plans import PLAN_ORDER, PLANS, STOCK_METRICS, current_counts, entitlements, usage
+from projectx.spine.calendar.service import next_meeting
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import Decision
 from projectx.spine.decisions.pictures import with_pictures
@@ -26,7 +27,7 @@ from projectx.spine.modules import modules
 from projectx.spine.notifications.models import Notification
 from projectx.spine.notifications.service import feed, mark_read, notification_view, theirs
 from projectx.spine.policy import autonomy
-from projectx.spine.policy.actions import all_actions, asks_for, get_action
+from projectx.spine.policy.actions import all_actions, asks_for, get_action, yes_words
 from projectx.spine.policy.levels import Level
 from projectx.spine.policy.service import APPROVAL_MODES, get_policy, policy_view, spent_today_minor
 from projectx.spine.tenancy import areas
@@ -78,6 +79,8 @@ def decision_view(d: Decision, reviewed: dict[str, Any] | None = None) -> dict[s
         "payload": d.payload,
         "preview": d.preview,
         "options": d.options,
+        "yes": yes_words(d.action_type) if d.kind == "approval" else None,
+        "plain": decisions.plain(d),
         "asks": [
             {"key": a.key, "label": a.label, "kind": a.kind}
             for a in (asks_for(d.action_type, d.payload) if d.kind == "manual_task" else ())
@@ -567,6 +570,7 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         "areas": ctx.areas,
         "numbers": areas.without_pay(numbers, ctx.role),  # the departments' detail, for drilling in
         "briefing": briefing,
+        "next_meeting": await next_meeting(ctx.session, ctx.business),
         "decisions": {
             "count": counts["pending"],
             "with_projectx": counts["with_projectx"],  # they review these, so nothing here waits for the business

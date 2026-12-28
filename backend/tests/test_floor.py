@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -14,10 +14,13 @@ from projectx.modules.people.hiring import Candidate, Opening
 from projectx.services import Services
 from projectx.settings import Settings
 from projectx.spine.brain.words import listed
-from projectx.spine.floor import agents, board
+from projectx.spine.decisions import service as decisions
+from projectx.spine.decisions.models import Decision
+from projectx.spine.floor import agents, board, day
 from projectx.spine.jobs.models import Job
 from projectx.spine.jobs.worker import Worker
 from projectx.spine.packs.registry import PACKS
+from projectx.spine.policy.actions import all_actions, yes_words
 from tests.test_blueprint_gaps import b
 from tests.test_human_help import _operator, _staff, _top_up
 from tests.test_members_terms_and_health import _join
@@ -104,6 +107,53 @@ def test_a_short_name_is_made_of_words_from_the_full_one(app: Any) -> None:
         full = PACKS[agent].title.lower()
         assert len(short) < len(full), agent
         assert all(w[:5] in full for w in short.lower().split() if w not in ("and", "in")), (short, full)
+
+
+# ---------------------------------------------------------------- the day by the hour
+
+
+def _bit(state: day.State, minute: int, title: str, **more: Any) -> day.Bit:
+    at = datetime(2026, 5, 4, 9, 0, tzinfo=UTC) + timedelta(minutes=minute)
+    return day.Bit("ops", state, at, at + timedelta(minutes=more.pop("lasts", 0)), title, agent="ops.support", **more)
+
+
+def test_what_was_done_close_together_is_one_block_and_the_last_speaks_for_it(app: Any) -> None:
+    lane = day.Lane("ops", "Work and support", "department")
+    close = [_bit("done", 0, "One"), _bit("done", 12, "Two"), _bit("done", 95, "Three")]
+    first, second = day.line(lane, close)["blocks"]
+    assert (first["n"], first["title"], first["note"]) == (2, "Two", "Help desk, and 1 more")
+    assert [i.title for i in first["items"]] == ["Two", "One"]
+    assert (second["n"], second["title"], second["note"]) == (1, "Three", "Help desk")
+    same = day.line(lane, [_bit("done", m, "Looked") for m in (0, 5, 9)])["blocks"]
+    assert [(x["n"], x["title"]) for x in same] == [(3, "Looked, 3 times")]
+
+
+def test_what_is_planned_keeps_its_own_hour_and_a_yes_asked_for_is_never_told_as_done(app: Any) -> None:
+    lane = day.Lane("ops", "Work and support", "department")
+    ahead = day.line(lane, [_bit("planned", 0, "One"), _bit("planned", 12, "Two"), _bit("planned", 12, "Three")])
+    assert [(x["n"], x["title"]) for x in ahead["blocks"]] == [(1, "One"), (2, "Two")]
+    mixed = day.line(lane, [_bit("done", 0, "One"), _bit("asked", 1, "Two")])["blocks"]
+    assert {x["state"] for x in mixed} == {"done", "asked"}
+    checks = [_bit("done", 0, "Checked", routine=True), _bit("done", 3, "Answered")]
+    assert [(x["n"], x["title"]) for x in day.line(lane, checks)["blocks"]] == [(1, "Answered")]
+
+
+# ---------------------------------------------------------------- a yes that says what it does
+
+
+def test_only_a_card_a_yes_alone_answers_is_plain(app: Any) -> None:
+    def card(action: str, **more: Any) -> Decision:
+        return Decision(**{"action_type": action, "kind": "approval", "status": "pending", **more})
+
+    assert decisions.plain(card("ops.reply_ticket")) and yes_words("ops.reply_ticket") == "Approve and send"
+    assert not decisions.plain(card("ops.reply_ticket", status="executed"))
+    assert not decisions.plain(card("ops.reply_ticket", options=[{"key": "a", "label": "A"}]))
+    assert not decisions.plain(card("ops.reply_ticket", kind="manual_task"))
+    assert not decisions.plain(card("finance.pay_bill"))  # money goes out
+    assert not decisions.plain(card("legal.send_demand_letter"))  # can't be taken back: read it first
+    assert not decisions.plain(card("nothing.known")) and yes_words("nothing.known") == "Approve"
+    named = [a for a in all_actions() if a.yes]
+    assert named and all(3 < len(a.yes or "") <= 24 for a in named)  # it has to fit a button on a phone
 
 
 # ---------------------------------------------------------------- the client's side
@@ -224,6 +274,15 @@ async def test_a_card_waiting_for_a_yes_counts_once_and_a_yes_moves_it_to_done(
     assert any(c["decision_id"] == card["decision_id"] and c["step"] == "Done" for c in room["columns"]["done"])
     assert room["done_today"] >= 1
 
+    # The same yes on the day's line: in the department's lane, and in the agent's when the department is open.
+    whole = (await founder.get(b(business, "/floor/day"))).json()
+    done = [x for lane in whole["lanes"] if lane["key"] == "ops" for x in lane["blocks"] if x["state"] == "done"]
+    assert any(i["decision_id"] == card["decision_id"] for x in done for i in x["items"])
+    one = (await founder.get(b(business, "/floor/day?module=ops"))).json()
+    assert {lane["kind"] for lane in one["lanes"]} == {"agent"}
+    assert "ops.support" in {lane["key"] for lane in one["lanes"]}
+    assert (await founder.get(b(business, "/floor/day?module=nothing"))).status_code == 404
+
 
 async def test_a_member_let_into_some_departments_sees_those(
     services: Services, app: Any, founder: Any, business: dict[str, Any]
@@ -233,6 +292,9 @@ async def test_a_member_let_into_some_departments_sees_those(
     assert [d["key"] for d in floor["departments"]] == ["finance"]
     assert floor["assistant"] is None and floor["team"] == []
     assert (await some.get(b(business, "/floor/finance"))).status_code == 200
+    lanes = (await some.get(b(business, "/floor/day"))).json()["lanes"]
+    assert {x["key"] for x in lanes if x["kind"] in ("department", "team", "projectx")} <= {"finance"}
+    assert (await some.get(b(business, "/floor/day?module=ops"))).status_code == 404
     for shut in ("ops", "people", "spine", "nothing"):
         assert (await some.get(b(business, f"/floor/{shut}"))).status_code == 404
         assert (await some.get(b(business, f"/floor/{shut}/screens"))).status_code == 404
@@ -292,8 +354,15 @@ async def test_the_desk_sees_our_people_and_clients_and_no_customer_words(
             assert res.status_code == 200, res.text
             seen.append(res.json())
         assert (await stranger.get(f"{DESK}/{path}")).status_code == 404
-    assert all("Zelda" not in str(x) and "parking matter" not in str(x) for x in seen)
+        assert (await stranger.get(f"{DESK}/{business['id']}/day")).status_code == 404
     room = seen[-1]
+    seen.append((await asha.get(f"{DESK}/{business['id']}/day")).json())
+    ours = (await asha.get(f"{DESK}/day?tz=Asia/Kolkata")).json()
+    seen.append(ours)
+    assert ours["timezone"] == "Asia/Kolkata" and [x["name"] for x in ours["lanes"]] == ["Asha"]
+    assert ours["lanes"][0]["waiting"] == 1
+    assert (await founder.get(f"{DESK}/day")).status_code in (403, 404)
+    assert all("Zelda" not in str(x) and "parking matter" not in str(x) for x in seen)
     assert room["totals"]["with_us"] == 1 and room["goal"]
     assert (await founder.get(DESK)).status_code in (403, 404)  # a client is no part of the desk
 
@@ -320,7 +389,10 @@ async def test_the_practice_village_never_shows_our_people_a_customer_s_name(
         names = {n for n in await s.scalars(select(Contact.name)) if n and len(n) > 4}
     assert names
     whole = (await staff.get(f"{DESK}/{bid}")).json()
-    read = [str(whole)]
+    read = [str(whole), str((await staff.get(f"{DESK}/day")).json())]
+    for path in ("day", "day?module=ops", "day?module=gtm"):
+        read.append(str((await staff.get(f"{DESK}/{bid}/{path}")).json()))
+        assert (await mira.get(f"/api/v1/b/{bid}/floor/{path}")).status_code == 200
     for d in whole["departments"]:
         res = await staff.get(f"{DESK}/{bid}/{d['key']}")
         assert res.status_code == 200, res.text

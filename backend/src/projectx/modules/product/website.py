@@ -54,6 +54,7 @@ register_action(
         module="product",
         pack="product.website",
         title="Publish the website",
+        yes="Approve and publish",
         description="Put the current draft of the website live for everyone to see.",
         default_level=Level.ASK_FIRST,
         max_level=Level.RUN_AND_TELL,

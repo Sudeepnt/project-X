@@ -21,6 +21,8 @@ export interface CockpitData {
   } | null;
   numbers: Record<string, unknown>;
   briefing: BriefingItem[];
+  /** The meeting under way, or the next one today. */
+  next_meeting?: { id: string; title: string; starts_at: string; ends_at: string; now: boolean } | null;
   decisions: { count: number; with_projectx?: number; items: Decision[] };
 }
 

@@ -361,6 +361,9 @@ def title(agent: str) -> str:
 THEIRS = {"your": "their", "Your": "Their", "you": "them"}
 
 
+SPOKEN = ("line", "step", "title", "note", "text", "agent_title")
+
+
 def theirs(value: Any) -> Any:
     """The same words when one of our own people reads them about a client ("Looked at your day")."""
     if isinstance(value, str):
@@ -368,10 +371,7 @@ def theirs(value: Any) -> Any:
     if isinstance(value, list):
         return [theirs(v) for v in value]
     if isinstance(value, dict):
-        return {
-            k: theirs(v) if isinstance(v, dict | list) or k in ("line", "step", "title", "text", "agent_title") else v
-            for k, v in value.items()
-        }
+        return {k: theirs(v) if isinstance(v, dict | list) or k in SPOKEN else v for k, v in value.items()}
     return value
 
 

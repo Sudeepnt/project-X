@@ -65,6 +65,10 @@ export interface Decision {
   payload: Record<string, unknown>;
   preview: Record<string, unknown> | null;
   options: { key: string; label: string; description?: string }[] | null;
+  /** The words on the button that says yes, naming what happens ("Approve and send"). */
+  yes?: string | null;
+  /** A yes alone answers it: nothing to choose, no money going out, and it can be taken back. */
+  plain?: boolean;
   /** What to write down when a person marks this task done. */
   asks?: { key: string; label: string; kind: "text" | "date" | "number" }[];
   reasons: { code: string; message: string; cap: Level }[];

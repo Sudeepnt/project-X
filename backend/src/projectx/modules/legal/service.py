@@ -93,6 +93,7 @@ DEMAND = register_action(
         module="legal",
         pack="legal.collections",
         title="Send a formal payment demand",
+        yes="Approve and send",
         description="Email a firm, polite demand for a long-overdue invoice.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

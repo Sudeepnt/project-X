@@ -20,6 +20,7 @@ from projectx.kernel.time import start_of_day_utc, today_in, utcnow
 from projectx.spine.bench.models import HelpItem
 from projectx.spine.bench.review import standing, with_us
 from projectx.spine.brain.words import department
+from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import DECISION_KINDS, Decision
 from projectx.spine.executives import ROLES, role
 from projectx.spine.floor import agents, people
@@ -119,7 +120,7 @@ async def _jobs(session: AsyncSession, business_id: uuid.UUID, now: datetime) ->
     return out
 
 
-def _finished_work() -> ColumnElement[bool]:
+def finished_work() -> ColumnElement[bool]:
     """An event that tells of something being taken off, held or gone wrong is no finished piece of work."""
     return func.coalesce(LedgerEvent.data["status"].astext, "").not_in(agents.NOT_FINISHED)
 
@@ -137,7 +138,7 @@ async def _done_today(session: AsyncSession, business_id: uuid.UUID, since: date
             LedgerEvent.type.in_(work),
             LedgerEvent.occurred_at >= since,
             LedgerEvent.actor_type == "agent",
-            _finished_work(),
+            finished_work(),
         )
         .group_by(LedgerEvent.type)
     )
@@ -568,9 +569,6 @@ def _of_decision(
     about = str(d.subject_id) if d.subject_id else None
     key = about if about and about not in taken else f"decision:{d.id}"
     taken.add(key)
-    action = get_action(d.action_type)
-    simple = d.kind == "approval" and not d.options and not d.cost_minor and action is not None
-    simple = simple and not (action and (action.moves_money or action.pay or action.own_login))
     return _card(
         key,
         d.title if reader.names else action_title(d.action_type),
@@ -579,14 +577,14 @@ def _of_decision(
         at=at,
         decision_id=str(d.id),
         # One yes for several at once is only for plain cards: nothing to choose, no money going out.
-        can_yes=reader.names and d.status == "pending" and simple and not more.get("with_us"),
+        can_yes=reader.names and decisions.plain(d) and not more.get("with_us"),
         cost_minor=d.cost_minor if reader.names else None,
         currency=d.currency if reader.names else None,
         **{k: v for k, v in more.items() if k != "with_us"},
     )
 
 
-def _finished(d: Decision) -> str:
+def finished(d: Decision) -> str:
     if d.status == "rejected":
         return "Turned down"
     if d.status == "undone":
@@ -828,7 +826,7 @@ async def _done(
                 _of_decision(
                     d,
                     reader,
-                    _finished(d) if reader.names or d.kind != "auto" else "Done alone",
+                    finished(d) if reader.names or d.kind != "auto" else "Done alone",
                     at,
                     taken,
                     outcome=d.status,
@@ -846,7 +844,7 @@ async def _done(
                 LedgerEvent.type.in_(work),
                 LedgerEvent.occurred_at >= week,
                 LedgerEvent.actor_type == "agent",
-                _finished_work(),
+                finished_work(),
             )
             .order_by(LedgerEvent.occurred_at.desc())
             .limit(DONE_SHOWN * 2)

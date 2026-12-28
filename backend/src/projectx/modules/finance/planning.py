@@ -50,6 +50,7 @@ SEND_UPDATE = register_action(
         module="finance",
         pack="finance.investors",
         title="Send the investor update",
+        yes="Approve and send",
         description="Email the monthly update to the investor list.",
         default_level=Level.ASK_FIRST,
         max_level=Level.ASK_FIRST,

@@ -52,6 +52,15 @@ REJECT_REASONS = {
 }
 
 
+def plain(d: Decision) -> bool:
+    """Whether a yes alone answers the card: nothing to choose, no money going out, nothing done by hand. What can't
+    be taken back is not plain either: it is opened and read first."""
+    action = get_action(d.action_type)
+    if d.status != "pending" or d.kind != "approval" or d.options or d.cost_minor or action is None:
+        return False
+    return action.reversible and not (action.moves_money or action.pay or action.own_login)
+
+
 @dataclass
 class Proposal:
     action_type: str

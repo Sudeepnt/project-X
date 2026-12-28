@@ -6,11 +6,13 @@
 
 import { useParams } from "@tanstack/react-router";
 import { ArrowRight, Crown } from "lucide-react";
+import type { ReactNode } from "react";
 import { areasOfDepartment, visibleAreas } from "@/cockpit/places";
 import { DecisionPanel } from "@/components/decision";
 import type { Opens } from "@/components/floor/board";
 import { OrgChart, OwnRow } from "@/components/floor/chart";
 import {
+  type Day,
   type Floor,
   floorPath,
   type OurRoom,
@@ -19,6 +21,7 @@ import {
   type Screen,
   useFloorLive,
 } from "@/components/floor/data";
+import { DayLine } from "@/components/floor/day";
 import { AgentMark, PersonMark } from "@/components/floor/marks";
 import { Fresh, lineOf } from "@/components/floor/parts";
 import { easyYes, RoomView, SideBlock } from "@/components/floor/room";
@@ -26,7 +29,7 @@ import { Screens } from "@/components/floor/screens";
 import { Loaded, useParam } from "@/components/kit";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
 import { useCard } from "@/components/review";
-import { Button, PageHeader, Sheet } from "@/components/ui";
+import { Button, PageHeader, Segmented, Sheet } from "@/components/ui";
 import { areaPath, recordPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
@@ -47,7 +50,7 @@ export function Page() {
       ) : id ? (
         <Department key={id} bid={bid} module={id} onCard={setCard} />
       ) : (
-        <Everyone bid={bid} />
+        <Everyone bid={bid} onCard={setCard} />
       )}
       <Sheet open={!!card} onOpenChange={(o) => (o ? null : setCard(null))} title={open?.title ?? "What it needs"}>
         {card ? <DecisionPanel bid={bid} id={card} onClose={() => setCard(null)} /> : null}
@@ -56,35 +59,89 @@ export function Page() {
   );
 }
 
-function Everyone({ bid }: { bid: string }) {
+/** What a page of this area shows: the state of things, or the day by the hour. */
+function useView(): [boolean, (first: string) => ReactNode] {
+  const [view, setView] = useParam("view");
+  const today = view === "day";
+  const choose = (first: string) => (
+    <Segmented
+      value={today ? "day" : "now"}
+      onChange={(v) => setView(v === "day" ? "day" : null)}
+      options={[
+        { value: "now", label: first },
+        { value: "day", label: "Today" },
+      ]}
+    />
+  );
+  return [today, choose];
+}
+
+/** The day by the hour: every department and person, or the agents of one department. */
+function Today({ bid, module, onCard }: { bid: string; module?: string; onCard: (id: string) => void }) {
+  const day = useFloorLive<Day>(bid, floorPath(bid, `/day${module ? `?module=${module}` : ""}`));
+  const navigate = useNavigate();
+  return (
+    <Loaded query={day} rows={5}>
+      {(d) => (
+        <DayLine
+          day={d}
+          to={(lane) =>
+            lane.kind === "department"
+              ? `/b/${bid}/live/${lane.key}?view=day`
+              : lane.kind === "projectx"
+                ? `/b/${bid}/live/projectx`
+                : lane.kind === "meetings"
+                  ? areaPath(bid, "calendar")
+                  : null
+          }
+          opens={(i) => {
+            if (i.decision_id) return () => onCard(i.decision_id as string);
+            const to = i.ref ? recordPath(bid, i.ref.kind, i.ref.id) : null;
+            return to ? () => navigate({ to: to as string }) : null;
+          }}
+        />
+      )}
+    </Loaded>
+  );
+}
+
+function Everyone({ bid, onCard }: { bid: string; onCard: (id: string) => void }) {
   const floor = useFloorLive<Floor>(bid, floorPath(bid));
+  const [today, choose] = useView();
   return (
     <div>
       <PageHeader
         title="Live"
         subtitle="Everyone who works for you, and what they are doing right now. Open a department to watch its work move."
         actions={
-          floor.data?.counts.needs_you ? (
-            <Link to={`/b/${bid}/decisions` as string} tabIndex={-1}>
-              <Button className="bg-tone-yellow-bg text-tone-yellow-fg ring-tone-yellow-border hover:bg-tone-yellow-bg/70">
-                {formatNumber(floor.data.counts.needs_you)}{" "}
-                {floor.data.counts.needs_you === 1 ? "waits for you" : "wait for you"}
-                <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
-              </Button>
-            </Link>
-          ) : undefined
+          <>
+            {choose("Everyone")}
+            {floor.data?.counts.needs_you ? (
+              <Link to={`/b/${bid}/decisions` as string} tabIndex={-1}>
+                <Button className="bg-tone-yellow-bg text-tone-yellow-fg ring-tone-yellow-border hover:bg-tone-yellow-bg/70">
+                  {formatNumber(floor.data.counts.needs_you)}{" "}
+                  {floor.data.counts.needs_you === 1 ? "waits for you" : "wait for you"}
+                  <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
+                </Button>
+              </Link>
+            ) : null}
+          </>
         }
       />
-      <Loaded query={floor} rows={5}>
-        {(f) => (
-          <OrgChart
-            floor={f}
-            room={(key) => `/b/${bid}/live/${key}`}
-            ours={`/b/${bid}/live/projectx`}
-            top={<Top bid={bid} floor={f} />}
-          />
-        )}
-      </Loaded>
+      {today ? (
+        <Today bid={bid} onCard={onCard} />
+      ) : (
+        <Loaded query={floor} rows={5}>
+          {(f) => (
+            <OrgChart
+              floor={f}
+              room={(key) => `/b/${bid}/live/${key}`}
+              ours={`/b/${bid}/live/projectx`}
+              top={<Top bid={bid} floor={f} />}
+            />
+          )}
+        </Loaded>
+      )}
     </div>
   );
 }
@@ -200,6 +257,7 @@ function Department({ bid, module, onCard }: { bid: string; module: string; onCa
   const room = useFloorLive<Room>(bid, floorPath(bid, `/${module}`));
   const screens = useFloorLive<{ items: Screen[] }>(bid, floorPath(bid, `/${module}/screens`));
   const navigate = useNavigate();
+  const [today, choose] = useView();
   const looking = useMe().data?.businesses.find((b) => b.id === bid)?.role === "viewer";
   const place = (ref: { kind: string; id: string } | null | undefined) =>
     ref ? recordPath(bid, ref.kind, ref.id) : null;
@@ -215,11 +273,20 @@ function Department({ bid, module, onCard }: { bid: string; module: string; onCa
         return (
           <RoomView
             room={r}
-            back={{ to: areaPath(bid, "live"), label: "Everyone" }}
+            back={{
+              to: `${areaPath(bid, "live")}${today ? "?view=day" : ""}`,
+              label: today ? "Everyone's day" : "Everyone",
+            }}
             opens={opens}
             rest={`/b/${bid}/decisions`}
             aside={<ItsPages bid={bid} module={module} />}
-            actions={easy.length > 1 ? <YesToAll bid={bid} cards={easy} waiting={r.totals.needs_you} /> : null}
+            today={today ? <Today bid={bid} module={module} onCard={onCard} /> : null}
+            actions={
+              <>
+                {choose("Board")}
+                {easy.length > 1 ? <YesToAll bid={bid} cards={easy} waiting={r.totals.needs_you} /> : null}
+              </>
+            }
           >
             <Screens
               items={screens.data?.items ?? []}

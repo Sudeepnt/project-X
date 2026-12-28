@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
-from projectx.kernel.time import utcnow, zone
+from projectx.kernel.time import start_of_day_utc, utcnow, zone
 from projectx.services import Services
 from projectx.spine.calendar.ics import build_invite
 from projectx.spine.calendar.models import CalendarEvent, CalendarSettings, Reminder
@@ -73,6 +73,7 @@ register_action(
         module="spine",
         pack="spine.calendar",
         title="Send a calendar invitation",
+        yes="Approve and send",
         description="Email an invitation, update or cancellation (.ics) to the people at a meeting.",
         default_level=Level.ASK_FIRST,
         max_level=Level.RUN_AND_TELL,
@@ -375,6 +376,33 @@ async def _get_event(session: AsyncSession, event_id: uuid.UUID, *, lock: bool =
     if event is None:
         raise NotFound("Event not found")
     return event
+
+
+async def next_meeting(session: AsyncSession, business: Business, now: datetime | None = None) -> dict[str, Any] | None:
+    """The meeting under way, or the next one today where the business is. None when the rest of the day is free."""
+    now = now or utcnow()
+    today = now.astimezone(zone(business.timezone)).date()
+    end = start_of_day_utc(today + timedelta(days=1), business.timezone)
+    e = await session.scalar(
+        select(CalendarEvent)
+        .where(
+            CalendarEvent.business_id == business.id,
+            CalendarEvent.status == "scheduled",
+            CalendarEvent.ends_at > now,
+            CalendarEvent.starts_at < end,
+        )
+        .order_by(CalendarEvent.starts_at)
+        .limit(1)
+    )
+    if e is None:
+        return None
+    return {
+        "id": str(e.id),
+        "title": e.title,
+        "starts_at": e.starts_at.isoformat(),
+        "ends_at": e.ends_at.isoformat(),
+        "now": e.starts_at <= now,
+    }
 
 
 async def _event_reminders(session: AsyncSession, event_id: uuid.UUID) -> list[Reminder]:

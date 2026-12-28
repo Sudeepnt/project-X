@@ -43,6 +43,7 @@ class ActionType:
     pack: str | None = None
     promotable: bool = True
     own_login: bool = False  # done by hand while signed in as the business: nobody at Project X can do it for them
+    yes: str | None = None  # the words on the button that says yes, naming what happens ("Approve and send")
     asks: tuple[Ask, ...] = ()  # what to write down when a person marks it done; every answer is optional
 
     def __post_init__(self) -> None:
@@ -71,6 +72,12 @@ def register_action(action: ActionType) -> ActionType:
 
 def get_action(key: str) -> ActionType | None:
     return _REGISTRY.get(key)
+
+
+def yes_words(action_type: str) -> str:
+    """What the button that says yes reads: the thing that happens, where the action names it."""
+    action = get_action(action_type)
+    return (action.yes if action else None) or "Approve"
 
 
 def asks_for(action_type: str, payload: Mapping[str, Any]) -> list[Ask]:
