@@ -25,7 +25,8 @@ _LINKED = {
     "/network/village/deals": "village_deal",
     "/reminders": "reminder",
     "/strategy/demand": "demand_check",
-    "/work": "ticket",
+    "/support": "ticket",
+    "/work": "ticket",  # where questions were before Support had a page of its own
 }
 _ID = re.compile(r"^(.*?)/?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 

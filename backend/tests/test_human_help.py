@@ -241,7 +241,8 @@ async def test_always_send_to_project_x_then_an_operator_claims_edits_approves_a
     packet = (await asha.get(path)).json()
     assert packet["decision"]["payload"] == {"to": "lead-1", "subject": "Hello"}
     # the item, its card and the written steps for its pack; nothing else of the business
-    assert set(packet) == {"item", "business", "always", "decision", "how_its_done"}
+    assert set(packet) == {"item", "business", "always", "decision", "how_its_done", "ticket"}
+    assert packet["ticket"] is None  # only a customer's question has one
 
     async with services.db.tenant(bid) as s:  # five minutes of work
         await s.execute(

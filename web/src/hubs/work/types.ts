@@ -48,46 +48,6 @@ export interface Margin {
   rework: number;
 }
 
-export interface Ticket {
-  id: string;
-  status: string;
-  kind: string;
-  priority: string;
-  contact_id: string | null;
-  customer_name?: string | null;
-  subject: string;
-  body: string;
-  channel: string;
-  sentiment: string;
-  summary: string;
-  sla_due_at: string | null;
-  first_response_at: string | null;
-  solved_at: string | null;
-  reply_draft: string | null;
-  decision_id: string | null;
-  product_item_id: string | null;
-  article_id?: string | null;
-  csat: number | null;
-  created_at?: string | null;
-}
-
-export interface Article {
-  id: string;
-  title: string;
-  body: string;
-  published: boolean;
-  updated_at?: string | null;
-}
-
-export interface Gap {
-  id: string;
-  topic: string;
-  tickets: number;
-  status: string;
-  article_id: string | null;
-  decision_id?: string | null;
-}
-
 export interface Person {
   employee_id: string;
   name: string;

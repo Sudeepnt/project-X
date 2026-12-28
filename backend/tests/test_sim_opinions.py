@@ -381,7 +381,12 @@ async def test_the_models_numbers_are_never_used(
     worded = await ask(founder, url, services, text="What if we get 35% more leads?")
     assert worded["status"] == "answered"
     assert worded["answer"]["summary"] == ""  # the reworded text was thrown away
-    assert "987" not in json.dumps(worded) and "99%" not in json.dumps(worded["answer"]["headline"])
+    everything = json.dumps(worded)  # the whole figure: a record's id may well hold "987"
+    assert (
+        "987,654" not in everything
+        and "987654" not in everything
+        and "99%" not in json.dumps(worded["answer"]["headline"])
+    )
     async with services.db.tenant(bid) as s:
         run = await s.get(SimulationRun, uuid.UUID(worded["run_id"]))
         assert run is not None and run.result["card"]["headline"] == worded["answer"]["headline"]

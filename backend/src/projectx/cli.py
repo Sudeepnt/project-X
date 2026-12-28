@@ -160,6 +160,7 @@ def main() -> None:
     sub.add_parser(
         "seed-village", help="fill the village with practice businesses, deals and work (never in production)"
     )
+    sub.add_parser("seed-support", help="add practice customers' questions to the practice village (development only)")
     sub.add_parser(
         "seed-data-client",
         help="add a practice client who sells data, with a new tool out against it (development only)",
@@ -189,6 +190,10 @@ def main() -> None:
         from projectx.seed_village import run_seed_village
 
         asyncio.run(run_seed_village())
+    elif args.cmd == "seed-support":
+        from projectx.seed_support import run_seed_support
+
+        asyncio.run(run_seed_support())
     elif args.cmd == "seed-data-client":
         from projectx.seed_data_client import run_seed_data_client
 

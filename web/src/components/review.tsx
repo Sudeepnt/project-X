@@ -39,7 +39,7 @@ const useSend = (bid: string, id: string, success: (r: Sent) => string, onDone?:
   });
 
 /** One of the three, as a tile. */
-function Tile({
+export function ChoiceTile({
   name,
   on,
   icon,
@@ -110,15 +110,15 @@ export function ReviewChoices({
           {task ? "Who does this?" : "Who reviews this?"}
         </legend>
         <div className="grid grid-cols-3 gap-2">
-          <Tile name={name} on={choice === "me"} icon={<Eye />} onPick={() => onChoice("me")}>
+          <ChoiceTile name={name} on={choice === "me"} icon={<Eye />} onPick={() => onChoice("me")}>
             {task ? "Do it myself" : "Review it myself"}
-          </Tile>
-          <Tile name={name} on={choice === "once"} icon={<Send />} onPick={() => onChoice("once")}>
+          </ChoiceTile>
+          <ChoiceTile name={name} on={choice === "once"} icon={<Send />} onPick={() => onChoice("once")}>
             {`Send to ${TEAM}`}
-          </Tile>
-          <Tile name={name} on={choice === "always"} icon={<Repeat2 />} onPick={() => onChoice("always")}>
+          </ChoiceTile>
+          <ChoiceTile name={name} on={choice === "always"} icon={<Repeat2 />} onPick={() => onChoice("always")}>
             {`Always send to ${TEAM}`}
-          </Tile>
+          </ChoiceTile>
         </div>
       </fieldset>
       {choice === "me" ? null : (

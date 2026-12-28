@@ -26,7 +26,7 @@ const WHERE: Record<string, [area: string, tab?: string]> = {
   bookkeeping: ["books"],
   tax_filing: ["books", "tax"],
   payroll: ["people", "pay"],
-  support: ["work", "questions"],
+  support: ["support"],
 };
 
 function JobCard({ bid, job }: { bid: string; job: Job }) {

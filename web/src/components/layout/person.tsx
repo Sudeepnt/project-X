@@ -1,5 +1,5 @@
 /** The person at the foot of the panel: who is signed in, the look (light or dark), and the way out. */
-import { ChevronsUpDown, House, LogOut, Monitor, Moon, Settings, Store, Sun } from "lucide-react";
+import { ChevronsUpDown, House, LogOut, MessagesSquare, Monitor, Moon, Settings, Store, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/marks";
 import { Menu, MenuChoice, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -87,6 +87,20 @@ export function PersonMenu({
         {bid && !limited ? (
           <MenuItem onSelect={() => navigate({ to: `/b/${bid}/settings` as string })}>
             <Settings aria-hidden /> Settings
+          </MenuItem>
+        ) : null}
+        {bid ? (
+          <MenuItem
+            onSelect={() => {
+              // Which screen they came from, so "this is broken" says where.
+              const from = window.location.pathname.replace(`/b/${bid}`, "") || "/";
+              navigate({
+                to: `/b/${bid}/ask-us` as string,
+                search: (from.startsWith("/ask-us") ? {} : { from }) as never,
+              });
+            }}
+          >
+            <MessagesSquare aria-hidden /> Contact {BRAND.name}
           </MenuItem>
         ) : null}
         {bid && me?.user?.desk ? (

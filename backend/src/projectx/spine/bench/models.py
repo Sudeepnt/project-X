@@ -22,7 +22,8 @@ HANDLERS = ("founder", "team", "projectx")
 # open: waiting for its handler · claimed: an operator has it in hand · done · cancelled
 STATUSES = ("open", "claimed", "done", "cancelled")
 # approve / choose / do come from decision cards; finalise and take_over come from agents; ask from the founder.
-KINDS = ("approve", "choose", "do", "second_approval", "finalise", "take_over", "ask")
+# answer: a customer's question without a draft to approve, to be answered by whoever gets it.
+KINDS = ("approve", "choose", "do", "second_approval", "finalise", "take_over", "ask", "answer")
 WALLET_ENTRY_KINDS = ("topup", "hold", "release", "charge", "refund", "adjust")
 
 
@@ -42,6 +43,10 @@ class HelpItem(IdMixin, TenantMixin, TimestampMixin, Base):
     pack: Mapped[str | None] = mapped_column(String(60))
     action_type: Mapped[str | None] = mapped_column(String(100))
     decision_id: Mapped[uuid.UUID | None]
+    # The record it is about, when there is one ("ticket", id): whoever has the item in hand sees that record.
+    subject_type: Mapped[str | None] = mapped_column(String(40))
+    subject_id: Mapped[uuid.UUID | None]
+    due_at: Mapped[datetime | None]  # when it is wanted, for work without a decision card (the card has its own time)
     priority: Mapped[int] = mapped_column(SmallInteger, default=50)
     handler: Mapped[str] = mapped_column(String(12), default="founder")
     assignee_id: Mapped[uuid.UUID | None]  # the team member, or the operator who claimed it

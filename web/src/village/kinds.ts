@@ -7,4 +7,5 @@ export const KIND: Record<string, string> = {
   finalise: "Finish an agent's work",
   take_over: "Take over what failed",
   ask: "Asked for a person",
+  answer: "Answer a customer",
 };

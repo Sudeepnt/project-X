@@ -1,15 +1,14 @@
 /** Help articles: what the AI may answer customers from, and the questions that still have no article. */
 import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DataTable, FormSheet, Loaded, Section, useParam } from "@/components/kit";
+import { DataTable, FormSheet, LoadedList, Section, useParam } from "@/components/kit";
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Switch, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate, sentence } from "@/lib/format";
 import { bpath, useAction, useList } from "@/lib/queries";
-import { listQuery, refresh } from "./data";
-import { decisionPath, workRecord } from "./links";
+import { decisionPath, ownRecord } from "./links";
 import type { Article, Gap } from "./types";
-import { Back, GapBadge, Go, Note, useGo } from "./words";
+import { Back, GapBadge, Go, Note, refresh, useGo } from "./words";
 
 const again = (bid: string) => refresh(bid, "/ops/articles", "/success/article-gaps");
 
@@ -20,7 +19,7 @@ function PublishedBadge({ published }: { published: boolean }) {
 export function ArticlesTab({ bid }: { bid: string }) {
   const articles = useList<Article>(bpath(bid, "/ops/articles"));
   const gaps = useList<Gap>(bpath(bid, "/success/article-gaps"));
-  // A check asked for on the Customers tab may have found or closed one since this list was last read.
+  // A check asked for among the customers may have found or closed one since this list was last read.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the tab opens
   useEffect(() => {
     gaps.refetch();
@@ -42,13 +41,13 @@ export function ArticlesTab({ bid }: { bid: string }) {
           </Button>
         }
       >
-        <Loaded query={listQuery(articles)}>
+        <LoadedList list={articles}>
           {(rows) => (
             <DataTable
               label="Help articles"
               rows={rows}
               rowKey={(a) => a.id}
-              onRowClick={(a) => go(workRecord(bid, a.id))}
+              onRowClick={(a) => go(ownRecord(bid, a.id))}
               hasMore={articles.hasMore}
               onMore={articles.more}
               loadingMore={articles.loadingMore}
@@ -85,7 +84,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
               ]}
             />
           )}
-        </Loaded>
+        </LoadedList>
       </Section>
 
       <Section
@@ -93,7 +92,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
         subtitle="Looked for every Monday: three or more solved questions on the same thing with no article behind them."
         flush
       >
-        <Loaded query={listQuery(gaps)} rows={2}>
+        <LoadedList list={gaps} rows={2}>
           {(rows) => (
             <DataTable
               label="Questions that keep coming back"
@@ -123,7 +122,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
                   align: "right",
                   cell: (g) =>
                     g.article_id ? (
-                      <Go to={workRecord(bid, g.article_id)}>Read the article</Go>
+                      <Go to={ownRecord(bid, g.article_id)}>Read the article</Go>
                     ) : g.status === "open" ? (
                       <span className="inline-flex flex-wrap items-center justify-end gap-3">
                         {g.decision_id ? <Go to={decisionPath(bid, g.decision_id)}>See the task</Go> : null}
@@ -136,7 +135,7 @@ export function ArticlesTab({ bid }: { bid: string }) {
               ]}
             />
           )}
-        </Loaded>
+        </LoadedList>
       </Section>
 
       {open || write ? (
@@ -153,10 +152,11 @@ export function ArticlesTab({ bid }: { bid: string }) {
   );
 }
 
-function ArticleSheet({
+export function ArticleSheet({
   bid,
   article,
   title,
+  words,
   onClose,
 }: {
   bid: string;
@@ -164,10 +164,12 @@ function ArticleSheet({
   article?: Article;
   /** A new one, started with this title. */
   title?: string;
+  /** The answer it starts with. */
+  words?: string;
   onClose: () => void;
 }) {
   const [name, setName] = useState(article?.title ?? title ?? "");
-  const [body, setBody] = useState(article?.body ?? "");
+  const [body, setBody] = useState(article?.body ?? words ?? "");
   const [published, setPublished] = useState(article?.published ?? true);
   const values = { title: name.trim(), body: body.trim(), published };
   const save = useAction(
@@ -225,7 +227,7 @@ export function ArticlePage({ bid, id }: { bid: string; id: string }) {
       <Back bid={bid} tab="articles">
         Help articles
       </Back>
-      <Loaded query={listQuery(articles)}>
+      <LoadedList list={articles}>
         {(rows) => {
           const a = rows.find((x) => x.id === id);
           return a ? (
@@ -234,7 +236,7 @@ export function ArticlePage({ bid, id }: { bid: string; id: string }) {
             <EmptyState title="This article is no longer here" body="It may have been removed." />
           );
         }}
-      </Loaded>
+      </LoadedList>
     </div>
   );
 }

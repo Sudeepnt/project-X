@@ -20,16 +20,27 @@ from datetime import date, timedelta
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import NotFound
 from projectx.kernel.time import today_in, utcnow
-from projectx.modules.ops.models import Article, Project, Task, Ticket
+from projectx.modules.ops.conversation import (
+    EARLIER,
+    MAX_BODY,
+    add_message,
+    due,
+    email_words,
+    mark_answered,
+    next_number,
+    page_url,
+)
+from projectx.modules.ops.models import Article, Project, Task, Ticket, TicketMessage
 from projectx.services import Services
 from projectx.spine.bus import BusContext, on
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor
+from projectx.spine.decisions.models import Decision
 from projectx.spine.gateway.contracts import ChatMessage, GatewayError, ModelRequest
 from projectx.spine.gateway.offline import offline_generator
 from projectx.spine.jobs.queue import enqueue
@@ -42,13 +53,12 @@ from projectx.spine.mailbox.parse import plain_subject, strip_quotes
 from projectx.spine.notifications.service import notify
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
-from projectx.spine.tenancy.models import Business
+from projectx.spine.tenancy.models import Business, Membership
 from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Contact, Deal
 
 M = "ops"
 AGENT = Actor.agent("ops")
-SLA_HOURS = {"urgent": 2, "high": 8, "normal": 24, "low": 72}
 DEFAULT_PLAN: tuple[tuple[str, int, bool], ...] = (
     ("Kickoff call", 2, False),
     ("Deliver the work", 14, True),
@@ -300,6 +310,16 @@ class Answer(BaseModel):
     quote: str = Field(description="The sentence of the article the answer rests on. Empty if can_answer is false")
 
 
+ANSWER_SYSTEM = (
+    "You answer a customer only from the help article given. If it doesn't fully answer the question, say you can't. "
+    "Never promise refunds, dates or anything not in the article."
+)
+ANSWER_CHECK = (
+    "The reply says only what the article says. It promises no refund, date, price or exception that the article "
+    "doesn't state, and it answers the customer's actual question."
+)
+
+
 async def open_ticket(
     session: AsyncSession,
     business: Business,
@@ -309,17 +329,34 @@ async def open_ticket(
     contact_id: uuid.UUID | None,
     channel: str = "email",
     actor: Actor,
+    author_name: str = "",
+    mail_id: uuid.UUID | None = None,
 ) -> Ticket:
+    now = utcnow()
     ticket = Ticket(
         business_id=business.id,
+        number=await next_number(session, business.id),
         contact_id=contact_id,
         subject=subject[:300],
-        body=body[:20_000],
+        body=body[:MAX_BODY],
         channel=channel,
-        sla_due_at=utcnow() + timedelta(hours=SLA_HOURS["normal"]),
+        priority="normal",
+        waiting_since=now,
     )
+    ticket.sla_due_at = due(business, ticket)
     session.add(ticket)
     await session.flush()
+    await add_message(
+        session,
+        ticket,
+        direction="in",
+        author="customer",
+        author_name=author_name,
+        body=body,
+        channel=channel,
+        mail_id=mail_id,
+        at=now,
+    )
     await append(
         session,
         business_id=business.id,
@@ -368,21 +405,62 @@ async def on_mail(ctx: BusContext) -> dict[str, Any] | None:
                 contact_id=mail.contact_id,
                 channel="email",
                 actor=Actor.system("mailbox"),
+                author_name=mail.from_name or "",
+                mail_id=mail.id,
             )
             mail.ref_type, mail.ref_id = "ticket", ticket.id
             return {"ticket_id": str(ticket.id), "opened": True}
         mail.ref_type, mail.ref_id = "ticket", ticket.id
-        ticket.body = f"{words}\n\n--- earlier ---\n{ticket.body}"[:20_000]
-        ticket.status, ticket.solved_at, ticket.reply_draft = "open", None, None
-        ticket.sla_due_at, ticket.sla_warned = utcnow() + timedelta(hours=SLA_HOURS["normal"]), False
-        await enqueue(
-            session,
-            "ops.triage_ticket",
-            {"ticket_id": str(ticket.id)},
-            business_id=business.id,
-            idempotency_key=f"triage:{ticket.id}:{mail.id}",
+        await customer_wrote(
+            session, business, ticket, words, channel="email", author_name=mail.from_name or "", mail_id=mail.id
         )
         return {"ticket_id": str(ticket.id), "opened": False}
+
+
+async def customer_wrote(
+    session: AsyncSession,
+    business: Business,
+    ticket: Ticket,
+    words: str,
+    *,
+    channel: str,
+    author_name: str = "",
+    mail_id: uuid.UUID | None = None,
+) -> TicketMessage:
+    """The customer wrote again, by mail or on their page: it is open again, and sorted and drafted for afresh."""
+    message = await add_message(
+        session,
+        ticket,
+        direction="in",
+        author="customer",
+        author_name=author_name,
+        body=words,
+        channel=channel,
+        mail_id=mail_id,
+    )
+    if ticket.decision_id:  # a draft that answers their last message, not this one
+        await withdraw_draft(session, ticket, "The customer wrote again, so this answer is out of date.")
+    ticket.body = f"{words}{EARLIER}{ticket.body}"[:MAX_BODY]
+    ticket.status, ticket.solved_at, ticket.reply_draft = "open", None, None
+    ticket.waiting_since = ticket.waiting_since or message.created_at
+    ticket.sla_due_at, ticket.sla_warned = due(business, ticket), False
+    await enqueue(
+        session,
+        "ops.triage_ticket",
+        {"ticket_id": str(ticket.id)},
+        business_id=business.id,
+        idempotency_key=f"triage:{ticket.id}:{message.id}",
+    )
+    return message
+
+
+async def withdraw_draft(session: AsyncSession, ticket: Ticket, reason: str) -> None:
+    """Take back the card with a drafted answer, if it still waits for a yes. One that went out already stays."""
+    if ticket.decision_id is None:
+        return
+    status = await session.scalar(select(Decision.status).where(Decision.id == ticket.decision_id))
+    if status == "pending":
+        await decisions.cancel(session, ticket.business_id, ticket.decision_id, reason=reason)
 
 
 def _t(t: Ticket) -> dict[str, Any]:
@@ -430,7 +508,7 @@ async def triage(ctx: JobContext) -> dict[str, Any]:
         assert business is not None
         ticket.kind, ticket.priority, ticket.sentiment = sorted_.kind, sorted_.priority, sorted_.sentiment
         ticket.summary = sorted_.summary[:300]
-        ticket.sla_due_at = ticket.created_at + timedelta(hours=SLA_HOURS[sorted_.priority])
+        ticket.sla_due_at = due(business, ticket)
         await append(
             session,
             business_id=business_id,
@@ -451,15 +529,14 @@ async def triage(ctx: JobContext) -> dict[str, Any]:
         article = await best_article(session, text)
         article_view = (article.id, article.title, article.body[:6000]) if article else None
     if article_view is None:
-        return {"kind": sorted_.kind, "answered": False}
+        return await _for_a_person(services, business_id, ticket.id, sorted_.kind)
     try:
         answer = (
             await services.gateway.run(
                 business_id,
                 ModelRequest(
                     task="ops.answer",
-                    system="You answer a customer only from the help article given. If it doesn't fully answer the "
-                    "question, say you can't. Never promise refunds, dates or anything not in the article.",
+                    system=ANSWER_SYSTEM,
                     messages=[
                         ChatMessage("user", f"ARTICLE: {article_view[1]}\n{article_view[2]}\n\nCUSTOMER:\n{text}")
                     ],
@@ -467,19 +544,21 @@ async def triage(ctx: JobContext) -> dict[str, Any]:
                     max_tokens=600,
                     rung="small",
                     max_rung="mid",
-                    second_look="The reply says only what the article says. It promises no refund, date, price or "
-                    "exception that the article doesn't state, and it answers the customer's actual question.",
+                    second_look=ANSWER_CHECK,
                     context={"text": text, "article": article_view[2]},
                 ),
             )
         ).parsed_as(Answer)
     except GatewayError:
-        return {"kind": sorted_.kind, "answered": False}
+        return await _for_a_person(services, business_id, ticket.id, sorted_.kind)
     if not answer.can_answer or not answer.reply.strip() or not _quoted(answer.quote, article_view[2]):
-        return {"kind": sorted_.kind, "answered": False}
+        return await _for_a_person(services, business_id, ticket.id, sorted_.kind)
     async with services.db.tenant(business_id) as session:
         ticket = await session.get(Ticket, uuid.UUID(ctx.payload["ticket_id"]), with_for_update=True)
         assert ticket is not None
+        if ticket.status != "open":  # someone answered or closed it while the draft was being written
+            return {"kind": sorted_.kind, "answered": False}
+        await withdraw_draft(session, ticket, "A newer draft takes its place.")
         ticket.reply_draft, ticket.article_id = answer.reply.strip(), article_view[0]
         outcome = await decisions.propose(
             session,
@@ -498,6 +577,17 @@ async def triage(ctx: JobContext) -> dict[str, Any]:
         )
         ticket.decision_id = outcome.decision_id
     return {"kind": sorted_.kind, "answered": True}
+
+
+async def _for_a_person(services: Services, business_id: uuid.UUID, ticket_id: uuid.UUID, kind: str) -> dict[str, Any]:
+    """No help article answers it, so a person does: the one the business always sends its questions to, if any."""
+    from projectx.modules.ops.support import by_standing_choice
+
+    async with services.db.tenant(business_id) as session:
+        ticket = await session.get(Ticket, ticket_id, with_for_update=True)
+        if ticket is not None and ticket.status == "open":
+            await by_standing_choice(session, ticket)
+    return {"kind": kind, "answered": False}
 
 
 def _quoted(quote: str, article: str) -> bool:
@@ -530,30 +620,56 @@ async def _reply(ctx: ExecutionContext) -> ExecutionResult:
             raise NotFound("Ticket not found")
         contact = await session.get(Contact, ticket.contact_id) if ticket.contact_id else None
         text = str(ctx.payload["text"])
-        if contact and contact.email and not contact.erased_at:
+        # A person's own answer is in the conversation already; the AI's words join it when they really go.
+        message = await session.scalar(
+            select(TicketMessage).where(
+                TicketMessage.ticket_id == ticket.id, TicketMessage.decision_id == ctx.decision_id
+            )
+        )
+        reachable = contact is not None and bool(contact.email) and not contact.erased_at
+        if message is None:
+            card = await session.get(Decision, ctx.decision_id)
+            by = card.decided_by if card is not None else None
+            author = "ai"
+            if card is not None and card.edited and by is not None:  # a person rewrote it: these are their words now
+                author = "person" if await session.get(Membership, (by, business.id)) is not None else "projectx"
+            message = await add_message(
+                session,
+                ticket,
+                direction="out",
+                author=author,
+                user_id=by,
+                body=text,
+                channel="email" if reachable else ticket.channel,
+                decision_id=ctx.decision_id,
+            )
+        if reachable:
+            assert contact is not None
+            assert contact.email is not None
+            page, words = email_words(business, text, page_url(ctx.services.settings, ticket))
             await queue_email(
                 session,
                 to=contact.email,
-                subject=f"Re: {ticket.subject}",
-                html="<p>" + text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</p>",
-                text=text,
+                subject=ticket.subject
+                if plain_subject(ticket.subject) != ticket.subject.strip().lower()
+                else f"Re: {ticket.subject}",
+                html=page,
+                text=words,
                 business_id=business.id,
-                agent=True,
+                agent=message.author == "ai",
                 ref=("ticket", ticket.id),
             )
-        ticket.first_response_at = ticket.first_response_at or utcnow()
-        if ticket.status != "solved":  # a late yes never reopens a question that was closed meanwhile
-            ticket.status = "waiting"
+        if ticket.decision_id == ctx.decision_id:
+            ticket.reply_draft = None  # it is in the conversation now
+        mark_answered(ticket)
         return ExecutionResult(data={"ticket_id": str(ticket.id)}, summary="Answered the customer.")
 
 
 async def solve(session: AsyncSession, business_id: uuid.UUID, ticket: Ticket, *, actor: Actor) -> None:
     if ticket.status == "solved":
         return
-    ticket.status, ticket.solved_at = "solved", utcnow()
-    if ticket.decision_id and not ticket.first_response_at:
-        # The drafted answer was never sent; its card has nothing left to ask.
-        await decisions.cancel(session, business_id, ticket.decision_id, reason="The question was solved by hand.")
+    ticket.status, ticket.solved_at, ticket.waiting_since = "solved", utcnow(), None
+    await withdraw_draft(session, ticket, "The question was solved by hand.")
     await append(
         session,
         business_id=business_id,
@@ -574,7 +690,6 @@ async def watch_sla(services: Services, now: Any) -> None:
                 await session.execute(
                     select(Ticket).where(
                         Ticket.status == "open",
-                        Ticket.first_response_at.is_(None),
                         Ticket.sla_warned.is_(False),
                         Ticket.sla_due_at < now + timedelta(hours=1),
                     )
@@ -590,7 +705,7 @@ async def watch_sla(services: Services, now: Any) -> None:
                     level="critical" if late else "warning",
                     title=f"{'Late' if late else 'Due within the hour'}: reply to “{t.subject[:120]}”",
                     body=t.summary,
-                    link=f"/work/{t.id}",
+                    link=f"/support/{t.id}",
                 )
 
 
@@ -652,6 +767,10 @@ def ticket_view(t: Ticket) -> dict[str, Any]:
         "product_item_id": str(t.product_item_id) if t.product_item_id else None,
         "article_id": str(t.article_id) if t.article_id else None,
         "csat": t.csat,
+        "number": t.number,
+        "assignee_id": str(t.assignee_id) if t.assignee_id else None,
+        "waiting_since": t.waiting_since.isoformat() if t.waiting_since else None,
+        "last_message_at": t.last_message_at.isoformat() if t.last_message_at else None,
         "created_at": t.created_at.isoformat() if t.created_at else None,
     }
 
@@ -689,9 +808,7 @@ async def numbers(session: AsyncSession, business_id: uuid.UUID) -> dict[str, An
     now = utcnow()
     open_tickets = await session.scalar(select(func.count()).select_from(Ticket).where(Ticket.status == "open"))
     late = await session.scalar(
-        select(func.count())
-        .select_from(Ticket)
-        .where(Ticket.status == "open", Ticket.first_response_at.is_(None), Ticket.sla_due_at < now)
+        select(func.count()).select_from(Ticket).where(Ticket.status == "open", Ticket.sla_due_at < now)
     )
     active = await session.scalar(select(func.count()).select_from(Project).where(Project.status == "active"))
     csat = await session.scalar(select(func.avg(Ticket.csat)).where(Ticket.csat.is_not(None)))
@@ -735,13 +852,45 @@ def _offline_answer(req: ModelRequest) -> dict[str, Any]:
 
 @on("gtm.contact.erased", "ops.erase_contact")
 async def on_erased(ctx: BusContext) -> dict[str, Any] | None:
-    """Privacy: a person asked to be forgotten. Their ticket text goes; the counts and dates stay."""
-    from sqlalchemy import update
+    """Privacy: a person asked to be forgotten. Their words go from the ticket, the conversation, and the cards, work
+    items and notices about it; the counts and dates stay."""
+    from sqlalchemy import cast, update
+    from sqlalchemy.dialects.postgresql import JSONB
 
+    from projectx.spine.bench.models import HelpItem
+    from projectx.spine.notifications.models import Notification
+
+    person = uuid.UUID(ctx.data["id"])
     async with ctx.services.db.tenant(ctx.business_id) as session:
+        theirs = list(await session.scalars(select(Ticket.id).where(Ticket.contact_id == person)))
         result = await session.execute(
             update(Ticket)
-            .where(Ticket.contact_id == uuid.UUID(ctx.data["id"]))
+            .where(Ticket.contact_id == person)
             .values(subject="[erased]", body="[erased]", summary="", reply_draft=None)
+        )
+        said = or_(TicketMessage.contact_id == person, TicketMessage.ticket_id.in_(theirs))
+        await session.execute(update(TicketMessage).where(said).values(body="[erased]"))
+        await session.execute(
+            update(TicketMessage).where(said, TicketMessage.author == "customer").values(author_name="")
+        )
+        cards = list(
+            await session.scalars(
+                select(Decision.id).where(Decision.subject_type == "ticket", Decision.subject_id.in_(theirs))
+            )
+        )
+        await session.execute(
+            update(Decision)
+            .where(Decision.id.in_(cards))
+            .values(
+                title="[erased]",
+                summary="",
+                preview=None,
+                payload=Decision.payload.op("||")(cast({"text": "[erased]"}, JSONB)),
+            )
+        )
+        about = or_(HelpItem.subject_id.in_(theirs), HelpItem.decision_id.in_(cards))
+        await session.execute(update(HelpItem).where(about).values(title="[erased]", details=""))
+        await session.execute(
+            update(Notification).where(Notification.subject_id.in_([*theirs, *cards])).values(title="[erased]", body="")
         )
         return {"erased_tickets": result.rowcount}  # type: ignore[attr-defined]

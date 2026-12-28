@@ -28,6 +28,7 @@ ERASED: dict[str, str] = {
     "gtm_outreach": "gtm.compliance: subject and text go",
     "gtm_sequence_enrollments": "gtm.compliance: stopped",
     "mail_messages": "gtm.compliance: addresses, subject and text go",
+    "ops_ticket_messages": "ops: every word of the conversation goes, on both sides",
     "ops_tickets": "ops: subject and text go",
     "product_site_visitors": "product: deleted",
     "touches": "gtm.compliance: the details go",

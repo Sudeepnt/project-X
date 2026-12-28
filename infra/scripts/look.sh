@@ -152,6 +152,8 @@ if ! grep -qF data@village.example "$SIGN_IN"; then
       "$(grep -oE 'password: +[^ ]+' "$HERE/seed-data.log" | head -1 | awk '{print $2}')" >> "$SIGN_IN"
   fi
 fi
+# Questions from practice customers, and from clients to us. Adds nothing when they are there.
+"$APP" seed-support > "$HERE/seed-support.log" 2>&1 || { tail -15 "$HERE/seed-support.log" >&2; fail "The practice questions could not be made."; }
 nohup "$APP" api --port "$PORT" > "$HERE/api.log" 2>&1 &
 echo $! > "$HERE/api.pid"
 nohup "$APP" worker > "$HERE/worker.log" 2>&1 &

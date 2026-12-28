@@ -15,11 +15,18 @@ from projectx.db.base import Base, IdMixin, TenantMixin, TimestampMixin
 
 class Ticket(IdMixin, TenantMixin, TimestampMixin, Base):
     __tablename__ = "ops_tickets"
-    __table_args__ = (Index("ix_ops_tickets_queue", "business_id", "status", "sla_due_at"),)
+    __table_args__ = (
+        Index("ix_ops_tickets_queue", "business_id", "status", "sla_due_at"),
+        Index("uq_ops_tickets_number", "business_id", "number", unique=True),
+    )
 
+    # 1, 2, 3 … within the business: what people say on the phone. `open_ticket` gives it.
+    number: Mapped[int | None] = mapped_column(Integer)
     contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
     subject: Mapped[str] = mapped_column(String(300))
-    body: Mapped[str] = mapped_column(Text)  # personal data: erased with the contact
+    # All the customer wrote, newest first: what the sorting and the drafting read. Personal data, erased with the
+    # contact. The conversation itself, both sides, is in TicketMessage.
+    body: Mapped[str] = mapped_column(Text)
     channel: Mapped[str] = mapped_column(String(20), default="email")
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | waiting | solved
     priority: Mapped[str] = mapped_column(String(10), default="normal")  # urgent | high | normal | low
@@ -35,6 +42,27 @@ class Ticket(IdMixin, TenantMixin, TimestampMixin, Base):
     product_item_id: Mapped[uuid.UUID | None]
     decision_id: Mapped[uuid.UUID | None]
     csat: Mapped[int | None] = mapped_column(Integer)  # 1 to 5
+    assignee_id: Mapped[uuid.UUID | None]  # the member of the business who has it; empty: anyone
+    waiting_since: Mapped[datetime | None]  # the oldest thing the customer wrote that nobody has answered yet
+    last_message_at: Mapped[datetime | None]
+
+
+class TicketMessage(IdMixin, TenantMixin, TimestampMixin, Base):
+    """One message of a ticket's conversation. A note is for the business's own people and never leaves."""
+
+    __tablename__ = "ops_ticket_messages"
+    __table_args__ = (Index("ix_ops_ticket_messages_ticket", "business_id", "ticket_id", "created_at"),)
+
+    ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ops_tickets.id", ondelete="CASCADE"))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"))
+    direction: Mapped[str] = mapped_column(String(4))  # in | out | note
+    author: Mapped[str] = mapped_column(String(10))  # customer | person | projectx | ai | system
+    user_id: Mapped[uuid.UUID | None]  # who wrote it, or who said yes to the AI's words
+    author_name: Mapped[str] = mapped_column(String(120), default="")
+    body: Mapped[str] = mapped_column(Text)  # personal data: erased with the contact
+    channel: Mapped[str] = mapped_column(String(20), default="email")
+    mail_id: Mapped[uuid.UUID | None]
+    decision_id: Mapped[uuid.UUID | None]  # the yes it went out on: tells whether it is sent, on its way or stuck
 
 
 class Article(IdMixin, TenantMixin, TimestampMixin, Base):

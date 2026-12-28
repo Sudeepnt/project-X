@@ -340,10 +340,11 @@ async def site_page(business_slug: str, page_slug: str, request: Request) -> Res
 
 @public_router.post("/s/{business_slug}/contact", include_in_schema=False)
 async def site_contact(business_slug: str, request: Request) -> Response:
-    """The contact form: the visitor becomes a lead, and the message lands in the inbox to answer. When the site
+    """The contact form: the visitor becomes a lead, and the message lands in Support to answer. When the site
     remembers the sender's browser, that memory joins the contact, so the team sees what they looked at."""
     from projectx.modules.gtm.crm.lifecycle import Cause, upsert_contact
     from projectx.modules.gtm.growth.public import form_token_valid
+    from projectx.modules.ops.service import open_ticket
     from projectx.spine.identity.security import throttle
     from projectx.spine.ledger.service import Actor
     from projectx.spine.notifications.service import notify
@@ -410,13 +411,28 @@ async def site_contact(business_slug: str, request: Request) -> Response:
         if seen.get("about"):
             contact.attributes = {**(contact.attributes or {}), "website_about": seen["about"]}
         who = str(form.get("name") or "") or "Someone"
+        link = f"/gtm/contacts/{contact.id}"
+        if message.strip():
+            about = f"About {seen['about']}: " if seen.get("about") else ""
+            first = message.strip().splitlines()[0]
+            ticket = await open_ticket(
+                session,
+                loaded,
+                subject=about + (first if len(first) <= 120 else first[:117].rsplit(" ", 1)[0] + "…"),
+                body=message.strip(),
+                contact_id=contact.id,
+                channel="website",
+                actor=Actor.public(),
+                author_name=who[:120] if form.get("name") else "",
+            )
+            link = f"/support/{ticket.id}"
         await notify(
             session,
             business.id,
             kind="website.message",
             title=f"{who[:80]} wrote through your website",
             body=(f"About {seen['about']}. " if seen.get("about") else "") + message[:300],
-            link=f"/gtm/contacts/{contact.id}",
+            link=link,
         )
     return await _render(request, business_slug, "contact", sent=True)
 

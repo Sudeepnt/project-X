@@ -64,7 +64,7 @@ LOW_TOUCHES = wallet.LOW_TOUCHES
 DUE_SOON = timedelta(hours=1)  # wanted this soon: everyone on the desk sees it, and it goes to the top
 DECISION_KIND = {"approval": "approve", "choice": "choose", "manual_task": "do"}
 OPEN = ("open", "claimed")
-BY_HAND = ("do", "finalise", "take_over", "ask")
+BY_HAND = ("do", "finalise", "take_over", "ask", "answer")
 
 
 class HelpChanged(EventData):
@@ -196,6 +196,8 @@ async def raise_item(
     actor: Actor = SYSTEM,
     send_to: str | None = None,
     assignee_id: uuid.UUID | None = None,
+    subject: tuple[str, uuid.UUID] | None = None,
+    due_at: datetime | None = None,
 ) -> HelpItem:
     """Record that the work needs a person, and send it to whoever the founder's rules say (the founder by default)."""
     if pack is None and action_type:
@@ -210,6 +212,9 @@ async def raise_item(
         pack=pack,
         action_type=action_type,
         decision_id=decision_id,
+        subject_type=subject[0] if subject else None,
+        subject_id=subject[1] if subject else None,
+        due_at=due_at,
         priority=priority,
         handler="founder",
         routed_by="default",
@@ -328,7 +333,7 @@ async def route(
 
 async def _due(session: AsyncSession, item: HelpItem) -> datetime | None:
     if item.decision_id is None:
-        return None
+        return item.due_at
     from projectx.spine.decisions.models import Decision
 
     due: datetime | None = await session.scalar(
@@ -650,6 +655,7 @@ def item_view(item: HelpItem) -> dict[str, Any]:
         "pack": item.pack,
         "action_type": item.action_type,
         "decision_id": str(item.decision_id) if item.decision_id else None,
+        "subject": {"type": item.subject_type, "id": str(item.subject_id)} if item.subject_id else None,
         "priority": item.priority,
         "handler": item.handler,
         "assignee_id": str(item.assignee_id) if item.assignee_id else None,
@@ -908,9 +914,11 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
         item = await _mine(session, op, business_id, item_id)
         business = await session.get(Business, business_id)
         card = None
+        ticket_id = item.subject_id if item.subject_type == "ticket" else None
         if item.decision_id is not None:
             d = await session.get(Decision, item.decision_id)
             if d is not None:
+                ticket_id = d.subject_id if d.subject_type == "ticket" else ticket_id
                 card = {
                     "id": str(d.id),
                     "kind": d.kind,
@@ -932,6 +940,7 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
                     "reasons": d.reasons,
                     "result": d.result if d.status == "failed" else None,
                 }
+        from projectx.modules.ops.support import for_operator
         from projectx.spine import sops
         from projectx.spine.packs.registry import PACKS
 
@@ -944,6 +953,7 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
             },
             "always": item.routed_by == "rule",  # it came by the client's standing choice, not one by one
             "decision": card,
+            "ticket": await for_operator(session, ticket_id) if ticket_id is not None else None,
             "how_its_done": await sops.in_force(session, item.pack) if item.pack in PACKS else None,
         }
 
@@ -1027,6 +1037,45 @@ async def operator_done(
         return {"item": item_view(item)}
 
 
+async def operator_answer(
+    services: Services, op: Operator, business_id: uuid.UUID, item_id: uuid.UUID, *, text: str, solved: bool
+) -> dict[str, Any]:
+    """The operator writes the answer to a customer's question, on the business's behalf. The touch is charged and the
+    business sees who answered and what they said."""
+    from projectx.modules.ops import support
+    from projectx.modules.ops.models import Ticket
+
+    async with services.db.tenant(business_id) as session:
+        item = await _mine(session, op, business_id, item_id)
+        if await _card_pending(session, item):
+            raise Conflict("Change the words on its card and approve it instead", code="use_decision")
+        business = await session.get(Business, business_id)
+        ticket = (
+            await session.get(Ticket, item.subject_id, with_for_update=True) if item.subject_type == "ticket" else None
+        )
+        if ticket is None or business is None:
+            raise NotFound("Not found")
+        await support.reply(
+            session,
+            business,
+            ticket,
+            text=text,
+            user_id=op.user_id,
+            author_name=op.display_name,
+            from_us=True,
+            solved=solved,
+        )
+        await notify(
+            session,
+            business_id,
+            kind="help.reviewed",
+            title=f"Answered for you: “{ticket.subject[:150]}”",
+            body=f"{op.display_name} from the Project X team answered your customer.",
+            link=f"/support/{ticket.id}",
+        )
+        return {"item": item_view(item)}
+
+
 async def operator_return(
     services: Services, op: Operator, business_id: uuid.UUID, item_id: uuid.UUID, *, reason: str
 ) -> dict[str, Any]:
@@ -1049,7 +1098,7 @@ async def operator_return(
             level="warning",
             title=f"Back with you: {item.title}",
             body=f"A Project X person handed this back: {reason[:300]}",
-            link=f"/help/{item.id}",
+            link=f"/support/{item.subject_id}" if item.subject_type == "ticket" else f"/help/{item.id}",
         )
         return {"item": item_view(item)}
 

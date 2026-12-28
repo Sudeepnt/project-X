@@ -277,6 +277,21 @@ async def operator_done(
     )
 
 
+class AnswerIn(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    solved: bool = False
+
+
+@bench_router.post("/items/{business_id}/{item_id}/answer")
+async def operator_answer(
+    business_id: uuid.UUID, item_id: uuid.UUID, body: AnswerIn, auth: AuthDep, services: ServicesDep
+) -> dict[str, Any]:
+    """Answer the customer's question this item is about."""
+    return await bench.operator_answer(
+        services, await _operator(services, auth), business_id, item_id, text=body.text, solved=body.solved
+    )
+
+
 # ---------------------------------------------------------------- the businesses we look after
 
 

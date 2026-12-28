@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — Support, asked for by the owner ("a section for support tickets or solving customers' or clients'
+  queries"), in both directions.
+  *A client's customers ask the client* (`modules/ops`, `/b/<id>/support`): every question is a numbered conversation,
+  from email, the website form, a new public help page or added by hand. Answer it, note something for the team, give it
+  to a colleague, or one of the three ways (myself, our team, always our team). Promised reply times, how it's going, a
+  help page (`/help/<business>`), and a page of their own for the customer (`/ticket/<link>`) to read, write back and
+  rate. "Work and support" is now "Work" and "Support"; old links still arrive.
+  *Our clients ask us* (`spine/support`, `/b/<id>/ask-us`, "Contact Project X" in the person's menu): free, with the
+  screen they came from. Our employees see both on `/desk/support`: clients waiting for us with their words, and whose
+  customers wait, in numbers only.
+  Migration `0075`; `projectx seed-support` fills the practice village and `make look` runs it.
+  Fixed on the way: a client's private notes no longer show to our people, and a draft a person rewrote is no longer
+  labelled as the AI's words.
 - 2026-12-28 — `make look` has a client who sells data, with a made-up new tool out against it, so "World outside" has
   something to show the first time it is opened. A copy that is already filled gets the new client too
   (`seed_data_client.py`, `projectx seed-data-client`).

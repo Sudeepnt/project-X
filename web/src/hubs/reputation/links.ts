@@ -15,7 +15,7 @@ export const adsPath = (bid: string) => areaPath(bid, "ads");
 export const contentPath = (bid: string) => areaPath(bid, "content");
 export const settingsPath = (bid: string) => areaPath(bid, "settings", "business");
 export const websitePath = (bid: string, tab?: string) => (areaById("website") ? areaPath(bid, "website", tab) : null);
-export const questionsPath = (bid: string) => (areaById("work") ? areaPath(bid, "work", "questions") : null);
+export const questionsPath = (bid: string) => (areaById("support") ? areaPath(bid, "support") : null);
 
 /** The screen where an ability's own work is done, from the address the server gives for it. */
 const PLACE: Record<string, [area: string, tab?: string]> = {

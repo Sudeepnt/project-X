@@ -116,6 +116,9 @@ export function placesIn(sentence: string, areas: HubMeta[] = AREAS, limit = 3):
 
 const RANK: Record<string, number> = { viewer: 0, editor: 1, admin: 2, owner: 3 };
 
+/** Every member may open these, also one let into a single department: the server says the same. */
+const FOR_EVERYONE = new Set(["decisions", "ask-us"]);
+
 /**
  * The areas this person may see in this business. The server decides what they may open; this only keeps
  * the menu honest. `areas` on a membership (some departments only; empty or missing means all) is read when
@@ -133,7 +136,7 @@ export function visibleAreas(
     .filter((a) => {
       if (!enough(a.minRole)) return false;
       // Closed by default, as on the server: an area that names no department belongs to the whole business.
-      if (only && a.id !== "decisions" && !only.has(a.area ?? "")) return false;
+      if (only && !FOR_EVERYONE.has(a.id) && !only.has(a.area ?? "")) return false;
       return true;
     })
     .map((a) => {
@@ -148,7 +151,7 @@ export function visibleAreas(
 const DEPARTMENT_HOME: Record<string, string[]> = {
   gtm: ["marketing", "sales", "goals"],
   finance: ["money", "books"],
-  ops: ["work"],
+  ops: ["work", "support"],
   people: ["people"],
   legal: ["legal"],
   compliance: ["legal", "office", "books"],
@@ -237,7 +240,7 @@ const MOVED: Moved[] = [
   { from: "gtm", to: ["goals", "reputation"], department: "gtm" },
   { from: "finance/forecast", to: ["money", "books"], department: "finance", tab: ["forecast", "overview", "reports"] },
   { from: "finance", to: ["money", "books"], department: "finance" },
-  { from: "operations/tickets", to: ["work"], department: "ops", tab: ["support", "tickets"], kind: "ticket" },
+  { from: "operations/tickets", to: ["support", "work"], department: "ops", tab: ["tickets"], kind: "ticket" },
   { from: "operations", to: ["work"], department: "ops" },
   { from: "ops/vendors", to: ["work", "office"], department: "ops", tab: ["suppliers", "vendors", "buying"] },
   { from: "ops", to: ["work"], department: "ops" },

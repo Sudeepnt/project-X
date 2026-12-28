@@ -9,6 +9,8 @@ export const quotePath = (bid: string, id: string) => recordPath(bid, "quote", i
 export const billPath = (bid: string, id: string) => recordPath(bid, "bill", id);
 export const productItemPath = (bid: string, id: string) => recordPath(bid, "product_item", id);
 
+export const supportPath = (bid: string, tab?: string) => areaPath(bid, "support", tab);
+
 /** This hub's own addresses. */
 export const workPath = (bid: string, tab?: string) => areaPath(bid, "work", tab);
 export const workRecord = (bid: string, id: string) => `/b/${bid}/work/${id}`;

@@ -96,6 +96,14 @@ export function formatDay(day: string | null | undefined, options?: Intl.DateTim
   }).format(d);
 }
 
+/** How long something waits, or waited, no more exact than anybody needs: "20 min", "2 h 5 min", "27 h", "4 days". */
+export function formatWait(minutes: number): string {
+  if (minutes < 1) return "under a minute";
+  if (minutes < 60 * 3) return formatDuration(minutes);
+  if (minutes < 60 * 48) return `${formatNumber(minutes / 60)} h`;
+  return `${formatNumber(minutes / 1440)} days`;
+}
+
 /** Time spent, from minutes: "45 min", "2 h", "3 h 20 min". */
 export function formatDuration(minutes: number | null | undefined): string {
   if (minutes == null) return "—";

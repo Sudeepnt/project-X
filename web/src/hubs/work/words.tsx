@@ -17,17 +17,6 @@ const JOB: Words = {
   on_hold: ["On hold", "warning"],
   done: ["Finished", "good"],
 };
-const TICKET: Words = {
-  open: ["To answer", "accent"],
-  waiting: ["Waiting for the customer", "neutral"],
-  solved: ["Solved", "good"],
-};
-const PRIORITY: Words = {
-  urgent: ["Urgent", "critical"],
-  high: ["High", "warning"],
-  normal: ["Normal", "neutral"],
-  low: ["Low", "neutral"],
-};
 const ORDER: Words = {
   draft: ["Waiting for a yes", "warning"],
   sent: ["Sent", "accent"],
@@ -44,18 +33,6 @@ const RENEWAL: Words = {
   renewed: ["Renewed", "good"],
   lost: ["Lost", "critical"],
 };
-const GAP: Words = {
-  open: ["No article yet", "warning"],
-  closed: ["Covered", "good"],
-};
-const KIND: Record<string, string> = {
-  question: "Question",
-  problem: "Problem",
-  feature: "Feature request",
-  bug: "Bug",
-  billing: "Billing",
-};
-const CHANNEL: Record<string, string> = { email: "Email", chat: "Chat", phone: "Phone" };
 const CATEGORY: Record<string, string> = { cost: "Job cost", software: "Software", other: "Other" };
 const BILLING: Record<string, string> = {
   full: "One invoice when the deal is won",
@@ -68,17 +45,12 @@ function WordBadge({ words, value }: { words: Words; value: string }) {
 }
 type V = { value: string };
 export const JobBadge = ({ value }: V) => <WordBadge words={JOB} value={value} />;
-export const TicketBadge = ({ value }: V) => <WordBadge words={TICKET} value={value} />;
-export const PriorityBadge = ({ value }: V) => <WordBadge words={PRIORITY} value={value} />;
 export const OrderBadge = ({ value }: V) => <WordBadge words={ORDER} value={value} />;
 export const BandBadge = ({ value }: V) => <WordBadge words={BAND} value={value} />;
 export const RenewalBadge = ({ value }: V) => <WordBadge words={RENEWAL} value={value} />;
-export const GapBadge = ({ value }: V) => <WordBadge words={GAP} value={value} />;
 
 const word = (words: Record<string, string>) => (value: string | null | undefined) =>
   value ? (words[value] ?? sentence(value)) : "";
-export const kindWord = word(KIND);
-export const channelWord = word(CHANNEL);
 export const categoryWord = word(CATEGORY);
 export const billingWord = word(BILLING);
 

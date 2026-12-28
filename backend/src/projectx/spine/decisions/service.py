@@ -76,6 +76,9 @@ class Proposal:
     correlation_id: uuid.UUID | None = None
     content_approved: bool = False  # set only when a person approved these exact public words earlier
     value_minor: int | None = None  # what it is worth when no money goes out (an invoice, a quote), for the gates
+    # Somebody did this themselves (typed the answer, pressed send): writing it is their yes. The engine still checks
+    # it and it is on the record, but nobody is asked, told, or paid to review it.
+    own_words_of: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -143,9 +146,10 @@ async def assess(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> 
 async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) -> ProposalOutcome:
     from projectx.spine import coordinator  # ties and deadlocks between departments (spine/coordinator.py)
 
-    p = coordinator.with_violations(
-        p, await coordinator.review(session, business_id, p.action_type, p.payload, p.subject)
-    )
+    if p.own_words_of is None:  # a person who writes to somebody themselves waits behind nobody
+        p = coordinator.with_violations(
+            p, await coordinator.review(session, business_id, p.action_type, p.payload, p.subject)
+        )
     verdict = await assess(session, business_id, p)
     reason_codes = [r.code for r in verdict.reasons]
     actor = Actor.agent(p.requested_by)
@@ -170,6 +174,8 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     kind = (
         "choice"
         if p.options
+        else "approval"
+        if p.own_words_of
         else ("auto" if verdict.runs_now else ("approval" if verdict.needs_approval else "manual_task"))
     )
     action = get_action(p.action_type)
@@ -220,7 +226,9 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     )
 
     job_id = None
-    if kind == "auto":
+    if p.own_words_of is not None:
+        await approve(session, business_id, decision.id, p.own_words_of)
+    elif kind == "auto":
         job_id = await enqueue(
             session,
             "spine.execute_decision",

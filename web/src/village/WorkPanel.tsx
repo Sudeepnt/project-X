@@ -1,5 +1,6 @@
 /** One piece of work in an employee's hands: what it is, how it's done, and the ways to finish it. */
 import { type FormEvent, useState } from "react";
+import { Composer, Conversation } from "@/components/chat";
 import { CardBody, type CardFacts } from "@/components/decision";
 import { Badge, Button, Field, Input, Select, Skeleton, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -24,7 +25,22 @@ interface Packet {
       })
     | null;
   how_its_done: { steps?: string[] } | null;
+  /** A customer's question: the conversation, and what the business has written down about it. */
+  ticket: {
+    number: number | null;
+    subject: string;
+    status: string;
+    priority: string;
+    sentiment: string;
+    due_at: string | null;
+    customer: string;
+    can_email: boolean;
+    sign_off: string;
+    article: { title: string; body: string } | null;
+    messages: { id: string; direction: string; author: string; body: string; at: string | null }[];
+  } | null;
 }
+type Ticket = NonNullable<Packet["ticket"]>;
 
 const REASONS = [
   ["wrong_facts", "Something in it is wrong"],
@@ -46,6 +62,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
   const [edits, setEdits] = useState<Record<string, string>>({}); // fields of the card, by name
   const [posts, setPosts] = useState<Record<string, string>>({}); // the words of a post, by place
   const [reply, setReply] = useState<string | null>(null);
+  const [answer, setAnswer] = useState("");
   const [note, setNote] = useState("");
   const [learned, setLearned] = useState("");
   const [reason, setReason] = useState("other");
@@ -80,7 +97,10 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
       : {}),
   };
   const changed = Object.keys(patch).length > 0;
-  const due = d?.status === "pending" ? (d.wanted_by ?? d.expires_at) : null;
+  const t = data.ticket;
+  const writes = !!t && !d && data.item.kind === "answer"; // nothing drafted: they write the answer
+  const drafted = !!t && decides && typeof d?.payload.text === "string"; // drafted by the AI: they check it
+  const due = t?.due_at ?? (d?.status === "pending" ? (d.wanted_by ?? d.expires_at) : null);
   const send = (how: string, body: object) => finish.mutate({ how, body });
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -148,7 +168,24 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
           </form>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            {decides ? (
+            {writes ? (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={!answer.trim() || !t.can_email}
+                  loading={finish.isPending}
+                  onClick={() => send("answer", { text: answer.trim(), solved: false })}
+                >
+                  Send answer
+                </Button>
+                <Button
+                  disabled={!answer.trim() || !t.can_email || finish.isPending}
+                  onClick={() => send("answer", { text: answer.trim(), solved: true })}
+                >
+                  Send and solve
+                </Button>
+              </>
+            ) : decides ? (
               <>
                 <Button
                   variant="primary"
@@ -175,7 +212,7 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
       {data.item.details && data.item.details !== d?.summary ? (
         <p className="text-sm whitespace-pre-wrap text-foreground/80">{data.item.details}</p>
       ) : null}
-      {d ? (
+      {d || t ? (
         <>
           <div className="mb-4 flex flex-wrap gap-1.5">
             {due ? (
@@ -183,9 +220,26 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
                 {minutesTo(due) > 0 ? `Wanted ${dueIn(minutesTo(due))}` : "Its time has passed"}
               </Badge>
             ) : null}
+            {t?.sentiment === "negative" ? <Badge tone="warning">Unhappy</Badge> : null}
             <Badge>{data.always ? "They always send us this kind" : "They sent this one"}</Badge>
           </div>
           {due ? <p className="mb-4 text-[13px] text-muted-foreground">{formatDateTime(due)}, your time.</p> : null}
+        </>
+      ) : null}
+      {t ? <Talk t={t} business={data.business.name ?? "The business"} /> : null}
+      {writes ? <Write t={t} value={answer} onChange={setAnswer} /> : null}
+      {drafted ? (
+        <>
+          <Heading>The answer that is ready</Heading>
+          <Write
+            t={t}
+            value={edits.text ?? String(d?.payload.text)}
+            onChange={(text) => setEdits({ ...edits, text })}
+            hint="Drafted by their AI. Change what isn't right."
+          />
+        </>
+      ) : d ? (
+        <>
           {d.title !== data.item.title ? <Heading>{d.title}</Heading> : null}
           <div className="space-y-5">
             <CardBody
@@ -242,5 +296,76 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
         </>
       ) : null}
     </Panel>
+  );
+}
+
+/** What was said so far. The operator sees this one question, and the customer's first name. */
+function Talk({ t, business }: { t: Ticket; business: string }) {
+  return (
+    <div className="mb-5">
+      <Conversation
+        label="Conversation with the customer"
+        said={t.messages.map((m) => ({
+          id: m.id,
+          side: m.direction === "in" ? "them" : "us",
+          who:
+            m.direction === "in"
+              ? t.customer || "The customer"
+              : m.author === "projectx"
+                ? "One of us"
+                : m.author === "ai"
+                  ? `${business}, their AI`
+                  : business,
+          body: m.body,
+          at: m.at,
+        }))}
+      />
+    </div>
+  );
+}
+
+function Write({
+  t,
+  value,
+  onChange,
+  hint,
+}: {
+  t: Ticket;
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
+}) {
+  if (!t.can_email)
+    return (
+      <p className="rounded-xl bg-warning/12 p-3.5 text-sm">
+        There is no email address for this customer, so an answer can't reach them. Hand it back and say so.
+      </p>
+    );
+  return (
+    <div className="space-y-4">
+      {hint ? <p className="-mt-1 text-[13px] text-foreground/80">{hint}</p> : null}
+      <Composer
+        label="Your answer, in the business's name"
+        placeholder={`Write to ${t.customer || "the customer"}, in the business's name…`}
+        rows={5}
+        value={value}
+        onChange={onChange}
+        onSend={() => {}}
+      >
+        <span className="px-1 text-xs whitespace-pre-wrap text-muted-foreground">
+          {t.sign_off ? `Ends with: ${t.sign_off}` : "They don't see your name."}
+        </span>
+      </Composer>
+      {t.article ? (
+        <details className="rounded-xl p-3.5 ring-1 ring-border">
+          <summary className="cursor-pointer text-[13px] font-medium">
+            What they wrote down about this: {t.article.title}
+          </summary>
+          <p className="mt-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-foreground/80">
+            {t.article.body}
+          </p>
+        </details>
+      ) : null}
+    </div>
   );
 }

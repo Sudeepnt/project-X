@@ -9,6 +9,7 @@ import {
   ChevronRight,
   HeartHandshake,
   Landmark,
+  LifeBuoy,
   TrendingUp,
   Users,
   UsersRound,
@@ -19,6 +20,7 @@ import { DecisionList } from "@/components/decision";
 import { fromMinor, toMinor } from "@/components/kit";
 import { TEAM } from "@/components/review";
 import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
+import { areaById, areaPath } from "@/hubs/registry";
 import { formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
 import { Link } from "@/lib/nav";
 import { bpath, gpath, useApi, useBid, useMe } from "@/lib/queries";
@@ -113,6 +115,28 @@ function Numbers({ bid, c }: { bid: string; c: CockpitData }) {
   );
 }
 
+/** Customers whose question nobody has answered yet. Says nothing when there are none. */
+function Customers({ bid }: { bid: string }) {
+  const { data } = useApi<{ counts: { open: number; late: number } }>(bpath(bid, "/ops/tickets?status=open&limit=1"), {
+    refetchInterval: 60_000,
+  });
+  const n = data?.counts;
+  if (!n?.open || !areaById("support")) return null;
+  return (
+    <Link
+      to={areaPath(bid, "support") as string}
+      className="flex items-center gap-2 px-5 py-3 text-[13px] text-foreground/80 hairline-t hover:text-link"
+    >
+      <LifeBuoy aria-hidden className="size-4 shrink-0 text-brand" />
+      <span>
+        {n.open === 1 ? "1 customer waits for an answer" : `${formatNumber(n.open)} customers wait for an answer`}
+        {n.late ? <span className="font-medium text-destructive">, {formatNumber(n.late)} too long</span> : null}
+      </span>
+      <ChevronRight aria-hidden className="ms-auto size-4 text-muted-foreground rtl:rotate-180" />
+    </Link>
+  );
+}
+
 export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -154,6 +178,8 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
           <ChevronRight aria-hidden className="ms-auto size-4 text-muted-foreground rtl:rotate-180" />
         </Link>
       ) : null}
+      {/* Someone let into one part sees their own areas instead: this may not be theirs. */}
+      {c.areas?.length ? null : <Customers bid={bid} />}
     </Card>
   );
 }

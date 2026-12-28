@@ -109,7 +109,8 @@ async def execute_decision(ctx: JobContext) -> dict[str, Any] | None:
         await record_proof(session, d)  # a professional's signed case keeps what actually happened
         policy = await get_policy(session, business_id)
         outcome: Outcome = "edited" if edited else "clean"
-        if kind in ("auto", "approval"):
+        # What a person wrote or did themselves says nothing about how well the agent does it.
+        if kind in ("auto", "approval") and not d.requested_by.startswith("user:"):
             earned = await autonomy.record_outcome(
                 session, business_id, action_type, outcome, threshold=policy.promotion_threshold
             )

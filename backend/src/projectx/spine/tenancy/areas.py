@@ -42,7 +42,7 @@ OF_ADDRESS: Final[dict[str, str]] = {
 }
 
 # Open to every member: answers here hold only what the person may see (the routes filter), or nothing private.
-SHARED: Final[frozenset[str]] = frozenset({"", "cockpit", "decisions", "notifications", "reminders"})
+SHARED: Final[frozenset[str]] = frozenset({"", "ask-us", "cockpit", "decisions", "notifications", "reminders"})
 
 # For people who see the whole business.
 WHOLE: Final[frozenset[str]] = frozenset(

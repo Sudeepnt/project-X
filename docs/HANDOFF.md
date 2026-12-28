@@ -89,10 +89,19 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-28)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0074`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0075`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **Support, in both directions** (the owner: "a section for support tickets or solving customers' or clients'
+  queries").
+  - *Client* (Support): questions as conversations, help articles, how it's going, set-up; the three ways to answer. One
+    line on Home when customers wait. "Contact Project X" (the person's menu) is where they ask us, free.
+  - *Their customer*: `/help/<business>` (articles, search, ask) and `/ticket/<link>` (read, write back, rate).
+  - *Our employees* (Desk, Support): clients who ask us, with a private note and who has it; whose customers wait, in
+    numbers only. A customer's question that was sent to us opens on the round as its conversation with a box to answer.
+  - Code: `modules/ops/{conversation,support,support_public}.py`, `spine/support/`, `web/src/hubs/{support,ask-us}`,
+    `web/src/deskhubs/support`, `web/src/publicpages/{help,ticket}`, `web/src/components/chat.tsx`.
 - 2026-12-28 **The simulation reads every department, and the world outside** (`docs/SIMULATION.md`; the owner: "if we
   don't tell them they will never know"). When something is released that does what a client sells, they are told what it
   is, how much of their own money it touches, what they could lose, and what to charge instead.
@@ -164,6 +173,7 @@ Built from the founder's mandate, newest first (details in the `docs/PLAN.md` st
   team. Two more parts got their screens on the client side: "People who help" (human help and its wallet) and
   "What if" (the simulation). `projectx seed-village` fills a practice village (development only).
   `projectx seed-data-client` adds a client who sells data, with a new tool out against it (development only).
+  `projectx seed-support` adds customers' questions and clients asking us to that village (development only).
 - 2026-12-20 Campaign what-ifs: each campaign's and channel's share of new contacts (and a paid campaign's cost per
   lead) measured from the contacts it brought; stop, scale or put money into one, in settings or plain words; every
   what-if shown next to carrying on as now.
@@ -320,6 +330,14 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**Support (2026-12-28):** the public help page is closed until the client opens it · replies are promised in 2, 8, 24 and
+72 hours (urgent, high, normal, low); each client can change them · a question that stays quiet for 7 days after an answer
+closes by itself (0 = never) and opens again when the customer writes · the customer's page works for 90 days after it is
+solved · its link goes only by email, never shown to whoever filled in the form · asking us is free and we aim to answer
+within 24 hours · handing a customer's question to our team costs the usual touch · the customer's next message comes back
+to the client, unless they chose "always" · our people see the one question and the customer's first name, never the
+address or the client's notes · the AI's words sent as they are stay labelled as AI; words a person wrote or changed are
+not · what people write in a website's contact form becomes a support question.
 **The world outside (2026-12-28):** told at once only when the title plainly says the work and a known maker, a company's own
 launch or two separate sites stand behind it, marked "Not checked by a person yet"; everything else waits for our people,
 because on a month of real news votes alone picked four wrong ones out of four · at most 3 new items a day per kind of work and one notice a day ·
