@@ -160,6 +160,10 @@ def main() -> None:
     sub.add_parser(
         "seed-village", help="fill the village with practice businesses, deals and work (never in production)"
     )
+    sub.add_parser(
+        "seed-data-client",
+        help="add a practice client who sells data, with a new tool out against it (development only)",
+    )
     verify = sub.add_parser("verify-ledger", help="check a business's ledger hash chain")
     verify.add_argument("business_id")
     purge = sub.add_parser("purge-files", help="remove every stored file of a business that is no longer active")
@@ -185,6 +189,10 @@ def main() -> None:
         from projectx.seed_village import run_seed_village
 
         asyncio.run(run_seed_village())
+    elif args.cmd == "seed-data-client":
+        from projectx.seed_data_client import run_seed_data_client
+
+        asyncio.run(run_seed_data_client())
     elif args.cmd == "verify-ledger":
         sys.exit(asyncio.run(_verify_ledger(args.business_id)))
     elif args.cmd == "purge-files":

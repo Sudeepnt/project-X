@@ -144,6 +144,14 @@ if [ ! -f "$SIGN_IN" ]; then
     printf '  %-44s %-26s %s\n' "Our staff (the whole desk)" staff@village.example "$(pass staff@village.example)"
   } > "$SIGN_IN"
 fi
+# Practice clients that came later, so a copy that is already filled gets them too.
+if ! grep -qF data@village.example "$SIGN_IN"; then
+  "$APP" seed-data-client > "$HERE/seed-data.log" 2>&1 || { tail -15 "$HERE/seed-data.log" >&2; fail "The client who sells data could not be made."; }
+  if grep -qF 'password:' "$HERE/seed-data.log"; then
+    printf '  %-44s %-26s %s\n' "A client who sells data (see World outside)" data@village.example \
+      "$(grep -oE 'password: +[^ ]+' "$HERE/seed-data.log" | head -1 | awk '{print $2}')" >> "$SIGN_IN"
+  fi
+fi
 nohup "$APP" api --port "$PORT" > "$HERE/api.log" 2>&1 &
 echo $! > "$HERE/api.pid"
 nohup "$APP" worker > "$HERE/worker.log" 2>&1 &
@@ -160,7 +168,7 @@ say ""
 say "  who                                          email                      password"
 cat "$SIGN_IN"
 say ""
-say "It is all practice: no real key is used, nothing is posted, sent or paid."
+say "It is all practice: no real key is used, nothing is posted, sent or paid. It does read public news and figures."
 say "The emails it writes are kept in .look/mail."
 say "Stop it: infra/scripts/look.sh stop     Start over: infra/scripts/look.sh reset"
 if [ -t 1 ] && [ -z "${LOOK_NO_OPEN:-}" ]; then { command -v open > /dev/null && open "$URL"; } || { command -v xdg-open > /dev/null && xdg-open "$URL"; } || true; fi

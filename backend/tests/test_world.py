@@ -831,3 +831,20 @@ async def test_the_shared_tables_hold_nothing_about_a_business(services: Service
             row = await s.get(Business, uuid.UUID(business["id"]))
             assert row is not None
             await outside.add_watch(s, row, "words", "me@example.com", uuid.uuid4())
+
+
+async def test_the_practice_client_who_sells_data_has_a_new_tool_to_look_at_and_is_made_once(
+    services: Services, app: Any
+) -> None:
+    from projectx.seed_data_client import MADE_UP, SELLER, seed
+
+    password = await seed(services)
+    assert password is not None and await seed(services) is None  # a second run changes nothing
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        res = await c.post("/api/v1/auth/login", json={"email": SELLER, "password": password})
+        assert res.status_code == 200, res.text
+        page = (await c.get(b(res.json()["businesses"][0]))).json()
+    first = page["items"][0]
+    assert first["title"].startswith("Leadloom") and MADE_UP in first["says"]
+    assert first["means"] and "Charge" in first["do"], first  # what to charge instead, from its own deals
+    assert len(page["items"]) == 1  # the other two wait for one of our people

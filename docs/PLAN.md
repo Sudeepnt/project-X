@@ -67,6 +67,9 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — `make look` has a client who sells data, with a made-up new tool out against it, so "World outside" has
+  something to show the first time it is opened. A copy that is already filled gets the new client too
+  (`seed_data_client.py`, `projectx seed-data-client`).
 - 2026-12-28 — The world outside tried on real sources. Weighing was wrong on real news: of 519 releases in a month it kept
   90 loose matches and 4 sure ones, and all 4 sure ones were wrong. Now it keeps 17, 14 of them right. On the two months before,
   which the rules had not been fitted to, about 3 in 4 were right and the only one told at once (a company launching an AI

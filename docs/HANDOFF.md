@@ -163,6 +163,7 @@ Built from the founder's mandate, newest first (details in the `docs/PLAN.md` st
   approve, finish or hand back; staff also check new members, settle disputes, name who looks after whom and see the
   team. Two more parts got their screens on the client side: "People who help" (human help and its wallet) and
   "What if" (the simulation). `projectx seed-village` fills a practice village (development only).
+  `projectx seed-data-client` adds a client who sells data, with a new tool out against it (development only).
 - 2026-12-20 Campaign what-ifs: each campaign's and channel's share of new contacts (and a paid campaign's cost per
   lead) measured from the contacts it brought; stop, scale or put money into one, in settings or plain words; every
   what-if shown next to carrying on as now.
@@ -426,7 +427,9 @@ customers pay about 1 month after invoice.
 
 **To see the whole product (any Mac or Linux computer, not as root):** `make look`, or `infra/scripts/look.sh`. It
 installs, builds, starts its own PostgreSQL on port 55433, fills it with practice businesses, and prints one address
-(http://localhost:8010, or the next free port up to 8014) with four sign-ins: two clients, our employee, our staff.
+(http://localhost:8010, or the next free port up to 8014) with five sign-ins: three clients, our employee, our
+staff. The client who sells data (`data@village.example`) has a made-up new tool out against it: What if, World outside.
+While it runs it reads the public news and figures for real.
 Everything it makes is in `.look/` (never committed; the sign-ins are in `.look/sign-in.txt`, the emails it writes in
 `.look/mail/`). It reads no `.env`, so no real key is used. `look.sh stop` keeps the data; `look.sh reset` throws it
 away. Give the owner that address after every piece of work they may want to try.
