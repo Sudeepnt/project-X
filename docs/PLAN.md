@@ -67,6 +67,12 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — Checks by our people are in every plan (the owner's yes: clients already pay each month, so "Send" has to
+  work from day one). Free 5, Autopilot 20, Growth 80, Scale 300 a month; they pay before the help balance, only finished
+  work counts, and work taken back or handed back gives its check back. The line beside the buttons says how many are left,
+  "People who help", "Who reviews what", the plan page and our desk show them, and a client hears once a month when they are
+  used. Then one press sends the work by itself on the day the new ones come; that day, or a bigger plan, sends what waited.
+  Migration 0076 (`help_items.included_in`), `wallet.means`, the metric `checks_per_month`.
 - 2026-12-28 — The three choices right there, one press each (the owner: a client pays, so our people take care of most of it
   and the founder clicks as little as possible). Review, send to our team, always send now stand on every row, card, notice
   and answer that waits for a yes, in every section, instead of behind a card that had to be opened, and without the dialog

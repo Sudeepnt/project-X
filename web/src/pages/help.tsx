@@ -19,7 +19,8 @@ import {
 } from "@/components/ui";
 import { areaPath } from "@/hubs/registry";
 import { api } from "@/lib/api";
-import { formatDateTime, formatMoney, sentence, timeAgo } from "@/lib/format";
+import { type Included, newOnesOn } from "@/lib/checks";
+import { formatDateTime, formatMoney, formatNumber, sentence, timeAgo } from "@/lib/format";
 import { bpath, useAction, useApi, useBid, useMe } from "@/lib/queries";
 import { KIND } from "@/village/kinds";
 import { Line } from "@/village/panel";
@@ -43,6 +44,8 @@ interface Item {
   note: string | null;
   charge_minor: number;
   currency: string | null;
+  /** Paid by a check the plan includes. */
+  included: boolean;
   created_at: string;
 }
 interface Wallet {
@@ -51,6 +54,7 @@ interface Wallet {
   held_minor: number;
   available_minor: number;
   touch_price_minor: number;
+  included: Included;
   touches_left: number | null;
   topup_options_minor: number[];
   can_top_up: boolean;
@@ -389,6 +393,8 @@ export function Help() {
                         <span className="tabular text-[13px] text-muted-foreground">
                           {formatMoney(i.charge_minor, i.currency ?? "USD")}
                         </span>
+                      ) : i.included && i.finished_as === "projectx" ? (
+                        <span className="text-[13px] text-muted-foreground">In your plan</span>
                       ) : null}
                     </button>
                     {i.status === "open" && i.handler === "founder" ? (
@@ -417,16 +423,34 @@ export function Help() {
           </Card>
           <div className="space-y-5">
             <Card className="p-5">
+              {w.included.a_month === 0 ? null : (
+                <div className="mb-4 border-b border-border pb-4">
+                  <p className="text-[13px] font-medium text-foreground/80">Checks by our people in your plan</p>
+                  <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
+                    {w.included.left === null ? "No limit" : formatNumber(w.included.left)}
+                    {w.included.left === null ? null : (
+                      <span className="text-[15px] font-normal tracking-normal text-muted-foreground">
+                        {" "}
+                        of {formatNumber(w.included.a_month)} left this month
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    Each thing they finish for you counts as one.
+                    {w.included.left === null ? "" : ` New ones come on ${newOnesOn(w.included)}.`}
+                  </p>
+                </div>
+              )}
               <p className="text-[13px] font-medium text-foreground/80">Your balance for help</p>
               <p className="tabular mt-1 text-[28px] font-semibold tracking-[-0.03em]">
                 {formatMoney(w.available_minor, w.currency)}
               </p>
               <p className="mt-0.5 text-[13px] text-muted-foreground">
-                {w.touches_left == null
-                  ? ""
-                  : w.touches_left
-                    ? `Enough for ${w.touches_left} pieces of work at ${formatMoney(w.touch_price_minor, w.currency)} each`
-                    : "Work stays with you until you add some"}
+                {w.included.a_month === 0 ? "" : "Used only after the checks in your plan. "}
+                {formatMoney(w.touch_price_minor, w.currency)} for each thing they finish
+                {w.available_minor >= w.touch_price_minor && w.touch_price_minor > 0
+                  ? `, so enough for ${formatNumber(Math.floor(w.available_minor / w.touch_price_minor))}.`
+                  : "."}
               </p>
               {w.held_minor ? (
                 <Line label="Set aside for open work">{formatMoney(w.held_minor, w.currency)}</Line>

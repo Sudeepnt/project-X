@@ -11,6 +11,7 @@ import { Button, Dialog, DialogContent } from "@/components/ui";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 import { oneOfMany } from "@/lib/cards";
+import { checksLeft, type Included, newOnesOn, planPays } from "@/lib/checks";
 import { cn } from "@/lib/cn";
 import { formatMoney, formatNumber, timeAgo } from "@/lib/format";
 import { Link } from "@/lib/nav";
@@ -25,6 +26,8 @@ const EVERYTHING_HERE = (bid: string) => [bpath(bid, "/")];
 export interface Terms {
   price_minor: number;
   currency: string;
+  included: Included;
+  /** How many more can go now, the ones in the plan too. Null: as many as they like. */
   enough_for: number | null;
   can_top_up: boolean;
   topup_options_minor: number[];
@@ -69,7 +72,9 @@ export interface Press {
 }
 
 const others = (r: Sent) =>
-  r.left ? ` ${r.left === 1 ? "1 goes" : `${formatNumber(r.left)} go`} over once you add to your balance.` : "";
+  r.left
+    ? ` ${r.left === 1 ? "1 goes" : `${formatNumber(r.left)} go`} over as soon as your plan or balance has room.`
+    : "";
 
 export const pressOne = (d: Pick<Decision, "id">, always: boolean): Press => ({
   path: `/decisions/${d.id}/review`,
@@ -140,50 +145,82 @@ export function useSending(bid: string, onSent?: () => void) {
   } as const;
 }
 
-/** The balance is empty: pick an amount, and what was pressed goes over once the money is in. */
+/**
+ * Neither the plan nor the balance can pay: pick an amount, or let it go over by itself when the plan's new checks come.
+ */
 function AddMoney({ bid, press, onClose }: { bid: string; press: Press | null; onClose: () => void }) {
   const t = useTerms(bid, !!press);
+  const later = async () => {
+    if (press) await api.post(bpath(bid, press.path), { ...press.body, when_paid: true });
+  };
   const pay = useAction(
     async (amount: number) => {
-      if (press) await api.post(bpath(bid, press.path), { ...press.body, when_paid: true });
+      await later();
       return api.post<{ url: string }>(bpath(bid, "/wallet/topup"), { amount_minor: amount });
     },
     { invalidate: EVERYTHING_HERE(bid), onSuccess: (r) => r.url && window.location.assign(r.url) },
   );
+  const planned = t?.included.a_month ? t.included : null;
+  const wait = useAction(later, {
+    invalidate: EVERYTHING_HERE(bid),
+    success: planned ? `It goes over by itself on ${newOnesOn(planned)}` : undefined,
+    onSuccess: onClose,
+  });
+  const busy = pay.isPending || wait.isPending;
   return (
     <Dialog open={!!press} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title="Your help balance is empty"
+        title={
+          planned
+            ? `This month's ${formatNumber(planned.a_month)} ${planned.a_month === 1 ? "check is" : "checks are"} used`
+            : "Your help balance is empty"
+        }
         description={
-          t
-            ? `Each one costs ${formatMoney(t.price_minor, t.currency)}, only when it's done.${
-                t.can_top_up ? " Pick an amount, and this goes over by itself as soon as the money is in." : ""
-              }`
-            : "One moment"
+          !t
+            ? "One moment"
+            : planned
+              ? `Your plan brings new ones on ${newOnesOn(planned)}, and your help balance is empty.${
+                  t.can_top_up
+                    ? ` To send this now, add some: ${formatMoney(t.price_minor, t.currency)} each, only when it's done.`
+                    : ""
+                }`
+              : `Each one costs ${formatMoney(t.price_minor, t.currency)}, only when it's done.${
+                  t.can_top_up ? " Pick an amount, and this goes over by itself as soon as the money is in." : ""
+                }`
         }
       >
-        {!t ? null : t.can_top_up ? (
-          <div className="flex flex-wrap gap-2">
-            {t.topup_options_minor.map((amount) => (
-              <Button
-                key={amount}
-                loading={pay.isPending && pay.variables === amount}
-                disabled={pay.isPending}
-                onClick={() => pay.mutate(amount)}
-              >
-                Add {formatMoney(amount, t.currency)}
-                <span className="font-normal text-muted-foreground">
-                  for {formatNumber(Math.floor(amount / Math.max(1, t.price_minor)))}
-                </span>
+        {!t ? null : (
+          <div className="flex flex-wrap items-center gap-2">
+            {planned ? (
+              <Button variant="primary" loading={wait.isPending} disabled={busy} onClick={() => wait.mutate()}>
+                Send it on {newOnesOn(planned)}
               </Button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">Adding money isn't switched on yet. Until then this stays with you.</p>
-            <Link to={`/b/${bid}/help` as never} className="text-sm font-medium text-link hover:underline">
-              See your balance
-            </Link>
+            ) : null}
+            {t.can_top_up
+              ? t.topup_options_minor.map((amount) => (
+                  <Button
+                    key={amount}
+                    loading={pay.isPending && pay.variables === amount}
+                    disabled={busy}
+                    onClick={() => pay.mutate(amount)}
+                  >
+                    Add {formatMoney(amount, t.currency)}
+                    <span className="font-normal text-muted-foreground">
+                      for {formatNumber(Math.floor(amount / Math.max(1, t.price_minor)))}
+                    </span>
+                  </Button>
+                ))
+              : null}
+            {!t.can_top_up && !planned ? (
+              <>
+                <p className="flex-1 basis-60 text-sm">
+                  Adding money isn't switched on yet. Until then this stays with you.
+                </p>
+                <Link to={`/b/${bid}/help` as never} className="text-sm font-medium text-link hover:underline">
+                  See your balance
+                </Link>
+              </>
+            ) : null}
           </div>
         )}
       </DialogContent>
@@ -191,7 +228,13 @@ function AddMoney({ bid, press, onClose }: { bid: string; press: Press | null; o
   );
 }
 
-/** What sending costs and how far the balance reaches, in one quiet line beside the buttons. */
+/** What one costs them now: a check of their plan, or money from their balance. For the words on a button. */
+const costs = (t: Pick<Terms, "included" | "price_minor" | "currency">) =>
+  planPays(t.included)
+    ? "Included in your plan, and it counts only when it's done."
+    : `${formatMoney(t.price_minor, t.currency)}, only when it's done.`;
+
+/** What sending costs and how far it reaches, in one quiet line beside the buttons. */
 export function Price({
   bid,
   className,
@@ -206,19 +249,37 @@ export function Price({
 }) {
   const t = useTerms(bid);
   if (!t?.may_send) return null;
+  const { included } = t;
   const price = formatMoney(t.price_minor, t.currency);
   const none = t.enough_for !== null && t.enough_for < 1;
+  const enough =
+    t.enough_for !== null && (!planPays(included) || t.enough_for < t.waiting)
+      ? ` You have enough for ${formatNumber(t.enough_for)}.`
+      : "";
+  if (planPays(included))
+    return (
+      <span className={className}>
+        {short ? "Included in your plan" : `Sending to the ${TEAM} is included in your plan`}
+        {included.left === null
+          ? "."
+          : `: ${checksLeft(included)}${each && t.waiting > included.left ? `, then ${price} each` : ""}.${each ? enough : ""}`}
+      </span>
+    );
   return (
     <span className={className}>
       {short ? "" : `Sending to the ${TEAM} costs `}
       {price}
-      {each ? " each" : ""}, only when it's done.{" "}
+      {each ? " each" : ""}, only when it's done.
+      {included.a_month ? ` New checks in your plan come on ${newOnesOn(included)}.` : ""}
       {none ? (
-        <Link to={`/b/${bid}/help` as never} className="font-medium text-link hover:underline">
-          Your balance is empty
-        </Link>
-      ) : t.enough_for === null ? null : (
-        `You have enough for ${formatNumber(t.enough_for)}.`
+        <>
+          {" "}
+          <Link to={`/b/${bid}/help` as never} className="font-medium text-link hover:underline">
+            Your balance is empty
+          </Link>
+        </>
+      ) : (
+        enough
       )}
     </span>
   );
@@ -227,11 +288,19 @@ export function Price({
 /** The same in a few words, where there is only room for those. */
 export function Cost({ bid }: { bid: string }) {
   const t = useTerms(bid);
-  return t?.may_send ? (
+  if (!t?.may_send) return null;
+  if (!planPays(t.included))
+    return (
+      <>
+        Send one to {BRAND.name} for {formatMoney(t.price_minor, t.currency)}, paid when it's done.
+      </>
+    );
+  return (
     <>
-      Send one to {BRAND.name} for {formatMoney(t.price_minor, t.currency)}, paid when it's done.
+      Sending one to {BRAND.name} is in your plan
+      {t.included.left === null ? "." : `: ${formatNumber(t.included.left)} left this month.`}
     </>
-  ) : null;
+  );
 }
 
 /* ------------------------------------------------------------------ the buttons */
@@ -269,9 +338,10 @@ interface Way {
  * buttons, or back to this one's when it stays.
  */
 async function goOn(from: HTMLElement, after: HTMLElement[]) {
+  const page = from.ownerDocument;
   for (let tries = 0; tries < 20; tries++) {
     await new Promise((r) => setTimeout(r, 100));
-    if (document.activeElement && document.activeElement !== document.body) return; // they went on themselves
+    if (page.activeElement && page.activeElement !== page.body) return; // they went on themselves
     const to = from.isConnected ? (tries < 19 ? null : from) : after.find((el) => el.isConnected);
     if (to) return to.querySelector<HTMLElement>("button, a")?.focus();
   }
@@ -394,7 +464,7 @@ export function ThreeWays({
       {first ?? (looking ? "Look" : reviewWord(d))}
     </>
   );
-  const price = c ? formatMoney(c.price_minor, c.currency) : "";
+  const price = c ? costs(c) : "";
   const too = c?.waiting_like_it ?? 0;
   return (
     <Ways
@@ -417,7 +487,7 @@ export function ThreeWays({
           ? {
               press: pressOne(d, false),
               label: `Send to the ${TEAM}: ${d.title}`,
-              title: `One of our people ${task ? "does it" : "reads it, fixes what is off, and answers"} for you. ${price}, only when it's done.`,
+              title: `One of our people ${task ? "does it" : "reads it, fixes what is off, and answers"} for you. ${price}`,
             }
           : null
       }
@@ -430,7 +500,7 @@ export function ThreeWays({
                 too
                   ? `, with the ${too === 1 ? "other one that waits" : `${formatNumber(too)} others that wait`} now`
                   : ""
-              }. ${price} each, only when it's done.`,
+              }. ${price}`,
             }
           : null
       }
@@ -465,7 +535,7 @@ export function SendWays({
   const t = useTerms(bid);
   const s = useSending(bid, onSent);
   if (!t?.may_send) return null;
-  const price = formatMoney(t.price_minor, t.currency);
+  const price = costs(t);
   return (
     <Ways
       label={`Who does it: ${name}`}
@@ -481,13 +551,13 @@ export function SendWays({
         ) : null
       }
       className={className}
-      once={{ press: once, label: `Send to the ${TEAM}: ${name}`, title: `${hint} ${price}, only when it's done.` }}
+      once={{ press: once, label: `Send to the ${TEAM}: ${name}`, title: `${hint} ${price}` }}
       always={
         always && t.may_always
           ? {
               press: always,
               label: `Always send “${always.kind}” to the ${TEAM}`,
-              title: `From now on “${always.kind}” goes to our people first. ${price} each, only when it's done.`,
+              title: `From now on “${always.kind}” goes to our people first. ${price}`,
             }
           : null
       }

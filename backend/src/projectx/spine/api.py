@@ -193,7 +193,8 @@ async def count_decisions(ctx: BusinessDep) -> dict[str, int]:
 
 @router.get("/decisions/terms")
 async def sending_terms(ctx: BusinessDep) -> dict[str, Any]:
-    """What sending work to the Project X team costs, whether the help balance covers it, and how many could go now."""
+    """What sending work to the Project X team costs, whether the plan or the help balance covers it, and how many
+    could go now."""
     return await review.terms(
         ctx.session,
         ctx.services.settings,
@@ -242,7 +243,8 @@ class ReviewIn(BaseModel):
 
 @router.post("/decisions/{decision_id}/review")
 async def choose_reviewer(decision_id: uuid.UUID, body: ReviewIn, ctx: EditorDep) -> dict[str, Any]:
-    """Review it myself, send it to the Project X team, or always send this kind there (paid from the help balance)."""
+    """Review it myself, send it to the Project X team, or always send this kind there. The plan's checks pay,
+    then the help balance."""
     d = await _their_decision(ctx, decision_id)
     _may_send(ctx, body.always)
     out = await review.send(

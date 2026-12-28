@@ -18,6 +18,7 @@ import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import update
 
 TEST_DB_URL = os.environ.get(
     "PX_TEST_DATABASE_URL", "postgresql+asyncpg://projectx:projectx@localhost:5432/projectx_test"
@@ -31,6 +32,7 @@ os.environ.setdefault("PX_LLM_FRONTIER", "offline:draft-frontier")
 from projectx.api.app import create_app  # noqa: E402
 from projectx.services import Services  # noqa: E402
 from projectx.settings import Settings  # noqa: E402
+from projectx.spine.tenancy.models import Business  # noqa: E402
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -175,6 +177,17 @@ async def founder(client: httpx.AsyncClient) -> Session:
 @pytest.fixture
 async def business(founder: Session) -> dict[str, Any]:
     return await new_business(founder)
+
+
+@pytest.fixture
+async def pays_per_check(services: Services, business: dict[str, Any]) -> None:
+    """This business's plan includes no checks by our people, so each one comes from its help balance."""
+    async with services.db.session() as s:
+        await s.execute(
+            update(Business)
+            .where(Business.id == uuid.UUID(business["id"]))
+            .values(terms={"limits": {"checks_per_month": 0}})
+        )
 
 
 @pytest.fixture

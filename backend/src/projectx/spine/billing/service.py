@@ -205,6 +205,12 @@ def _parse_time(value: Any) -> datetime | None:
         return None
 
 
+async def _more_checks(session: AsyncSession, business_id: uuid.UUID) -> None:
+    from projectx.spine.bench import wallet  # it reads the plans
+
+    await wallet.more_now(session, business_id)
+
+
 async def record_once(
     session: AsyncSession, event_id: str, provider: str, kind: str, business_id: uuid.UUID | None = None
 ) -> bool:
@@ -279,6 +285,8 @@ async def apply_dodo_event(
         sub.ad_spend_share_bps = plan_for(plan).ad_spend_share_bps
         if plan != before:
             await pricing_test.on_subscribed(session, business.id, plan)
+            await session.flush()  # the new plan's checks count from here
+            await _more_checks(session, business.id)
     elif kind in _TROUBLE:
         sub.status = "past_due"
         await notify(

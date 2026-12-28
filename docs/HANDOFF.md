@@ -93,6 +93,11 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **Checks by our people are in every plan** (the owner's yes), so "Send to Project X team" works from the first
+  day: Free 5, Autopilot 20, Growth 80, Scale 300 a month, used before the help balance.
+  - Code: `spine/bench/wallet.py` (`means`, `hold`, `give_back`, `more_now`), `checks_per_month` in `spine/billing/plans.py`,
+    `help_items.included_in` (migration 0076), `web/src/lib/checks.ts`. Tests: `backend/tests/test_included_checks.py`. Tests of
+    the balance itself use the fixture `pays_per_check`.
 - 2026-12-28 **The three choices right there, one press each** (the owner: "it has to be right there", "make sure founder
   gets to click as less as possible"). Review, send to our team, always send: on every row, card, notice and answer that
   waits, in every section. No dialog, no tick box; the price is beside them and "Undo" follows. "Send all" and "Always send
@@ -276,8 +281,9 @@ books. All 38 steps pass. Add a step for each new flow.
   it to the product's own address before launch.
 - Local trades (a new shop in town) are hardly covered at all. A paid news service can be added as one more source if the
   owner agrees to its cost.
-- "Send to Project X team" is ready, but a real client pays for it from their help balance and adding money isn't
-  switched on (the Dodo products are missing). Until then staff add credit by hand on the desk's client page.
+- "Send to Project X team" works for a real client from the first day: every plan includes checks by our people each month.
+  What goes beyond them comes from the help balance, and adding money isn't switched on (the Dodo products are missing).
+  Until then what is over waits for next month's checks, or staff add credit by hand on the desk's client page.
 - The new look was checked in one browser (Chromium) with practice data. Safari on an iPhone and a screen reader have
   not been tried.
 - Posting has never been tried with a real account. Bluesky, Telegram and Discord need only the client's own key and
@@ -368,12 +374,20 @@ because on a month of real news votes alone picked four wrong ones out of four �
 until the deals show it, 1 in 4 of those customers is assumed to go (they can pick 1 in 10 or half) and a lower price to
 keep half of them · the price we suggest is halfway to the lowest one that still pays · words are written once for every
 client who sells that work, so they never name a client · only free sources without a key · nothing older than 45 days.
+**Checks in the plan (2026-12-28):** each month the plan includes checks by our people: Free 5, Autopilot 20, Growth 80,
+Scale 300. The numbers stand in one place (`checks_per_month` in `spine/billing/plans.py`), and one client can get another
+number through `Business.terms`; "no limit" works too · one check is one thing our people finish, whatever it is (a review,
+an answer, a piece of work by hand) · they pay first, the help balance only after them · a check is set aside when the work
+goes over and given back when the client takes it back or we hand it back · a month is a calendar month (UTC), and what is
+left does not carry over · when they are used the client hears it once that month, with the day new ones come; a press then
+offers to send it by itself on that day, or to add money · on that day, or on a bigger plan, what waited goes over without
+another press, the most urgent first.
 **Three ways to review (2026-12-28):** our people answer *for* the client: a yes from them sends it, and they may fix
-the words first · it costs what any touch costs (25 cents, `PX_HELP_TOUCH_PRICE_USD_CENTS`), from the help balance,
-and only when it is done · one press sends, because the price stands beside the button and "Undo" follows it · with an
-empty balance nothing goes over: pressing opens the way to add money and it goes once that is in; what a standing choice
+the words first · beyond the checks in the plan it costs what any touch costs (25 cents,
+`PX_HELP_TOUCH_PRICE_USD_CENTS`), from the help balance, and only when it is done · one press sends, because the price stands beside the button and "Undo" follows it · with
+nothing left in the plan or the balance nothing goes over: pressing opens the way to add money and it goes once that is in; what a standing choice
 would send stays with the client and they are told, once a day · "always" takes the ones of that kind that wait now too ·
-"Send all" takes the most urgent first, as far as the balance reaches, up to 1,000 in one press · anyone who may answer a card can send that one; only the owner or an admin can choose "always" · the
+"Send all" takes the most urgent first, as far as the plan and the balance reach, up to 1,000 in one press · anyone who may answer a card can send that one; only the owner or an admin can choose "always" · the
 newest choice wins: "everything" also covers the kind it was pressed on · a post the client puts out by hand from their
 own login never goes to us · large payments still need their second yes · an answer that didn't come in time goes back
 as missed, with a notice · the practice company starts with 15 USD of practice credit so the choices can be tried.

@@ -1,5 +1,7 @@
 /** API shapes used by the cockpit. They mirror the backend views (snake_case on purpose). */
 
+import type { Included } from "./checks";
+
 export interface User {
   id: string;
   email: string;
@@ -94,7 +96,7 @@ export interface Decision {
     since: string | null;
     always: boolean;
     handed_back: string | null;
-    /** Sent already: it goes over as soon as there is money in the help balance. */
+    /** Sent already: it goes over as soon as the plan or the help balance can pay for it. */
     when_paid: boolean;
     answered_by_us: boolean;
   } | null;
@@ -104,6 +106,7 @@ export interface Decision {
     may_always: boolean;
     price_minor: number;
     currency: string;
+    included: Included;
     enough_for: number | null;
     can_top_up: boolean;
     scope: string;

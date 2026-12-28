@@ -167,7 +167,7 @@ export function DecisionRow({
                   ? `${d.review.person ?? "One of our people"} is on it now`
                   : `Waiting for one of our people${d.review?.since ? `, sent ${timeAgo(d.review.since)}` : ""}`
                 : pending && d.review?.when_paid
-                  ? `Goes to the ${TEAM} once there is money in your balance`
+                  ? `Goes to the ${TEAM} when your plan's new checks come, or once there is money in your balance`
                   : (d.why_now ?? d.summary)}
             </span>
           </span>

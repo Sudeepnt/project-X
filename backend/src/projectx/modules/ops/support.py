@@ -23,6 +23,7 @@ from projectx.modules.ops.conversation import add_message, due, mark_answered, p
 from projectx.modules.ops.models import Article, Ticket, TicketMessage
 from projectx.modules.ops.views import customer_names
 from projectx.spine.bench import service as bench
+from projectx.spine.bench import wallet
 from projectx.spine.bench.models import HelpItem
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import Decision
@@ -146,12 +147,8 @@ async def hand_to_us(
         item = await _raise(session, ticket, actor=Actor.user(by), send_to="projectx")
     elif item.handler != "projectx":
         await bench.route(session, item, "projectx", routed_by="founder", actor=Actor.user(by))
-    if (
-        item.handler != "projectx" and not when_paid
-    ):  # the help balance can't pay for it: it stayed here, and they were told why
-        raise Conflict(
-            "Your help balance is empty, so this stays with you. Add to it, then send it again.", code="wallet_empty"
-        )
+    if item.handler != "projectx" and not when_paid:  # neither the plan nor the balance can pay for it
+        raise Conflict(await wallet.why_not(session, ticket.business_id), code="wallet_empty")
     return item
 
 

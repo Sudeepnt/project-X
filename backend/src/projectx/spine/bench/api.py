@@ -50,7 +50,7 @@ async def list_help(ctx: BusinessDep, status: str | None = "open", mine: bool = 
     )
     return {
         "items": [{**i, "always": _kind(i["pack"], i["action_type"])} for i in items],
-        "wallet": wallet.view(await wallet.get(ctx.session, ctx.business_id), ctx.services.settings),
+        "wallet": wallet.view(await wallet.means(ctx.session, ctx.business_id), ctx.services.settings),
     }
 
 
@@ -179,7 +179,7 @@ async def cancel(item_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
 @router.get("/wallet")
 async def get_wallet(ctx: BusinessDep) -> dict[str, Any]:
     return {
-        **wallet.view(await wallet.get(ctx.session, ctx.business_id), ctx.services.settings),
+        **wallet.view(await wallet.means(ctx.session, ctx.business_id), ctx.services.settings),
         "entries": await wallet.entries(ctx.session, ctx.business_id, limit=50),
     }
 
@@ -468,7 +468,7 @@ async def adjust_wallet(business_id: uuid.UUID, body: AdjustIn, auth: AuthDep, s
     _staff(auth)
     async with services.db.tenant(business_id) as session:
         await wallet.adjust(session, business_id, body.amount_minor, body.note, auth.user.id, services.settings)
-        return wallet.view(await wallet.get(session, business_id), services.settings)
+        return wallet.view(await wallet.means(session, business_id), services.settings)
 
 
 __all__ = ["HelpItem", "bench_router", "router"]

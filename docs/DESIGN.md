@@ -116,8 +116,8 @@ in our own words, and what we took from it (nothing of its words, names or drawi
 10. **The three choices stand on the thing itself.** Wherever something waits for a person (a row, a card, a notice, an
     answer from Ask), its choices are right there: *Review* · *Send to Project X team* · *Always send*. Each is one press,
     with nothing to open, tick or confirm first. The owner's reason: a client pays so that our people do most of it.
-    So: the price stands beside the buttons, "Undo" follows every press, an empty balance opens the one place to add
-    money, and "Send all" stands above a list. "Waiting for a yes" as a word alone is not enough on any screen.
+    So: what is left in the plan (then the price) stands beside the buttons, "Undo" follows every press, when neither the
+    plan nor the balance can pay one press sends it on the day new checks come, and "Send all" stands above a list. "Waiting for a yes" as a word alone is not enough on any screen.
     Use `CardHere` (all three), `HandHere` (sending only), `SendWays` (work without a card) from
     `web/src/components/review.tsx`, and `under` on a `DataTable` for rows. What only the client may do by law or by their
     own sign-in shows no sending; the server decides (`choices` on the card).

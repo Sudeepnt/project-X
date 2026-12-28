@@ -128,9 +128,10 @@ at each). Open: needs real members.
 **15. Human Help.** Agents and people together from day one (`spine/bench/`). Every card that waits for a person,
 every approved action that fails ("take over"), every agent request to finalise something, and anything the founder
 asks for is a help item. The founder sends it to themselves (the default), a named team member, or a Project X
-operator, once or always (standing rules per action type, pack or everything). Operator touches are paid from a
-prepaid wallet: held when the item reaches an operator, charged only when that operator finishes, released when it's
-handed back or the founder does it first; an empty wallet keeps the work with the founder. A named operator and a
+operator, once or always (standing rules per action type, pack or everything). Every plan includes a number of
+operator touches a month (5, 20, 80, 300); after those a prepaid wallet pays. Either is held when the item reaches an
+operator, used only when that operator finishes, given back when it's handed back or the founder does it first; with
+neither, the work stays with the founder until new ones come or money is added. A named operator and a
 backup per business; operators see only the queue until they claim an item, then only that item and its card. Staff
 see the scorecard (done, handed back, minutes, accuracy). `/help/minutes` gives the one number: human minutes per
 business per month, by who and by pack, with the trend. Open: the top-up products must be created in Dodo

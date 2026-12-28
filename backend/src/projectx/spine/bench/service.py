@@ -10,7 +10,7 @@ Who handles one: the founder decides, per item or as a standing rule ("always se
 - the founder themselves (the default: nothing goes to another person without the founder's say);
 - a named person on their team (an editor or above, because they may approve);
 - a Project X operator, paid per touch from the prepaid wallet. With an empty wallet the item comes back to the
-  founder, and the founder is told to top up.
+  founder, and the founder is told why and when it goes over.
 
 Operators see only what the queue shows (business, pack, kind, waiting time) until they claim an item, and then
 only that item and its decision card, never the rest of the business. Every step is in the ledger. A touch is
@@ -81,6 +81,7 @@ class HelpChanged(EventData):
     outcome: str | None = None
     handled_seconds: int | None = None
     charge_minor: int | None = None
+    included: bool | None = None  # one of the checks the plan includes, so nothing was charged
 
 
 register_event("spine.help.changed", "A piece of work that needs a person moved a step", HelpChanged)
@@ -272,8 +273,7 @@ async def route(
             return item  # already with Project X: nothing to move, nothing to hold twice
         await _leave_projectx(session, item, "withdrawn", "Taken back before a Project X person finished it")
     if handler == "projectx":
-        held = await wallet.hold(session, item.business_id, item.id)
-        if held is None:
+        if not await wallet.hold(session, item):
             by_rule = routed_by == "rule"
             handler, routed_by = "founder", "wallet_empty" if by_rule else "when_paid"
             if not by_rule or not await _told_today(session, item.business_id, "help.wallet_empty"):
@@ -282,16 +282,14 @@ async def route(
                     item.business_id,
                     kind="help.wallet_empty",
                     level="warning",
-                    title="Add to your help balance: work you send to Project X is staying with you"
+                    title="Work you send to Project X is staying with you for now"
                     if by_rule
-                    else f"Top up to send “{item.title}” to a Project X person",
-                    body="Your help balance can't cover it, so it stays with you for now. It goes over by itself as "
-                    "soon as you add to it.",
+                    else f"“{item.title}” stays with you for now",
+                    body=await wallet.why_not(session, item.business_id),
                     link="/help" if by_rule else f"/help/{item.id}",
                 )
             quiet = True
         else:
-            item.charge_minor, item.currency = held, "USD"
             due_at = await _due(session, item)
             await session.execute(
                 insert(BenchQueueItem)
@@ -371,9 +369,7 @@ async def _told_today(session: AsyncSession, business_id: uuid.UUID, kind: str) 
 
 async def _leave_projectx(session: AsyncSession, item: HelpItem, outcome: str, note: str) -> None:
     """The item leaves the operator queue without an operator finishing it: release the hold."""
-    if item.charge_minor > 0:
-        await wallet.release(session, item.business_id, item.id, item.charge_minor, note)
-    item.charge_minor = 0
+    await wallet.give_back(session, item, note)
     await _close_queue(session, item.id, outcome, 0)
 
 
@@ -384,8 +380,11 @@ async def _close_queue(session: AsyncSession, item_id: uuid.UUID, outcome: str, 
 
 
 async def send_once_paid(session: AsyncSession, business_id: uuid.UUID) -> int:
-    """There is money again: what stayed only for want of it goes over now, the most urgent first, without another
-    press. What a standing choice would have sent goes only while that choice still stands."""
+    """There is money again, or the plan's new checks came: what stayed only for want of them goes over now, the most
+    urgent first, without another press. What a standing choice would have sent goes only while that choice stands."""
+    room = (await wallet.means(session, business_id)).covers
+    if room == 0:
+        return 0
     items = (
         await session.scalars(
             select(HelpItem)
@@ -402,7 +401,7 @@ async def send_once_paid(session: AsyncSession, business_id: uuid.UUID) -> int:
     ).all()
     went = 0
     for item in items:
-        if not wallet.can_pay_touch(await wallet.get(session, business_id)):
+        if room is not None and went >= room:
             break
         asked = item.routed_by == "when_paid"
         if not asked:
@@ -500,6 +499,7 @@ async def _finish(
         outcome=outcome,
         handled_seconds=seconds,
         charge_minor=item.charge_minor if by_operator else 0,
+        included=bool(item.included_in) if by_operator else None,
     )
 
 
@@ -714,6 +714,7 @@ def item_view(item: HelpItem) -> dict[str, Any]:
         "note": item.note,
         "charge_minor": item.charge_minor,
         "currency": item.currency,
+        "included": item.included_in is not None,
         "created_at": item.created_at.isoformat(),
     }
 
@@ -1129,9 +1130,7 @@ async def operator_return(
         raise ValidationFailed("Say why, so the founder knows what's needed")
     async with services.db.tenant(business_id) as session:
         item = await _mine(session, op, business_id, item_id)
-        if item.charge_minor > 0:
-            await wallet.release(session, business_id, item.id, item.charge_minor, "Handed back by Project X")
-        item.charge_minor = 0
+        await wallet.give_back(session, item, "Handed back by Project X")
         await _close_queue(session, item.id, "returned", _seconds(item, utcnow()))
         item.handler, item.assignee_id, item.routed_by = "founder", None, "returned"
         item.status, item.opened_at, item.returned_reason = "open", None, reason[:2000]
@@ -1272,7 +1271,8 @@ async def scorecard(session: AsyncSession, since: datetime) -> list[dict[str, An
 
 
 async def reconcile(services: Services) -> int:
-    """Close items whose decision card was settled some other way (expired, executed by a job, cancelled)."""
+    """Close items whose decision card was settled some other way (expired, executed by a job, cancelled), and send on
+    what only waited for the plan's new checks (a new month brings them)."""
     from projectx.spine.decisions.models import Decision
 
     closed = 0
@@ -1293,6 +1293,7 @@ async def reconcile(services: Services) -> int:
                     continue  # the card failed on purpose: a person still has to take over
                 await _finish(session, item, None, status if status in ("expired", "cancelled") else "settled")
                 closed += 1
+            await wallet.more_now(session, business_id)
     return closed
 
 

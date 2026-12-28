@@ -244,7 +244,7 @@ class HandIn(BaseModel):
 
 @router.post("/tickets/{ticket_id}/hand")
 async def hand(ticket_id: uuid.UUID, body: HandIn, ctx: EditorDep) -> dict[str, Any]:
-    """Send it to a Project X person, who answers for you (paid from the help balance)."""
+    """Send it to a Project X person, who answers for you (paid by the checks in the plan, then the help balance)."""
     if body.always:
         ctx.require("admin")  # a standing rule is a setting
     t = await _ticket(ctx, ticket_id)

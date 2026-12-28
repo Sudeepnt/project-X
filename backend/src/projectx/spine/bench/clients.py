@@ -299,15 +299,13 @@ async def one(services: Services, user: User, business_id: uuid.UUID) -> dict[st
             .limit(1)
         )
         dates, dates_total = await _due(session, now)
-        purse = await wallet.get(session, business_id)
+        has = await wallet.means(session, business_id)
         entries = await wallet.entries(session, business_id, limit=20) if user.is_staff else []
-    seen = wallet.view(purse, services.settings)
-    help_wallet: dict[str, Any] = {
-        "state": "empty" if not wallet.can_pay_touch(purse) else "low" if seen["low"] else "enough"
-    }
+    seen = wallet.view(has, services.settings)
+    help_wallet: dict[str, Any] = {"state": "empty" if not has.can_pay else "low" if seen["low"] else "enough"}
     if user.is_staff:
         help_wallet |= {k: seen[k] for k in ("currency", "balance_minor", "held_minor", "available_minor")}
-        help_wallet |= {"touch_price_minor": seen["touch_price_minor"], "touches_left": seen["touches_left"]}
+        help_wallet |= {k: seen[k] for k in ("touch_price_minor", "touches_left", "included")}
         help_wallet["entries"] = [
             {k: e[k] for k in ("id", "kind", "amount_minor", "balance_after", "note", "at")} for e in entries
         ]

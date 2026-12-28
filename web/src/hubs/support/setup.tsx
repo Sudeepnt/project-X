@@ -207,7 +207,8 @@ function Who({ bid, s, may }: P) {
       <p className="mt-2 text-[13px] text-muted-foreground">
         {s.who.to === "projectx" ? (
           <>
-            Each one they finish comes out of your <Go to={`/b/${bid}/help`}>help balance</Go>.
+            Each one they finish counts as one of the <Go to={`/b/${bid}/help`}>checks in your plan</Go>, then comes out
+            of your help balance.
           </>
         ) : (
           "Your AI drafts an answer first when one of your help articles covers it. Nothing goes out without a yes."

@@ -1,9 +1,10 @@
-/** The prepaid money a business keeps with us for help from our people. Staff see it and can correct it. */
+/** What pays for help from our people: the checks in their plan, then the money they paid in. Staff can correct it. */
 import { useState } from "react";
 import { Facts, FormSheet, MoneyInput, Section } from "@/components/kit";
 import { Badge, Button, Field, Segmented, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
+import { checksLeft } from "@/lib/checks";
 import { formatDateTime, formatMoney, formatNumber, sentence } from "@/lib/format";
 import { useAction } from "@/lib/queries";
 import type { Client } from "./types";
@@ -15,7 +16,7 @@ const STATE: Record<string, { word: string; tone: "good" | "warning" | "critical
   empty: {
     word: "Can't pay for work",
     tone: "critical",
-    says: "Work they send us goes back to the owner until they add money.",
+    says: "Work they send us stays with the owner until they add money or their plan's new checks come.",
   },
 };
 
@@ -27,7 +28,7 @@ export function WalletCard({ c }: { c: Client }) {
   return (
     <Section
       title="Help wallet"
-      subtitle="Money they paid in ahead for help from our people."
+      subtitle="What pays for our people: the checks in their plan first, then money they paid in ahead."
       action={
         c.staff ? (
           <Button size="sm" onClick={() => setOpen(true)}>
@@ -45,11 +46,12 @@ export function WalletCard({ c }: { c: Client }) {
           <div className="mt-3">
             <Facts
               rows={[
+                ["Checks in their plan", w.included ? checksLeft(w.included) : null],
                 ["In the wallet", formatMoney(w.balance_minor, cur)],
                 ["Set aside for open work", formatMoney(w.held_minor, cur)],
                 ["Free to use", formatMoney(w.available_minor, cur)],
                 ["Price of one piece of work", formatMoney(w.touch_price_minor, cur)],
-                ["Pieces of work it covers", formatNumber(w.touches_left)],
+                ["Pieces of work they can send now", formatNumber(w.touches_left)],
               ]}
             />
           </div>

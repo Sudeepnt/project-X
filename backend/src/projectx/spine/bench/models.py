@@ -63,6 +63,7 @@ class HelpItem(IdMixin, TenantMixin, TimestampMixin, Base):
     handled_seconds: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str | None] = mapped_column(Text)
     charge_minor: Mapped[int] = mapped_column(Integer, default=0)
+    included_in: Mapped[str | None] = mapped_column(String(7))  # the month (YYYY-MM) whose included check pays for it
     currency: Mapped[str | None] = mapped_column(String(3))
 
 

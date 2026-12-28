@@ -29,7 +29,7 @@ from projectx.kernel.errors import Conflict
 from projectx.kernel.time import utcnow
 from projectx.spine.bench import service as bench
 from projectx.spine.bench import wallet
-from projectx.spine.bench.models import BenchQueueItem, HelpItem, HelpRule, Operator, Wallet
+from projectx.spine.bench.models import BenchQueueItem, HelpItem, HelpRule, Operator
 from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.service import Actor
 from projectx.spine.policy.actions import all_actions, get_action
@@ -191,7 +191,7 @@ async def choices_for(
         select(kind, func.count()).where(*_waiting_like(business_id, EVERYTHING)).group_by(kind)
     )
     waiting = {scope: int(n) for scope, n in rows if scope}
-    money = _money(await wallet.get(session, business_id), settings)
+    money = _money(await wallet.means(session, business_id), settings)
     out: dict[uuid.UUID, dict[str, Any]] = {}
     for d in ours:
         item = items.get(d.id)
@@ -213,9 +213,10 @@ async def choices_for(
     return out
 
 
-def _money(purse: Wallet | None, settings: Settings) -> dict[str, Any]:
-    money = wallet.view(purse, settings)
+def _money(has: wallet.Means, settings: Settings) -> dict[str, Any]:
+    money = wallet.view(has, settings)
     return {
+        "included": money["included"],
         "price_minor": money["touch_price_minor"],
         "currency": money["currency"],
         "enough_for": money["touches_left"],
@@ -233,13 +234,13 @@ async def terms(
     hidden: Collection[str] = (),
 ) -> dict[str, Any]:
     """What sending costs, whether there is enough for it, and how many could go now: beside every list of cards."""
-    purse = await wallet.get(session, business_id)
+    has = await wallet.means(session, business_id)
     everything = await session.scalar(
         select(HelpRule.handler).where(HelpRule.business_id == business_id, HelpRule.scope == EVERYTHING)
     )
     return {
-        **_money(purse, settings),
-        "topup_options_minor": wallet.view(purse, settings)["topup_options_minor"],
+        **_money(has, settings),
+        "topup_options_minor": wallet.view(has, settings)["topup_options_minor"],
         "may_send": whole,
         "may_always": whole and admin,
         "waiting": await _count(session, _waiting_like(business_id, EVERYTHING, hidden)) if whole else 0,
@@ -271,7 +272,7 @@ class Sent:
         }
 
 
-EMPTY = "There isn't enough in your help balance for this. Add some, or review it yourself."
+EMPTY = "Your plan's checks for this month are used, and your help balance is empty. Add some, or review it yourself."
 
 
 async def _stand(
@@ -306,11 +307,12 @@ async def _send_waiting(
             .with_for_update(skip_locked=True)
         )
     ).all()
+    room = (await wallet.means(session, business_id)).covers
     went: list[uuid.UUID] = []
     left: list[uuid.UUID] = []
     for item in items:
         assert item.decision_id is not None
-        if wallet.can_pay_touch(await wallet.get(session, business_id)):
+        if room is None or len(went) < room:
             await bench.route(session, item, "projectx", routed_by=routed_by, actor=Actor.user(by), quiet=True)
             went.append(item.decision_id)
         else:
@@ -359,7 +361,7 @@ async def send(
     if always:
         scope = EVERYTHING if everything else bench.scope_for(item)
     moving = handler == "projectx" and item.handler != "projectx"
-    paid = not moving or wallet.can_pay_touch(await wallet.ensure(session, business_id, settings))
+    paid = not moving or (await wallet.means(session, business_id)).can_pay
     if not paid and not when_paid:
         raise Conflict(EMPTY, code="wallet_empty")
     before: list[dict[str, Any]] = []
@@ -394,8 +396,7 @@ async def send_all(
 ) -> Sent:
     """Everything that waits, in one press, and with `always` everything from now on. "Always everything" means that:
     the kinds they had kept for themselves go too (what they gave to a colleague stays there)."""
-    purse = await wallet.ensure(session, business_id, settings)
-    if not when_paid and not wallet.can_pay_touch(purse):
+    if not when_paid and not (await wallet.means(session, business_id)).can_pay:
         raise Conflict(EMPTY, code="wallet_empty")
     before: list[dict[str, Any]] = []
     if always:

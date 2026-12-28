@@ -9,6 +9,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select, update
 
 from projectx.kernel.time import utcnow
@@ -25,6 +26,9 @@ from tests.test_gtm_publishing import gtm
 from tests.test_human_help import _card, _item_for, _operator, _staff, _top_up
 from tests.test_screen_staff import _assign
 from tests.test_social_posts import _accounts, _item, _write
+
+# What the balance does is under test here; the checks a plan includes are in test_included_checks.py.
+pytestmark = pytest.mark.usefixtures("pays_per_check")
 
 
 async def _choose(who: Any, business: dict[str, Any], card: Any, **body: Any) -> Any:

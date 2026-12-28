@@ -12,6 +12,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select, update
 
 from projectx.kernel.time import utcnow
@@ -57,6 +58,9 @@ register_action(
         reversible=False,
     )
 )
+
+# What the balance does is under test here; the checks a plan includes are in test_included_checks.py.
+pytestmark = pytest.mark.usefixtures("pays_per_check")
 
 
 @executor("test.help_send_email")

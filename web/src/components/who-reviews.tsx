@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button, Select, Sheet, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import type { Included } from "@/lib/checks";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { Link } from "@/lib/nav";
 import { bpath, useAction, useApi, useMe } from "@/lib/queries";
@@ -23,6 +24,7 @@ interface Person {
 interface Wallet {
   currency: string;
   touch_price_minor: number;
+  included: Included;
   touches_left: number | null;
 }
 
@@ -35,6 +37,7 @@ export function WhoReviews({ bid, open, onClose }: { bid: string; open: boolean;
     (p) => p.user_id !== me?.user?.id && p.role !== "viewer",
   );
   const wallet = useApi<Wallet>(open ? bpath(bid, "/wallet") : null).data;
+  const each = wallet ? formatMoney(wallet.touch_price_minor, wallet.currency) : "";
   const everything = kinds?.find((k) => k.scope === "*");
   const [rest, setRest] = useState(false);
   // What waits, or what they already chose for, comes first; the quiet kinds are one press away.
@@ -109,12 +112,16 @@ export function WhoReviews({ bid, open, onClose }: { bid: string; open: boolean;
           <div className="space-y-2 rounded-xl bg-muted p-4 text-[13px] text-foreground/80">
             {wallet ? (
               <p>
-                The {TEAM} costs {formatMoney(wallet.touch_price_minor, wallet.currency)} for each one they finish.{" "}
-                {wallet.touches_left === null
-                  ? null
-                  : wallet.touches_left
-                    ? `Your help balance is enough for ${formatNumber(wallet.touches_left)}.`
-                    : "Your help balance is empty, so work stays with you until you add to it."}{" "}
+                {wallet.included.a_month === 0
+                  ? `The ${TEAM} costs ${each} for each one they finish.`
+                  : `Your plan includes ${
+                      wallet.included.a_month === null
+                        ? "as many checks by our people as you like"
+                        : `${formatNumber(wallet.included.a_month)} checks by our people a month, ${formatNumber(wallet.included.left)} left now. After those each one costs ${each}`
+                    }, only when it's done.`}{" "}
+                {wallet.touches_left === 0
+                  ? "There is nothing left to send with now, so work stays with you until there is."
+                  : null}{" "}
                 <Link to={`/b/${bid}/help` as never} className="font-medium text-link hover:underline">
                   See your balance
                 </Link>

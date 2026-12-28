@@ -9,6 +9,7 @@ from datetime import timedelta
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import delete, select, update
 
 from projectx.kernel.time import utcnow
@@ -97,6 +98,7 @@ async def test_an_operator_sees_only_the_businesses_they_look_after(
     assert (await staff.get(f"{CLIENTS}/{business['id']}")).status_code == 404
 
 
+@pytest.mark.usefixtures("pays_per_check")
 async def test_one_business_at_a_glance_holds_kinds_counts_and_days_and_no_words(
     services: Services, app: Any, founder: Any, business: dict[str, Any], settings: Settings
 ) -> None:

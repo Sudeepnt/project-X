@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CardHere, SendAll, ThreeWays, WaitsHere } from "@/components/review";
 import type { Decision } from "@/lib/types";
 
+const NONE_INCLUDED = { a_month: 0, used: 0, left: 0, next_on: "2027-01-01" };
 const card = (over: Partial<Decision> = {}, choices: Partial<NonNullable<Decision["choices"]>> = {}) =>
   ({
     id: "d1",
@@ -18,6 +19,7 @@ const card = (over: Partial<Decision> = {}, choices: Partial<NonNullable<Decisio
       may_always: true,
       price_minor: 25,
       currency: "USD",
+      included: NONE_INCLUDED,
       enough_for: 40,
       can_top_up: false,
       scope: "gtm.content",
@@ -33,6 +35,7 @@ const card = (over: Partial<Decision> = {}, choices: Partial<NonNullable<Decisio
 const TERMS = {
   price_minor: 25,
   currency: "USD",
+  included: NONE_INCLUDED,
   enough_for: 40,
   can_top_up: true,
   topup_options_minor: [1000, 2000],
@@ -213,5 +216,30 @@ describe("everything that waits", () => {
     expect(screen.getByText(/\$0.25 each, only when it's done/)).toBeVisible();
     expect(await screen.findByText(/9 went to the Project X team/)).toBeVisible();
     expect(asked[0]).toEqual({ url: "/decisions/send", body: { always: false } });
+  });
+
+  it("says how many checks the plan still has before it says a price", async () => {
+    const plan = { a_month: 20, used: 15, left: 5, next_on: "2027-01-01" };
+    server({ "/decisions/terms": { body: { ...TERMS, included: plan, enough_for: 7 } } });
+    show(<SendAll bid="b1" />);
+    expect(
+      await screen.findByText(
+        /Included in your plan: 5 of 20 checks left this month, then \$0.25 each. You have enough for 7./,
+      ),
+    ).toBeVisible();
+  });
+
+  it("offers to send it when the plan's new checks come, once this month's are used", async () => {
+    const plan = { a_month: 20, used: 20, left: 0, next_on: "2027-01-01" };
+    const asked = server({
+      "/decisions/terms": { body: { ...TERMS, included: plan, enough_for: 0, can_top_up: false } },
+      "/decisions/d1/review": { status: 409, body: { code: "wallet_empty", detail: "Used" } },
+    });
+    show(<ThreeWays bid="b1" d={card({}, { included: plan, enough_for: 0 })} onReview={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Project X team: Publish a post" }));
+    expect(await screen.findByText("This month's 20 checks are used")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Send it on January 1" }));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked[1]?.body).toEqual({ to: "projectx", when_paid: true });
   });
 });

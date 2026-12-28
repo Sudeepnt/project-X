@@ -630,7 +630,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         <span className="text-foreground/80">{label}</span>
         <span className="tabular text-muted-foreground">
           {formatNumber(used)}
-          {limit ? ` of ${formatNumber(limit)}` : " · unlimited"}
+          {limit !== null ? ` of ${formatNumber(limit)}` : " · unlimited"}
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -654,6 +654,7 @@ interface Billing {
   can_manage: boolean;
 }
 
+const METERS: Record<string, string> = { checks_per_month: "Checks by our people this month" };
 const PLAN_RANK: Record<string, number> = { free: 0, autopilot: 1, growth: 2, scale: 3 };
 
 function PlanTab({ bid }: { bid: string }) {
@@ -748,7 +749,7 @@ function PlanTab({ bid }: { bid: string }) {
         ) : null}
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           {Object.entries(u.metrics).map(([k, m]) => (
-            <Meter key={k} label={sentence(k)} used={m.used} limit={m.limit} />
+            <Meter key={k} label={METERS[k] ?? sentence(k)} used={m.used} limit={m.limit} />
           ))}
         </div>
       </Card>

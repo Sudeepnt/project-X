@@ -4,6 +4,10 @@ GTM tiers follow the GTM plan: Autopilot (AI makes and posts the content), Growt
 campaign library, CRM, nurture, learning) and Scale (ads, outreach, partnerships, deeper
 attribution). Ad spend is never inside the price: Meta and Google bill the customer directly;
 Scale adds a small management share of ad spend. Prices are starting points to test.
+
+Every plan includes a number of checks by our people a month (``checks_per_month``): the client pays so that we take
+care of most things, so sending work to us works from the first day. After those, each one comes from the prepaid help
+balance (`bench/wallet.py`). ``None`` there means as many as they like.
 """
 
 from __future__ import annotations
@@ -66,11 +70,12 @@ PLANS: dict[str, Plan] = {
             "ai_daily_cents": 25,
             "contacts": 250,
             "seats": 1,
+            "checks_per_month": 5,
             "landing_pages": 1,
             "emails_per_month": 500,
         },
         _BASE,
-        highlights=("1 channel", "About 10 posts a month", "Brand book and calendar"),
+        highlights=("1 channel", "About 10 posts a month", "Brand book and calendar", "5 checks by our people a month"),
     ),
     "autopilot": Plan(
         "autopilot",
@@ -83,11 +88,17 @@ PLANS: dict[str, Plan] = {
             "ai_daily_cents": 100,
             "contacts": 1_000,
             "seats": 2,
+            "checks_per_month": 20,
             "landing_pages": 3,
             "emails_per_month": 5_000,
         },
         _AUTOPILOT,
-        highlights=("3 channels", "90 posts a month", "Newsletter and tracked links"),
+        highlights=(
+            "3 channels",
+            "90 posts a month",
+            "Newsletter and tracked links",
+            "20 checks by our people a month",
+        ),
     ),
     "growth": Plan(
         "growth",
@@ -100,11 +111,17 @@ PLANS: dict[str, Plan] = {
             "ai_daily_cents": 400,
             "contacts": 10_000,
             "seats": 5,
+            "checks_per_month": 80,
             "landing_pages": 25,
             "emails_per_month": 50_000,
         },
         _GROWTH,
-        highlights=("Goal engine and pacing", "Campaign library", "CRM, sequences, Discord bot"),
+        highlights=(
+            "Goal engine and pacing",
+            "Campaign library",
+            "CRM, sequences, Discord bot",
+            "80 checks by our people a month",
+        ),
     ),
     "scale": Plan(
         "scale",
@@ -117,12 +134,13 @@ PLANS: dict[str, Plan] = {
             "ai_daily_cents": 1_500,
             "contacts": 100_000,
             "seats": 15,
+            "checks_per_month": 300,
             "landing_pages": UNLIMITED,
             "emails_per_month": 250_000,
         },
         _SCALE,
         ad_spend_share_bps=700,
-        highlights=("Meta and Google ads with caps", "Outreach and partnerships", "Priority human review"),
+        highlights=("Meta and Google ads with caps", "Outreach and partnerships", "300 checks by our people a month"),
     ),
 }
 

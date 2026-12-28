@@ -39,7 +39,8 @@ async def test_retention_reads_subscriptions_by_age(
     keeps = await new_business(founder, name="Keeps Paying")
     leaves = await new_business(founder, name="Left")
     old = utcnow() - timedelta(days=200)
-    async with services.db.session() as s:
+    async with services.db.session() as s:  # other tests leave older ones in the same database
+        before = (await oq.retention(s, utcnow()))["after_12_months"]["businesses"]
         for b, plan in ((keeps, "growth"), (leaves, "free")):
             bid = uuid.UUID(b["id"])
             await s.execute(update(Business).where(Business.id == bid).values(created_at=old))
@@ -49,7 +50,7 @@ async def test_retention_reads_subscriptions_by_age(
     six = got["after_6_months"]
     assert six["businesses"] >= 2 and six["still_paying"] >= 1 and 0 < six["share"] < 1
     assert six["monthly_churn"] > 0.05 and got["verdict"] == "failing"  # half left inside six months
-    assert got["after_12_months"]["businesses"] == 0
+    assert got["after_12_months"]["businesses"] == before  # these two are not a year old
 
 
 async def test_the_desk_structure_is_a_lawyers_answer_per_country(app: Any, services: Services, founder: Any) -> None:

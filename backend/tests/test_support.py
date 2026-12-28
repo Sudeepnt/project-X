@@ -12,6 +12,7 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select, update
 
 from projectx.kernel import keys
@@ -299,6 +300,7 @@ async def test_promises_lists_and_quiet_questions(services: Services, founder: A
     assert (await _see(founder, business, a))["status"] == "solved"
 
 
+@pytest.mark.usefixtures("pays_per_check")
 async def test_handing_a_question_to_our_people(
     services: Services, settings: Settings, founder: Any, app: Any, business: dict[str, Any]
 ) -> None:

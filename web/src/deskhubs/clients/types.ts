@@ -1,5 +1,7 @@
 /** What the server sends for the businesses we look after (spine/bench/clients.py). */
 
+import type { Included } from "@/lib/checks";
+
 export interface Person {
   name: string;
   away: boolean;
@@ -66,6 +68,7 @@ export interface HelpWallet {
   available_minor?: number;
   touch_price_minor?: number;
   touches_left?: number | null;
+  included?: Included;
   entries?: WalletEntry[];
 }
 
