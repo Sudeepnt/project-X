@@ -1,6 +1,8 @@
 /** Small pieces several tabs share. */
+
 import { ArrowLeft, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { WhoseYes } from "@/components/review";
 import { Badge, Button, Input } from "@/components/ui";
 import { areaPath, recordPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
@@ -59,8 +61,7 @@ export function Note({ children, className }: { children: ReactNode; className?:
 export function WaitingForYes({ bid, decisionId, children }: { bid: string; decisionId: string; children: ReactNode }) {
   return (
     <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
-      <span className="font-medium">Waiting for your yes.</span> {children}{" "}
-      <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
+      <WhoseYes bid={bid} id={decisionId} /> {children} <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
     </p>
   );
 }

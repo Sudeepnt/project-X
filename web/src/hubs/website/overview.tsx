@@ -135,7 +135,7 @@ function Status({ bid, site }: { bid: string; site: Site }) {
             <h2 className="text-[19px] font-semibold tracking-[-0.02em]">
               {live ? "Your website is live" : "Your website is a draft"}
             </h2>
-            <Pill word={waiting ? { label: "Waiting for your yes", tone: "warning" } : siteWord(site.status)} />
+            <Pill word={waiting ? { label: "Waiting for a yes", tone: "warning" } : siteWord(site.status)} />
             {site.live?.on ? (
               <button type="button" onClick={() => setTab("living")} className="rounded-full">
                 <Badge tone="accent">

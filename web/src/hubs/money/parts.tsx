@@ -1,8 +1,10 @@
 /** Pieces the tabs of this hub share. */
+
 import { ArrowLeft, Check, Copy, Plus, Search, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MoneyInput } from "@/components/kit";
+import { WhoseYes } from "@/components/review";
 import { Badge, Button, Field, Input, Skeleton } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { nameFor } from "@/lib/contact";
@@ -83,8 +85,7 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "war
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
     <Notice tone="warning">
-      <span className="font-medium">Waiting for your yes. </span>
-      {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
+      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
     </Notice>
   );
 }

@@ -1,25 +1,43 @@
-import { useNavigate, useParams } from "@tanstack/react-router";
-import { CheckCircle2 } from "lucide-react";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { CheckCircle2, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { DecisionList } from "@/components/decision";
+import { TEAM } from "@/components/review";
 import { Button, Card, EmptyState, PageHeader, Segmented } from "@/components/ui";
-import { bpath, useApi, useBid, useList } from "@/lib/queries";
+import { WhoReviews } from "@/components/who-reviews";
+import { BRAND } from "@/lib/brand";
+import { formatNumber } from "@/lib/format";
+import { bpath, useApi, useBid, useList, useSees } from "@/lib/queries";
 import type { Decision } from "@/lib/types";
 import { LoadError, Loading } from "./system";
 
-type Filter = "pending" | "approval" | "manual_task" | "history";
+type Filter = "pending" | "approval" | "manual_task" | "projectx" | "history";
+const ASKS: Record<Filter, string> = {
+  pending: "?status=pending&who=you&limit=50",
+  approval: "?status=pending&who=you&kind=approval&limit=50",
+  manual_task: "?status=pending&who=you&kind=manual_task&limit=50",
+  projectx: "?status=pending&who=projectx&limit=50",
+  history: "?status=closed&limit=50",
+};
+const EMPTY: Record<Filter, [string, string]> = {
+  pending: ["You're all caught up", "New decisions appear here and on your home."],
+  approval: ["You're all caught up", "New decisions appear here and on your home."],
+  manual_task: ["Nothing to do by hand", "Tasks only you can do appear here."],
+  projectx: [`Nothing is with the ${TEAM}`, "Open a card and choose to send it. You see here who has it."],
+  history: ["No history yet", "What you answered shows here."],
+};
 
 export function Decisions() {
   const bid = useBid();
   const { id } = useParams({ strict: false }) as { id?: string };
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<Filter>("pending");
-  const query =
-    filter === "history"
-      ? "?status=closed&limit=50"
-      : filter === "pending"
-        ? "?status=pending&limit=50"
-        : `?status=pending&kind=${filter}&limit=50`;
+  const { show } = useSearch({ strict: false }) as { show?: Filter };
+  const filter: Filter = show && show in ASKS ? show : "pending";
+  const search = (f: Filter) => (f === "pending" ? {} : { show: f }) as never;
+  const setFilter = (f: Filter) => navigate({ to: `/b/${bid}/decisions` as string, search: search(f) });
+  const [choosing, setChoosing] = useState(false);
+  const whole = useSees(bid);
+  const count = useApi<{ pending: number; with_projectx: number }>(bpath(bid, "/decisions/count")).data;
   const {
     rows: items,
     error,
@@ -27,13 +45,14 @@ export function Decisions() {
     hasMore,
     more,
     loadingMore,
-  } = useList<Decision>(bpath(bid, `/decisions${query}`), "items", {
+  } = useList<Decision>(bpath(bid, `/decisions${ASKS[filter]}`), "items", {
     refetchInterval: 30_000,
   });
   // A link to one card always shows that card, even when it is answered already or far down the list.
   const elsewhere = !!id && !!items && !items.some((d) => d.id === id);
   const one = useApi<Decision>(elsewhere ? bpath(bid, `/decisions/${id}`) : null);
-  const open = (did: string | null) => navigate({ to: did ? `/b/${bid}/decisions/${did}` : `/b/${bid}/decisions` });
+  const open = (did: string | null) =>
+    navigate({ to: did ? `/b/${bid}/decisions/${did}` : `/b/${bid}/decisions`, search: search(filter) });
 
   return (
     <div>
@@ -41,18 +60,29 @@ export function Decisions() {
         title="Waiting for you"
         subtitle="Everything the system wants to do that needs your yes. Nothing public, costly or irreversible happens without it."
         actions={
-          <Segmented
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "pending", label: "Waiting" },
-              { value: "approval", label: "Approvals" },
-              { value: "manual_task", label: "Tasks" },
-              { value: "history", label: "History" },
-            ]}
-          />
+          whole ? (
+            <Button icon={<UsersRound className="size-4" />} onClick={() => setChoosing(true)}>
+              Who reviews what
+            </Button>
+          ) : null
         }
       />
+      <Segmented
+        className="mb-4"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: "pending", label: "Waiting" },
+          { value: "approval", label: "Approvals" },
+          { value: "manual_task", label: "Tasks" },
+          {
+            value: "projectx",
+            label: `With ${BRAND.name}${count?.with_projectx ? ` ${formatNumber(count.with_projectx)}` : ""}`,
+          },
+          { value: "history", label: "History" },
+        ]}
+      />
+      <WhoReviews bid={bid} open={choosing} onClose={() => setChoosing(false)} />
       {elsewhere && one.data ? (
         <Card className="mb-5 overflow-hidden">
           <DecisionList bid={bid} items={[one.data]} openId={one.data.id} onToggle={open} />
@@ -71,11 +101,7 @@ export function Decisions() {
           {items?.length ? (
             <DecisionList bid={bid} items={items} openId={id ?? null} onToggle={open} />
           ) : (
-            <EmptyState
-              icon={<CheckCircle2 className="size-6" />}
-              title={filter === "history" ? "No history yet" : "You're all caught up"}
-              body="New decisions appear here and on your home."
-            />
+            <EmptyState icon={<CheckCircle2 className="size-6" />} title={EMPTY[filter][0]} body={EMPTY[filter][1]} />
           )}
           {hasMore ? (
             <div className="p-4 text-center hairline-t">

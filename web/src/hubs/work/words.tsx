@@ -1,6 +1,8 @@
 /** Plain words for what the server sends. Anything unknown is still shown, in words, with a quiet badge. */
+
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { WhoseYes } from "@/components/review";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatDate, sentence } from "@/lib/format";
@@ -27,7 +29,7 @@ const PRIORITY: Words = {
   low: ["Low", "neutral"],
 };
 const ORDER: Words = {
-  draft: ["Waiting for your yes", "warning"],
+  draft: ["Waiting for a yes", "warning"],
   sent: ["Sent", "accent"],
   delivered: ["Delivered", "good"],
   cancelled: ["Not ordered", "neutral"],
@@ -155,7 +157,7 @@ export function useGo(): (to: string, replace?: boolean) => void {
 export function WaitingForYes({ bid, decisionId, children }: { bid: string; decisionId: string; children: ReactNode }) {
   return (
     <p className="rounded-xl bg-warning/12 px-3.5 py-2.5 text-sm">
-      <span className="font-medium">Waiting for your yes.</span> {children}{" "}
+      <WhoseYes bid={bid} id={decisionId} /> {children}{" "}
       <Go to={`/b/${bid}/decisions/${decisionId}`}>Open the decision</Go>
     </p>
   );

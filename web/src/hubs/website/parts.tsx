@@ -1,8 +1,10 @@
 /** Pieces the tabs of this hub share. */
+
 import { Check, ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTab } from "@/components/kit";
+import { WhoseYes } from "@/components/review";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { Link } from "@/lib/nav";
@@ -107,8 +109,7 @@ export function Notice({
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
     <Notice tone="warning">
-      <span className="font-medium">Waiting for your yes. </span>
-      {children} <Go to={decisionPath(bid, id)}>Open the request</Go>
+      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the request</Go>
     </Notice>
   );
 }

@@ -42,6 +42,7 @@ from projectx.kernel import keys
 from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.services import Services
+from projectx.spine.bench.review import with_us
 from projectx.spine.bus import BusContext, on
 from projectx.spine.context.proactive import get_settings, in_quiet_hours, register_deliverer
 from projectx.spine.decisions import service as decisions
@@ -360,6 +361,8 @@ async def on_proposed(ctx: BusContext) -> dict[str, Any] | None:
         d = await session.get(Decision, uuid.UUID(ctx.data["decision_id"]))
         if d is None or d.status != "pending":
             return {"skipped": "not waiting"}
+        if await session.scalar(select(Decision.id).where(Decision.id == d.id, with_us())) is not None:
+            return {"skipped": "the Project X team has it"}
         has = await session.scalar(
             select(func.count())
             .select_from(FounderChannel)

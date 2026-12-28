@@ -106,7 +106,7 @@ const VERDICT_MEANS: Record<string, string> = {
 export const verdictMeans = (s: string): string | null => VERDICT_MEANS[s] ?? null;
 
 const SIGNING: Record<string, Word> = {
-  draft: { label: "Waiting for your yes", tone: "warning" },
+  draft: { label: "Waiting for a yes", tone: "warning" },
   sent: { label: "Sent, waiting for signatures", tone: "accent" },
   completed: { label: "Everyone signed", tone: "good" },
   void: { label: "Cancelled, the text changed", tone: "neutral" },

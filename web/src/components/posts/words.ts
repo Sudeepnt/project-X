@@ -1,4 +1,5 @@
 /** What the screens say about a post, and how each platform counts and cuts its words. */
+import { BRAND } from "@/lib/brand";
 import type { ContentItem, PlatformInfo, PostFile } from "@/lib/types";
 
 type Tone = "neutral" | "accent" | "good" | "warning" | "critical";
@@ -7,6 +8,11 @@ type Tone = "neutral" | "accent" | "good" | "warning" | "critical";
 const STATES: Record<string, { word: string; tone: Tone; says: string }> = {
   writing: { word: "Being written", tone: "accent", says: "This takes a moment. It shows here by itself." },
   to_approve: { word: "Waiting for your yes", tone: "warning", says: "It goes out only when you say yes." },
+  with_us: {
+    word: `With the ${BRAND.name} team`,
+    tone: "accent",
+    says: "One of our people reviews it for you. It goes out at its time once they say yes.",
+  },
   by_hand: {
     word: "You post this one",
     tone: "warning",
@@ -47,7 +53,18 @@ export const stateOf = (state: string) =>
 export const NEEDS_YOU = new Set(["to_approve", "by_hand", "needs_picture", "blocked", "unsure", "failed"]);
 /** The states where the time can still be changed. */
 export const CAN_MOVE = new Set([
-  ...["to_approve", "by_hand", "needs_picture", "turned_down", "missed", "scheduled", "failed", "archived", "draft"],
+  ...[
+    "to_approve",
+    "with_us",
+    "by_hand",
+    "needs_picture",
+    "turned_down",
+    "missed",
+    "scheduled",
+    "failed",
+    "archived",
+    "draft",
+  ],
 ]);
 
 const POST_STATES: Record<string, { word: string; tone: Tone }> = {

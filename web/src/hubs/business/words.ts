@@ -69,7 +69,7 @@ const LABEL: Record<string, string> = {
   subscriber: "Subscriber",
   lead: "Lead",
   customer: "Customer",
-  pending: "Waiting for your yes",
+  pending: "Waiting for a yes",
   shadow: "On trial, not sent",
   todo: "To do",
 };

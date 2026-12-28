@@ -227,7 +227,7 @@ async def test_always_send_to_project_x_then_an_operator_claims_edits_approves_a
     assert nxt.handler == "projectx" and nxt.routed_by == "rule" and nxt.charge_minor == 25
 
     # The named operator sees both at once; the backup doesn't yet; a stranger needs staff to add them.
-    q = (await asha.get("/api/v1/bench/queue")).json()["items"]
+    q = [i for i in (await asha.get("/api/v1/bench/queue")).json()["items"] if i["business_id"] == str(bid)]
     assert {i["item_id"] for i in q} >= {str(item.id), str(nxt.id)} and all(i["role"] == "primary" for i in q)
     assert not [i for i in (await ravi.get("/api/v1/bench/queue")).json()["items"] if i["business_id"] == str(bid)]
     assert (await founder.get("/api/v1/bench/queue")).status_code == 403
@@ -241,7 +241,7 @@ async def test_always_send_to_project_x_then_an_operator_claims_edits_approves_a
     packet = (await asha.get(path)).json()
     assert packet["decision"]["payload"] == {"to": "lead-1", "subject": "Hello"}
     # the item, its card and the written steps for its pack; nothing else of the business
-    assert set(packet) == {"item", "business", "decision", "how_its_done"}
+    assert set(packet) == {"item", "business", "always", "decision", "how_its_done"}
 
     async with services.db.tenant(bid) as s:  # five minutes of work
         await s.execute(

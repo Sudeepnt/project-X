@@ -16,12 +16,19 @@ import { Checks, DisputePanel, Disputes } from "@/village/StaffTabs";
 import type { DeskHouse, DeskView, QueueItem, TeamRow } from "@/village/types";
 import { type Mark, type Place, VillageView } from "@/village/VillageView";
 import { DESK, WorkPanel } from "@/village/WorkPanel";
-import { waited } from "@/village/words";
+import { dueIn, waited } from "@/village/words";
 import { LoadError } from "./system";
 
 type Tab = "work" | "join" | "disputes";
 const MARKS: Mark[] = [{ id: "office", kind: "office", name: BRAND.name }];
 
+/** A post that goes out within the hour, say: it can't wait its turn. */
+const dueSoon = (q: QueueItem) => q.due_minutes !== null && q.due_minutes <= 60;
+/** "Review: content publishing" for a card a client sent us; the kind of help for the rest. */
+const what = (q: QueueItem) =>
+  q.about && (q.kind === "approve" || q.kind === "choose")
+    ? `Review: ${q.about.charAt(0).toLowerCase()}${q.about.slice(1)}`
+    : (KIND[q.kind] ?? sentence(q.kind));
 const late = (h: DeskHouse) => h.urgent > 0 || h.oldest_minutes >= 120;
 
 function Queue({ items, onOpen }: { items: QueueItem[]; onOpen: (q: QueueItem) => void }) {
@@ -37,17 +44,28 @@ function Queue({ items, onOpen }: { items: QueueItem[]; onOpen: (q: QueueItem) =
             <span
               className={cn(
                 "size-2.5 shrink-0 rounded-full",
-                q.mine ? "bg-primary" : q.priority <= 30 || q.waiting_minutes >= 120 ? "bg-destructive" : "bg-warning",
+                q.mine
+                  ? "bg-primary"
+                  : dueSoon(q) || q.priority <= 30 || q.waiting_minutes >= 120
+                    ? "bg-destructive"
+                    : "bg-warning",
               )}
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium">{q.business}</span>
               <span className="block truncate text-xs text-muted-foreground">
-                {KIND[q.kind] ?? sentence(q.kind)}
+                {what(q)}
                 {q.role === "backup" ? ", as backup" : ""}
               </span>
             </span>
-            <span className="tabular shrink-0 text-xs text-muted-foreground">{waited(q.waiting_minutes)}</span>
+            <span className="tabular shrink-0 text-end text-xs text-muted-foreground">
+              <span className="block">{waited(q.waiting_minutes)}</span>
+              {q.due_minutes === null || q.due_minutes > 24 * 60 ? null : (
+                <span className={cn("block font-medium", dueSoon(q) ? "text-destructive" : "text-foreground/80")}>
+                  {q.due_minutes > 0 ? `wanted ${dueIn(q.due_minutes)}` : "time has passed"}
+                </span>
+              )}
+            </span>
           </button>
         </li>
       ))}
@@ -286,7 +304,7 @@ export function Desk() {
                     {theirs.map((q) => (
                       <li key={q.item_id} className="flex items-center justify-between gap-3">
                         <span className="min-w-0">
-                          <span className="block text-sm">{KIND[q.kind] ?? sentence(q.kind)}</span>
+                          <span className="block text-sm">{what(q)}</span>
                           <span className="block text-xs text-muted-foreground">
                             Waiting {waited(q.waiting_minutes)}
                           </span>

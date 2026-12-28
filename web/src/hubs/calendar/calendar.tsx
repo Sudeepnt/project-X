@@ -112,8 +112,8 @@ export function CalendarTab({
       {waiting.length ? (
         <Notice tone="warning" className="mb-3">
           {waiting.length === 1
-            ? "1 invitation here has not gone out: it waits for your yes."
-            : `${waiting.length} invitations here have not gone out: they wait for your yes.`}{" "}
+            ? "1 invitation here has not gone out: it waits for a yes."
+            : `${waiting.length} invitations here have not gone out: they wait for a yes.`}{" "}
           {waiting.length === 1 && waiting[0]?.invite_decision_id ? (
             <Go to={decisionPath(bid, waiting[0].invite_decision_id)}>Open the card</Go>
           ) : (

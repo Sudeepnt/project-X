@@ -262,7 +262,7 @@ export function WeekGrid({
                     ) : null}
                     {height >= 50 && waiting ? (
                       <span className="block truncate font-medium text-warning">
-                        {yoursToTell(p.e) ? "Yours to invite" : "Waits for your yes"}
+                        {yoursToTell(p.e) ? "Yours to invite" : "Waits for a yes"}
                       </span>
                     ) : null}
                     {height >= 50 && !waiting && p.e.kind !== "meeting" ? (

@@ -69,6 +69,7 @@ async def _seed(services: Services) -> None:
     from projectx.modules.gtm.growth.landing import create_page, publish_page
     from projectx.modules.gtm.inbox.service import ingest
     from projectx.modules.gtm.models import ContentItem, Post
+    from projectx.spine.bench import wallet
     from projectx.spine.decisions.models import Decision
     from projectx.spine.decisions.service import approve
     from projectx.spine.jobs.queue import enqueue
@@ -118,6 +119,7 @@ async def _seed(services: Services) -> None:
         loaded = await session.get(Business, bid)
         assert loaded is not None
         business = loaded
+        await wallet.adjust(session, bid, 1500, "Practice credit", uid, services.settings)
         for platform, followers in (
             ("instagram", 8400),
             ("x", 3100),

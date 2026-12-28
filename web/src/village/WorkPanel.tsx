@@ -1,28 +1,28 @@
 /** One piece of work in an employee's hands: what it is, how it's done, and the ways to finish it. */
 import { type FormEvent, useState } from "react";
-import { Button, Field, Input, Select, Skeleton, Textarea } from "@/components/ui";
+import { CardBody, type CardFacts } from "@/components/decision";
+import { Badge, Button, Field, Input, Select, Skeleton, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import { formatMoney, sentence } from "@/lib/format";
+import { formatDateTime, sentence } from "@/lib/format";
 import { useAction, useApi } from "@/lib/queries";
-import { Heading, Line, Panel } from "./panel";
+import { Heading, Panel } from "./panel";
+import { dueIn } from "./words";
 
 interface Packet {
   item: { id: string; title: string; details: string; kind: string; pack: string | null };
   business: { id: string; name: string | null };
-  decision: {
-    id: string;
-    kind: string;
-    status: string;
-    title: string;
-    summary: string;
-    why_now: string | null;
-    payload: Record<string, unknown>;
-    options: { key: string; label: string }[] | null;
-    cost_minor: number | null;
-    currency: string | null;
-    if_no: string | null;
-    undo: string | null;
-  } | null;
+  /** It came by the client's standing choice ("always send"), not one by one. */
+  always: boolean;
+  decision:
+    | (CardFacts & {
+        id: string;
+        kind: string;
+        status: string;
+        title: string;
+        options: { key: string; label: string }[] | null;
+        wanted_by: string | null;
+      })
+    | null;
   how_its_done: { steps?: string[] } | null;
 }
 
@@ -37,12 +37,15 @@ const REASONS = [
 ];
 
 export const DESK = "/api/v1/village/desk";
+const minutesTo = (iso: string) => Math.round((new Date(iso).getTime() - Date.now()) / 60_000);
 
 export function WorkPanel({ business, item, onClose }: { business: string; item: string; onClose: () => void }) {
   const path = `/api/v1/bench/items/${business}/${item}`;
   const { data, error } = useApi<Packet>(path);
   const [mode, setMode] = useState<"done" | "return" | "reject" | null>(null);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<Record<string, string>>({}); // fields of the card, by name
+  const [posts, setPosts] = useState<Record<string, string>>({}); // the words of a post, by place
+  const [reply, setReply] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [learned, setLearned] = useState("");
   const [reason, setReason] = useState("other");
@@ -60,9 +63,24 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
     );
   const d = data.decision;
   const decides = d?.status === "pending" && d.kind !== "manual_task";
+  const answering = typeof d?.preview?.incoming === "string";
   const words = Object.entries(d?.payload ?? {}).filter(
-    ([, v]) => typeof v === "string" && v.length > 0 && !/^[0-9a-f-]{36}$/.test(v as string),
+    ([k, v]) =>
+      typeof v === "string" &&
+      v.length > 0 &&
+      !/^[0-9a-f-]{36}$/.test(v) &&
+      !/(_id|_at|_type|_key|_hash)$/.test(k) &&
+      !(answering && k === "text"), // the reply has its own box
   );
+  const patch: Record<string, unknown> = {
+    ...edits,
+    ...(reply != null ? { text: reply } : {}),
+    ...(Object.keys(posts).length
+      ? { edits: Object.fromEntries(Object.entries(posts).map(([k, text]) => [k, { text }])) }
+      : {}),
+  };
+  const changed = Object.keys(patch).length > 0;
+  const due = d?.status === "pending" ? (d.wanted_by ?? d.expires_at) : null;
   const send = (how: string, body: object) => finish.mutate({ how, body });
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -136,11 +154,9 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
                   variant="primary"
                   loading={finish.isPending}
                   disabled={!!d?.options?.length && !option}
-                  onClick={() =>
-                    send("approve", { payload_patch: Object.keys(edits).length ? edits : null, option: option || null })
-                  }
+                  onClick={() => send("approve", { payload_patch: changed ? patch : null, option: option || null })}
                 >
-                  {Object.keys(edits).length ? "Approve with my edits" : "Approve"}
+                  {changed ? "Approve with my edits" : "Approve"}
                 </Button>
                 <Button onClick={() => setMode("reject")}>Reject</Button>
               </>
@@ -161,13 +177,26 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
       ) : null}
       {d ? (
         <>
-          <Heading>{d.title}</Heading>
-          <p className="text-sm whitespace-pre-wrap">{d.summary}</p>
-          <div className="mt-2">
-            {d.why_now ? <p className="text-[13px] text-foreground/80">{d.why_now}</p> : null}
-            {d.cost_minor ? <Line label="Costs">{formatMoney(d.cost_minor, d.currency ?? "USD")}</Line> : null}
-            {d.if_no ? <Line label="If not">{d.if_no}</Line> : null}
-            {d.undo ? <Line label="Undo">{d.undo}</Line> : null}
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {due ? (
+              <Badge tone={minutesTo(due) <= 60 ? "critical" : "warning"}>
+                {minutesTo(due) > 0 ? `Wanted ${dueIn(minutesTo(due))}` : "Its time has passed"}
+              </Badge>
+            ) : null}
+            <Badge>{data.always ? "They always send us this kind" : "They sent this one"}</Badge>
+          </div>
+          {due ? <p className="mb-4 text-[13px] text-muted-foreground">{formatDateTime(due)}, your time.</p> : null}
+          {d.title !== data.item.title ? <Heading>{d.title}</Heading> : null}
+          <div className="space-y-5">
+            <CardBody
+              d={d}
+              editable={decides}
+              edits={posts}
+              setEdits={setPosts}
+              reply={reply}
+              setReply={setReply}
+              forUs
+            />
           </div>
           {decides && d.options?.length ? (
             <Field label="Choose one" className="mt-3">
@@ -184,7 +213,8 @@ export function WorkPanel({ business, item, onClose }: { business: string; item:
             </Field>
           ) : null}
           {decides && words.length ? (
-            <div className="mt-4 space-y-3">
+            <div className="mt-5 space-y-3">
+              <h3 className="text-[13px] font-semibold">Change the words here</h3>
               {words.map(([k, v]) => (
                 <Field key={k} label={sentence(k)}>
                   {(id) => (

@@ -11,7 +11,7 @@ const word = (map: Record<string, Word>, key: string | null | undefined): Word =
 const plain = (map: Record<string, string>, key: string | null | undefined): string =>
   (key ? map[key] : undefined) ?? (key ? sentence(key) : "");
 
-export const WAITING: Word = { label: "Waiting for your yes", tone: "warning" };
+export const WAITING: Word = { label: "Waiting for a yes", tone: "warning" };
 
 const SITE: Record<string, Word> = {
   draft: { label: "Draft", tone: "neutral" },
@@ -73,13 +73,13 @@ export const whereWord = (where: string): string => plain(WHERE, where);
 const NUDGE: Record<string, Word> = {
   approved: { label: "Live", tone: "good" },
   needs_your_yes: WAITING,
-  changed_needs_your_yes: { label: "Changed, waiting for your yes", tone: "warning" },
+  changed_needs_your_yes: { label: "Changed, waiting for a yes", tone: "warning" },
   off: { label: "Off", tone: "neutral" },
   on: { label: "On", tone: "good" },
 };
 const NUDGE_NOT_SENT: Record<string, Word> = {
   needs_your_yes: { label: "Needs your yes", tone: "warning" },
-  changed_needs_your_yes: { label: "Changed, needs your yes", tone: "warning" },
+  changed_needs_your_yes: { label: "Changed, needs a yes", tone: "warning" },
 };
 /** "Waiting" only once a request has really been sent; before that the words still need sending. */
 export const nudgeWord = (status: string, sent: boolean): Word =>

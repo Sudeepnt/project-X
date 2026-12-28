@@ -3,11 +3,21 @@
  * what each department did and needs, the simulation's opinion, and one box to ask for anything.
  * Everything else is one step away (the menu's "Everything", search, and the links on these cards).
  */
-import { ChartNoAxesColumn, CheckCircle2, HeartHandshake, Landmark, TrendingUp, Users } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  CheckCircle2,
+  ChevronRight,
+  HeartHandshake,
+  Landmark,
+  TrendingUp,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { NumberCard } from "@/components/charts";
 import { DecisionList } from "@/components/decision";
 import { fromMinor, toMinor } from "@/components/kit";
+import { TEAM } from "@/components/review";
 import { Button, Card, CardHeader, EmptyState } from "@/components/ui";
 import { formatDate, formatMoney, formatNumber, formatPercent, sentence } from "@/lib/format";
 import { Link } from "@/lib/nav";
@@ -131,6 +141,19 @@ export function Waiting({ bid, c }: { bid: string; c: CockpitData }) {
           body="When something needs your judgement, it lands here first."
         />
       )}
+      {c.decisions.with_projectx ? (
+        <Link
+          to={`/b/${bid}/decisions` as string}
+          search={{ show: "projectx" } as never}
+          className="flex items-center gap-2 px-5 py-3 text-[13px] text-foreground/80 hairline-t hover:text-link"
+        >
+          <UsersRound aria-hidden className="size-4 shrink-0 text-brand" />
+          {c.decisions.with_projectx === 1
+            ? `1 is with the ${TEAM}`
+            : `${formatNumber(c.decisions.with_projectx)} are with the ${TEAM}`}
+          <ChevronRight aria-hidden className="ms-auto size-4 text-muted-foreground rtl:rotate-180" />
+        </Link>
+      ) : null}
     </Card>
   );
 }

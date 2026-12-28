@@ -1,7 +1,9 @@
 /** Small pieces the tabs of this hub share. */
+
 import { ArrowLeft, Check, Copy, Plus, Search, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { WhoseYes } from "@/components/review";
 import { Badge, Button, Field, Input } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -90,8 +92,7 @@ export function WaitingForYes({
 }) {
   return (
     <Note tone="warning" className={className}>
-      <span className="font-medium">Waiting for your yes.</span> {children}{" "}
-      <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
+      <WhoseYes bid={bid} id={decisionId} /> {children} <Go to={decisionPath(bid, decisionId)}>Open the decision</Go>
     </Note>
   );
 }

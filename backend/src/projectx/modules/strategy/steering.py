@@ -356,6 +356,7 @@ async def _sections(session: AsyncSession, business: Business, period: str) -> l
     from projectx.modules.strategy.models import Objective
     from projectx.modules.strategy.risks import register
     from projectx.modules.strategy.service import company_numbers, find_risks, metric_value, objective_state
+    from projectx.spine.bench.review import with_us
     from projectx.spine.brain import steer
     from projectx.spine.decisions.models import Decision
 
@@ -388,7 +389,7 @@ async def _sections(session: AsyncSession, business: Business, period: str) -> l
         (
             await session.execute(
                 select(Decision)
-                .where(Decision.status == "pending")
+                .where(Decision.status == "pending", ~with_us())
                 .order_by(Decision.priority, Decision.created_at)
                 .limit(10)
             )

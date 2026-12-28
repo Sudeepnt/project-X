@@ -1,5 +1,7 @@
 /** Pieces the tabs of this hub share. */
+
 import type { ReactNode } from "react";
+import { WhoseYes } from "@/components/review";
 import { Badge, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -82,8 +84,7 @@ export function Notice({
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
     <Notice tone="warning">
-      <span className="font-medium">Waiting for your yes.</span> {children}{" "}
-      <Go to={decisionPath(bid, id)}>Open the card</Go>
+      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
     </Notice>
   );
 }

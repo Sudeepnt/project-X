@@ -262,7 +262,7 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                               <p className="mt-1 text-[13px] text-foreground/80">
                                 {formatMoney(c.refund_minor, c.currency)} of it goes back to the customer as a refund.{" "}
                                 {c.refund_decision_id ? (
-                                  <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for your yes</Go>
+                                  <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for a yes</Go>
                                 ) : null}
                               </p>
                             ) : null}

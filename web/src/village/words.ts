@@ -28,6 +28,9 @@ export function waited(minutes: number): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
+/** "in 40 min", for something wanted later. */
+export const dueIn = (minutes: number): string => (minutes < 1 ? "now" : `in ${waited(minutes)}`);
+
 export const listOf = (text: string): string[] =>
   text
     .split(/[,\n]/)

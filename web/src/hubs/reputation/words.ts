@@ -12,7 +12,7 @@ const w = (label: string, tone: Tone = "neutral"): Word => ({ label, tone });
 const look = (words: Record<string, Word>, value: string): Word => words[value] ?? w(sentence(value));
 
 const ANSWER: Record<string, Word> = {
-  waiting: w("Answer waits for your yes", "warning"),
+  waiting: w("Answer waits for a yes", "warning"),
   to_paste: w("Answer ready to paste", "accent"),
   by_hand: w("Answer ready to paste", "accent"),
   sending: w("On its way", "accent"),
@@ -24,7 +24,7 @@ export const answerWord = (v: string) => look(ANSWER, v);
 
 /** Where a decision card stands, when the thing itself has nothing more to say. */
 const CARD: Record<string, Word> = {
-  pending: w("Waiting for your yes", "warning"),
+  pending: w("Waiting for a yes", "warning"),
   approved: w("On its way", "accent"),
   executing: w("On its way", "accent"),
   executed: w("Sent", "good"),
@@ -65,7 +65,7 @@ export const episodeWord = (e: { status: string; decision_status?: string | null
   e.status === "published"
     ? look(EPISODE, e.status)
     : e.decision_status === "pending"
-      ? w("Waiting for your yes", "warning")
+      ? w("Waiting for a yes", "warning")
       : onItsWay(e)
         ? w("Going out", "accent")
         : look(EPISODE, e.status);
@@ -174,7 +174,7 @@ export const DRAWN = new Set([
 ]);
 const VERSION: Record<string, Word> = {
   needs_media: w("Needs a picture", "warning"),
-  needs_review: w("Waiting for your yes", "warning"),
+  needs_review: w("Waiting for a yes", "warning"),
   manual: w("You post this one", "accent"),
   ready: w("Ready", "good"),
   scheduled: w("Scheduled", "accent"),

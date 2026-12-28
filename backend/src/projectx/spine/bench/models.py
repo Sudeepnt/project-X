@@ -145,6 +145,7 @@ class BenchQueueItem(Base):
     status: Mapped[str] = mapped_column(String(12), default="open")  # open | claimed | closed
     operator_id: Mapped[uuid.UUID | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    due_at: Mapped[datetime | None]  # when the work is wanted by, or its card runs out
     claimed_at: Mapped[datetime | None]
     # The operator's scorecard reads these numbers, so it never has to open a business's records.
     closed_at: Mapped[datetime | None]

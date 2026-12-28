@@ -60,7 +60,7 @@ export function purchaseWord(p: Purchase): Word {
     return p.quotes.length ? say("Needs another price", "warning") : say("Needs a price", "warning");
   if (p.status === "approved") return say("Approved", "good");
   if (p.status === "asked") {
-    if (waits(p)) return say("Waiting for your yes", "warning");
+    if (waits(p)) return say("Waiting for a yes", "warning");
     const a = said(p);
     if (a === "no") return p.decision_status === "expired" ? say("Nobody answered in time") : say("Turned down");
     if (a === "failed") return say("It couldn't be booked", "critical");
@@ -74,7 +74,7 @@ export function tripWord(t: Trip): Word {
   if (t.status === "approved") return say("Approved", "good");
   if (t.status === "closed") return say("Finished");
   if (t.status === "asked") {
-    if (waits(t)) return say("Waiting for your yes", "warning");
+    if (waits(t)) return say("Waiting for a yes", "warning");
     const a = said(t);
     if (a === "no") return t.decision_status === "expired" ? say("Nobody answered in time") : say("Turned down");
     if (a === "failed") return say("It couldn't be approved", "critical");

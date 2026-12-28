@@ -9,7 +9,7 @@ export interface Word {
 
 const word = (map: Record<string, Word>, key: string): Word => map[key] ?? { label: sentence(key), tone: "neutral" };
 
-export const WAITING: Word = { label: "Waiting for your yes", tone: "warning" };
+export const WAITING: Word = { label: "Waiting for a yes", tone: "warning" };
 
 const INVOICE: Record<string, Word> = {
   draft: { label: "Draft", tone: "neutral" },

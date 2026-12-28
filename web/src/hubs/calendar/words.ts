@@ -33,7 +33,7 @@ export function inviteWord(e: CalEvent): Word | null {
   const state = e.invite_state ?? (e.invite_decision_id ? "waiting" : null);
   if (state === "sending") return { label: "Being sent now", tone: "accent" };
   if (e.status === "cancelled") {
-    if (state === "waiting") return { label: "Telling people waits for your yes", tone: "warning" };
+    if (state === "waiting") return { label: "Telling people waits for a yes", tone: "warning" };
     if (state === "yours") return { label: "Yours to tell the people invited", tone: "warning" };
     return null;
   }
@@ -45,8 +45,8 @@ export function inviteWord(e: CalEvent): Word | null {
   }
   if (state === "waiting") {
     return e.invited
-      ? { label: "New time waiting for your yes", tone: "warning" }
-      : { label: "Invitation waiting for your yes", tone: "warning" };
+      ? { label: "New time waiting for a yes", tone: "warning" }
+      : { label: "Invitation waiting for a yes", tone: "warning" };
   }
   if (state === "failed") return { label: "The invitation could not be sent", tone: "critical" };
   if (state) return { label: sentence(state), tone: "neutral" };

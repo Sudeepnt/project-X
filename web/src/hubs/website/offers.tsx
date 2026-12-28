@@ -124,7 +124,7 @@ function WaitingToGoLive({ bid, site, items }: { bid: string; site: Site; items:
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="min-w-0 flex-1 basis-60">On your draft, not seen by visitors yet: {names}</span>
         {site.pending_decision_id ? (
-          <Go to={`/b/${bid}/decisions/${site.pending_decision_id}`}>Waiting for your yes</Go>
+          <Go to={`/b/${bid}/decisions/${site.pending_decision_id}`}>Waiting for a yes</Go>
         ) : (
           <Button size="sm" variant="primary" loading={publish.isPending} onClick={() => publish.mutate()}>
             {site.status === "published" ? "Put it live" : "Put my website live"}

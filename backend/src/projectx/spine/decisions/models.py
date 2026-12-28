@@ -60,6 +60,7 @@ class Decision(IdMixin, TimestampMixin, TenantMixin, Base):
     subject_type: Mapped[str | None] = mapped_column(String(50))
     subject_id: Mapped[uuid.UUID | None]
     priority: Mapped[int] = mapped_column(SmallInteger, default=50)
+    wanted_by: Mapped[datetime | None]  # when it should have happened (a post's time); a yes can still come later
     expires_at: Mapped[datetime | None]
     requested_by: Mapped[str] = mapped_column(String(100))
     decided_by: Mapped[uuid.UUID | None]

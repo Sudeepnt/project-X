@@ -107,7 +107,7 @@ export function outgoingWord(o: Pick<Outgoing, "status" | "last_decision">): Wor
     if (d === "expired" || d === "cancelled") return ["Never sent", "neutral"];
     if (d === "failed") return ["Could not be sent", "critical"];
     if (d === "approved" || d === "executing") return ["Being sent", "accent"];
-    if (d === "pending") return ["Waiting for your yes", "warning"];
+    if (d === "pending") return ["Waiting for a yes", "warning"];
     // Where the AI may only write drafts, a person sends it themselves and ticks it off.
     if (d === "done") return ["You marked it done", "neutral"];
     return ["Not sent", "neutral"];

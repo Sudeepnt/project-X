@@ -2,6 +2,7 @@
 import { Archive, CalendarClock, Check, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { ChecksList } from "@/components/decision";
+import { HandedBack, ReviewChoices, useCard, useChoice, WithUs } from "@/components/review";
 import { Badge, Button, Dialog, DialogContent, PlatformMark, Sheet, Skeleton, Textarea } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -39,6 +40,9 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
   const [refusing, setRefusing] = useState(false);
   const [apart, setApart] = useState(false); // change the words in this place only
   const [testing, setTesting] = useState<Variant | null>(null);
+  const waits = ["to_approve", "with_us"].includes(item?.state ?? "");
+  const card = useCard(bid, waits ? item?.card_id : null);
+  const [choice, setChoice] = useChoice(id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another post starts clean
   useEffect(() => {
     setDrafts({});
@@ -129,6 +133,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
           </Button>
         </>
       );
+    else if (state === "to_approve" && choice !== "me") footer = null;
     else if (state === "to_approve" && refusing)
       footer = <WhyNot bid={bid} card={item.card_id ?? ""} onDone={() => setRefusing(false)} />;
     else if (state === "to_approve")
@@ -215,7 +220,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
               {can &&
               CAN_MOVE.has(state) &&
               !moving &&
-              ["to_approve", "scheduled", "by_hand", "needs_picture", "failed"].includes(state) ? (
+              ["to_approve", "with_us", "scheduled", "by_hand", "needs_picture", "failed"].includes(state) ? (
                 <button
                   type="button"
                   onClick={() => setMoving(true)}
@@ -230,7 +235,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
               <ChangeWhen
                 planned={item.planned_for}
                 saving={move.isPending}
-                submit={["to_approve", "scheduled"].includes(state) ? "Change the time" : "Ask for my yes"}
+                submit={["to_approve", "with_us", "scheduled"].includes(state) ? "Change the time" : "Ask for my yes"}
                 onSave={(iso) => move.mutate(iso)}
                 onCancel={() => setMoving(false)}
               />
@@ -241,6 +246,14 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
               </p>
             ) : null}
           </div>
+
+          {card && can && state === "to_approve" && !edited.length ? (
+            <>
+              <HandedBack d={card} />
+              <ReviewChoices bid={bid} d={card} choice={choice} onChoice={setChoice} onSent={() => setChoice("me")} />
+            </>
+          ) : null}
+          {card && state === "with_us" ? <WithUs bid={bid} d={card} /> : null}
 
           {state === "blocked" ? <ChecksList checks={checks as never} /> : null}
           {state === "writing" ? <Skeleton className="h-56" /> : null}
@@ -284,7 +297,7 @@ export function PostSheet({ bid, id, onClose }: { bid: string; id: string | null
               face={faceOf(open)}
               post={item.posts?.find((p) => p.variant_id === open.id && p.status !== "cancelled")}
               handCard={item.hand_cards[open.id]}
-              editable={can && state !== "archived"}
+              editable={can && !["archived", "with_us"].includes(state)}
               draft={drafts[open.id]}
               setDraft={(d) => put(open, d)}
               shared={

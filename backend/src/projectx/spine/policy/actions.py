@@ -42,6 +42,7 @@ class ActionType:
     undo: str | None = None
     pack: str | None = None
     promotable: bool = True
+    own_login: bool = False  # done by hand while signed in as the business: nobody at Project X can do it for them
     asks: tuple[Ask, ...] = ()  # what to write down when a person marks it done; every answer is optional
 
     def __post_init__(self) -> None:

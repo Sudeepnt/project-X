@@ -1,6 +1,6 @@
 # RESUME HERE: the handoff for every session, local or cloud
 
-Updated 2026-12-27. This file is the single place that says where the work stands and what comes next. Read it first,
+Updated 2026-12-28. This file is the single place that says where the work stands and what comes next. Read it first,
 then check it against `git log` and the code. At the end of every session, update it (state, next steps, what the
 owner must be told) and add the day's entry to the status log in `docs/PLAN.md`. `docs/STATUS.md` holds the
 14-component table with evidence; update it when a component changes.
@@ -87,12 +87,23 @@ leaves an SOP, template, test or code; no new pack until the last one runs clean
 autonomous": humans gate money and clients. **The one number:** human minutes per business per month
 (`/help/minutes`).
 
-## Where it stands (2026-12-27)
+## Where it stands (2026-12-28)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0072`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0073`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-28 **Three ways to review** (the owner's words: review it, send it to our employees, always send it to
+  them). Every card that waits for a yes opens with the three: *Review it myself* · *Send to Project X team* · *Always
+  send to Project X team* (this kind, or everything; also what waits now, if they tick it). `spine/bench/review.py`,
+  `web/src/components/review.tsx`; it is the human help that was there, now one tap on the card.
+  - *Client*: a card that went over leaves every count, reminder and "waiting for you" list, and shows under "With
+    Project X" with who has it, "Take it back" and "Review this kind myself from now on". The same line is on a post,
+    a calendar invitation, a review's answer and a message in the inbox. "Who reviews what" is one list of every kind.
+    They hear the answer (and whether our person changed the words); one handed back returns with the reason.
+  - *Our employees* (Desk, Round): they see the whole card, with the real words per platform and the pictures, can
+    change them, then approve, reject or hand back. What is due first is first; due within the hour is marked, and
+    everyone on the desk may take it.
 - 2026-12-27 **Panelo UI under every screen** (`docs/DESIGN.md`): the owner chose it as our base. Its real code is in
   `web/src/components/panelo` with its licence; buttons, fields, menus, dialogs, tabs, tables and charts are built on it
   and the earlier library (Radix) is gone. The frame is now a menu on a grey ground with the page as one rounded sheet.
@@ -219,6 +230,8 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+- "Send to Project X team" is ready, but a real client pays for it from their help balance and adding money isn't
+  switched on (the Dodo products are missing). Until then staff add credit by hand on the desk's client page.
 - The new look was checked in one browser (Chromium) with practice data. Safari on an iPhone and a screen reader have
   not been tried.
 - Posting has never been tried with a real account. Bluesky, Telegram and Discord need only the client's own key and
@@ -280,11 +293,19 @@ books. All 38 steps pass. Add a step for each new flow.
 ## Waiting on the owner
 Only if the owner asks for finance work: payroll tax tables (withholding is one configurable rate; needs the countries
 and each year's official tables).
-Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`) and plan products · the real
+Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`; until
+then a real client can send work to our people only after staff add credit on the desk's client page) and plan products · the real
 price per human touch · real operators · lawyers per country · an independent security review · simulation numbers
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**Three ways to review (2026-12-28):** our people answer *for* the client: a yes from them sends it, and they may fix
+the words first · it costs what any touch costs (25 cents, `PX_HELP_TOUCH_PRICE_USD_CENTS`), from the help balance,
+and only when it is done · with an empty balance nothing goes over: the card stays with the client and they are told,
+once a day · anyone who may answer a card can send that one; only the owner or an admin can choose "always" · the
+newest choice wins: "everything" also covers the kind it was pressed on · a post the client puts out by hand from their
+own login never goes to us · large payments still need their second yes · an answer that didn't come in time goes back
+as missed, with a notice · the practice company starts with 15 USD of practice credit so the choices can be tried.
 **The base (2026-12-27):** Panelo's Base UI edition, not its own library, which is still a beta · its kit that lets AI agents
 operate a screen is on that beta too, so it is left out for now · our names and colours for platforms, no logos of
 others · the "chance" of a deal is the one its step has in the pipeline settings · the paid Panelo templates were not used.

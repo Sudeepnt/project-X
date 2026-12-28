@@ -24,6 +24,7 @@ from projectx.kernel.time import today_in, utcnow
 from projectx.modules.gtm import sales
 from projectx.modules.gtm import sales_views as views
 from projectx.modules.gtm.crm.deals import pipeline_view
+from projectx.spine.bench.review import with_us
 from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.tenancy.models import Business
@@ -135,7 +136,9 @@ async def overview(ctx: BusinessDep) -> dict[str, Any]:
         .where(sales.HygieneIssue.status == "open", Deal.status == "open")
     )
     cards = await s.scalar(
-        select(func.count()).select_from(Decision).where(Decision.status == "pending", Decision.action_type.in_(CARDS))
+        select(func.count())
+        .select_from(Decision)
+        .where(Decision.status == "pending", Decision.action_type.in_(CARDS), ~with_us())
     )
     card = await sales.scorecard(s)
     return {

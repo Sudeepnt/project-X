@@ -81,6 +81,31 @@ export interface Decision {
   result: Record<string, unknown> | null;
   can_undo: boolean;
   created_at: string;
+  wanted_by?: string | null;
+  /** Who has the card now, or that our people answered it. Null: nobody but the business has had it. */
+  review?: {
+    with: "you" | "team" | "projectx" | null;
+    person: string | null;
+    in_hand: boolean;
+    since: string | null;
+    always: boolean;
+    handed_back: string | null;
+    answered_by_us: boolean;
+  } | null;
+  /** On one card: what the three choices of who reviews it say. Null: only the business can answer it. */
+  choices?: {
+    may_send: boolean;
+    may_always: boolean;
+    price_minor: number;
+    currency: string;
+    enough_for: number | null;
+    can_top_up: boolean;
+    scope: string;
+    kind: string;
+    waiting_like_it: number;
+    waiting_in_all: number;
+    rule: { scope: string; kind: string; to: string } | null;
+  } | null;
 }
 
 export interface BriefingItem {
@@ -105,7 +130,7 @@ export interface Cockpit {
     new_customers_30d?: number;
   };
   briefing: BriefingItem[];
-  decisions: { count: number; items: Decision[] };
+  decisions: { count: number; with_projectx?: number; items: Decision[] };
 }
 
 export interface Notification {

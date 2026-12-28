@@ -12,11 +12,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, func, select
 
 from projectx.api.deps import BusinessDep, EditorDep, OwnerDep
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
 from projectx.kernel.pagination import clamp_limit, decode_cursor, encode_cursor
+from projectx.spine.bench import review
 from projectx.spine.billing.plans import PLAN_ORDER, PLANS, STOCK_METRICS, current_counts, entitlements, usage
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import Decision
+from projectx.spine.decisions.pictures import with_pictures
 from projectx.spine.gateway.models import ModelCall
 from projectx.spine.ledger.models import LedgerEvent
 from projectx.spine.ledger.service import Actor, append, verify_chain
@@ -56,7 +58,8 @@ async def _their_decision(ctx: BusinessDep, decision_id: uuid.UUID) -> Decision:
     return d
 
 
-def decision_view(d: Decision) -> dict[str, Any]:
+def decision_view(d: Decision, reviewed: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`reviewed`: who has the card, or that our people answered it (`review.standing`)."""
     return {
         "id": str(d.id),
         "action_type": d.action_type,
@@ -97,6 +100,8 @@ def decision_view(d: Decision) -> dict[str, Any]:
         "first_approved_by": str(d.first_approved_by) if d.first_approved_by else None,
         "first_approved_at": d.first_approved_at.isoformat() if d.first_approved_at else None,
         "created_at": _iso(d.created_at),
+        "wanted_by": _iso(d.wanted_by),
+        "review": reviewed,
     }
 
 
@@ -108,9 +113,11 @@ async def list_decisions(
     ctx: BusinessDep,
     status: str | None = None,
     kind: str | None = None,
+    who: Literal["you", "projectx"] | None = None,
     cursor: str | None = None,
     limit: int | None = None,
 ) -> dict[str, Any]:
+    """`who`: only what waits for the business itself, or only what the Project X team has."""
     n = clamp_limit(limit)
     stmt = select(Decision).where(Decision.business_id == ctx.business_id, *_own_decisions(ctx))
     if status == "closed":
@@ -119,6 +126,8 @@ async def list_decisions(
         stmt = stmt.where(Decision.status.in_(status.split(",")))
     if kind:
         stmt = stmt.where(Decision.kind.in_(kind.split(",")))
+    if who:
+        stmt = stmt.where(review.with_us() if who == "projectx" else ~review.with_us())
     if cursor:
         ts, last_id = decode_cursor(cursor)
         after = (Decision.created_at < ts) | ((Decision.created_at == ts) & (Decision.id < last_id))
@@ -133,18 +142,25 @@ async def list_decisions(
         stmt = stmt.order_by(Decision.created_at.desc(), Decision.id.desc())
     rows = list((await ctx.session.execute(stmt.limit(n + 1))).scalars())
     next_cursor = encode_cursor(rows[n - 1].created_at, rows[n - 1].id) if len(rows) > n else None
-    return {"items": [decision_view(d) for d in rows[:n]], "next_cursor": next_cursor}
+    who_has = await review.standing(ctx.session, ctx.business_id, [d.id for d in rows[:n]])
+    return {"items": [decision_view(d, who_has.get(d.id)) for d in rows[:n]], "next_cursor": next_cursor}
 
 
 @router.get("/decisions/count")
 async def count_decisions(ctx: BusinessDep) -> dict[str, int]:
-    """How many wait for a person, for the badge on every page: a number, not the whole list."""
-    n = await ctx.session.scalar(
-        select(func.count())
-        .select_from(Decision)
-        .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
-    )
-    return {"pending": n or 0}
+    """How many wait for the business, for the badge on every page, and how many the Project X team has."""
+    return await _counts(ctx)
+
+
+async def _counts(ctx: BusinessDep) -> dict[str, int]:
+    row = (
+        await ctx.session.execute(
+            select(func.count().filter(~review.with_us()), func.count().filter(review.with_us()))
+            .select_from(Decision)
+            .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
+        )
+    ).one()
+    return {"pending": int(row[0]), "with_projectx": int(row[1])}
 
 
 @router.get("/decisions/reasons")
@@ -154,31 +170,51 @@ async def reject_reasons(ctx: BusinessDep) -> list[dict[str, str]]:
 
 @router.get("/decisions/{decision_id}")
 async def get_decision(decision_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
-    view = decision_view(await _their_decision(ctx, decision_id))
-    return {**view, "preview": _with_pictures(view["preview"], ctx.services.blobs)}
+    d = await _their_decision(ctx, decision_id)
+    who_has = await review.standing(ctx.session, ctx.business_id, [d.id])
+    view = decision_view(d, who_has.get(d.id))
+    return {
+        **view,
+        "preview": with_pictures(view["preview"], ctx.services.blobs),
+        "choices": await review.choices(
+            ctx.session,
+            ctx.services.settings,
+            ctx.business_id,
+            d,
+            whole=not ctx.areas and role_at_least(ctx.role, "editor"),
+            admin=role_at_least(ctx.role, "admin"),
+        ),
+    }
 
 
-def _with_pictures(preview: Any, blobs: Any) -> Any:
-    """The card shows the pictures it asks about: files of this business get a link that works for an hour."""
+class ReviewIn(BaseModel):
+    to: Literal["me", "projectx"]
+    always: bool = False  # and from now on, this kind of work by itself
+    everything: bool = False  # with `always`: every kind of work, not only this one
+    waiting_too: bool = False  # with `always`: also the ones that wait now
 
-    def shown(media: Any) -> Any:
-        if not isinstance(media, list):
-            return media
-        return [
-            {**m, "url": blobs.signed_url(str(m["key"]), ttl_s=3600)}
-            if isinstance(m, dict) and m.get("key") and not m.get("url")
-            else m
-            for m in media
-        ]
 
-    if not isinstance(preview, dict):
-        return preview
-    out = {k: shown(v) if k == "media" else v for k, v in preview.items()}
-    if isinstance(out.get("variants"), list):
-        out["variants"] = [
-            {**v, "media": shown(v["media"])} if isinstance(v, dict) and "media" in v else v for v in out["variants"]
-        ]
-    return out
+@router.post("/decisions/{decision_id}/review")
+async def choose_reviewer(decision_id: uuid.UUID, body: ReviewIn, ctx: EditorDep) -> dict[str, Any]:
+    """Review it myself, send it to the Project X team, or always send this kind there (paid from the help balance)."""
+    d = await _their_decision(ctx, decision_id)
+    if ctx.areas:  # it spends the business's money and sets rules for all of it
+        raise Forbidden("Ask someone who runs the whole business to send this to the Project X team")
+    if body.always:
+        ctx.require("admin")  # a standing choice is a setting
+    out = await review.send(
+        ctx.session,
+        ctx.services.settings,
+        ctx.business_id,
+        d,
+        ctx.user.id,
+        to=body.to,
+        always=body.always,
+        everything=body.everything,
+        waiting_too=body.waiting_too,
+    )
+    who_has = await review.standing(ctx.session, ctx.business_id, [d.id])
+    return {"sent": out.sent, "left": out.left, "scope": out.scope, "decision": decision_view(d, who_has.get(d.id))}
 
 
 class ApproveIn(BaseModel):
@@ -502,17 +538,19 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         (
             await ctx.session.execute(
                 select(Decision)
-                .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
+                .where(
+                    Decision.business_id == ctx.business_id,
+                    Decision.status == "pending",
+                    ~review.with_us(),
+                    *_own_decisions(ctx),
+                )
                 .order_by(Decision.priority, Decision.created_at.desc())
                 .limit(8)
             )
         ).scalars()
     )
-    pending_count = await ctx.session.scalar(
-        select(func.count())
-        .select_from(Decision)
-        .where(Decision.business_id == ctx.business_id, Decision.status == "pending", *_own_decisions(ctx))
-    )
+    counts = await _counts(ctx)
+    who_has = await review.standing(ctx.session, ctx.business_id, [d.id for d in pending])
     return {
         "business": {
             "id": str(ctx.business_id),
@@ -529,7 +567,11 @@ async def cockpit(ctx: BusinessDep) -> dict[str, Any]:
         "areas": ctx.areas,
         "numbers": areas.without_pay(numbers, ctx.role),  # the departments' detail, for drilling in
         "briefing": briefing,
-        "decisions": {"count": int(pending_count or 0), "items": [decision_view(d) for d in pending]},
+        "decisions": {
+            "count": counts["pending"],
+            "with_projectx": counts["with_projectx"],  # they review these, so nothing here waits for the business
+            "items": [decision_view(d, who_has.get(d.id)) for d in pending],
+        },
     }
 
 

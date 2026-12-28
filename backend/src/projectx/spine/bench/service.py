@@ -28,7 +28,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -46,8 +46,10 @@ from projectx.spine.bench.models import (
 from projectx.spine.jobs.registry import periodic
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
+from projectx.spine.notifications.models import Notification
 from projectx.spine.notifications.service import notify
 from projectx.spine.policy.actions import get_action
+from projectx.spine.tenancy.areas import about_pay
 from projectx.spine.tenancy.models import Business, Membership
 from projectx.spine.tenancy.service import role_at_least
 
@@ -59,6 +61,7 @@ if TYPE_CHECKING:
 SYSTEM = Actor.system("help")
 MINUTES_CAP = 30  # one touch counts at most this long, so a tab left open overnight doesn't inflate the number
 LOW_TOUCHES = wallet.LOW_TOUCHES
+DUE_SOON = timedelta(hours=1)  # wanted this soon: everyone on the desk sees it, and it goes to the top
 DECISION_KIND = {"approval": "approve", "choice": "choose", "manual_task": "do"}
 OPEN = ("open", "claimed")
 BY_HAND = ("do", "finalise", "take_over", "ask")
@@ -101,6 +104,12 @@ async def _event(session: AsyncSession, item: HelpItem, step: str, actor: Actor,
 
 
 # ---------------------------------------------------------------- rules
+
+
+def theirs_alone(action_type: str | None) -> bool:
+    """Done by hand while signed in as the business, so our people can't do it for them."""
+    action = get_action(action_type) if action_type else None
+    return action is not None and action.own_login
 
 
 def scope_for(item: HelpItem) -> str:
@@ -214,7 +223,7 @@ async def raise_item(
         handler, routed_by = send_to, "founder"
     elif kind != "second_approval":
         rule = await rule_for(session, business_id, action_type, pack)
-        if rule is not None:
+        if rule is not None and not (rule.handler == "projectx" and theirs_alone(action_type)):
             handler, assignee_id, routed_by = rule.handler, rule.assignee_id, "rule"
     # A decision card already told the founder, and a founder who asked needs no telling; an agent's ask does.
     quiet = handler == "founder" and (decision_id is not None or source == "founder")
@@ -248,19 +257,24 @@ async def route(
     if handler == "projectx":
         held = await wallet.hold(session, item.business_id, item.id)
         if held is None:
+            by_rule = routed_by == "rule"
             handler, routed_by = "founder", "wallet_empty"
-            await notify(
-                session,
-                item.business_id,
-                kind="help.wallet_empty",
-                level="warning",
-                title=f"Top up to send “{item.title}” to a Project X person",
-                body="Your human-help wallet can't cover a touch, so this stays with you for now.",
-                link=f"/help/{item.id}",
-            )
+            if not by_rule or not await _told_today(session, item.business_id, "help.wallet_empty"):
+                await notify(
+                    session,
+                    item.business_id,
+                    kind="help.wallet_empty",
+                    level="warning",
+                    title="Add to your help balance: work you send to Project X is staying with you"
+                    if by_rule
+                    else f"Top up to send “{item.title}” to a Project X person",
+                    body="Your human-help wallet can't cover a touch, so this stays with you for now.",
+                    link="/help" if by_rule else f"/help/{item.id}",
+                )
             quiet = True
         else:
             item.charge_minor, item.currency = held, "USD"
+            due_at = await _due(session, item)
             await session.execute(
                 insert(BenchQueueItem)
                 .values(
@@ -270,11 +284,13 @@ async def route(
                     pack=item.pack,
                     priority=item.priority,
                     status="open",
+                    due_at=due_at,
                 )
                 .on_conflict_do_update(
                     index_elements=[BenchQueueItem.item_id],
                     set_={
                         "status": "open",
+                        "due_at": due_at,
                         "operator_id": None,
                         "claimed_at": None,
                         "closed_at": None,
@@ -308,6 +324,31 @@ async def route(
                 link=f"/help/{item.id}",
             )
     return item
+
+
+async def _due(session: AsyncSession, item: HelpItem) -> datetime | None:
+    if item.decision_id is None:
+        return None
+    from projectx.spine.decisions.models import Decision
+
+    due: datetime | None = await session.scalar(
+        select(func.coalesce(Decision.wanted_by, Decision.expires_at)).where(Decision.id == item.decision_id)
+    )
+    return due
+
+
+async def _told_today(session: AsyncSession, business_id: uuid.UUID, kind: str) -> bool:
+    return bool(
+        await session.scalar(
+            select(Notification.id)
+            .where(
+                Notification.business_id == business_id,
+                Notification.kind == kind,
+                Notification.created_at > utcnow() - timedelta(days=1),
+            )
+            .limit(1)
+        )
+    )
 
 
 async def _leave_projectx(session: AsyncSession, item: HelpItem, outcome: str, note: str) -> None:
@@ -462,11 +503,12 @@ async def opened(session: AsyncSession, item: HelpItem, user_id: uuid.UUID) -> N
 # ---------------------------------------------------------------- hooks from decision cards and agents
 
 
-async def on_decision_raised(session: AsyncSession, business_id: uuid.UUID, d: Decision) -> None:
+async def on_decision_raised(session: AsyncSession, business_id: uuid.UUID, d: Decision) -> str | None:
+    """Returns who has it now, so the founder is told only about what waits for them."""
     kind = DECISION_KIND.get(d.kind)
     if kind is None:
-        return
-    await raise_item(
+        return None
+    item = await raise_item(
         session,
         business_id,
         source="decision",
@@ -477,6 +519,19 @@ async def on_decision_raised(session: AsyncSession, business_id: uuid.UUID, d: D
         decision_id=d.id,
         priority=d.priority,
         actor=Actor.agent(d.requested_by or "agent"),
+    )
+    return item.handler
+
+
+async def on_decision_moved(session: AsyncSession, d: Decision) -> None:
+    """The card is wanted at another time: our people's list follows."""
+    await session.execute(
+        update(BenchQueueItem)
+        .where(
+            BenchQueueItem.status != "closed",
+            BenchQueueItem.item_id.in_(select(HelpItem.id).where(HelpItem.decision_id == d.id)),
+        )
+        .values(due_at=d.wanted_by or d.expires_at)
     )
 
 
@@ -492,7 +547,18 @@ async def on_decision_closed(
         )
     ).all()
     for item in items:
+        waited_for_us = item.handler == "projectx"
         await _finish(session, item, by, outcome)
+        if waited_for_us and outcome == "expired":
+            await notify(
+                session,
+                business_id,
+                kind="help.missed",
+                level="warning",
+                title=f"Not reviewed in time: {d.title}",
+                body="The Project X team didn't get to this before its time, so it didn't happen. You weren't charged.",
+                link=f"/decisions/{d.id}",
+            )
 
 
 async def on_first_approval(session: AsyncSession, business_id: uuid.UUID, d: Decision, by: uuid.UUID) -> None:
@@ -738,15 +804,25 @@ async def _assigned(session: AsyncSession, business_ids: list[uuid.UUID]) -> dic
     return out
 
 
+def pack_title(pack: str | None) -> str | None:
+    from projectx.spine.packs.registry import PACKS
+
+    return PACKS[pack].title if pack in PACKS else None
+
+
+def due_soon(row: BenchQueueItem, now: datetime) -> bool:
+    return row.due_at is not None and row.due_at <= now + DUE_SOON
+
+
 def _visible(
     row: BenchQueueItem, op: Operator, roles: dict[str, uuid.UUID], now: datetime, backup_after: timedelta
 ) -> bool:
-    """The named operator sees it at once, the backup after a while, and anyone when nobody is named or it has
-    waited too long."""
+    """The named operator sees it at once, the backup after a while, and anyone when nobody is named, it has waited
+    too long, or it is wanted within the hour."""
     if row.status == "claimed":
         return row.operator_id == op.id
     age = now - row.created_at
-    if not roles or roles.get("primary") == op.id:
+    if not roles or roles.get("primary") == op.id or due_soon(row, now):
         return True
     if roles.get("backup") == op.id and age >= backup_after:
         return True
@@ -766,6 +842,7 @@ async def queue(session: AsyncSession, op: Operator, settings: Settings) -> list
     roles = await _assigned(session, list({r.business_id for r in rows}))
     backup_after = timedelta(minutes=settings.help_backup_after_minutes)
     visible = [r for r in rows if _visible(r, op, roles.get(r.business_id, {}), now, backup_after)]
+    visible.sort(key=lambda r: not due_soon(r, now))  # what is about to run out first; the rest keeps its order
     names = {
         b.id: b.name
         for b in (
@@ -783,7 +860,9 @@ async def queue(session: AsyncSession, op: Operator, settings: Settings) -> list
             "status": r.status,
             "mine": r.operator_id == op.id,
             "role": next((role for role, oid in roles.get(r.business_id, {}).items() if oid == op.id), None),
+            "about": pack_title(r.pack),
             "waiting_minutes": int((now - r.created_at).total_seconds() // 60),
+            "due_minutes": int((r.due_at - now).total_seconds() // 60) if r.due_at else None,
         }
         for r in visible
     ]
@@ -820,8 +899,10 @@ async def _mine(session: AsyncSession, op: Operator, business_id: uuid.UUID, ite
 
 
 async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_id: uuid.UUID) -> dict[str, Any]:
-    """What the operator works from: the item and its decision card. Nothing else of the business."""
+    """What the operator works from: the item and its decision card, with the words and pictures the client would see.
+    Nothing else of the business."""
     from projectx.spine.decisions.models import Decision
+    from projectx.spine.decisions.pictures import with_pictures
 
     async with services.db.tenant(business_id) as session:
         item = await _mine(session, op, business_id, item_id)
@@ -839,7 +920,10 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
                     "summary": d.summary,
                     "why_now": d.why_now,
                     "payload": d.payload,
-                    "preview": d.preview,
+                    "preview": with_pictures(d.preview, services.blobs),
+                    "forecast": d.forecast,
+                    "wanted_by": d.wanted_by.isoformat() if d.wanted_by else None,
+                    "expires_at": d.expires_at.isoformat() if d.expires_at else None,
                     "options": d.options,
                     "cost_minor": d.cost_minor,
                     "currency": d.currency,
@@ -853,7 +937,12 @@ async def packet(services: Services, op: Operator, business_id: uuid.UUID, item_
 
         return {
             "item": item_view(item),
-            "business": {"id": str(business_id), "name": business.name if business else None},
+            "business": {
+                "id": str(business_id),
+                "name": business.name if business else None,
+                "timezone": business.timezone if business else None,
+            },
+            "always": item.routed_by == "rule",  # it came by the client's standing choice, not one by one
             "decision": card,
             "how_its_done": await sops.in_force(session, item.pack) if item.pack in PACKS else None,
         }
@@ -895,6 +984,17 @@ async def operator_decide(
         else:
             raise ValidationFailed("approve or reject")
         await session.flush()
+        if d.status != "pending":  # (a large payment still waits for a second person, who is told separately)
+            did = {"rejected": "Turned down for you", "done": "Done for you"}.get(d.status, "Approved for you")
+            said = f"{op.display_name} from the Project X team reviewed it" + (" and changed it." if d.edited else ".")
+            await notify(
+                session,
+                business_id,
+                kind="help.reviewed",
+                title=f"{did}: {d.title}",
+                body="" if about_pay(d.action_type) else f"{said} {note or ''}".strip(),
+                link=f"/decisions/{d.id}",
+            )
         return {"decision_id": str(d.id), "decision_status": d.status, "item": item_view(item)}
 
 

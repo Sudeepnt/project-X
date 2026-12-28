@@ -169,7 +169,7 @@ async def charge(
             title="Your human-help wallet is running low",
             body=f"About {max(available(wallet), 0) // price} Project X touches left. Top up to keep sending work "
             "to a Project X person; without it, that work comes back to you.",
-            link="/settings?tab=wallet",
+            link="/help",
         )
 
 
@@ -194,7 +194,7 @@ async def credit_topup(
         kind="wallet.topped_up",
         title=f"Wallet topped up: {format_money(amount, wallet.currency)}",
         body="Project X people can take the work you send them.",
-        link="/settings?tab=wallet",
+        link="/help",
     )
     return True
 
@@ -255,7 +255,7 @@ async def apply_payment_event(
             level="warning",
             title="Your wallet top-up didn't go through",
             body="Nothing was added and nothing was charged. Try again or use another card.",
-            link="/settings?tab=wallet",
+            link="/help",
         )
         return "wallet_payment_failed"
     return "ignored"
@@ -299,7 +299,7 @@ async def start_topup(
         product_id=product,
         email=email,
         name=name,
-        return_url=f"{services.settings.web_url}/b/{business_id}/settings?tab=wallet&topup=done",
+        return_url=f"{services.settings.web_url}/b/{business_id}/help?topup=done",
         metadata={"business_id": str(business_id), "purpose": PURPOSE, "amount_minor": str(amount)},
     )
     return {"url": checkout["checkout_url"]}

@@ -1,12 +1,13 @@
 /** Answering a decision card without leaving this area: saying no with a reason, or reading it and choosing. */
 import { useEffect, useState } from "react";
 import { FormSheet, Loaded } from "@/components/kit";
+import { HandOver } from "@/components/review";
 import { Button, Field, Select, Sheet, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { bpath, useAction, useApi } from "@/lib/queries";
+import type { Decision } from "@/lib/types";
 import { touched, useYes } from "./data";
 import { CopyButton, Note, Pill, Reading } from "./parts";
-import type { Decision } from "./types";
 import { cardWord } from "./words";
 
 /** "No" to one card, with the reason, so the next one is better. */
@@ -95,13 +96,16 @@ export function CardSheet({ bid, id, onClose }: { bid: string; id: string | null
             {d.status === "pending" && d.kind === "manual_task" ? (
               <Note>You chose to send these yourself. Copy it into your own email, send it, then tell us.</Note>
             ) : null}
-            {d.status === "pending" ? (
-              <div className="flex flex-wrap items-center gap-2">
+            {d.status === "pending" && d.review?.with === "projectx" ? (
+              <HandOver bid={bid} d={d} />
+            ) : d.status === "pending" ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {d.kind === "manual_task" ? <CopyButton text={d.summary} label="Copy the email" done="Copied" /> : null}
                 <Button variant="primary" size="sm" loading={yes.isPending} onClick={() => yes.mutate({ id: d.id })}>
                   {d.kind === "manual_task" ? "I have sent it" : "Approve and send"}
                 </Button>
                 <SayNo bid={bid} id={d.id} onDone={onClose} />
+                <HandOver bid={bid} d={d} onSent={onClose} />
               </div>
             ) : (
               <Pill word={cardWord(d.status)} />

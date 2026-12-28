@@ -31,7 +31,7 @@ const PROPOSAL: Record<string, Word> = {
   withdrawn: w("Taken back"),
 };
 export function proposalWord(p: Pick<Proposal, "status" | "decision_id">): Word {
-  if (p.status === "draft") return p.decision_id ? w("Waiting for your yes", "warning") : w("Not sent");
+  if (p.status === "draft") return p.decision_id ? w("Waiting for a yes", "warning") : w("Not sent");
   return look(PROPOSAL, p.status);
 }
 
@@ -41,7 +41,7 @@ const EMAIL: Record<string, Word> = {
   skipped: w("Not sent"),
 };
 export function emailWord(e: Pick<FirstEmail, "status" | "decision_id">): Word {
-  if (e.status === "draft") return e.decision_id ? w("Waiting for your yes", "warning") : w("Not sent");
+  if (e.status === "draft") return e.decision_id ? w("Waiting for a yes", "warning") : w("Not sent");
   return look(EMAIL, e.status);
 }
 

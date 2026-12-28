@@ -104,6 +104,7 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
     """Everything any department is saying that might deserve the founder's week."""
     from projectx.modules.strategy.models import Objective
     from projectx.modules.strategy.service import company_numbers, find_risks, metric_value, objective_state
+    from projectx.spine.bench.review import with_us
     from projectx.spine.decisions.models import Decision
     from projectx.spine.incidents import Incident
     from projectx.spine.policy.models import PolicySettings
@@ -137,7 +138,7 @@ async def _signals(session: AsyncSession, business: Business, now: datetime) -> 
                         "link": item.link,
                     }
                 )
-    pending = (await session.execute(select(Decision).where(Decision.status == "pending"))).scalars().all()
+    pending = (await session.execute(select(Decision).where(Decision.status == "pending", ~with_us()))).scalars().all()
     by_module: dict[str, list[Decision]] = {}
     for d in pending:
         by_module.setdefault(_module_of(d.action_type), []).append(d)
@@ -300,6 +301,7 @@ async def executive_report(
     session: AsyncSession, business: Business, module_key: str, now: datetime | None = None
 ) -> dict[str, Any]:
     from projectx.modules.strategy.service import company_numbers, find_risks
+    from projectx.spine.bench.review import with_us
     from projectx.spine.decisions.models import Decision
     from projectx.spine.incidents import Incident
     from projectx.spine.packs.registry import PACKS
@@ -322,7 +324,7 @@ async def executive_report(
             await session.execute(select(AutonomyState).where(AutonomyState.action_type.in_(action_types)))
         ).scalars():
             levels[str(state.level)] = levels.get(str(state.level), 0) + 1
-    pending = (await session.execute(select(Decision).where(Decision.status == "pending"))).scalars().all()
+    pending = (await session.execute(select(Decision).where(Decision.status == "pending", ~with_us()))).scalars().all()
     mine = [d for d in pending if _owner_of(d.action_type) == module_key]
     oldest_days = max(((now - d.created_at).days for d in mine), default=0)
     incidents = (

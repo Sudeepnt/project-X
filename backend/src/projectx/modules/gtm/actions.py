@@ -37,6 +37,7 @@ PUBLISH_MANUAL = register_action(
         max_level=Level.DRAFT,
         reversible=True,
         public=True,
+        own_login=True,
     )
 )
 REPLY_PUBLIC = register_action(

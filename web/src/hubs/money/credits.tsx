@@ -46,7 +46,7 @@ export function CreditsTab({ bid }: { bid: string }) {
           {c.decision_id ? (
             <Go to={decisionPath(bid, c.decision_id)}>Open the card</Go>
           ) : c.refund_decision_id ? (
-            <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for your yes</Go>
+            <Go to={decisionPath(bid, c.refund_decision_id)}>The refund waits for a yes</Go>
           ) : null}
         </span>
       ),

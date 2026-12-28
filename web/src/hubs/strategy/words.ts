@@ -109,7 +109,7 @@ export const movesWord = (s: string | undefined): string =>
   s ? (MOVES[s] ?? `Touches ${sentence(s).toLowerCase()}`) : "";
 
 export function packWord(p: { status: string; waiting?: boolean }): Word {
-  if (p.status === "draft" && p.waiting) return { label: "Waiting for your yes", tone: "warning" };
+  if (p.status === "draft" && p.waiting) return { label: "Waiting for a yes", tone: "warning" };
   return word({ draft: { label: "Not sent", tone: "neutral" }, sent: { label: "Sent", tone: "good" } }, p.status);
 }
 

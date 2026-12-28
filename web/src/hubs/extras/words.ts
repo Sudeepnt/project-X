@@ -68,7 +68,7 @@ export function runWord(r: Run): Word {
     }
     if (said === "rejected" || said === "cancelled") return say("Turned down");
     if (said === "expired") return say("Nobody answered in time");
-    if (said === "pending") return say("Waiting for your yes", "warning");
+    if (said === "pending") return say("Waiting for a yes", "warning");
     if (said === "failed") return say("It couldn't start", "critical");
     return say("About to start", "accent");
   }

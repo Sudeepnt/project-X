@@ -25,6 +25,7 @@ from projectx.modules.gtm.channels.publisher import try_again
 from projectx.modules.gtm.models import ChannelAccount, Post
 from projectx.modules.gtm.platforms import PLATFORMS
 from projectx.spine.bench import clients
+from projectx.spine.bench.review import with_us
 from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.notifications.models import Notification
@@ -80,7 +81,11 @@ async def _one(session: AsyncSession, business: Business, role: str | None) -> d
     cards: dict[str, tuple[int, Any]] = {}
     for action, n, oldest in await session.execute(
         select(Decision.action_type, func.count(), func.min(Decision.created_at))
-        .where(Decision.action_type.in_(("gtm.publish_post", "gtm.publish_manual")), Decision.status == "pending")
+        .where(
+            Decision.action_type.in_(("gtm.publish_post", "gtm.publish_manual")),
+            Decision.status == "pending",
+            ~with_us(),
+        )
         .group_by(Decision.action_type)
     ):
         cards[action] = (int(n), oldest)

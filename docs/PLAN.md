@@ -67,6 +67,11 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — Three ways to review, asked for by the owner: every waiting card offers "Review it myself", "Send to
+  Project X team" and "Always send to Project X team" (`spine/bench/review.py`, `POST /decisions/{id}/review`,
+  `GET /help/kinds`, migration 0073). Cards with our people leave the client's counts, reminders and the cockpit, and
+  come back with an answer or a reason. Our people see the full card with words and pictures, change it, and see what
+  is due first (`decisions.wanted_by`, `bench_queue.due_at`). Tests: `test_three_ways_to_review.py`, `review.test.tsx`.
 - 2026-12-27 — Panelo UI (MIT) is the base of every screen, the owner's choice: its code copied into
   `web/src/components/panelo`, our shared parts rebuilt on it (Base UI instead of Radix), its frame, and its dashboards
   for Home, Analytics, Sales, Posts, Inbox, Audience, Waiting for you and Sign in, with our data only.

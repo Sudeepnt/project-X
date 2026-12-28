@@ -1,6 +1,8 @@
 /** Write an invoice: a draft first, then the offer to send it (which asks for your yes). */
+
 import { useState } from "react";
 import { Facts, FormSheet } from "@/components/kit";
+import { WhoseYes } from "@/components/review";
 import { Button, Field, Sheet, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -112,8 +114,8 @@ export function NewInvoice({
           <div className="mt-6 space-y-4">
             {card ? (
               <p className="rounded-xl bg-warning/12 px-4 py-3 text-sm">
-                <span className="font-medium">Waiting for your yes. </span>
-                It goes to the customer once you approve it. <Go to={decisionPath(bid, card)}>Open the card</Go>
+                <WhoseYes bid={bid} id={card} /> It goes to the customer once you approve it.{" "}
+                <Go to={decisionPath(bid, card)}>Open the card</Go>
               </p>
             ) : (
               <p className="rounded-xl bg-muted px-4 py-3 text-sm">

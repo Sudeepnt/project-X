@@ -70,6 +70,7 @@ class Proposal:
     subject: tuple[str, uuid.UUID] | None = None
     requested_by: str = "agent"
     priority: int = 50
+    wanted_by: datetime | None = None  # when it should happen, so whoever reviews it knows what comes first
     expires_at: datetime | None = None
     options: list[dict[str, Any]] | None = None
     correlation_id: uuid.UUID | None = None
@@ -193,6 +194,7 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
         subject_type=p.subject[0] if p.subject else None,
         subject_id=p.subject[1] if p.subject else None,
         priority=p.priority,
+        wanted_by=p.wanted_by,
         expires_at=p.expires_at,
         requested_by=p.requested_by[:100],
         correlation_id=p.correlation_id or current_task.get(),
@@ -238,18 +240,17 @@ async def propose(session: AsyncSession, business_id: uuid.UUID, p: Proposal) ->
     elif kind in ("approval", "choice"):
         if kind == "approval":
             await _desk_trigger(session, business_id, decision, p)
-        await _help().on_decision_raised(session, business_id, decision)
-        await notify(
-            session,
-            business_id,
-            kind="decision.pending",
-            title=f"Needs your decision: {p.title}",
-            body="" if about_pay(p.action_type) else p.summary,
-            link=f"/decisions/{decision.id}",
-            level="warning" if p.priority <= 20 else "info",
-        )
-    else:
-        await _help().on_decision_raised(session, business_id, decision)
+        if await _help().on_decision_raised(session, business_id, decision) != "projectx":  # our people have it
+            await notify(
+                session,
+                business_id,
+                kind="decision.pending",
+                title=f"Needs your decision: {p.title}",
+                body="" if about_pay(p.action_type) else p.summary,
+                link=f"/decisions/{decision.id}",
+                level="warning" if p.priority <= 20 else "info",
+            )
+    elif await _help().on_decision_raised(session, business_id, decision) != "projectx":
         await notify(
             session,
             business_id,

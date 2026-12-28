@@ -410,6 +410,7 @@ async def propose_publication(
                 subject=("content", item.id),
                 requested_by="pack:gtm.content",
                 priority=40,
+                wanted_by=when,
                 expires_at=when + CARD_LIFE,
             ),
         )

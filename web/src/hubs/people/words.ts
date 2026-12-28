@@ -30,7 +30,7 @@ export const LEAVE_KINDS = ["annual", "sick", "unpaid", "other"] as const;
 export const leaveKind = text({ annual: "Paid leave", sick: "Sick", unpaid: "Unpaid", other: "Other" });
 
 export const runWord = word({
-  draft: { label: "Waiting for your yes", tone: "warning" },
+  draft: { label: "Waiting for a yes", tone: "warning" },
   approved: { label: "Approved, payment next", tone: "accent" },
   paid: { label: "Paid", tone: "good" },
 });

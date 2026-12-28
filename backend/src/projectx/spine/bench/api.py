@@ -21,7 +21,7 @@ from projectx.api.deps import AdminDep, AuthDep, BusinessDep, EditorDep, OwnerDe
 from projectx.kernel.errors import Forbidden, NotFound, ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine import sops
-from projectx.spine.bench import clients, wallet
+from projectx.spine.bench import clients, review, wallet
 from projectx.spine.bench import service as bench
 from projectx.spine.bench.models import HelpItem, HelpRule, Operator, OperatorAssignment
 from projectx.spine.identity.models import User
@@ -94,6 +94,12 @@ async def list_rules(ctx: BusinessDep) -> dict[str, Any]:
             for r in rows
         ]
     }
+
+
+@router.get("/help/kinds")
+async def list_kinds(ctx: BusinessDep) -> dict[str, Any]:
+    """Every kind of work this business sees, with who reviews it: "everything" first, then each kind."""
+    return {"kinds": await review.kinds(ctx.session, ctx.business_id)}
 
 
 class RuleIn(BaseModel):

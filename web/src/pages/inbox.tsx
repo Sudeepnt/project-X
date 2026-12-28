@@ -12,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { HandOver, useCard } from "@/components/review";
 import {
   Badge,
   Button,
@@ -108,6 +109,7 @@ function Detail({ bid, item, onBack }: { bid: string; item: Item; onBack: () => 
   const [text, setText] = useState(item.reply_text ?? item.ai_draft ?? "");
   // biome-ignore lint/correctness/useExhaustiveDependencies: deliberately resets local state when the selection changes
   useEffect(() => setText(item.reply_text ?? item.ai_draft ?? ""), [item.id, item.ai_draft, item.reply_text]);
+  const card = useCard(bid, item.status === "drafted" ? item.decision_id : null);
   const inv = [gpath(bid, "/inbox"), `/api/v1/b/${bid}/decisions`];
   const reply = useAction(() => api.post(gpath(bid, `/inbox/${item.id}/reply`), { text }), {
     invalidate: inv,
@@ -198,13 +200,20 @@ function Detail({ bid, item, onBack }: { bid: string; item: Item; onBack: () => 
           </div>
         ) : null}
         {item.decision_id && item.status === "drafted" ? (
-          <p className="rounded-xl bg-muted px-3.5 py-2.5 text-[13px]">
-            A reply is waiting for approval.{" "}
-            <Link to={`/b/${bid}/decisions/${item.decision_id}` as string} className="font-medium text-link">
-              Review it
-            </Link>
-            , or write your own below.
-          </p>
+          card?.review?.with === "projectx" ? (
+            <HandOver bid={bid} d={card} />
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-3.5 py-2.5 text-[13px]">
+              <p>
+                A reply is waiting for approval.{" "}
+                <Link to={`/b/${bid}/decisions/${item.decision_id}` as string} className="font-medium text-link">
+                  Review it
+                </Link>
+                , or write your own below.
+              </p>
+              <HandOver bid={bid} d={card} />
+            </div>
+          )
         ) : null}
         {item.category === "sensitive" || item.category === "negative" ? (
           <p className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">

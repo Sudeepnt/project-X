@@ -138,11 +138,15 @@ export interface QueueItem {
   business: string | null;
   kind: string;
   pack: string | null;
+  /** The kind of work in words ("Content publishing"). What it says stays hidden until someone takes it. */
+  about: string | null;
   priority: number;
   status: "open" | "claimed";
   mine: boolean;
   role: "primary" | "backup" | null;
   waiting_minutes: number;
+  /** Minutes until it is wanted; below zero when that has passed. Null: no time to meet. */
+  due_minutes: number | null;
 }
 export interface TeamRow {
   operator_id: string;

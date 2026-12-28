@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.time import utcnow, zone
 from projectx.services import Services
+from projectx.spine.bench.review import with_us
 from projectx.spine.calendar.models import CalendarBusy, CalendarEvent, Reminder
 from projectx.spine.calendar.timing import WEEKDAYS
 from projectx.spine.context.models import AgentWakeup, AssistantSettings, ContextEntry
@@ -195,6 +196,7 @@ async def situation(
             .where(
                 Decision.action_type == "spine.calendar.send_invite",
                 Decision.status == "pending",
+                ~with_us(),
                 CalendarEvent.status == "scheduled",
                 CalendarEvent.starts_at < now + timedelta(hours=24),
                 CalendarEvent.starts_at > now,
@@ -255,7 +257,7 @@ async def situation(
     waiting = await session.scalar(
         select(func.count())
         .select_from(Decision)
-        .where(Decision.status == "pending", Decision.kind.in_(("approval", "choice")))
+        .where(Decision.status == "pending", Decision.kind.in_(("approval", "choice")), ~with_us())
     )
     if waiting:
         signals.append(

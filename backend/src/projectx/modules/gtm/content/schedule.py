@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.kernel.errors import Conflict, ValidationFailed
@@ -20,6 +20,8 @@ from projectx.modules.gtm.content.checks import run_checks
 from projectx.modules.gtm.content.pipeline import CARD_LIFE, propose_publication, scheduled_text, withdraw_manual_cards
 from projectx.modules.gtm.goals import restrictions as restrictions_svc
 from projectx.modules.gtm.models import ContentItem, ContentVariant, Post
+from projectx.spine.bench.review import with_us
+from projectx.spine.bench.service import on_decision_moved
 from projectx.spine.decisions.models import Decision
 from projectx.spine.decisions.service import cancel
 from projectx.spine.jobs.queue import cancel_where, enqueue, reschedule
@@ -111,7 +113,9 @@ async def move(session: AsyncSession, business: Business, item: ContentItem, whe
                 idempotency_key=f"publish:{post.id}:{uuid.uuid4().hex[:6]}",
             )
     if card is not None:
-        card.why_now, card.expires_at = scheduled_text(when, business.timezone), when + CARD_LIFE
+        card.why_now = scheduled_text(when, business.timezone)
+        card.wanted_by, card.expires_at = when, when + CARD_LIFE
+        await on_decision_moved(session, card)  # if our people have it, their list shows the new time
         for test in tests:  # the second version keeps its distance from the first
             if test.planned_for and old:
                 test.planned_for += when - old
@@ -219,9 +223,10 @@ def may_need_a_person() -> ColumnElement[bool]:
 async def standings(session: AsyncSession, items: Sequence[ContentItem]) -> dict[uuid.UUID, dict[str, Any]]:
     """Where each post stands, in one word a screen can explain, and the card a person can answer.
 
-    writing: not written yet · to_approve: waits for a yes · by_hand: a person posts it · needs_picture · blocked: the
-    checks stopped it · turned_down · missed: nobody answered in time · scheduled · unsure: it may have gone out ·
-    failed · published · removed · archived · draft: stopped, or never asked about.
+    writing: not written yet · to_approve: waits for a yes · with_us: our people review it · by_hand: a person
+    posts it · needs_picture · blocked: the checks stopped it · turned_down · missed: nobody answered in time ·
+    scheduled · unsure: it may have gone out · failed · published · removed · archived · draft: stopped, or never
+    asked about.
     """
     if not items:
         return {}
@@ -230,7 +235,7 @@ async def standings(session: AsyncSession, items: Sequence[ContentItem]) -> dict
     wanted = {i.decision_id for i in items if i.decision_id}
     if wanted:
         for card_id, card_status in await session.execute(
-            select(Decision.id, Decision.status).where(Decision.id.in_(wanted))
+            select(Decision.id, case((with_us(), "with_us"), else_=Decision.status)).where(Decision.id.in_(wanted))
         ):
             cards[card_id] = card_status
     versions: dict[uuid.UUID, list[ContentVariant]] = {}
@@ -261,7 +266,7 @@ async def standings(session: AsyncSession, items: Sequence[ContentItem]) -> dict
         by_hand = {str(v.id): str(open_by_hand[str(v.id)]) for v in mine if str(v.id) in open_by_hand}
         out[i.id] = {
             "state": _state(i, mine, sent, card, bool(by_hand), any(str(v.id) in said_done for v in mine)),
-            "card_id": str(i.decision_id) if card == "pending" else None,
+            "card_id": str(i.decision_id) if card in ("pending", "with_us") else None,
             "hand_cards": by_hand,
         }
     return out
@@ -277,6 +282,8 @@ def _state(
         return "writing"
     if card == "pending":
         return "to_approve"
+    if card == "with_us":
+        return "with_us"
     failed = [p for p in posts if p.status == "failed"]
     if any((p.progress or {}).get("sending") for p in failed):
         return "unsure"

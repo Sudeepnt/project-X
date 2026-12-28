@@ -21,8 +21,9 @@ One place for how posting works, for whoever changes it next. The code is in `ba
 `content/schedule.py` `standings()` gives one word per post; `web/src/components/posts/words.ts` gives that word its
 sentence on the screen. Add a state in both places (a screen shows an unknown one as it is, it never breaks).
 
-`writing` · `to_approve` · `by_hand` · `needs_picture` · `blocked` · `turned_down` · `missed` · `scheduled` · `unsure`
-(the platform never answered: a person looks) · `failed` · `published` · `removed` · `archived` · `draft`
+`writing` · `to_approve` · `with_us` (our people are reviewing it; the client can take it back) · `by_hand` ·
+`needs_picture` · `blocked` · `turned_down` · `missed` · `scheduled` · `unsure` (the platform never answered: a person
+looks) · `failed` · `published` · `removed` · `archived` · `draft`
 
 ## What a person can do
 

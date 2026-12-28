@@ -21,7 +21,7 @@ export interface CockpitData {
   } | null;
   numbers: Record<string, unknown>;
   briefing: BriefingItem[];
-  decisions: { count: number; items: Decision[] };
+  decisions: { count: number; with_projectx?: number; items: Decision[] };
 }
 
 export interface AgendaItem {

@@ -19,6 +19,7 @@ from projectx.kernel.time import today_in, utcnow, zone
 from projectx.modules.finance import books, lookups, selling
 from projectx.modules.finance import service as fin
 from projectx.modules.finance.models import Invoice
+from projectx.spine.bench.review import with_us
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.service import Actor
@@ -138,7 +139,9 @@ async def receivables(ctx: BusinessDep) -> dict[str, Any]:
     for currency, minor in received.all():
         row(currency)["received_month_minor"] += int(minor or 0)
     waiting = await ctx.session.scalar(
-        select(func.count()).select_from(Decision).where(Decision.status == "pending", Decision.action_type.in_(CARDS))
+        select(func.count())
+        .select_from(Decision)
+        .where(Decision.status == "pending", Decision.action_type.in_(CARDS), ~with_us())
     )
     drafts = await ctx.session.scalar(select(func.count()).select_from(Invoice).where(Invoice.status == "draft"))
     return {

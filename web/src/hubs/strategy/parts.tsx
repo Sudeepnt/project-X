@@ -1,6 +1,8 @@
 /** Pieces the tabs of this hub share. */
+
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { WhoseYes } from "@/components/review";
 import { Badge, Button, EmptyState } from "@/components/ui";
 import { AREAS, areaPath, HUBS, recordPath } from "@/hubs/registry";
 import { cn } from "@/lib/cn";
@@ -107,8 +109,7 @@ export function Notice({ tone = "neutral", children }: { tone?: "neutral" | "war
 export function WaitingNote({ bid, id, children }: { bid: string; id: string; children: ReactNode }) {
   return (
     <Notice tone="warning">
-      <span className="font-medium">Waiting for your yes. </span>
-      {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
+      <WhoseYes bid={bid} id={id} /> {children} <Go to={decisionPath(bid, id)}>Open the card</Go>
     </Notice>
   );
 }
