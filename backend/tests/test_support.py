@@ -6,6 +6,7 @@ handed to them, seeing one question and nothing else of the business."""
 
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -100,8 +101,10 @@ async def test_a_person_answers_in_their_own_words(services: Services, founder: 
     mails = [m for m in services.sent_emails[before:] if m["to"] == contact["email"]]
     assert len(mails) == 1 and mails[0]["subject"] == "Re: Is there parking?"
     assert "12 &lt;34&gt;" in mails[0]["html"] and "/ticket/" in mails[0]["text"]
-    assert "Sam" not in mails[0]["text"]  # a note never leaves
-    assert "ai" not in mails[0]["text"].lower().split() and "AI" not in mails[0]["html"]  # a person wrote it
+    # The link to the conversation is random letters, which can spell anything: only the words count.
+    text, html = (re.sub(r"/ticket/[\w-]+", "", mails[0][k]) for k in ("text", "html"))
+    assert "Sam" not in text and "Sam" not in html  # a note never leaves
+    assert "ai" not in text.lower().split() and "AI" not in html  # a person wrote it
 
     async with services.db.tenant(bid) as s:
         # It went through the engine as their decision, asked nobody, and taught the AI nothing about itself.
