@@ -239,11 +239,17 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
-- The outside sources (Hacker News, GDELT, GitHub, World Bank, European Central Bank) have not been tried live: the build
-  network does not allow them. The readers are tested against made-up answers in the format we expect, so the first
-  day on a real server needs a look at Desk, World outside, "Where we look": it shows each source and its last problem.
-- They cover technology and world news well, and local trades (a new shop in town) hardly at all. A paid news service can
-  be added as one more source if the owner agrees to its cost.
+- The outside sources were tried live on 2026-12-28. Hacker News, GitHub's search, the World Bank and the European Central
+  Bank answer and are read rightly. World news (GDELT) refused: first "slow down", at the pace it asks for, then every
+  connection was dropped. It may only dislike the address of a cloud machine, so look at Desk, World outside, "Where we
+  look" on the first day on a real server. **Until it answers, business news is thin**: Hacker News is mostly tools for
+  programmers (of 519 products in a month, about 14 do work a small firm sells).
+- The currencies the European Central Bank does not list (the dirham, the riyal) have no rate, so amounts in them are left
+  out of the numbers, as the screen says.
+- Every request the product sends to an outside service names it and this repository (`User-Agent` in `services.py`). Change
+  it to the product's own address before launch.
+- Local trades (a new shop in town) are hardly covered at all. A paid news service can be added as one more source if the
+  owner agrees to its cost.
 - "Send to Project X team" is ready, but a real client pays for it from their help balance and adding money isn't
   switched on (the Dodo products are missing). Until then staff add credit by hand on the desk's client page.
 - The new look was checked in one browser (Chromium) with practice data. Safari on an iPhone and a screen reader have
@@ -313,8 +319,9 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
-**The world outside (2026-12-28):** something that plainly does the client's work is told at once, marked "Not checked by
-a person yet"; the doubtful ones wait for our people · at most 3 new items a day per kind of work and one notice a day ·
+**The world outside (2026-12-28):** told at once only when the title plainly says the work and a known maker, a company's own
+launch or two separate sites stand behind it, marked "Not checked by a person yet"; everything else waits for our people,
+because on a month of real news votes alone picked four wrong ones out of four · at most 3 new items a day per kind of work and one notice a day ·
 until the deals show it, 1 in 4 of those customers is assumed to go (they can pick 1 in 10 or half) and a lower price to
 keep half of them · the price we suggest is halfway to the lowest one that still pays · words are written once for every
 client who sells that work, so they never name a client · only free sources without a key · nothing older than 45 days.

@@ -33,7 +33,19 @@ _BIG = re.compile(
     r"quickbooks|xero|zoho|salesforce|hubspot|shopify|notion|figma|slack|zoom|atlassian|stripe|wix|squarespace|sap)\b",
     re.I,
 )
-ENOUGH_VOTES = {"hacker_news": 60, "github": 400}
+# Votes prove that people looked, not that a thing does paid work, and stars can be bought. Only a company's own launch
+# there counts with its votes; anything else waits for a second site or for one of our people.
+LAUNCH_VOTES = 60
+_LAUNCH = re.compile(r"^launch hn\b", re.I)
+_SHOWN = re.compile(r"^(?:show|launch) hn\b", re.I)  # by the rules of the site, something one can try
+_TALK = re.compile(r"^(?:ask|tell) hn\b", re.I)  # a question or a remark: nothing came out
+# Never passed on, to a client or to our people, whatever else it says: such pages buy their stars and rank high.
+_UNFIT = re.compile(
+    r"\bnsfw\b|\bporn|\buncensored\b|\b18\s?\+|\bhentai\b|\berotic|\bxxx\b|\bonlyfans\b|\bundress|\bdeepfake|"
+    r"\badult[- ](?:content|oriented|art|image|video|creator|site)|\bcasino|\bbetting\b|\bgambling\b|\busdt\b",
+    re.I,
+)
+READ_OF_SUMMARY = 400  # what a thing is for stands at the start; further on people tell their story
 _SHOW = re.compile(r"^(?:show|launch|ask|tell) hn:?\s*", re.I)
 _MONEY = re.compile(
     r"(?P<sign>US\$|A\$|C\$|S\$|\$|€|£|₹|Rs\.?|USD|EUR|GBP|INR)\s?(?P<n>(?>\d[\d,]*(?:\.\d{1,2})?))(?P<k>k\b)?"
@@ -127,20 +139,39 @@ def prices_on(text: str) -> list[str]:
     return list(dict.fromkeys(clean(m.group(0), 60) for m in _MONEY.finditer(text)))[:40]
 
 
+def maker_in(title: str) -> bool:
+    """A maker everyone knows brings something out: its name stands first and it does the launching. "Works with
+    Claude", "a Figma-like builder" and "Google Maps scraper" are somebody else's things."""
+    if _SHOW.match(title):  # there the maker is whoever posted it
+        return False
+    said = title.strip(" \"'\u201c\u2018")
+    return bool(_BIG.match(said)) and bool(_NEW.search(said) or _PRICE_MOVE.search(said))
+
+
 def weigh(f: Found, source: str, stories: int = 1) -> Weight:
-    """What it is about, and whether it is plainly a new thing that does work people sell."""
+    """What it is about, and whether it is plainly a new thing that does work people sell.
+
+    Wrong is worse than late here: a client may lower a price because of it. So only a title that says the work in
+    words that mean nothing else, about something a known maker, a company's own launch or two separate sites stand
+    behind, is told without one of our people reading it first."""
     text = f"{f.title}. {f.summary}"
-    kinds = work.kinds_in(text)
-    in_title = work.kinds_in(f.title)
-    is_new, is_tool = bool(_NEW.search(text)), bool(_TOOL.search(text))
-    big, loved = bool(_BIG.search(f.title)), f.votes >= ENOUGH_VOTES.get(source, 10**9)
+    big = maker_in(f.title)
+    in_title = work.kinds_told(f.title) or (work.kinds_in(f.title) if big else [])
+    # a title that says nothing of the work: one passing word below it isn't enough, two are worth a look
+    kinds = in_title or work.kinds_told(f.summary[:READ_OF_SUMMARY], times=2)
+    is_new = bool(_NEW.search(text))
+    is_tool = bool(_TOOL.search(text)) or bool(in_title and _SHOWN.match(f.title))
+    launched = bool(_LAUNCH.match(f.title)) and f.votes >= LAUNCH_VOTES
     kind = f.kind or (
         "price" if _PRICE_MOVE.search(f.title) else "rule" if _RULE.search(f.title) and not is_tool else "release"
     )
     signals: dict[str, Any] = {"votes": f.votes, "stories": stories, "big_maker": big, "where": f.where[:80]}
     name = name_in(f.title)
+    unfit = bool(_TALK.match(f.title)) or bool(_UNFIT.search(f"{text} {f.url}"))
+    if unfit:
+        return Weight(kind, name, [], "none", {**signals, "unfit": True})
     if not kinds or (kind == "release" and not (is_tool and (is_new or source == "github"))):
         return Weight(kind, name, kinds[:3], "none", signals)
-    proof = sum((loved, big, stories >= 2))
-    strong = bool(in_title) and proof >= 1 and kind in ("release", "price")
-    return Weight(kind, name, (in_title or kinds)[:3], "strong" if strong else "possible", signals)
+    sure = bool(work.kinds_told(f.title)) and (launched or big or stories >= 2)
+    strong = sure and kind in ("release", "price")
+    return Weight(kind, name, kinds[:3], "strong" if strong else "possible", signals)

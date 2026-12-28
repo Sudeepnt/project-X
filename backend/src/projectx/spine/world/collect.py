@@ -40,6 +40,7 @@ AGAIN_HOURS = 20
 MAX_AGE_DAYS = 60  # older news isn't news
 SOON_S = 300  # new words are looked for this soon, all that came in meanwhile in one go
 JOIN_DAYS = 45  # stories about the same product inside this time are one thing
+WAIT_S = 60.0  # when a source asks us to slow down: this long, once, and then not again this round
 GIVE_UP_AFTER = 3  # failures in a row before a source is left alone until the next round
 
 Listener = Callable[[AsyncSession], Awaitable[None]]
@@ -137,7 +138,7 @@ async def keep(session: AsyncSession, f: Found, source: str, words: str = "", ow
     if known is not None:
         return known if _again(known, f, source, words) else None
     if w.strength == "none":
-        if not own or not work.phrase_in(words, f"{f.title}. {f.summary}"):
+        if not own or w.signals.get("unfit") or not work.phrase_in(words, f"{f.title}. {f.summary}"):
             return None
         w = Weight(w.kind if w.kind != "release" else "news", w.name, w.work, "possible", w.signals)
     price, minor, currency, per = asks_for(f"{f.title}. {f.summary}")
@@ -224,40 +225,67 @@ async def look_job(ctx: JobContext) -> dict[str, Any] | None:
 
 
 async def look(services: Services, source: str, *, gap_s: float | None = None) -> dict[str, Any]:
-    """One round at one source."""
+    """One round at one source: everything new there when it can be read in one go, then what is searched for."""
     s = src.get(source)
     if s is None or not services.settings.world_enabled:
         return {"status": "skipped"}
+    gap = s.gap_s if gap_s is None else gap_s
     async with services.db.session() as session:
         searches = [(x.words, x.work is None) for x in await due(session, s.key, s.each)]
-    asked = kept = failed = 0
-    for n, (words, own) in enumerate(searches):
-        if n:
-            await asyncio.sleep(s.gap_s if gap_s is None else gap_s)
+        theirs = list(await session.scalars(select(WorldSearch.words).where(WorldSearch.work.is_(None))))
+    done = {"asked": 0, "kept": 0, "failed": 0}
+    waited = False
+
+    async def ask(question: Callable[[], Awaitable[list[Found]]]) -> list[Found] | None:
+        """The answer, or None when there was none. One "slow down" is waited out; the second one ends the round."""
+        nonlocal waited
         try:
-            found = await s.look(services.http, words)
+            try:
+                found = await question()
+            except src.Slower:
+                if waited:
+                    raise
+                waited = True
+                await asyncio.sleep(WAIT_S if gap_s is None else gap_s)
+                found = await question()
         except (src.Quiet, httpx.HTTPError) as exc:
-            failed += 1
+            done["failed"] = GIVE_UP_AFTER if isinstance(exc, src.Slower) else done["failed"] + 1
             async with services.db.session() as session:
-                await _note(session, s.key, problem=str(exc) or type(exc).__name__)
-            if failed >= GIVE_UP_AFTER:
-                break
-            continue
-        asked += 1
+                await _note(session, s.key, problem=src.why(exc))
+            return None
+        done["asked"] += 1
+        return found
+
+    async def put_away(found: list[Found], words: str, own: bool) -> None:
         async with services.db.session() as session:
             new = 0
             for f in found:
-                if await keep(session, f, s.key, words, own) is not None:
-                    new += 1
-            row = await session.get(WorldSearch, words, with_for_update=True)
+                # in a list of everything, somebody's own words are looked for here instead of at the source
+                term = words or next((t for t in theirs if work.phrase_in(t, f"{f.title}. {f.summary}")), "")
+                new += await keep(session, f, s.key, term, own or bool(term and not words)) is not None
+            row = await session.get(WorldSearch, words, with_for_update=True) if words else None
             if row is not None:
                 row.looked = {**row.looked, s.key: utcnow().isoformat()}
             await _note(session, s.key, kept=new)
-            kept += new
-    if kept:
+            done["kept"] += new
+
+    everything = s.all_new
+    if everything is not None and searches:
+        found = await ask(lambda: everything(services.http))
+        if found is not None:
+            await put_away(found, "", False)
+    for n, (words, own) in enumerate(searches):
+        if done["failed"] >= GIVE_UP_AFTER:
+            break
+        if n or everything is not None:
+            await asyncio.sleep(gap)
+        found = await ask(lambda words=words: s.look(services.http, words))  # type: ignore[misc]
+        if found is not None:
+            await put_away(found, words, own)
+    if done["kept"]:
         async with services.db.session() as session:
             await tell_listeners(session)
-    return {"asked": asked, "kept": kept, "failed": failed}
+    return dict(done)
 
 
 @job("spine.world.feeds", max_attempts=2, timeout_s=900, priority=150)
@@ -289,7 +317,7 @@ async def read_one(services: Services, feed_id: Any) -> int:
             raise src.Quiet(f"it answered {page.status}")
         found = src.read_feed(page.text)
     except (src.Quiet, ValidationFailed, OSError, httpx.HTTPError) as exc:
-        problem = str(exc) or type(exc).__name__
+        problem = src.why(exc)
     except Exception as exc:  # the guarded fetch raises its own network errors
         problem = type(exc).__name__
         log.info("feed_failed", feed=str(feed_id), error=problem)

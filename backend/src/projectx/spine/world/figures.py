@@ -77,7 +77,10 @@ async def read_inflation(http: httpx.AsyncClient, country: str) -> tuple[float, 
 
 
 async def read_rate(http: httpx.AsyncClient, currency: str, home: str) -> tuple[float, str] | None:
-    data = await _get(http, "https://api.frankfurter.dev/v1/latest", {"base": currency, "symbols": home})
+    try:
+        data = await _get(http, "https://api.frankfurter.dev/v1/latest", {"base": currency, "symbols": home})
+    except src.Missing:  # the bank has no rate for one of the two (the dirham, for one): that is an answer too
+        return None
     value = (data.get("rates") or {}).get(home) if isinstance(data, dict) else None
     return (float(value), str(data.get("date") or "")[:10]) if value else None
 
@@ -112,7 +115,7 @@ async def refresh(services: Services) -> dict[str, Any]:
         except (src.Quiet, httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:
             failed += 1
             async with services.db.session() as session:
-                await _note(session, source, problem=str(exc) or type(exc).__name__)
+                await _note(session, source, problem=src.why(exc))
             continue
         async with services.db.session() as session:
             row = await session.get(WorldFigure, key, with_for_update=True)

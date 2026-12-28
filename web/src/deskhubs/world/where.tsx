@@ -103,7 +103,7 @@ export function Where() {
                       <p className="break-words text-[13px] text-foreground/80">{s.about}</p>
                       <p className="break-words text-[13px] text-muted-foreground">
                         {s.worked_at ? `Last read ${timeAgo(s.worked_at)}` : "Not read yet"}
-                        {s.problem ? `. It said: ${s.problem}` : ""}
+                        {s.problem ? `. Last trouble: ${s.problem}` : ""}
                       </p>
                     </div>
                     <Badge tone={state.tone}>{state.label}</Badge>

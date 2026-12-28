@@ -132,12 +132,17 @@ charge instead. It runs by itself, daily and whenever the business changes what 
 1. **What the business sells** (`strategy/sells.py`) is read from its price list, website, brand book and won deals,
    and matched to kinds of work (`spine/world/work.py`: 'data and lead lists', 'bookkeeping', 'translation', ...).
 2. **Collecting** (`spine/world/collect.py`) is shared by all clients. It reads free public sources that need no key:
-   Hacker News, world news (GDELT), GitHub, and any news feed our staff add. Only the general
-   words for a kind of work are sent out, never who asks. Words a client adds are sent as typed; the screen says so, and
-   anything with an e-mail address or a long number is refused.
+   Hacker News, world news (GDELT), GitHub, and any news feed our staff add. Every product shown on Hacker News in the
+   last month comes in one answer, with no words sent. Elsewhere only the general words for a kind of work are sent out,
+   never who asks. Words a client adds are sent as typed; the screen says so, and anything with an e-mail address or a
+   long number is refused. When a source asks us to slow down we wait once, then leave it until the next round.
 3. **Weighing** (`spine/world/weigh.py`) is plain code over word lists. Text by strangers is cut, cleaned and matched. It
-   is never run, never followed and never given to a model. A plain case (a release, and clearly this kind of work) is
-   told at once and marked "Not checked by a person yet"; a doubtful one waits for our people on the desk.
+   is never run, never followed and never given to a model. Wrong is worse than late, because a client may lower a price
+   because of it. So a release is told at once (marked "Not checked by a person yet") only when its title plainly says the
+   work, **and** a known maker, a company's own launch, or two separate sites stand behind it. Everything else waits for
+   our people on the desk. Votes and stars never count alone: they can be bought. Adult and gambling pages are dropped.
+   A word that means one thing on a price list and another in the news ("training", "architecture") is marked `loose` in
+   `work.py` and proves nothing in a story.
 4. **What it means** (`strategy/outside.py`) comes only from the business's own figures: how much of the money won came
    from that work, what is lost if 1 in 10, 1 in 4 or half of those customers go, and the price that earns more than
    leaving it. Nobody can know yet how many will go, so the reader picks, and an answer that rests on it is never marked

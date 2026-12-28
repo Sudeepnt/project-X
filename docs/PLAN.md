@@ -67,13 +67,20 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-28 — The world outside tried on real sources. Weighing was wrong on real news: of 519 releases in a month it kept
+  90 loose matches and 4 sure ones, and all 4 sure ones were wrong. Now it keeps 17, 14 of them right. On the two months before,
+  which the rules had not been fitted to, about 3 in 4 were right and the only one told at once (a company launching an AI
+  video editor) was too. Loose words are marked in `work.py`, votes and stars are no longer proof, adult and gambling pages are
+  dropped, Hacker News is read whole in one question, "slow down" is waited out once, a missing exchange rate is no longer a
+  fault, and only sources that answered are named to a client. GDELT refused this address. Real headlines are in
+  `test_world.py`.
 - 2026-12-28 — The simulation reads every department and the world outside, asked for by the owner. New `spine/world/`
   (kinds of work, free sources, weighing by word lists, price rises, exchange rates), `strategy/sells.py` and `outside.py`
   (what a release means in the client's own figures, and the price to charge), `engine/ahead.py` (open deals, bills, tax,
   pay, people) and `engine/knows.py` (how fresh each department is); migration 0074. Screens: What if → "World outside" and
   "What it knows"; Desk → "World outside". Fixed on the way: amounts in a currency without a rate were counted as if they
   were the business's own; two looks at the same moment could wipe the newest opinion. Tests: `test_world.py`,
-  `test_sim_ahead.py`, `world.test.tsx`. The outside sources themselves were not reachable from the build network.
+  `test_sim_ahead.py`, `world.test.tsx`.
 - 2026-12-28 — Three ways to review, asked for by the owner: every waiting card offers "Review it myself", "Send to
   Project X team" and "Always send to Project X team" (`spine/bench/review.py`, `POST /decisions/{id}/review`,
   `GET /help/kinds`, migration 0073). Cards with our people leave the client's counts, reminders and the cockpit, and

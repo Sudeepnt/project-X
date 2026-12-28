@@ -128,9 +128,11 @@ export function Outside({ world }: { world: World }) {
         rows={[
           [
             "New tools, prices and rules",
-            world.looked_at
-              ? `Last read ${timeAgo(world.looked_at)}, from ${world.sources.join(", ")}`
-              : "Not read yet. It happens by itself, several times a day.",
+            !world.sources.length
+              ? "The places we read haven't answered lately. We keep trying."
+              : world.looked_at
+                ? `Last read ${timeAgo(world.looked_at)}, from ${world.sources.join(", ")}`
+                : "Not read yet. It happens by itself, several times a day.",
           ],
           [
             "How fast prices rise",

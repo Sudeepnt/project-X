@@ -396,9 +396,11 @@ export function WorldOutside({
           <Section
             title="New outside, about what you sell"
             subtitle={
-              world.looked_at
-                ? `We read ${listed(world.sources)}. Last read ${timeAgo(world.looked_at)}.`
-                : `We read ${listed(world.sources)}, several times a day.`
+              !world.sources.length
+                ? "The places we read haven't answered lately. We keep trying."
+                : world.looked_at
+                  ? `We read ${listed(world.sources)}. Last read ${timeAgo(world.looked_at)}.`
+                  : `We read ${listed(world.sources)}, several times a day.`
             }
             action={
               <Button size="sm" variant="ghost" loading={look.isPending} onClick={() => look.mutate()}>

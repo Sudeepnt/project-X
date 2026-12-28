@@ -6,6 +6,7 @@ a business sells is told to that business with its own figures, a doubtful one g
 price still waits for a yes, and nothing about a business is ever sent out.
 """
 
+# ruff: noqa: RUF001  (real headlines, with the dashes their makers typed)
 from __future__ import annotations
 
 import asyncio
@@ -44,6 +45,7 @@ from tests.test_human_help import _operator, _staff
 
 TODAY = datetime.now(UTC).date()
 HN = "https://hn.algolia.com/api/v1/search"
+HN_ALL = "https://hn.algolia.com/api/v1/search_by_date"
 GDELT = "https://api.gdeltproject.org/api/v2/doc/doc"
 GITHUB = "https://api.github.com/search/repositories"
 
@@ -147,8 +149,11 @@ def test_only_a_new_thing_that_does_the_work_is_plain_enough_to_tell() -> None:
     def w(title: str, source: str = "hacker_news", votes: int = 0, summary: str = "", stories: int = 1) -> str:
         return weigh(Found(title, "https://e.org", summary, votes=votes), source, stories).strength
 
-    assert w("Show HN: LedgerBot - an AI agent that does your bookkeeping", votes=240) == "strong"
-    assert w("Show HN: LedgerBot - an AI agent that does your bookkeeping", votes=8) == "possible"  # nobody noticed
+    assert w("Launch HN: LedgerBot (YC W27) - an AI agent that does your bookkeeping", votes=240) == "strong"
+    assert w("Launch HN: LedgerBot (YC W27) - an AI agent that does your bookkeeping", votes=8) == "possible"
+    assert w("Show HN: LedgerBot - an AI agent that does your bookkeeping", votes=240) == "possible"  # a hobby, or not?
+    assert w("ledgerbot: open source AI bookkeeping", source="github", votes=9000) == "possible"  # stars can be bought
+    assert w("Show HN: LedgerBot - AI bookkeeping that works with Claude", votes=9) == "possible"  # not by its maker
     assert w("Intuit launches AI agents for bookkeeping", source="gdelt") == "strong"  # reaches everyone at once
     assert w("Tinyco launches AI bookkeeping tool", source="gdelt") == "possible"
     assert w("Tinyco launches AI bookkeeping tool", source="gdelt", stories=3) == "strong"  # three papers tell of it
@@ -156,6 +161,54 @@ def test_only_a_new_thing_that_does_the_work_is_plain_enough_to_tell() -> None:
     assert w("New AI model released", votes=900) == "none"  # does none of the work people sell
     assert name_in("Show HN: LedgerBot - an AI agent for books") == "ledgerbot"
     assert name_in("Intuit launches AI agents for bookkeeping") == "intuit"
+
+
+def test_real_headlines_are_judged_the_way_a_person_would() -> None:
+    """Products really shown on Hacker News in December 2026. With the first word lists the ones in the second part were
+    taken for paid work, four of them so surely that clients would have been told to lower a price."""
+    does = {
+        "Show HN: ArchLang – floor plans as code, compiled to SVG/DXF/PDF": "architecture",
+        "Show HN: CeDesk – MIT-licensed, self-hosted alternative to Zendesk and Intercom": "customer_support",
+        "Show HN: CV Maker – a local-first job search app that works with Claude (MCP)": "cv_writing",
+        "Show HN: Self-hosted web scraping engine that bypasses any captcha and challenge": "data_extraction",
+        "Show HN: Trained a 2B LLM for multilingual grammar checking": "editing_text",
+        "Show HN: Rili – Practice speaking English by calling an AI tutor": "tutoring",
+        "Show HN: WiseTom, a personal tutor that helps you learn and remember anything": "tutoring",
+        "Show HN: Local Bakery: Local AI video generator for open and cloud AI models": "video",
+        "Show HN: Motionscript – open-source motion graphics for humans and AI agents": "video",
+    }
+    for title, kind in does.items():
+        got = weigh(Found(title, "https://e.org", votes=300), "hacker_news")
+        assert (got.strength, got.work[0]) == ("possible", kind), title
+    for title, votes in (
+        ("Show HN: Grad – open-source post-training stack for developers", 234),  # no training course
+        ("Show HN: A GUI for polishing the text your coding agent writes", 238),
+        ("Show HN: Turning an old iPad into an always-on wall dashboard", 119),
+        ("Show HN: Vespin – a Slack style workspace for coding agents", 300),
+        ("Show HN: CodeExplorer – Local Rust architecture graph", 300),  # no architect
+        ("Show HN: Interactive 3D Engine for Learning", 300),
+        ("Show HN: Zr – Ruby compiler written in Ruby", 300),
+        ("Ask HN: Which AI tool do you use for bookkeeping?", 900),  # a question
+        ("Tell HN: Ten years ago I asked HN for help", 1554),
+    ):
+        assert weigh(Found(title, "https://e.org", votes=votes), "hacker_news").strength == "none", title
+    # the one it was sure of in the two months before, and two that only borrow a known name
+    kino = Found("Launch HN: Kino AI (YC S23) – AI media manager and video editor", "https://e.org", votes=112)
+    assert (weigh(kino, "hacker_news").strength, weigh(kino, "hacker_news").work) == ("strong", ["video"])
+    for title in ("Show HN: Figma Like AI Landing Page Builder", "Google Maps Scraper MCP: web scraping for AI agents"):
+        assert weigh(Found(title, "https://e.org", votes=90), "hacker_news").strength != "strong", title
+    # pages that buy their stars: never passed on, not even when somebody watches for the very words
+    for title in ("ai-video: Uncensored AI video generator", "gen: AI image generator for creating adult-oriented art"):
+        found = weigh(Found(title, "https://e.org", votes=5000), "github", stories=5)
+        assert found.strength == "none" and found.signals["unfit"], title
+    assert weigh(Found("Tutorly launches AI tutor for adult learners", "https://e.org"), "gdelt").strength == "possible"
+    # a passing word in the story below is not what the thing does; saying it twice is worth a look
+    once = Found(
+        "Show HN: My system from scratch", "https://e.org", "I kept a blog on bookkeeping. This AI tool is new"
+    )
+    assert weigh(once, "hacker_news").strength == "none"
+    twice = replace(once, summary="An AI agent for bookkeeping. It learns your bookkeeping from last year")
+    assert weigh(twice, "hacker_news").strength == "possible"
 
 
 def test_the_lowest_price_that_pays_is_plain_arithmetic() -> None:
@@ -202,12 +255,65 @@ async def test_each_source_is_read_in_its_own_shape(services: Services, web: res
 async def test_a_source_that_says_slow_down_is_noted_and_left_alone(services: Services, web: respx.MockRouter) -> None:
     async with services.db.session() as s:
         await collect.want(s, ["bookkeeping", "translation", "video", "seo"])
-    web.get(GDELT).respond(200, text="Please limit requests to one every 5 seconds")
-    done = await collect.look(services, "gdelt", gap_s=0)
-    assert done["kept"] == 0 and done["failed"] == collect.GIVE_UP_AFTER
+    for answer in (
+        httpx.Response(200, text="Please limit requests to one every 5 seconds"),
+        httpx.Response(429, text="Please limit requests to one every 5 seconds"),
+    ):
+        asked = web.get(GDELT).mock(return_value=answer)
+        before = asked.call_count
+        done = await collect.look(services, "gdelt", gap_s=0)
+        assert (
+            done["kept"] == 0 and done["failed"] and asked.call_count - before == 2
+        )  # once more after a wait, then no more
     async with services.db.session() as s:
         row = await s.get(WorldSource, "gdelt")
-        assert row is not None and row.failures == 3 and "limit requests" in row.problem and row.worked_at is None
+        assert row is not None and row.failures == 2 and row.problem and row.worked_at is None
+    # it was only busy: the wait helps, and the round goes on
+    busy = [httpx.Response(429)] + [httpx.Response(200, json={"articles": []})] * 40
+    web.get(GDELT).mock(side_effect=busy)
+    done = await collect.look(services, "gdelt", gap_s=0)
+    assert done["failed"] == 0 and done["asked"] >= 4
+
+
+async def test_only_a_source_that_answers_is_named_to_the_client(
+    services: Services, founder: Any, business: dict[str, Any], web: respx.MockRouter
+) -> None:
+    assert len((await founder.get(b(business))).json()["sources"]) == 3  # nothing read yet: where we are going to look
+    async with services.db.session() as s:
+        await collect.want(s, ["bookkeeping"])
+    web.get(HN_ALL).mock(return_value=hn())
+    web.get(HN).mock(return_value=hn())
+    web.get(GDELT).mock(side_effect=httpx.ConnectError("[Errno 104] reset"))
+    await collect.look(services, "hacker_news", gap_s=0)
+    assert (await collect.look(services, "gdelt", gap_s=0))["failed"]
+    assert (await founder.get(b(business))).json()["sources"] == ["Hacker News"]
+    async with services.db.session() as s:
+        row = await s.get(WorldSource, "gdelt")
+        assert row is not None and row.problem == "it could not be reached"  # in words, for our own people
+
+
+async def test_a_small_source_is_read_whole_and_no_word_of_a_client_is_needed(
+    services: Services, web: respx.MockRouter
+) -> None:
+    async with services.db.session() as s:
+        await collect.want(s, ["bookkeeping"], ["leather bags"])
+    everything = web.get(HN_ALL).mock(
+        return_value=hn(
+            ("Show HN: PlanBot - AI floor plans", "https://planbot.example", 30),  # nobody searched for this
+            ("Show HN: BagBuilder - design leather bags", "https://bags.example", 12),  # somebody's own words
+            ("Show HN: A compiler in Ruby", "https://zr.example", 99),
+            ("Show HN: Uncensored leather bags AI", "https://bad.example", 99),
+        )
+    )
+    searched = web.get(HN).mock(return_value=hn())
+    assert (await collect.look(services, "hacker_news", gap_s=0))["kept"] == 2
+    sent = everything.calls[0].request.url.params
+    assert "query" not in sent and "leather" not in str(everything.calls[0].request.url)
+    assert searched.calls[0].request.url.params["typoTolerance"] == "false"  # "AI CAD" is not "AI can"
+    async with services.db.session() as s:
+        kept = {i.name: i for i in await s.scalars(select(WorldItem))}
+        assert set(kept) == {"planbot", "bagbuilder"} and kept["planbot"].work == ["architecture"]
+        assert kept["bagbuilder"].found_by == ["leather bags"] and kept["bagbuilder"].strength == "possible"
 
 
 def test_a_feed_is_read_and_a_trick_is_refused() -> None:
@@ -255,6 +361,11 @@ async def test_public_figures_are_read_with_their_date_and_go_out_of_use_when_ol
     async with services.db.session() as s:
         await figures.want(s, "IN", "INR", {"USD", "INR"})
     assert (await figures.refresh(services))["read"] == 2
+    # a currency the bank has no rate for is an answer, not a source that broke
+    async with services.db.session() as s:
+        await figures.want(s, "IN", "INR", {"AED"})
+    web.get("https://api.frankfurter.dev/v1/latest").respond(404, json={"message": "not found"})
+    assert await figures.refresh(services) == {"read": 0, "failed": 0}
     async with services.db.session() as s:
         rise = await figures.inflation(s, "IN", TODAY)
         assert rise is not None and rise.value == pytest.approx(0.0495) and rise.as_of == str(year)
@@ -290,8 +401,9 @@ async def test_a_release_that_does_what_you_sell_is_told_with_your_own_figures(
     assert "AI bookkeeping" in wanted and "AI logo design" in wanted
     assert not any(business["name"].lower() in w.lower() for w in wanted)
 
+    web.get(HN_ALL).mock(return_value=hn())
     said = web.get(HN).mock(
-        side_effect=lambda r: hn(("Show HN: LedgerBot - an AI agent that does your bookkeeping for $20 a month",
+        side_effect=lambda r: hn(("Launch HN: LedgerBot - an AI agent that does your bookkeeping for $20 a month",
                                   "https://ledgerbot.example", 240)) if "bookkeeping" in str(r.url) else hn()
     )  # fmt: skip
     assert (await collect.look(services, "hacker_news", gap_s=0))["kept"] == 1
@@ -333,7 +445,10 @@ async def test_it_starts_by_itself_from_nothing(
         await outside.queue_look(s, bid)
 
     monkeypatch.setattr(collect, "_LISTENERS", [told])
-    web.get(HN).mock(return_value=hn(("Show HN: LedgerBot, an AI agent for bookkeeping", "https://l.example", 240)))
+    web.get(HN_ALL).mock(
+        return_value=hn(("Launch HN: LedgerBot, an AI agent for bookkeeping", "https://l.example", 240))
+    )
+    web.get(HN).mock(return_value=hn())
     web.get(GDELT).respond(json={"articles": []})
     web.get(GITHUB).respond(json={"items": []})
     await sell(services, bid, {"Bookkeeping": 4})

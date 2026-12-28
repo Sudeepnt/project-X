@@ -14,21 +14,36 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from urllib.parse import quote, urlsplit
 from xml.etree import ElementTree
 
+import httpx
+
+from projectx.kernel.errors import ValidationFailed
 from projectx.kernel.time import utcnow
 from projectx.spine.world.weigh import Found, clean
-
-if TYPE_CHECKING:
-    import httpx
 
 DAYS_BACK = 30
 
 
 class Quiet(Exception):
-    """The source answered, but not with what we asked for (slow down, blocked, an error page)."""
+    """The source answered, but not with what we asked for (blocked, an error page)."""
+
+
+class Missing(Quiet):
+    """The source works, and doesn't have this."""
+
+
+class Slower(Quiet):
+    """The source asks us to wait before the next question."""
+
+
+def why(exc: Exception) -> str:
+    """What went wrong, for our own people to read: what the source said, or that it couldn't be reached."""
+    if isinstance(exc, (Quiet, ValidationFailed)):
+        return str(exc)
+    return "it could not be reached" if isinstance(exc, (httpx.HTTPError, OSError)) else "its answer could not be read"
 
 
 @dataclass(frozen=True)
@@ -39,6 +54,9 @@ class Source:
     gap_s: float  # seconds between two questions, as the source asks
     each: int  # questions in one go; the rest wait for the next
     look: Callable[[httpx.AsyncClient, str], Awaitable[list[Found]]]
+    # Everything new there in one question, when the source is small enough for that: it is weighed by us, so nothing
+    # is missed for want of the right search words and no words are sent at all.
+    all_new: Callable[[httpx.AsyncClient], Awaitable[list[Found]]] | None = None
 
 
 _SOURCES: dict[str, Source] = {}
@@ -68,12 +86,18 @@ def web_address(url: Any) -> str:
 
 async def _json(http: httpx.AsyncClient, url: str, params: dict[str, Any], **headers: str) -> Any:
     res = await http.get(url, params=params, headers={"Accept": "application/json", **headers}, timeout=20)
+    if res.status_code == 429:
+        raise Slower("it asks us to come back later")
+    if res.status_code == 404:
+        raise Missing("it doesn't have that")
     if res.status_code != 200:
         raise Quiet(f"it answered {res.status_code}")
     try:
         return res.json()
-    except ValueError as exc:  # a page of words instead of data: usually "slow down"
-        raise Quiet(clean(res.text, 200) or "it answered with something else") from exc
+    except ValueError as exc:  # a page of words instead of data
+        words = clean(res.text, 200)
+        slower = re.search(r"\blimit requests\b|\btoo many requests\b", words, re.I)
+        raise (Slower if slower else Quiet)(words or "it answered with something else") from exc
 
 
 def _day(value: Any) -> date | None:
@@ -86,17 +110,15 @@ def _day(value: Any) -> date | None:
     return None
 
 
-async def _hacker_news(http: httpx.AsyncClient, words: str) -> list[Found]:
+MIN_POINTS = 5  # below this nobody else has looked at it yet
+
+
+async def _hn(http: httpx.AsyncClient, path: str, params: dict[str, Any]) -> list[Found]:
     since = int((utcnow() - timedelta(days=DAYS_BACK)).timestamp())
     data = await _json(
         http,
-        "https://hn.algolia.com/api/v1/search",
-        {
-            "query": words,
-            "tags": "story",
-            "hitsPerPage": 20,
-            "numericFilters": f"created_at_i>{since},points>5",
-        },
+        f"https://hn.algolia.com/api/v1/{path}",
+        {**params, "numericFilters": f"created_at_i>{since},points>{MIN_POINTS}"},
     )
     out = []
     for h in data.get("hits") or []:
@@ -113,6 +135,16 @@ async def _hacker_news(http: httpx.AsyncClient, words: str) -> list[Found]:
             )
         )
     return out
+
+
+async def _hacker_news(http: httpx.AsyncClient, words: str) -> list[Found]:
+    # without guessing at typing mistakes, which turns "AI CAD" into "AI can"
+    return await _hn(http, "search", {"query": words, "tags": "story", "hitsPerPage": 20, "typoTolerance": "false"})
+
+
+async def _hacker_news_all(http: httpx.AsyncClient) -> list[Found]:
+    """Every product shown there in the last month: about five hundred, in one answer."""
+    return await _hn(http, "search_by_date", {"tags": "(show_hn,launch_hn)", "hitsPerPage": 1000})
 
 
 async def _gdelt(http: httpx.AsyncClient, words: str) -> list[Found]:
@@ -140,11 +172,12 @@ async def _gdelt(http: httpx.AsyncClient, words: str) -> list[Found]:
 
 
 async def _github(http: httpx.AsyncClient, words: str) -> list[Found]:
+    # advertising bought a hundred stars for each of its pages when we looked; fewer than 300 say nothing
     since = (utcnow() - timedelta(days=90)).date().isoformat()
     data = await _json(
         http,
         "https://api.github.com/search/repositories",
-        {"q": f"{words} in:name,description created:>{since} stars:>50", "sort": "stars", "per_page": 15},
+        {"q": f"{words} in:name,description created:>{since} stars:>300", "sort": "stars", "per_page": 15},
         **{"X-GitHub-Api-Version": "2022-11-28"},
     )
     return [
@@ -160,7 +193,11 @@ async def _github(http: httpx.AsyncClient, words: str) -> list[Found]:
     ]
 
 
-register(Source("hacker_news", "Hacker News", "New products and the talk about them", 1.0, 80, _hacker_news))
+register(
+    Source(
+        "hacker_news", "Hacker News", "New products and the talk about them", 1.0, 80, _hacker_news, _hacker_news_all
+    )
+)
 register(Source("gdelt", "World news (GDELT)", "News in thousands of papers and sites", 6.0, 30, _gdelt))
 register(Source("github", "GitHub", "New free software people are picking up", 7.0, 30, _github))
 

@@ -10,15 +10,15 @@ the clients they look after that it touches; and how each source is doing.
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from projectx.api.deps import AuthDep, BusinessDep, EditorDep, ServicesDep
-from projectx.kernel.time import today_in
+from projectx.kernel.time import today_in, utcnow
 from projectx.modules.strategy import outside, outside_desk
 from projectx.modules.strategy.engine import knows, questions
 from projectx.modules.strategy.models import Watch
@@ -87,11 +87,22 @@ def _watch(w: Watch) -> dict[str, Any]:
     }
 
 
+ANSWERED_DAYS = 3
+
+
 async def _overview(session: Any, business: Business) -> dict[str, Any]:
     today = today_in(business.timezone)
     rise = await figures.inflation(session, business.country, today)
     rates = await figures.rates(session, business.currency, today)
-    looked = await session.scalar(select(func.max(WorldSource.worked_at)))
+    names = {x.key: x.name for x in sources.all_sources()}
+    answered = {
+        r.key: r.worked_at
+        for r in await session.scalars(select(WorldSource).where(WorldSource.key.in_(names)))
+        if r.worked_at is not None
+    }
+    looked = max(answered.values(), default=None)
+    # once reading has begun, only a source that really answered lately is named
+    lately = [n for k, n in names.items() if k in answered and utcnow() - answered[k] < timedelta(days=ANSWERED_DAYS)]
     told = await outside.when_told(session)
     watch = await session.scalars(select(Watch).where(Watch.active).order_by(Watch.kind.desc(), Watch.label))
     return {
@@ -100,7 +111,7 @@ async def _overview(session: Any, business: Business) -> dict[str, Any]:
         "watch": [_watch(w) for w in watch],
         "looked_at": looked.isoformat() if looked else None,
         "told_at": told.isoformat() if told else None,
-        "sources": [s.name for s in sources.all_sources()],
+        "sources": lately if looked else list(names.values()),
         "inflation": {"per_year": rise.value, "as_of": rise.as_of, "source": rise.source, "url": rise.url}
         if rise is not None
         else None,
