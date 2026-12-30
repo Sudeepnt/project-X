@@ -111,6 +111,14 @@ their webhook URL is shown there: `{BASE}/webhooks/payments/{provider}/{business
 deal). Every webhook checks its signature before reading anything; a test fails if a sign-in callback or a webhook
 is missing from this page.
 
+### Programs the toolbox starts
+
+The image installs them. On a server set up by hand, install LibreOffice (the writer, calc and impress parts are
+enough; no windows are needed), FFmpeg and Tesseract, and put `soffice`, `ffmpeg`, `ffprobe` and `tesseract` on the
+path. A missing one only switches its own tools off; the desk's Toolbox page says which. Where the machine lets an
+ordinary process run `unshare -rn`, the toolbox opens every outside file with the network switched off; in a
+container that needs unprivileged user namespaces to be allowed. The same page says whether it is on.
+
 ## 4. Releasing
 
 1. Build and push the image (CI builds and smoke-tests it on every push to `main`).

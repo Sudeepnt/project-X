@@ -136,6 +136,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.platform_health  # our own engine: heartbeat, checks, mail to our staff
         import projectx.spine.playbooks  # weekly playbook update for every pack
         import projectx.spine.sops  # how the work is done: steps per pack (events)
+        import projectx.spine.toolbox.service  # the built-in tools: the job that runs the heavy ones
         import projectx.spine.tracing
         import projectx.spine.world.figures  # what happens outside: the schedule, the sources, public figures  # noqa: F401
 

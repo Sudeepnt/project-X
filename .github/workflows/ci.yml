@@ -42,6 +42,11 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE projectx LOGIN PASSWORD 'projectx' NOSUPERUSER NOBYPASSRLS"
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE projectx_test OWNER projectx"
           psql -h localhost -U postgres -d projectx_test -v ON_ERROR_STOP=1 -c "CREATE EXTENSION citext; CREATE EXTENSION pgcrypto; CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;"
+      - name: The programs the toolbox starts (docs/TOOLBOX.md), so its tools are tried for real
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg tesseract-ocr \
+            libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
       - run: uv sync --frozen
       - run: uv run ruff check src tests migrations
       - run: uv run ruff format --check src tests migrations

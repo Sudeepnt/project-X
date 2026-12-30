@@ -71,7 +71,13 @@ export function useList<T>(path: string | null, key = "items", options?: { refet
  */
 export function useAction<TVars = void, TResult = unknown>(
   fn: (vars: TVars) => Promise<TResult>,
-  options?: { invalidate?: string[]; success?: string | ((r: TResult) => string); onSuccess?: (r: TResult) => void },
+  options?: {
+    invalidate?: string[];
+    success?: string | ((r: TResult) => string);
+    onSuccess?: (r: TResult) => void;
+    /** The screen shows what went wrong itself, next to the thing: no notice in the corner as well. */
+    quiet?: boolean;
+  },
 ) {
   const qc = useQueryClient();
   return useMutation<TResult, Error, TVars>({
@@ -85,6 +91,7 @@ export function useAction<TVars = void, TResult = unknown>(
       options?.onSuccess?.(result);
     },
     onError: (error) => {
+      if (options?.quiet) return;
       // Plan limits (HTTP 402) come with a way forward, not just a "no".
       if (error instanceof ApiError && error.status === 402) {
         const bid = window.location.pathname.match(/^\/b\/([^/]+)/)?.[1];

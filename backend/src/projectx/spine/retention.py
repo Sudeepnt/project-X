@@ -62,11 +62,13 @@ PLATFORM: tuple[Rule, ...] = (
     Rule("world_items", "seen_at", 400, "outside news; what a business was told is kept in its own record"),
     Rule("world_searches", "wanted_at", 60, "words nobody looks for any more"),
     Rule("world_figures", "wanted_at", 400, "rates and price rises nobody needs any more"),
+    Rule("tool_use", "day", 400, "how the built-in tools ran, as counts"),
 )
 
 # ---- rows of one business: cleared by its daily cycle
 BUSINESS: tuple[Rule, ...] = (
     Rule("model_cache", "expires_at", 1, "answers kept to save asking twice"),
+    Rule("tool_runs", "created_at", 30, "what the built-in tools did; the files themselves go after a week"),
     Rule(
         "model_calls",
         "created_at",

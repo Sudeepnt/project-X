@@ -1,5 +1,5 @@
 /** What an answer brought back, as things to read and tap instead of one long sentence. */
-import { Mail } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 import type { AskAnswer, AskLink } from "@/cockpit/ask";
 import { sentence, timeAgo } from "@/lib/format";
 import { recordPath } from "../registry";
@@ -26,6 +26,9 @@ function linksOf(bid: string, results: StepResult[]): AskLink[] {
     return [
       ...(reminder ? [{ label: "Open the reminder", to: reminder }] : []),
       ...(event ? [{ label: "Open the meeting", to: event }] : []),
+      ...(r.use_id && r.files?.length
+        ? [{ label: "See it in the toolbox", to: `/b/${bid}/toolbox?tab=made&made=${r.use_id}` }]
+        : []),
     ];
   });
 }
@@ -58,13 +61,30 @@ export function Found({
   const slots = results.flatMap((r) => r.slots ?? []);
   const found = results.flatMap(hits);
   const problems = results.flatMap((r) => r.problems ?? []);
-  if (!failed && !agenda.length && !slots.length && !found.length && !problems.length) return null;
+  const made = results.flatMap((r) => r.files ?? []).filter((f) => f.url);
+  if (!failed && !agenda.length && !slots.length && !found.length && !problems.length && !made.length) return null;
   return (
     <>
       {failed ? (
         <p className="text-[13px] font-medium text-warning">
           {results.some((r) => r.ok) ? "Part of this didn't go through." : "This didn't go through."}
         </p>
+      ) : null}
+      {made.length ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {made.map((f) => (
+            <li key={f.url}>
+              <a
+                href={f.url ?? undefined}
+                download={f.name}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[13px] font-medium text-link hover:brightness-95 pointer-coarse:min-h-10"
+              >
+                <Download className="size-3.5" aria-hidden />
+                {f.name}
+              </a>
+            </li>
+          ))}
+        </ul>
       ) : null}
       {agenda.length ? (
         <ul className="space-y-1 text-sm text-foreground/80">

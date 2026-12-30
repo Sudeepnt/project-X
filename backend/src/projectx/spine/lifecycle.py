@@ -77,7 +77,9 @@ async def daily_cycle(ctx: JobContext) -> dict[str, Any] | None:
             ctx.log.exception("daily_cycle.module_failed", module=module.key)
             raise
     from projectx.spine.retention import prune_business
+    from projectx.spine.toolbox.service import clear_old
 
+    await clear_old(ctx.services, business_id)  # files the built-in tools made more than a week ago
     return {"modules": ran, "day": ctx.payload.get("day"), "cleared": await prune_business(ctx.services, business_id)}
 
 

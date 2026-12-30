@@ -24,6 +24,7 @@ PREFIXES = (
     "documents/{b}/",  # filed documents
     "exports/{b}/",  # data exports for a person who asked for theirs
     "invoices/{b}/",  # each issued invoice as the PDF that was sent
+    "toolbox/{b}/",  # what the built-in tools made; gone after a week
 )
 PLATFORM = ("own-models/",)
 

@@ -70,6 +70,8 @@ from projectx.spine.stages_api import router as stages_router
 from projectx.spine.support.api import desk_router as support_desk_router
 from projectx.spine.support.api import router as ask_us_router
 from projectx.spine.tenancy.api import router as tenancy_router
+from projectx.spine.toolbox.api import desk_router as toolbox_desk_router
+from projectx.spine.toolbox.api import router as toolbox_router
 from projectx.spine.tracing_api import router as tracing_router
 from projectx.spine.twin.api import router as twin_router
 
@@ -163,6 +165,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(bench_router)
     app.include_router(ask_us_router)
     app.include_router(support_desk_router)
+    app.include_router(toolbox_router)
+    app.include_router(toolbox_desk_router)
     app.include_router(packs_router)
     app.include_router(activation_router)
     app.include_router(tracing_router)

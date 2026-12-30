@@ -236,6 +236,22 @@ async def test_the_ai_searches_and_reads_drive(
         assert "fullText contains 'pricing'" in search.calls[0].request.url.params["q"]
         read = await founder.post(b(business, "/apps/actions/google_drive.read"), json={"params": {"id": "f1"}})
         assert read.json()["text"] == "Retainer: 2,000 a month"
+
+        # an uploaded PDF is fetched and read by the toolbox's function; the AI gets words, not bytes
+        from tests import toolbox_samples
+
+        pdf = {"id": "f2", "name": "Contract.pdf", "mimeType": "application/pdf", "size": "1849"}
+        mock.get(f"{DRIVE}/f2", params={"alt": "media"}).mock(
+            return_value=httpx.Response(200, content=toolbox_samples.pdf())
+        )
+        mock.get(f"{DRIVE}/f2").mock(return_value=httpx.Response(200, json=pdf))
+        read = await founder.post(b(business, "/apps/actions/google_drive.read"), json={"params": {"id": "f2"}})
+        assert read.status_code == 200, read.text
+        assert "Invoice for coffee beans, total 2,000.00" in read.json()["text"] and read.json()["untrusted"] is True
+        huge = {"id": "f3", "name": "Film.mov", "mimeType": "video/quicktime", "size": str(900 * 1024 * 1024)}
+        mock.get(f"{DRIVE}/f3").mock(return_value=httpx.Response(200, json=huge))
+        read = await founder.post(b(business, "/apps/actions/google_drive.read"), json={"params": {"id": "f3"}})
+        assert read.json()["unreadable"] == "Can't read video/quicktime files yet."
     bad = await founder.post(b(business, "/apps/actions/google_drive.search"), json={"params": {}})
     assert bad.status_code == 422
 

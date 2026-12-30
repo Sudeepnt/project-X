@@ -130,6 +130,7 @@ EVENTS = {
     "spine.assistant": ASSISTANT,
     "spine.agenda": ASSISTANT,
     "spine.reminder": ASSISTANT,
+    "spine.toolbox": ASSISTANT,
 }
 # Written by the platform about itself, or about a card that already shows as a card: not work of its own.
 NOT_WORK = (
@@ -198,6 +199,7 @@ JOBS = {
     "spine.calendar.push_event": Doing("spine.calendar", "Updating your calendar", "Updated your calendar"),
     "spine.calendar.sync": Doing("spine.calendar", "Reading your calendar", "Read your calendar"),
     "spine.context.learn": Doing(ASSISTANT, "Noting something to remember", "Noted something to remember"),
+    "toolbox.run": Doing(ASSISTANT, "Working on a file with a built-in tool", "Worked on a file with a built-in tool"),
     "strategy.opinions.refresh": Doing(
         "strategy.scenarios", "Looking at your numbers for an opinion", "Looked at your numbers"
     ),

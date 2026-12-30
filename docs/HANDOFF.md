@@ -1,6 +1,6 @@
 # RESUME HERE: the handoff for every session, local or cloud
 
-Updated 2026-12-28. This file is the single place that says where the work stands and what comes next. Read it first,
+Updated 2026-12-30. This file is the single place that says where the work stands and what comes next. Read it first,
 then check it against `git log` and the code. At the end of every session, update it (state, next steps, what the
 owner must be told) and add the day's entry to the status log in `docs/PLAN.md`. `docs/STATUS.md` holds the
 14-component table with evidence; update it when a component changes.
@@ -87,12 +87,25 @@ leaves an SOP, template, test or code; no new pack until the last one runs clean
 autonomous": humans gate money and clients. **The one number:** human minutes per business per month
 (`/help/minutes`).
 
-## Where it stands (2026-12-28)
+## Where it stands (2026-12-30)
 
 `main` has every part of the product with a screen, on both sides; migrations `0001` to `0075`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-30 **The toolbox: 78 everyday tools, built in** (`docs/TOOLBOX.md`; the owner: "a page … PDF to another,
+  conversion, these kind of tools … don't write this from scratch … our AI can just quickly access them … instead of
+  AI doing it, it has to access the function"). One list of functions serves a person, the AI and our own code.
+  - *Client* (`/b/<id>/toolbox`): find a tool by what you need, drop the files, set the few options, take the result,
+    or hand it to the next tool. "What was made" keeps each result a week, by people and by the AI.
+  - *Our employees* (`/desk/toolbox`): the same tools (nothing kept), how each ran across every business as counts
+    and times, what the server is missing, and what each tool is built on.
+  - *The AI*: every function as a name, a description and a JSON Schema (`/toolbox/functions`); the assistant has a
+    `use_tool` step for sums, dates, units and QR codes; a PDF or Word file in Google Drive is read by `doc.to_text`.
+  - Built on pypdf, Google's PDFium, Microsoft's MarkItDown, LibreOffice, Pillow, FFmpeg, Tesseract and others; four
+    of them are Rust (oxipng, resvg, VTracer, calamine). Each licence is named and checked by a test.
+  - A file from outside is opened in a process of its own: no keys, no database, limits, and no network where the
+    machine allows that. The engine behind a function can be swapped (Rust, anything) without its callers changing.
 - 2026-12-28 **Checks by our people are in every plan** (the owner's yes), so "Send to Project X team" works from the first
   day: Free 5, Autopilot 20, Growth 80, Scale 300 a month, used before the help balance.
   - Code: `spine/bench/wallet.py` (`means`, `hold`, `give_back`, `more_now`), `checks_per_month` in `spine/billing/plans.py`,
@@ -270,6 +283,13 @@ practice channels, brand book, cockpit, help, and the cash loop with GST, the PD
 books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
+
+- The toolbox needs three programs on the server: LibreOffice, FFmpeg and Tesseract. The Docker image now installs
+  them, which makes it larger (LibreOffice is the big one). Without one, its tools show as "Not set up here yet".
+- Tesseract reads English out of the box. Hindi and other languages are one small package each
+  (`tesseract-ocr-hin`), added to the Dockerfile when wanted.
+- The three faults found in social posts (written a day ahead, a "no" ends the post, "This takes a moment") and the
+  double invoice from the research report are still open. Nothing was changed there.
 - The outside sources were tried live on 2026-12-28. Hacker News, GitHub's search, the World Bank and the European Central
   Bank answer and are read rightly. World news (GDELT) refused: first "slow down", at the pace it asks for, then every
   connection was dropped. It may only dislike the address of a cloud machine, so look at Desk, World outside, "Where we
@@ -343,6 +363,10 @@ books. All 38 steps pass. Add a step for each new flow.
   sync with `operation=void` (the API reference's form for an invoice); a real account settles it.
 
 ## Waiting on the owner
+
+- **Toolbox:** which tools are missing for the first clients (a law firm, an agency, a copywriter each reach for
+  different ones). Each is one function. And whether outside AI tools should be let in to call them (MCP): the list
+  is ready, an outside key is not.
 Only if the owner asks for finance work: payroll tax tables (withholding is one configurable rate; needs the countries
 and each year's official tables).
 Provider keys (none yet) · Dodo wallet top-up products (`PX_DODO_WALLET_PRODUCT_IDS`; until
@@ -400,6 +424,14 @@ saved was changed · a client's own website keeps its theme; only its links turn
 business's colour can't be read as words · the serif is for names and welcomes, not for page titles inside the app ·
 it starts as the device is set, and each person can choose light or dark · the drawing behind sign-in is ours, made
 of dots in code; no logo or drawing from the pictures was used.
+**Toolbox (2026-12-30):** it is its own area called "Toolbox", because "Tools" already means connected apps · any
+member may use it; each sees their own results, the owner and admins everyone's · what a tool made is kept 7 days, the
+line about it 30 days, the files handed in not at all · at most 1,000 uses a day for one business, to stop a runaway
+loop, with no price on it · a tool allowed more than a minute waits in the queue, and one that takes a password never
+does · a web page or drawing a tool made is only downloaded, never shown from our address · no AGPL library (so no
+PyMuPDF or Ghostscript) and no iPhone photos (HEIC) until that encoder's licence is checked · Rust comes through
+libraries others maintain; we build no Rust of our own until the desk's "How they run" shows a function worth it ·
+the assistant is offered only the functions that need no file · our employees' own use keeps nothing.
 **Posts (2026-12-27):** a yes covers the words and the pictures, not the hour: changing only the time keeps it · a
 practice account is used only where no real account of that platform was ever connected · when the chosen account's
 login runs out its posts wait, they never go to another account · our employees may send a failed post again (its words

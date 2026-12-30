@@ -46,6 +46,8 @@ def step(op: str, **kw: Any) -> dict[str, Any]:
         "reminder_kind": "other",
         "repeat": "none",
         "notes": "",
+        "tool": "",
+        "tool_input": "",
     }
     return base | kw
 

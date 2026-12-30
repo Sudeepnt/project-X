@@ -67,6 +67,19 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-30 — The toolbox, asked for by the owner: the tools people look for in a browser, built in, on open-source
+  code, callable by the AI as functions (`docs/TOOLBOX.md`). New `spine/toolbox/`: one registry (`@tool`, typed options,
+  a version, the engine and its licence), a runner that opens outside files in a process of its own (clean environment,
+  limits on time, memory and size, `unshare -rn` where allowed), 78 functions in nine groups, the record of each use
+  (`tool_runs`, RLS, a month; files a week under `toolbox/<business>/`), counts across businesses with no business in
+  them (`tool_use`), and the AI's side (`ai.definitions`, `ai.call`). Migration 0077. The assistant gained a `use_tool`
+  step; Drive files that are PDF or Office are read through `doc.to_text`. Screens: `/b/<id>/toolbox` and
+  `/desk/toolbox`, forms drawn from each function's own schema. New dependencies: pypdf (moved from dev), pypdfium2,
+  markitdown, python-calamine, xlsxwriter, pyoxipng, segno, zxing-cpp, markdown-it-py, markdownify, resvg-py, vtracer,
+  pint; programs: LibreOffice, FFmpeg, Tesseract (Dockerfile and CI install them). 21 server tests (every function on a
+  real file, hostile and broken files, a hung process, secrets, privacy, the queue, the AI's calls) and 5 screen tests;
+  44 views checked for contrast, names, order and target size.
+
 - 2026-12-28 — Checks by our people are in every plan (the owner's yes: clients already pay each month, so "Send" has to
   work from day one). Free 5, Autopilot 20, Growth 80, Scale 300 a month; they pay before the help balance, only finished
   work counts, and work taken back or handed back gives its check back. The line beside the buttons says how many are left,

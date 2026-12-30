@@ -1,0 +1,46 @@
+import { PocketKnife } from "lucide-react";
+import type { HubMeta } from "../types";
+
+export const hub: HubMeta = {
+  id: "toolbox",
+  title: "Toolbox",
+  blurb: "Join PDFs, turn Word into PDF, shrink pictures, make QR codes: the everyday tools, built in",
+  icon: PocketKnife,
+  group: "work",
+  order: 35,
+  tabs: [
+    {
+      id: "tools",
+      label: "All tools",
+      keywords: [
+        "pdf",
+        "merge pdf",
+        "split pdf",
+        "compress",
+        "word to pdf",
+        "pdf to word",
+        "excel to csv",
+        "resize picture",
+        "jpg to png",
+        "qr code",
+        "barcode",
+        "zip",
+        "unzip",
+        "video to gif",
+        "mp3",
+        "word count",
+        "password",
+        "percentage",
+        "gst",
+        "vat",
+        "working days",
+        "time zone",
+        "scan to text",
+        "ocr",
+        "convert",
+      ],
+    },
+    { id: "made", label: "What was made", keywords: ["results", "downloads", "history", "files made", "by the ai"] },
+  ],
+  keywords: ["tools", "convert", "converter", "files", "utilities", "calculator"],
+};

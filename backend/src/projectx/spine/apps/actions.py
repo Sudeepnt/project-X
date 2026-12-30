@@ -180,16 +180,40 @@ async def _drive_search(c: AppClient, p: Query, mime: str | None = None) -> dict
     }
 
 
+MAX_FILE = 25 * 1024 * 1024  # bytes of one uploaded file (a PDF, a Word file) fetched to be read
+
+
+async def _words_in(c: AppClient, name: str, data: bytes) -> str | None:
+    """The words inside a PDF, Word, PowerPoint or Excel file, read by the toolbox's function for that. The AI is never
+    asked to make sense of raw bytes."""
+    from projectx.kernel.errors import AppError
+    from projectx.spine.toolbox import runner, service
+
+    try:
+        given = runner.given(name, data)
+        who = service.Who("ai", None, "apps")
+        run = await service.run_now(c.services, c.business_id, "doc.to_text", files=[given], who=who)
+    except AppError:
+        return None
+    return run.text if run.status == "done" else None
+
+
 async def _drive_read(c: AppClient, p: ItemRef) -> dict[str, Any]:
-    meta = (await c.request("GET", f"{DRIVE}/{p.id}", params={"fields": "id,name,mimeType"})).json()
-    mime = meta.get("mimeType", "")
+    meta = (await c.request("GET", f"{DRIVE}/{p.id}", params={"fields": "id,name,mimeType,size"})).json()
+    mime, name = meta.get("mimeType", ""), meta.get("name")
     if mime in GOOGLE_EXPORT:
         res = await c.request("GET", f"{DRIVE}/{p.id}/export", params={"mimeType": GOOGLE_EXPORT[mime]})
     elif mime.startswith("text/") or mime == "application/json":
         res = await c.request("GET", f"{DRIVE}/{p.id}", params={"alt": "media"})
+    elif mime.startswith("application/vnd.google-apps") or int(meta.get("size") or 0) > MAX_FILE:
+        return {"title": name, "text": "", "unreadable": f"Can't read {mime or 'this kind of'} files yet."}
     else:
-        return {"title": meta.get("name"), "text": "", "unreadable": f"Can't read {mime or 'this kind of'} files yet."}
-    return {"title": meta.get("name"), **_clip(res.text)}
+        res = await c.request("GET", f"{DRIVE}/{p.id}", params={"alt": "media"})
+        words = await _words_in(c, str(name or "file"), res.content)
+        if words is None:
+            return {"title": name, "text": "", "unreadable": f"Can't read {mime or 'this kind of'} files yet."}
+        return {"title": name, **_clip(words)}
+    return {"title": name, **_clip(res.text)}
 
 
 for _app in ("google_drive", "google_docs", "google_sheets"):

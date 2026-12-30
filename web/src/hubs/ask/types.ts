@@ -22,6 +22,9 @@ export interface StepResult {
   slots?: Slot[];
   items?: (string | Hit)[];
   problems?: unknown[];
+  /** A tool from the toolbox did this step: which use it was, and the files it made. */
+  use_id?: string;
+  files?: { name: string; url: string | null }[];
 }
 export type FullTurn = Omit<Turn, "results"> & {
   understood?: string;

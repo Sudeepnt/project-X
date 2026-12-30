@@ -154,3 +154,9 @@ business per month, by who and by pack, with the trend. Open: the top-up product
    real post, payment and message can be tried one at a time.
 4. An independent security review before any public launch.
 5. Real businesses on it: every "needs the world" above becomes measurable the day there are ledgers.
+
+**The toolbox (2026-12-30).** Outside the 14 components: 78 everyday functions (PDF, pictures, documents,
+spreadsheets, text, QR codes, numbers and dates, video, ZIP) on open-source libraries, used the same way by a person,
+the AI and our own code (`spine/toolbox/`, `docs/TOOLBOX.md`). Outside files are opened in a separate, limited process.
+Open: binding functions to the things of the business (waits for the ontology), and letting outside AI tools call them.
+
