@@ -23,7 +23,7 @@ from projectx.kernel.errors import AppError, Forbidden, ValidationFailed
 from projectx.spine.decisions.models import Decision
 from projectx.spine.ledger.events import EventData, register_event
 from projectx.spine.ledger.service import Actor, append
-from projectx.spine.ontology import reads
+from projectx.spine.ontology import own, reads
 from projectx.spine.ontology.errors import SdkError, unknown
 from projectx.spine.ontology.schema import Property, Sight
 from projectx.spine.ontology.sets import value_of
@@ -43,7 +43,7 @@ register_event("spine.sdk.asked", "A program asked for something to be done", Sd
 @dataclass(frozen=True)
 class Input:
     name: str
-    kind: str  # object, string, long, date, people
+    kind: str  # object, objects (several), string, long, double, boolean, date, timestamp, people
     title: str
     about: str = ""
     of: str = ""  # for an object: its type
@@ -63,9 +63,11 @@ class Ask:
     inputs: tuple[Input, ...]
     do: Do
     role: str = "editor"
+    does: tuple[str, str] = ("createObject", "Decision")  # what it comes down to, and to which type
 
 
 _ASKS: dict[str, Ask] = {}
+MOST = 100  # things given to one input
 MONEY = "In the currency's smallest unit (cents, paise)."
 
 
@@ -267,13 +269,17 @@ def every() -> tuple[Ask, ...]:
 
 def offered(sight: Sight) -> dict[str, Ask]:
     """The actions of the departments this person sees, about things they see. Whether their role is high enough is
-    said when they try, as on our screens, where the button is there and explains itself."""
-    return {
+    said when they try, as on our screens, where the button is there and explains itself. The business's own come from
+    its map, which is cut down to this person already."""
+    out = {
         a.name: a
         for a in _ASKS.values()
         if areas.may_decide(list(sight.areas), a.key, sight.role)
         and all(i.of in sight.types for i in a.inputs if i.of and i.required)
     }
+    for a in own.asks(sight):
+        out.setdefault(a.name, a)
+    return out
 
 
 def find(sight: Sight, name: str) -> Ask:
@@ -293,7 +299,7 @@ async def _inputs(ctx: BusinessContext, sight: Sight, ask: Ask, values: Any) -> 
     for name in values:
         if name not in {i.name for i in ask.inputs}:
             raise SdkError("UnknownParameter", f"{ask.name} takes no input called {name!r}.", parameter=name)
-    given: Given = {}
+    given: Given = {own.EMPTIED: {name for name, value in values.items() if value is None}}
     wrong: dict[str, str] = {}
     for i in ask.inputs:
         value = values.get(i.name)
@@ -303,9 +309,13 @@ async def _inputs(ctx: BusinessContext, sight: Sight, ask: Ask, values: Any) -> 
                 wrong[i.name] = f"{i.title}: this is needed."
             continue
         try:
-            if i.kind == "object":
-                key = value.get("primaryKeyValue") if isinstance(value, dict) else value
-                given[i.name] = await reads.one(ctx.session, sight, sight.types[i.of], str(key))
+            if i.kind in ("object", "objects"):
+                several = value if isinstance(value, list) else [value]
+                if (i.kind == "object" and isinstance(value, list)) or len(several) > MOST:
+                    raise SdkError("InvalidParameterValue", "Give one." if i.kind == "object" else "Give fewer.")
+                keys = [v.get("primaryKeyValue") if isinstance(v, dict) else v for v in several]
+                found = [await reads.one(ctx.session, sight, sight.types[i.of], str(k)) for k in keys]
+                given[i.name] = found if i.kind == "objects" else found[0]
             elif i.kind == "people":
                 if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
                     raise SdkError("InvalidParameterValue", "Give a list, each with a name and an email address.")
@@ -394,9 +404,15 @@ async def apply(ctx: BusinessContext, sight: Sight, name: str, body: dict[str, A
     about = next((getattr(given[i.name], "id", None) for i in ask.inputs if i.kind == "object"), None)
     refused: str | None = None
     card: Decision | None = None
+    done: own.Made | None = None
     step = await ctx.session.begin_nested()
     try:
-        card = await _card(ctx, ask, await ask.do(ctx, given), about)
+        result = await ask.do(ctx, given)
+        if isinstance(result, own.Made):
+            done = result
+            card = await ctx.session.get(Decision, uuid.UUID(done.decision_id)) if done.decision_id else None
+        else:
+            card = await _card(ctx, ask, result, about)
     except ValidationError as exc:
         refused = _first(exc)
     except AppError as exc:
@@ -407,7 +423,10 @@ async def apply(ctx: BusinessContext, sight: Sight, name: str, body: dict[str, A
         await step.rollback()
         return {"validation": _validation(ask, {}, refused)}
     await step.commit()
-    answer = _said(card)
+    if done is not None and card is None:
+        answer = {"status": "done", "message": "Done.", "objectId": str(done.record_id)}
+    else:
+        answer = _said(card) | ({"objectId": str(done.record_id)} if done is not None else {})
     await append(
         ctx.session,
         business_id=ctx.business_id,
@@ -419,12 +438,15 @@ async def apply(ctx: BusinessContext, sight: Sight, name: str, body: dict[str, A
     out: dict[str, Any] = {"validation": _validation(ask, {}, None), "returnValue": answer}
     if str(options.get("returnEdits") or "NONE") != "NONE":
         made = [{"type": "addObject", "objectType": "Decision", "primaryKey": str(card.id)}] if card else []
+        if done is not None and card is None:
+            kind = {"createObject": "addObject", "deleteObject": "deleteObject"}.get(ask.does[0], "modifyObject")
+            made = [{"type": kind, "objectType": ask.does[1], "primaryKey": str(done.record_id)}]
         out["edits"] = {
             "type": "edits",
             "edits": made,
-            "addedObjectCount": len(made),
-            "modifiedObjectsCount": 0,
-            "deletedObjectsCount": 0,
+            "addedObjectCount": sum(e["type"] == "addObject" for e in made),
+            "modifiedObjectsCount": sum(e["type"] == "modifyObject" for e in made),
+            "deletedObjectsCount": sum(e["type"] == "deleteObject" for e in made),
             "addedLinksCount": 0,
             "deletedLinksCount": 0,
         }

@@ -37,12 +37,13 @@ class ActionType:
     max_level: Level
     reversible: bool
     moves_money: bool = False
-    pay: bool = False  # says what people are paid: only the owner and admins see it and answer it
+    pay: bool = False  # what people are paid, or as private as that: only the owner and admins see it and answer it
     public: bool = False
     undo: str | None = None
     pack: str | None = None
     promotable: bool = True
     own_login: bool = False  # done by hand while signed in as the business: nobody at Project X can do it for them
+    theirs_only: bool = False  # Project X people asked for it, so none of them can be the one who says yes
     yes: str | None = None  # the words on the button that says yes, naming what happens ("Approve and send")
     asks: tuple[Ask, ...] = ()  # what to write down when a person marks it done; every answer is optional
 

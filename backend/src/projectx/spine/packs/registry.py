@@ -1202,6 +1202,23 @@ PACKS: dict[str, Pack] = {
             ("test_powers_and_apps.py::test_writing_into_an_app_waits_for_approval",),
         ),
         Pack(
+            "spine.map",
+            "spine",
+            "Your own map",
+            "plan_to_learn",
+            (
+                "Keep what only this business works with, as it wrote it down: its own things, details and links",
+                "Do the actions it added to them; one marked to ask waits for a yes, with what will change",
+                "Ask before a change by the Project X team takes something out of sight or shows it to more people",
+            ),
+            (),
+            (Proof("spine.map.record"), Proof("spine.map.published")),
+            "Own actions done without being put back",
+            "1.0.0",
+            V1,
+            ("test_map.py::test_an_action_that_needs_a_yes_waits_for_one",),
+        ),
+        Pack(
             "gtm.pr",
             "gtm",
             "Press list and pitching",

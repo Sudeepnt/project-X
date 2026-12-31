@@ -141,7 +141,7 @@ def _waiting_like(business_id: uuid.UUID, scope: str, hidden: Collection[str] = 
         HelpItem.kind != "second_approval",
         exists().where(Decision.id == HelpItem.decision_id, Decision.status == "pending"),
     ]
-    alone = {a.key for a in all_actions() if a.own_login} | set(hidden)
+    alone = {a.key for a in all_actions() if bench.theirs_alone(a.key)} | set(hidden)
     if alone:
         where.append(func.coalesce(HelpItem.action_type, "").not_in(alone))
     if scope != EVERYTHING:

@@ -26,6 +26,7 @@ from projectx.spine.calendar.models import CalendarEvent
 from projectx.spine.erasure import erase_typed, linked_tables
 from projectx.spine.ledger.service import Actor, append
 from projectx.spine.mailbox.models import MailMessage
+from projectx.spine.map import records as own_records
 from projectx.spine.twin.models import Consent, Contact, ContactStageChange, Deal, Payment, Touch
 
 
@@ -90,6 +91,7 @@ async def export_contact(session: AsyncSession, contact: Contact) -> dict[str, A
                     for e in await _events_with(session, contact)
                 ],
                 "other_records": more,
+                "own_records": await own_records.about(session, bid, cid),
                 "exported_at": utcnow(),
             },
             default=str,
@@ -103,6 +105,7 @@ async def erase_contact(session: AsyncSession, contact: Contact, *, actor: Actor
     from projectx.modules.gtm.sales import LeadResearch, MeetingNote, MeetingPrep, Outreach
 
     await erase_typed(session, bid, contact.email, contact.name)
+    await own_records.forget(session, bid, cid)
     for gone in (LeadResearch, MeetingPrep, CommunityMember):
         await session.execute(delete(gone).where(gone.business_id == bid, gone.contact_id == cid))
     await session.execute(

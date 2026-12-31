@@ -66,6 +66,9 @@ async def test_the_ontology_sdk_works_against_this_server(
             for n in range(7)
         )  # fmt: skip
         await s.execute(update(Business).where(Business.id == bid).values(name="Practice & Co"))
+    edit = f"/api/v1/b/{bid}/map/edit"  # a law firm wrote its cases into its own map
+    assert (await founder.post(f"{edit}/pieces/cases")).status_code == 200
+    assert (await founder.post(f"{edit}/publish", json={})).status_code == 200
     made = {}
     for can in ("read", "ask"):
         out = await founder.post(f"/api/v1/b/{bid}/sdk-keys", json={"name": can, "can": can, "days": 7})
@@ -100,4 +103,4 @@ async def test_the_ontology_sdk_works_against_this_server(
         server.should_exit = True
         await running
     assert ran.returncode == 0, said.decode()[-6000:]
-    assert len(json.loads(said.decode().strip().splitlines()[-1])) == 10
+    assert len(json.loads(said.decode().strip().splitlines()[-1])) == 11

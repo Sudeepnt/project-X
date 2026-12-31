@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Text, and_, cast, exists, false, func, literal, not_, or_, select, true
 from sqlalchemy.orm import aliased
 
+from projectx.spine.ontology import own
 from projectx.spine.ontology.errors import SdkError, not_supported, unknown
 from projectx.spine.ontology.schema import Link, Property, Sight, Type
 from projectx.spine.twin import rows
@@ -42,8 +43,15 @@ def column(row: Row, name: str) -> ColumnElement[Any]:
     return found
 
 
+def cell(row: Row, p: Property) -> ColumnElement[Any]:
+    """The value of a property, as the database knows it."""
+    return column(row, p.column) if p.own is None else own.cell(row, p)
+
+
 def scope(sight: Sight, t: Type, row: Row) -> ColumnElement[bool]:
     """The rows of a type this person may see: the same rule as on the Twin's own pages."""
+    if own.is_own(t):
+        return own.scope(sight, t, row)
     allowed = rows.allowed(t.table, row, sight.business_id, sight.role, sight.areas)
     if t.kind.kind != "client":
         return allowed
@@ -164,7 +172,9 @@ class Set:
                 select(literal(1))
                 .select_from(before)
                 .where(
-                    column(before, link.here) == column(row, link.there),
+                    own.joined(link, before, row)
+                    if link.through
+                    else column(before, link.here) == column(row, link.there),
                     scope(self.sight, start, before),
                     self._where(inner, before),
                 )
@@ -282,7 +292,7 @@ class Filter:
 
     def _leaf(self, kind: str, where: dict[str, Any]) -> ColumnElement[bool]:
         p = named(self.type, where)
-        c = column(self.row, p.column)
+        c = cell(self.row, p)
         value = where.get("value")
         if kind == "isNull":
             if not isinstance(value, bool):

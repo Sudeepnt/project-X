@@ -97,6 +97,7 @@ _ANSWER = {
         {"name": "status", "fieldType": {"type": "string"}},
         {"name": "message", "fieldType": {"type": "string"}},
         {"name": "decisionId", "fieldType": {"type": "union", "unionTypes": [{"type": "string"}, {"type": "null"}]}},
+        {"name": "objectId", "fieldType": {"type": "union", "unionTypes": [{"type": "string"}, {"type": "null"}]}},
     ],
 }
 
@@ -104,6 +105,8 @@ _ANSWER = {
 def _input_type(i: asks.Input) -> dict[str, Any]:
     if i.kind == "object":
         return {"type": "object", "objectApiName": i.of, "objectTypeApiName": i.of}
+    if i.kind == "objects":
+        return {"type": "array", "subType": {"type": "object", "objectApiName": i.of, "objectTypeApiName": i.of}}
     if i.kind == "people":
         fields = [{"name": n, "fieldType": {"type": "string"}, "required": True} for n in ("name", "email")]
         return {"type": "array", "subType": {"type": "struct", "fields": fields}}
@@ -111,7 +114,9 @@ def _input_type(i: asks.Input) -> dict[str, Any]:
 
 
 def action_type(a: asks.Ask, sight: Sight) -> dict[str, Any]:
-    about = a.about + " Answers `waiting` when a person has to say yes first, and then nothing has been done yet."
+    about = a.about
+    if "at once" not in about:
+        about += " Answers `waiting` when a person has to say yes first, and then nothing has been done yet."
     return {
         "apiName": a.name,
         "displayName": a.title,
@@ -129,7 +134,7 @@ def action_type(a: asks.Ask, sight: Sight) -> dict[str, Any]:
             if not i.of or i.of in sight.types
         },
         "rid": f"ri.projectx.main.action-type.{a.name}",
-        "operations": [{"type": "createObject", "objectTypeApiName": "Decision"}],
+        "operations": [{"type": a.does[0], "objectTypeApiName": a.does[1]}],
         "returnType": _ANSWER,
     }
 

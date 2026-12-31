@@ -7,6 +7,8 @@ import * as business from "./business/index.js";
 const { PX_SDK_ADDRESS, PX_SDK_ONTOLOGY, PX_SDK_KEY, PX_SDK_KEY_ASK, PX_SDK_IDS } = process.env as Record<string, string>;
 const ids = JSON.parse(PX_SDK_IDS) as { client: string; deal: string; invoice: string; draft: string; hidden: string };
 const { Client, Deal, Decision, Invoice, Person, sendInvoice, creditInvoice, numberMargin } = business;
+// What this one business added to its map without a developer: typed like the rest
+const { Case, createCase, changeCase, caseCloseTheCase } = business;
 
 const reader = createClient(PX_SDK_ADDRESS, PX_SDK_ONTOLOGY, async () => PX_SDK_KEY);
 const asker = createClient(PX_SDK_ADDRESS, PX_SDK_ONTOLOGY, async () => PX_SDK_KEY_ASK);
@@ -116,6 +118,33 @@ await step("asks for an invoice to be sent, and is told it waits for a person", 
   assert.equal(card.status, "pending");
   assert.equal(card.actionType, "finance.send_invoice");
   assert.equal((await asker(Invoice).fetchOne(ids.draft)).status, "draft");
+});
+
+await step("uses what the business added to its own map", async () => {
+  const { returnValue: made } = await asker(createCase).applyAction({
+    name: "Practice v. Example",
+    client: ids.client,
+    state: "open",
+    caseNumber: "C-1",
+    openedOn: "2026-12-01",
+  });
+  assert.equal(made.status, "done");
+  await asker(createCase).applyAction({ name: "Another", client: ids.client, state: "waiting" });
+  const found = await reader(Case).where({ state: "open", openedOn: { $lt: "2027-01-01" } }).fetchPage();
+  assert.deepEqual(found.data.map((c) => c.$primaryKey), [made.objectId]);
+  const one: Osdk.Instance<typeof Case> = found.data[0];
+  const number: string | undefined = one.caseNumber;
+  assert.equal(number, "C-1");
+  const client = await one.$link.client.fetchOne();
+  assert.equal(client.$primaryKey, ids.client);
+  assert.equal((await client.$link.cases.fetchPage()).data.length, 2);
+  const by = await reader(Case).aggregate({ $select: { $count: "unordered" }, $groupBy: { state: "exact" } });
+  assert.deepEqual(by.map((g) => [g.$group.state, g.$count]).sort(), [["open", 1], ["waiting", 1]]);
+  await asker(changeCase).applyAction({ case: one, court: "Example Court" });
+  assert.equal((await reader(Case).fetchOne(one.id)).court, "Example Court");
+  const { returnValue: asked } = await asker(caseCloseTheCase).applyAction({ case: one, howItEnded: "Settled" });
+  assert.equal(asked.status, "waiting");
+  assert.equal((await reader(Case).fetchOne(one.id)).state, "open");
 });
 
 await step("is told why something can't be done", async () => {

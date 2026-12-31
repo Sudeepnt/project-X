@@ -30,13 +30,34 @@ async def object_types(ctx: BusinessDep) -> dict[str, Any]:
 @router.get("/words")
 async def words(ctx: BusinessDep) -> dict[str, dict[str, str]]:
     """The plain names of every kind, event, skill, action and department, for screens that show the records."""
-    return browse.words()
+    from projectx.spine.map import records
+
+    look = await records.look(ctx.session, ctx.business_id, ctx.user.id, ctx.role, ctx.areas)
+    said = browse.words()
+    return {**said, "kinds": {**said["kinds"], **{k.key: k.title for k in look.shape.kinds}}}
 
 
 @router.get("/kinds")
 async def kinds(ctx: BusinessDep) -> dict[str, Any]:
-    """Every kind of thing the business has, and how many of each there are now."""
-    return {"items": await browse.kinds(ctx.session, ctx.business_id, ctx.role)}
+    """Every kind of thing the business has, and how many of each there are now: the built-in ones, and its own."""
+    from projectx.spine.map import records
+
+    look = await records.look(ctx.session, ctx.business_id, ctx.user.id, ctx.role, ctx.areas)
+    held = await records.counts(look)
+    own = [
+        {
+            "kind": k.key,
+            "title": k.title,
+            "many": k.many,
+            "department": k.department,
+            "what": k.what,
+            "on_cash_loop": False,
+            "count": held[k.key],
+            "own": True,
+        }
+        for k in look.shape.kinds
+    ]
+    return {"items": [*await browse.kinds(ctx.session, ctx.business_id, ctx.role), *own]}
 
 
 @router.get("/objects/{kind}")

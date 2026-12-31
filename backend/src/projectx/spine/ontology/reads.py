@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import uuid
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -15,9 +16,10 @@ from sqlalchemy import ColumnElement, Text, and_, case, cast, false, func, liter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from projectx.db.database import json_dumps
+from projectx.spine.ontology import own
 from projectx.spine.ontology.errors import SdkError, not_supported, unknown
 from projectx.spine.ontology.schema import Property, Sight, Type
-from projectx.spine.ontology.sets import Row, Set, column, key_value, named, property_of, rid, scope, value_of
+from projectx.spine.ontology.sets import Row, Set, cell, column, key_value, named, property_of, rid, scope, value_of
 from projectx.spine.twin.object_view import _no_pay, label
 
 PAGE, LARGEST_PAGE = 100, 1000
@@ -45,16 +47,23 @@ def _out(p: Property, value: Any, role: str) -> Any:
 
 
 def written(
-    sight: Sight, t: Type, row: Any, select: list[str] | None = None, *, with_rid: bool = True
+    sight: Sight,
+    t: Type,
+    row: Any,
+    select: list[str] | None = None,
+    *,
+    with_rid: bool = True,
+    on: Mapping[uuid.UUID, Any] | None = None,
 ) -> dict[str, Any]:
-    """An object as the SDK reads it. An empty property is left out."""
+    """An object as the SDK reads it. An empty property is left out. `on`: the business's own details of built-in
+    things (`own.values_on`)."""
     key = getattr(row, t.key)
     out: dict[str, Any] = {"__apiName": t.name, "__primaryKey": str(key), "__title": label(t.kind, row)}
     if with_rid:
         out["__rid"] = rid(t, key)
     for name in select or t.properties:
         p = t.properties[name]
-        value = getattr(row, p.column)
+        value = own.held(row, p, on or {})
         if value is not None:
             out[name] = _out(p, value, sight.role)
     return out
@@ -139,7 +148,7 @@ async def page(session: AsyncSession, sight: Sight, body: dict[str, Any]) -> dic
     size = min(size, LARGEST_PAGE)
     row, condition = found.rows()
     total = int(await session.scalar(select(func.count()).select_from(row).where(condition)) or 0)
-    by = [*((p, down) for p, down in order if p.column != t.key), (t.properties[t.primary], _key_down(order, t))]
+    by = [*((p, down) for p, down in order if p.name != t.primary), (t.properties[t.primary], _key_down(order, t))]
     stmt = select(row).where(condition)
     mark = _fingerprint(t, body, sight)
     if body.get("pageToken"):
@@ -148,24 +157,25 @@ async def page(session: AsyncSession, sight: Sight, body: dict[str, Any]) -> dic
             None if v is None else key_value(t, v) if p.uuid else value_of(p, v)
             for (p, _), v in zip(by, last, strict=True)
         ]
-        stmt = stmt.where(_after([(column(row, p.column), down, v) for (p, down), v in zip(by, given, strict=True)]))
+        stmt = stmt.where(_after([(cell(row, p), down, v) for (p, down), v in zip(by, given, strict=True)]))
     for p, down in by:
-        c = column(row, p.column)
+        c = cell(row, p)
         stmt = stmt.order_by((c.desc() if down else c.asc()).nulls_last())
     rows = list((await session.execute(stmt.limit(size + 1))).scalars())
     more, rows = len(rows) > size, rows[:size]
+    on = await own.values_on(session, sight, t, rows)
     out: dict[str, Any] = {
-        "data": [written(sight, t, r, names, with_rid=not body.get("excludeRid")) for r in rows],
+        "data": [written(sight, t, r, names, with_rid=not body.get("excludeRid"), on=on) for r in rows],
         "totalCount": str(total),
         "propertySecurities": [],
     }
     if more:
-        out["nextPageToken"] = _token(mark, [_plain(getattr(rows[-1], p.column)) for p, _ in by])
+        out["nextPageToken"] = _token(mark, [_plain(own.held(rows[-1], p, on)) for p, _ in by])
     return out
 
 
 def _key_down(order: list[tuple[Property, bool]], t: Type) -> bool:
-    return next((down for p, down in order if p.column == t.key), True)
+    return next((down for p, down in order if p.name == t.primary), True)
 
 
 def _plain(value: Any) -> Any:
@@ -186,6 +196,12 @@ async def one(session: AsyncSession, sight: Sight, t: Type, key: str) -> Any:
     if found is None:
         raise unknown("ObjectNotFound", f"{t.title.lower()} with this id", objectType=t.name, primaryKey=key[:100])
     return found
+
+
+async def whole(session: AsyncSession, sight: Sight, t: Type, key: str) -> dict[str, Any]:
+    """One object, written out."""
+    row = await one(session, sight, t, key)
+    return written(sight, t, row, on=await own.values_on(session, sight, t, [row]))
 
 
 def aliased_row(t: Type) -> Row:
@@ -222,7 +238,7 @@ def _metric(t: Type, row: Row, asked: Any) -> tuple[str, ColumnElement[Any], str
     if kind not in ("sum", "avg", "min", "max", "exactDistinct", "approximateDistinct"):
         raise not_supported(f"This can't be worked out here: {kind}.", aggregation=kind)
     p = named(t, asked)
-    c = column(row, p.column)
+    c = cell(row, p)
     name = str(asked.get("name") or f"{p.name}.{kind}")
     if kind in ("exactDistinct", "approximateDistinct"):
         if not p.searchable:
@@ -239,7 +255,7 @@ def _group(t: Type, row: Row, asked: Any) -> tuple[str, ColumnElement[Any], bool
     if not isinstance(asked, dict):
         raise SdkError("InvalidGroupBy", "Each grouping needs a type, like exact.")
     kind, p = asked.get("type"), named(t, asked)
-    c = column(row, p.column)
+    c = cell(row, p)
     if not p.searchable:
         raise not_supported(f"{p.name} holds several values, so it can't be grouped by.", property=p.name)
     if kind == "exact":

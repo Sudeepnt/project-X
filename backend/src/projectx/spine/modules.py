@@ -132,6 +132,7 @@ def load_modules() -> list[Module]:
         import projectx.spine.mailbox.platform_bounces  # delivery reports for mail sent from the platform address
         import projectx.spine.mailbox.service
         import projectx.spine.mandates  # signed mandates (events)
+        import projectx.spine.map.acts  # own actions and publishing the map (actions, events)
         import projectx.spine.marketplace.service  # partner packs: runtime, charges, signals
         import projectx.spine.ontology.asks  # what a program may ask for (events)
         import projectx.spine.ontology.keys  # keys for programs (events)

@@ -10,7 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from functools import cache
+from functools import cache, cached_property
 from typing import Any
 
 from sqlalchemy import (
@@ -30,6 +30,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import CITEXT, JSONB
 from sqlalchemy.orm import DeclarativeBase
 
+from projectx.spine.map.shape import Shape
 from projectx.spine.ontology.names import camel, pascal, plain, plural
 from projectx.spine.tenancy import areas
 from projectx.spine.tenancy.service import role_at_least
@@ -50,7 +51,7 @@ _SCREEN = {
     "handshake": "network",
 }
 # Only for people who see the whole business: how the AI is set up, connected apps, reminders.
-WHOLE_BUSINESS = frozenset({"pack", "help", "reminders", "app", "browser"})
+WHOLE_BUSINESS = frozenset({"pack", "help", "reminders", "app", "browser", "map"})
 # Kept for everyone, and cut down row by row instead (`sets.scope`): a decision belongs to its action's department.
 BY_ROW = frozenset({"decisions"})
 
@@ -68,6 +69,16 @@ NAMES = {
 
 
 @dataclass(frozen=True)
+class Kept:
+    """Where the value of a business's own detail is: under this key of the record's (or the thing's) own values."""
+
+    key: str
+    type: str  # the detail's type (spine/map/shape.py)
+    kind: str  # the kind of thing it is a detail of
+    part: str | None = None  # an amount is two properties: "minor" and "currency"
+
+
+@dataclass(frozen=True)
 class Property:
     name: str
     column: str
@@ -75,6 +86,7 @@ class Property:
     title: str
     about: str | None = None
     uuid: bool = False
+    own: Kept | None = None  # a detail the business added itself; `column` is empty then
 
     @property
     def searchable(self) -> bool:
@@ -84,7 +96,8 @@ class Property:
 
 @dataclass(frozen=True)
 class Link:
-    """From one type to another: the rows of `to` whose `there` equals this row's `here`."""
+    """From one type to another: the rows of `to` whose `there` equals this row's `here`. A link the business added
+    itself goes `through` its own links instead."""
 
     name: str
     to: str
@@ -92,6 +105,8 @@ class Link:
     here: str
     there: str
     title: str
+    through: str | None = None  # the own link's key
+    back: bool = False  # followed from its other end
 
 
 @dataclass(frozen=True)
@@ -262,10 +277,14 @@ class Sight:
     business_id: uuid.UUID
     role: str
     areas: tuple[str, ...] = ()  # empty: the whole business
+    own: Shape = field(default_factory=Shape, compare=False)  # the business's own part, already as this person sees it
 
-    @property
+    @cached_property
     def types(self) -> dict[str, Type]:
-        return _seen(role_at_least(self.role, "admin"), self.areas)
+        from projectx.spine.ontology import own
+
+        # What is the same for every business is worked out once. The own part belongs to this one asking, never kept.
+        return own.added(_seen(role_at_least(self.role, "admin"), self.areas), self.own)
 
 
 @cache

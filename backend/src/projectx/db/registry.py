@@ -40,6 +40,7 @@ MODEL_MODULES = (
     "projectx.spine.sops",
     "projectx.spine.support.models",
     "projectx.spine.toolbox.models",
+    "projectx.spine.map.models",
     "projectx.spine.ontology.models",
     "projectx.spine.history_import",
     "projectx.spine.billing.pricing_test",

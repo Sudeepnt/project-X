@@ -111,9 +111,9 @@ async def _event(session: AsyncSession, item: HelpItem, step: str, actor: Actor,
 
 
 def theirs_alone(action_type: str | None) -> bool:
-    """Done by hand while signed in as the business, so our people can't do it for them."""
+    """Done by hand while signed in as the business, or asked for by our own people: they can't answer it for them."""
     action = get_action(action_type) if action_type else None
-    return action is not None and action.own_login
+    return action is not None and (action.own_login or action.theirs_only)
 
 
 def scope_for(item: HelpItem) -> str:
@@ -241,7 +241,9 @@ async def raise_item(
         handler, routed_by = send_to, "founder"
     elif kind != "second_approval":
         rule = await rule_for(session, business_id, action_type, pack)
-        if rule is not None and not (rule.handler == "projectx" and theirs_alone(action_type)):
+        action = get_action(action_type) if action_type else None
+        ours = rule is not None and rule.handler == "projectx" and theirs_alone(action_type)
+        if rule is not None and not ours and not (action is not None and action.theirs_only):
             handler, assignee_id, routed_by = rule.handler, rule.assignee_id, "rule"
     # A decision card already told the founder, and a founder who asked needs no telling; an agent's ask does.
     quiet = handler == "founder" and (decision_id is not None or source == "founder")
@@ -264,6 +266,8 @@ async def route(
         raise ValidationFailed("Send it to founder, team or projectx")
     if item.status not in OPEN:
         raise Conflict(f"This is already {item.status}")
+    if handler == "projectx" and theirs_alone(item.action_type):
+        raise Conflict("Only your own team can answer this one, so it can't go to the Project X team.")
     if handler == "team":
         await _require_team_member(session, item.business_id, assignee_id)
     else:
@@ -720,9 +724,17 @@ def item_view(item: HelpItem) -> dict[str, Any]:
 
 
 async def list_items(
-    session: AsyncSession, business_id: uuid.UUID, *, status: str | None = None, mine: uuid.UUID | None = None
+    session: AsyncSession,
+    business_id: uuid.UUID,
+    *,
+    status: str | None = None,
+    mine: uuid.UUID | None = None,
+    hidden: Iterable[str] = (),
 ) -> list[dict[str, Any]]:
+    """`hidden`: the actions the person asking may not see (what people are paid)."""
     stmt = select(HelpItem).where(HelpItem.business_id == business_id)
+    if hidden:
+        stmt = stmt.where(func.coalesce(HelpItem.action_type, "").not_in(list(hidden)))
     if status == "open":
         stmt = stmt.where(HelpItem.status.in_(OPEN))
     elif status:

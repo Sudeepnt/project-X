@@ -25,6 +25,8 @@ from projectx.spine.bench import clients, review, wallet
 from projectx.spine.bench import service as bench
 from projectx.spine.bench.models import HelpItem, HelpRule, Operator, OperatorAssignment
 from projectx.spine.identity.models import User
+from projectx.spine.tenancy.areas import about_pay, pay_actions
+from projectx.spine.tenancy.service import role_at_least
 
 router = APIRouter(prefix="/api/v1/b/{business_id}", tags=["human help"])
 bench_router = APIRouter(prefix="/api/v1/bench", tags=["human help: Project X operators"])
@@ -42,11 +44,23 @@ def _kind(pack: str | None, action_type: str | None) -> str | None:
     return review.kind_title(scope) if scope else None
 
 
+async def _theirs(ctx: BusinessDep, item_id: uuid.UUID, *, lock: bool = False) -> HelpItem:
+    """One piece of work, as the list shows it: what only the owner and admins see isn't there for anyone else."""
+    item = await bench.load(ctx.session, ctx.business_id, item_id, lock=lock)
+    if item.action_type and about_pay(item.action_type) and not role_at_least(ctx.role, "admin"):
+        raise NotFound("Not found")
+    return item
+
+
 @router.get("/help")
 async def list_help(ctx: BusinessDep, status: str | None = "open", mine: bool = False) -> dict[str, Any]:
     """What needs a person. `mine=true`: only what was given to me as a team member."""
     items = await bench.list_items(
-        ctx.session, ctx.business_id, status=status or None, mine=ctx.user.id if mine else None
+        ctx.session,
+        ctx.business_id,
+        status=status or None,
+        mine=ctx.user.id if mine else None,
+        hidden=() if role_at_least(ctx.role, "admin") else pay_actions(),
     )
     return {
         "items": [{**i, "always": _kind(i["pack"], i["action_type"])} for i in items],
@@ -135,7 +149,7 @@ async def delete_rule(scope: str, ctx: AdminDep) -> None:
 
 @router.get("/help/{item_id}")
 async def get_help(item_id: uuid.UUID, ctx: BusinessDep) -> dict[str, Any]:
-    item = await bench.load(ctx.session, ctx.business_id, item_id, lock=True)
+    item = await _theirs(ctx, item_id, lock=True)
     await bench.opened(ctx.session, item, ctx.user.id)
     return {**bench.item_view(item), "always": _kind(item.pack, item.action_type)}
 
@@ -152,7 +166,7 @@ async def send(item_id: uuid.UUID, body: SendIn, ctx: EditorDep) -> dict[str, An
     """Do it myself, give it to someone on my team, or send it to a Project X person (paid from the wallet)."""
     if body.always:
         ctx.require("admin")  # a standing rule is a setting
-    wanted = await bench.load(ctx.session, ctx.business_id, item_id)
+    wanted = await _theirs(ctx, item_id)
     before = await bench.rules_at(ctx.session, ctx.business_id, [bench.scope_for(wanted)] if body.always else [])
     item, scope = await bench.for_founder(
         ctx.session, ctx.business_id, item_id, body.to, ctx.user.id, assignee_id=body.assignee_id, always=body.always
@@ -168,11 +182,13 @@ class DoneIn(BaseModel):
 
 @router.post("/help/{item_id}/done")
 async def done(item_id: uuid.UUID, body: DoneIn, ctx: EditorDep) -> dict[str, Any]:
+    await _theirs(ctx, item_id)
     return bench.item_view(await bench.finish(ctx.session, ctx.business_id, item_id, ctx.user.id, note=body.note))
 
 
 @router.post("/help/{item_id}/cancel")
 async def cancel(item_id: uuid.UUID, ctx: EditorDep) -> dict[str, Any]:
+    await _theirs(ctx, item_id)
     return bench.item_view(await bench.cancel(ctx.session, ctx.business_id, item_id, ctx.user.id))
 
 

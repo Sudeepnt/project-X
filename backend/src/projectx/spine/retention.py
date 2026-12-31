@@ -77,6 +77,7 @@ BUSINESS: tuple[Rule, ...] = (
         blank=("prompt", "response"),
     ),
     Rule("notifications", "created_at", 400, "old notices"),
+    Rule("map_records", "removed_at", 30, "own things somebody took away; until then they can be put back"),
     Rule("sdk_keys", "expires_at", 90, "keys for programs that ran out; making and taking back stays in the record"),
     Rule("product_monitor_checks", "checked_at", 120, "is-it-up checks; incidents are kept in the register"),
     Rule("gtm_page_events", "occurred_at", 760, "views and sign-ups of landing pages; the totals are on the page"),

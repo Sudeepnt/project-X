@@ -153,6 +153,7 @@ NOT_WORK = (
     "spine.integration",
     "spine.mail",
     "spine.mailbox",
+    "spine.map",
     "spine.history",
     "spine.reminder.sent",
     "spine.sdk",

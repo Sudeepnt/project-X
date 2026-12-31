@@ -58,6 +58,8 @@ from projectx.spine.integrations.api import router as integrations_router
 from projectx.spine.mailbox.api import public_router as mailbox_public_router
 from projectx.spine.mailbox.api import router as mailbox_router
 from projectx.spine.mailbox.bounce_webhooks import public_router as bounce_public_router
+from projectx.spine.map.api import desk_router as map_desk_router
+from projectx.spine.map.api import router as map_router
 from projectx.spine.marketplace.api import business_router as marketplace_business_router
 from projectx.spine.marketplace.api import router as marketplace_router
 from projectx.spine.modules import load_modules
@@ -167,6 +169,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(bench_router)
     app.include_router(ask_us_router)
     app.include_router(support_desk_router)
+    app.include_router(map_router)
+    app.include_router(map_desk_router)
     app.include_router(toolbox_router)
     app.include_router(toolbox_desk_router)
     app.include_router(packs_router)

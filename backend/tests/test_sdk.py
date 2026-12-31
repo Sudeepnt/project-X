@@ -212,7 +212,7 @@ def _value(column: Any, rows_: dict[str, uuid.UUID], business_id: uuid.UUID) -> 
 async def test_every_type_can_be_read_and_holds_what_our_own_pages_count(
     services: Services, founder: Any, business: dict[str, Any]
 ) -> None:
-    """One record of each of the 115 types, every column filled: listed, fetched, sorted, followed, and counted the
+    """One record of each of the 116 types, every column filled: listed, fetched, sorted, followed, and counted the
     same here as on the Twin's own page."""
     bid = uuid.UUID(business["id"])
     types = schema.all_types()
@@ -232,6 +232,8 @@ async def test_every_type_can_be_read_and_holds_what_our_own_pages_count(
             }
             if table.name == "contacts":
                 values |= {"status": "won", "stage": "customer", "side_state": "at_risk"}
+            if table.name == "map_versions":
+                values |= {"shape": {}}  # read on every request, so it has to be a map
             await s.execute(table.insert().values(values))
             made[table.name] = ident
     program = Program(founder, business)

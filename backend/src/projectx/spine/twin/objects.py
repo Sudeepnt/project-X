@@ -315,6 +315,13 @@ TYPES: tuple[ObjectType, ...] = (
         "projectx.spine.browser.models:BrowserRun",
         "Work done on a website that has no API.",
     ),
+    _t(
+        "map",
+        "Map version",
+        "spine",
+        "projectx.spine.map.models:MapVersion",
+        "The business's own part of the map, as it was published: its own things, details, links and actions.",
+    ),
     # Strategy.
     _t("objective", "Objective", "strategy", f"{STRAT}.models:Objective", "What the business wants this quarter."),
     _t(
@@ -525,6 +532,9 @@ ACTION_KIND: dict[str, str] = {
     "people.send_offer": "candidate",
     "product.publish_site": "site",
     "spine.apps.write": "app_connection",
+    "spine.map.act": "map",
+    "spine.map.act_private": "map",
+    "spine.map.publish": "map",
     "spine.browser.read": "browser_run",
     "spine.browser.submit": "browser_run",
     "spine.calendar.send_invite": "meeting",
@@ -607,6 +617,7 @@ PACK_KINDS: dict[str, tuple[str, ...]] = {
     "product.monitoring": ("monitor",),
     "product.website": ("site",),
     "spine.apps": ("app_connection",),
+    "spine.map": ("map",),
     "spine.browser": ("browser_run",),
     "spine.calendar": ("meeting", "reminder"),
     "strategy.board": ("board_pack",),
@@ -682,6 +693,7 @@ ADMINS_ONLY = frozenset(
         "fin_investor_updates",
         "admin_backups",
         "admin_access",
+        "map_versions",
     }
 )
 

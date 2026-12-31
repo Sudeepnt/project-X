@@ -17,6 +17,7 @@ from sqlalchemy.exc import DBAPIError
 
 from projectx.api.deps import AdminDep, BusinessContext, ServicesDep, opened, optional_auth, require_auth
 from projectx.kernel.errors import Unauthorized
+from projectx.spine.map import records
 from projectx.spine.ontology import asks, functions, keys, reads, wire
 from projectx.spine.ontology.errors import SdkError, answer, not_supported, unknown
 from projectx.spine.ontology.schema import Sight, Type
@@ -38,6 +39,12 @@ class Caller:
     can_ask: bool = True
 
 
+async def _sight(ctx: BusinessContext) -> Sight:
+    """What they see, with the business's own part of the map as it is this minute."""
+    look = await records.look(ctx.session, ctx.business_id, ctx.user.id, ctx.role, ctx.areas)
+    return Sight(ctx.business_id, ctx.role, look.areas, look.shape)
+
+
 async def caller(business_id: uuid.UUID, request: Request, services: ServicesDep) -> AsyncIterator[Caller]:
     """A program with a key, or a page of ours with the person's own sign-in. Either way it is a member of this
     business, with that member's role and departments."""
@@ -51,12 +58,11 @@ async def caller(business_id: uuid.UUID, request: Request, services: ServicesDep
             # Never more than the person who made it, and never an admin (keys.py says why).
             top = "viewer" if held.can == "read" else "editor"
             ctx.role = top if role_at_least(ctx.role, top) else ctx.role
-            sight = Sight(business_id, ctx.role, tuple(ctx.areas or ()))
-            yield Caller(ctx, sight, str(held.key_id), held.can == "ask")
+            yield Caller(ctx, await _sight(ctx), str(held.key_id), held.can == "ask")
         return
     auth = await require_auth(request, services, await optional_auth(request, services))
     async with opened(services, business_id, auth.user, request) as ctx:
-        yield Caller(ctx, Sight(business_id, ctx.role, tuple(ctx.areas or ())))
+        yield Caller(ctx, await _sight(ctx))
 
 
 CallerDep = Annotated[Caller, Depends(caller, scope="function")]
@@ -192,7 +198,7 @@ async def objects_of(
 @router.get("/{ontology}/objects/{name}/{key}")
 async def object_(name: str, key: str, who: Here) -> Any:
     t = _type(who, name)
-    return reads.written(who.sight, t, await _in_time(who, reads.one(who.ctx.session, who.sight, t, key)))
+    return await _in_time(who, reads.whole(who.ctx.session, who.sight, t, key))
 
 
 def _linked(t: Type, key: str, link: str) -> dict[str, Any]:

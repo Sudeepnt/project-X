@@ -30,6 +30,8 @@ ERASED: dict[str, str] = {
     "mail_messages": "gtm.compliance: addresses, subject and text go",
     "ops_ticket_messages": "ops: every word of the conversation goes, on both sides",
     "ops_tickets": "ops: subject and text go",
+    "map_extras": "spine.map: deleted",
+    "map_links": "spine.map: what is about a person on the record it leads from goes; the record and the link stay",
     "product_site_visitors": "product: deleted",
     "touches": "gtm.compliance: the details go",
 }
