@@ -2,6 +2,7 @@
 import { Search, Shapes } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { DataTable, Loaded, LoadedList, Section, useParam } from "@/components/kit";
+import { ownPath } from "@/components/own/data";
 import { Card, EmptyState, Input } from "@/components/ui";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { useNavigate } from "@/lib/nav";
@@ -33,17 +34,18 @@ function Kinds({ bid }: { bid: string }) {
                 <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
                   {shown
                     .filter((k) => k.department === d)
+                    .sort((a, b) => Number(!!b.own) - Number(!!a.own))
                     .map((k) => (
                       <li
                         key={k.kind}
                         className="flex items-baseline justify-between gap-3 border-b border-border py-2"
                       >
                         <Go
-                          to={hubPath(bid)}
-                          search={{ tab: "things", kind: k.kind }}
+                          to={k.own ? ownPath(bid) : hubPath(bid)}
+                          search={k.own ? { kind: k.kind } : { tab: "things", kind: k.kind }}
                           className="text-sm font-medium hover:underline"
                         >
-                          {manyCalled(k.kind, k.title)}
+                          {k.many ?? manyCalled(k.kind, k.title)}
                         </Go>
                         <span className="text-sm text-muted-foreground tabular">{formatNumber(k.count)}</span>
                       </li>

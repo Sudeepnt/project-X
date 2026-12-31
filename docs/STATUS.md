@@ -1,8 +1,8 @@
 # Project X: development status by component
 
-As of 2026-12-27. Backend and screens (clients, our employees, outside experts, people without an account). Every row below is built, tested and pushed to
-`main`; "Open" lists what code alone cannot settle. The numbers: 910 backend and 52 web tests, 72 migrations, 83 packs in 9
-departments, 12 closed loops, 221 registered event types, 59 registered actions, 110 kinds of object in the ontology,
+As of 2026-12-31. Backend and screens (clients, our employees, outside experts, people without an account). Every row below is built, tested and pushed to
+`main`; "Open" lists what code alone cannot settle. The numbers: 1092 backend and 120 web tests, 79 migrations, 84 packs in 9
+departments, 12 closed loops, 236 registered event types, 62 registered actions, 111 kinds of object in the ontology,
 294 connector entries.
 
 How to read the status: **Built** = every blueprint item for the row has code and tests. **Needs the world** = built,
@@ -61,17 +61,19 @@ contacts each brought), with every what-if shown next to carrying on as now. How
 2026-12-18. The record becomes customers, deals, invoices, people, contracts and deadlines across every department,
 joined by `spine/twin/graph.py`: 14 stated effects each tied to the simulation driver it moves, one customer's whole
 story across departments, and every deadline from every department in one list with overdue first. The ontology
-(`spine/twin/objects.py`, `object_view.py`, `cash_loop.py`): 110 kinds of object with their properties, links (foreign
+(`spine/twin/objects.py`, `object_view.py`, `cash_loop.py`): 111 kinds of object with their properties, links (foreign
 keys and declared columns, checked against the tables), the action map (every registered action acts on one kind) and
 the pack map (every pack names its kinds; tests fail on a gap). The cash loop Client → Deal → Proposal → Contract →
 Project → Invoice → Payment is one path, each object recording the one before it (migration 0062). Each object's view
 (`/twin/objects/{kind}/{id}`) shows its properties, links both ways, place on the loop, actions, owner and rules for
 this business, and its trace. Since 2026-12-31 programs outside can read it with the open-source Ontology SDK
-(`spine/ontology/`, `docs/ONTOLOGY.md`): 115 types, links, 16 actions that become cards, 57 functions, and keys. Open: object
-types a business adds itself, the missing work objects, live updates.
+(`spine/ontology/`, `docs/ONTOLOGY.md`): 116 types, links, 16 actions that become cards, 57 functions, and keys. Each
+business adds its own kinds of things, details, links and actions on a screen, with versions and one press back (`spine/map/`,
+migration 0079); they have lists, boards and pages, and programs see them too. Needs the world: the four ready-made pieces checked
+with real companies. Open: records from a spreadsheet, live updates.
 
 **5. Closed Loops & Event Ledger.** Append-only ledger with registered event types and no personal details in it;
-row-level security on every tenant table (a test fails if one is missed); 12 loops and 83 packs, each with a verifier
+row-level security on every tenant table (a test fails if one is missed); 12 loops and 84 packs, each with a verifier
 that reads outcomes from records and never from what the agent says it did; stage gates for the seven build stages.
 Open: the later stage gates need real customers to pass.
 

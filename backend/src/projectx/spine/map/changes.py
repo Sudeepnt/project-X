@@ -213,11 +213,11 @@ async def _kind(held: Held, old: Kind | None, k: Kind) -> list[Change]:
         if not n:
             return [Change(f"“{old.title}” is taken out. There are none yet.")]
         return [Change(f"“{old.title}” is taken out. {_kept(n)}", owner=True)]
+    out: list[Change] = []
     if old.hidden:
         back = f", with its {many(n, 'record')}" if n else ""
-        return [Change(f"“{k.title}” comes back{back}."), *await _details(held, k.key, k.title, old.details, k.details)]
-    out: list[Change] = []
-    if old.title != k.title:
+        out.append(Change(f"“{k.title}” comes back{back}.", owner=n > 0))
+    elif old.title != k.title:
         out.append(Change(f"“{old.title}” is now called “{k.title}”."))
     elif (old.many, old.what, old.name_label) != (k.many, k.what, k.name_label):
         out.append(Change(f"Some words about “{k.title}” change."))
@@ -235,7 +235,8 @@ async def _kind(held: Held, old: Kind | None, k: Kind) -> list[Change]:
             Change(
                 f"The name of a “{k.title}” is a person's name now, and goes when that person asks to be forgotten."
                 if k.person
-                else f"The name of a “{k.title}” isn't a person's name any more."
+                else f"The name of a “{k.title}” isn't a person's name now, and stays when they ask to be forgotten.",
+                owner=not k.person and n > 0,
             )
         )
     out += await _details(held, k.key, k.title, old.details, k.details)
@@ -278,7 +279,7 @@ async def _details(held: Held, kind: str, of: str, old: list[Detail], new: list[
             if was.hidden:
                 n = await held.filled(kind, d.key)
                 said = f", with what {many(n, 'record')} had" if n else ""
-                out.append(Change(f"“{d.title}” comes back on “{of}”{said}."))
+                out.append(Change(f"“{d.title}” comes back on “{of}”{said}.", owner=n > 0))
             out += await _detail(held, kind, of, was, d)
     if [d.id for d in new if d.id in before and not d.hidden] != [
         d.id for d in old if not d.hidden and any(x.id == d.id and not x.hidden for x in new)
@@ -337,7 +338,8 @@ async def _detail(held: Held, kind: str, of: str, was: Detail, d: Detail) -> lis
         out += _private(d.title, was.private, d.private, await held.filled(kind, d.key))
     if was.personal != d.personal:
         goes = "goes" if d.personal else "stays"
-        out.append(Change(f"{where} {goes} when the person it is about asks to be forgotten."))
+        text = f"{where} {goes} when the person it is about asks to be forgotten."
+        out.append(Change(text, owner=not d.personal and await held.filled(kind, d.key) > 0))
     if was.stands != d.stands and not d.hidden:
         out.append(
             Change(
@@ -390,12 +392,15 @@ def _actions(old: Kind, k: Kind) -> list[Change]:
 
 async def _link(held: Held, new: Shape, was: Link | None, x: Link) -> list[Change]:
     ends = f"“{title_of(new, x.of)}” and “{title_of(new, x.to)}”"
+    out: list[Change] = []
     if was is None or was.hidden:
         if x.hidden:
             return []
         n = await held.linked(x.key) if was is not None else 0
         back = f" again, with {many(n, 'link')} there from before" if n else ""
-        return [Change(f"{ends} are linked{back}: {x.title} one way, {x.back} the other.")]
+        out.append(Change(f"{ends} are linked{back}: {x.title} one way, {x.back} the other.", owner=n > 0))
+    if was is None:
+        return out
     of = new.kind(x.of)
     if x.hidden:
         if of is not None and of.hidden:
@@ -403,8 +408,7 @@ async def _link(held: Held, new: Shape, was: Link | None, x: Link) -> list[Chang
         n = await held.linked(x.key)
         said = f" {many(n, 'link is', 'links are')} kept out of sight." if n else ""
         return [Change(f"The link between {ends} is taken out.{said}", owner=n > 0)]
-    out: list[Change] = []
-    if (was.title, was.back) != (x.title, x.back):
+    if not was.hidden and (was.title, was.back) != (x.title, x.back):
         out.append(Change(f"The link between {ends} is called {x.title} one way and {x.back} the other."))
     if (was.of, was.to) != (x.of, x.to):
         out.append(Change(f"A link can't be moved to other ends. Take out “{was.title}” and add a new one.", "stop"))

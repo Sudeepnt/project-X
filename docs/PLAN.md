@@ -67,6 +67,18 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-31 — The map editor, asked for by the owner: each business's own part of the map, changed without a developer
+  (`docs/ONTOLOGY.md`, "The map editor"). New `spine/map/`: the map as one document (`shape.py`: ids that never change, keys fixed once
+  published, limits, `settle`, `seen_by`), the comparison in plain words with counts (`changes.py`), one draft and numbered
+  versions with going back (`versions.py`), records, links and own details on built-in things (`records.py`), own actions through
+  the policy engine with undo (`acts.py`), four ready-made pieces (`starters.py`). Migration 0079 (`map_versions`, `map_drafts`,
+  `map_records`, `map_links`, `map_extras`, all RLS). A new flag on an action, `theirs_only`: asked by our people, so none of them
+  can answer it. Retention, a person's export and erasure, the whole export, areas, the live view's list and the packs know
+  the new tables. `spine/ontology/own.py` adds own types, properties, links and actions to the SDK for each asking. Screens: one editor
+  for both sides (`web/src/components/map/`, React Flow and Dagre, loaded only when opened; a list does the same), "Your own
+  records" (`web/src/hubs/own/`), and own details and records on customers, deals, jobs and invoices. The whole story was
+  walked in a browser on both sides, also with a member let into one department; 96 views checked for contrast, names, order and
+  target size in light, dark and on a phone. Closed on the way: cards about pay in `GET /help` for editors.
 - 2026-12-31 — The business as objects for programs, asked for by the owner: the server half for the open-source Ontology SDK
   (`docs/ONTOLOGY.md`). New `spine/ontology/`: the map made from the Twin's registry and cut down to one person (`Sight`), object
   sets compiled to one database condition, keyset pages, exact sums, 16 actions through the screens' own functions (validated

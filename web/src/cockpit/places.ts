@@ -117,7 +117,7 @@ export function placesIn(sentence: string, areas: HubMeta[] = AREAS, limit = 3):
 const RANK: Record<string, number> = { viewer: 0, editor: 1, admin: 2, owner: 3 };
 
 /** Every member may open these, also one let into a single department: the server says the same. */
-const FOR_EVERYONE = new Set(["decisions", "ask-us", "live"]);
+const FOR_EVERYONE = new Set(["decisions", "ask-us", "live", "own"]);
 
 /**
  * The areas this person may see in this business. The server decides what they may open; this only keeps

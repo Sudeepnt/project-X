@@ -2,6 +2,7 @@
 import { CheckCircle2, Circle } from "lucide-react";
 import { useState } from "react";
 import { DataTable, Facts, FormSheet, Loaded, Section } from "@/components/kit";
+import { OwnOn } from "@/components/own/on";
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Segmented } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
 import { api } from "@/lib/api";
@@ -150,6 +151,9 @@ function JobView({ bid, job }: { bid: string; job: Job }) {
         </Section>
       </div>
 
+      <div className="mb-4 grid items-start gap-5 empty:hidden lg:grid-cols-2">
+        <OwnOn bid={bid} kind="project" id={job.id} name={job.name} />
+      </div>
       <TimeLogged bid={bid} job={job} onLog={finished ? undefined : () => setSheet("time")} />
       <JobOrders bid={bid} job={job} onOrder={() => setSheet("order")} />
 

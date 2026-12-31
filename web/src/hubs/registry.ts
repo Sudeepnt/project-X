@@ -34,6 +34,8 @@ export const deskLoader = (id: string): Loader => deskPages[`../deskhubs/${id}/i
  * ("/b/<business>/<hub>/<id>"), so no screen has to know where another screen keeps things.
  */
 export function hubFor(kind: string): HubMeta | undefined {
+  // What a business added to its own map ("own_case") has one area for all of it.
+  if (kind.startsWith("own_")) return HUBS.find((h) => h.id === "own");
   // Hubs first; then the older pages that open a record at their own address (a goal, a decision).
   return HUBS.find((h) => h.opens?.includes(kind)) ?? LEGACY.find((h) => h.opens?.includes(kind));
 }

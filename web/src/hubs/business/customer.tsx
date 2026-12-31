@@ -1,6 +1,7 @@
 /** One customer's whole story: money, jobs, contracts, questions and messages, each one step away. */
 import { type ReactNode, useState } from "react";
 import { Facts, Loaded, Section, Stat, Stats } from "@/components/kit";
+import { OwnOn } from "@/components/own/on";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { nameFor } from "@/lib/contact";
 import { formatDate, formatDay, formatMoney, sentence } from "@/lib/format";
@@ -91,6 +92,7 @@ export function CustomerPage({ bid, id }: { bid: string; id: string }) {
               ) : null}
               <div className="grid items-start gap-5 lg:grid-cols-2">
                 <div className="flex min-w-0 flex-col gap-5">
+                  <OwnOn bid={bid} kind="client" id={id} name={nameFor({ ...c, company: null })} />
                   <Rows
                     title="Deals"
                     rows={s.deals}

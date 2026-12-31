@@ -1,7 +1,8 @@
 /** One business at a glance: what waits and for whom, the days it has to keep, who is on it, and its help wallet. */
-import { ArrowLeft, Building2, CalendarCheck, MapPinned, Telescope } from "lucide-react";
+import { ArrowLeft, Building2, CalendarCheck, MapPinned, Telescope, Waypoints } from "lucide-react";
 import { useState } from "react";
-import { DataTable, Facts, Loaded, Section, Stat, Stats } from "@/components/kit";
+import { DataTable, Facts, Loaded, Section, Stat, Stats, useParam } from "@/components/kit";
+import { MapEditor } from "@/components/map/editor";
 import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatDay, formatNumber, timeAgo } from "@/lib/format";
@@ -17,6 +18,7 @@ const quiet =
 
 export function ClientPage({ id, onBack }: { id: string; onBack: () => void }) {
   const query = useApi<Client>(`${CLIENTS}/${encodeURIComponent(id)}`, { refetchInterval: 60_000 });
+  const [view, setView] = useParam("view");
   const back = (
     <Button variant="ghost" size="sm" className="mb-3" icon={<ArrowLeft className="size-4" />} onClick={onBack}>
       All businesses
@@ -36,10 +38,30 @@ export function ClientPage({ id, onBack }: { id: string; onBack: () => void }) {
       </div>
     );
   }
+  if (view === "map" && query.data) {
+    return (
+      <div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mb-3"
+          icon={<ArrowLeft className="size-4" />}
+          onClick={() => setView(null)}
+        >
+          {query.data.name}
+        </Button>
+        <PageHeader
+          title={`The map of ${query.data.name}`}
+          subtitle="What this business works with that nobody else does. You see how many records there are, never what is in them. They are told of every change you publish."
+        />
+        <MapEditor base={`/api/v1/bench/map/${encodeURIComponent(id)}/edit`} side="projectx" />
+      </div>
+    );
+  }
   return (
     <div>
       {back}
-      <Loaded query={query}>{(c) => <Glance c={c} />}</Loaded>
+      <Loaded query={query}>{(c) => <Glance c={c} onMap={() => setView("map")} />}</Loaded>
     </div>
   );
 }
@@ -49,7 +71,7 @@ function name(p: Person | null): string {
   return p.away ? `${p.name} (away at the moment)` : p.name;
 }
 
-function Glance({ c }: { c: Client }) {
+function Glance({ c, onMap }: { c: Client; onMap: () => void }) {
   const [people, setPeople] = useState(false);
   const count = (who: (w: string) => boolean) => c.waiting.filter((w) => who(w.for)).reduce((n, w) => n + w.count, 0);
   const ours = count((w) => w === "projectx");
@@ -68,6 +90,9 @@ function Glance({ c }: { c: Client }) {
         subtitle={`${c.plan_name} plan, ${countryName(c.country)}. With us since ${formatDate(c.since, { day: "numeric", month: "short", year: "numeric" })}.`}
         actions={
           <>
+            <button type="button" onClick={onMap} className={quiet}>
+              <Waypoints className="size-4" aria-hidden /> Their map
+            </button>
             <Link to={"/desk" as string} search={{ tab: "work", house: c.business_id } as never} className={quiet}>
               <MapPinned className="size-4" aria-hidden /> Open their work
             </Link>

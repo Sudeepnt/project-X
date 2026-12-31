@@ -7,6 +7,9 @@ export interface Kind {
   what: string;
   on_cash_loop: boolean;
   count: number;
+  /** One the business added to its map itself, with what several of them are called. */
+  own?: boolean;
+  many?: string;
 }
 export interface Thing {
   id: string;

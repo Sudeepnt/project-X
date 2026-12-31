@@ -8,13 +8,13 @@ An action that needs a yes becomes a card, like anything else that waits for a p
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from projectx.kernel.errors import NotFound, ValidationFailed
+from projectx.kernel.errors import Conflict, NotFound, ValidationFailed
 from projectx.kernel.time import today_in, utcnow
 from projectx.spine.decisions import service as decisions
 from projectx.spine.decisions.executors import ExecutionContext, ExecutionResult, executor, undoer
@@ -29,7 +29,7 @@ from projectx.spine.map.versions import current
 from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 
-ACT, ACT_PRIVATE = "spine.map.act", "spine.map.act_private"
+ACT, ACT_PRIVATE = "spine.map.own_action", "spine.map.private_action"
 
 for _key, _private in ((ACT, False), (ACT_PRIVATE, True)):
     register_action(
@@ -64,11 +64,11 @@ def _starts_here(kind: Kind, a: Action, values: Mapping[str, Any]) -> bool:
     return not a.when or (kind.stands is not None and values.get(kind.stands.key) in a.when)
 
 
-def offered(look: Look, kind: Kind, r: MapRecord) -> list[dict[str, Any]]:
-    """What this person can do to this thing as it stands now."""
+def offered(look: Look, kind: Kind, r: MapRecord, asked: Collection[str] = ()) -> list[dict[str, Any]]:
+    """What this person can do to this thing as it stands now. `asked`: what waits for a yes already."""
     out = []
     for a in kind.actions:
-        if not _starts_here(kind, a, r.values):
+        if a.key in asked or not _starts_here(kind, a, r.values):
             continue
         other = _added(look.shape, a)
         out.append(
@@ -179,6 +179,8 @@ async def ask(
             "name": records._name(other, new.get("name")),
             "values": await _given(look.session, look.business_id, other, a.adds.sets, new.get("values") or {}),
         }
+    if a.key in {key for _, _, key in await records.waiting(look, r)}:
+        raise Conflict(f"“{a.title}” has been asked for already, and waits for a yes.")
     if not a.yes:
         done = await perform(look.session, look.business_id, look.shape, r, kind, a, answers, fresh, look.user_id)
         return {"status": "done", "decision_id": None, "added": done["added"]}
@@ -222,9 +224,9 @@ async def _told(
             continue
         was = r.values.get(key)
         before = f" (now {said(d, was, people)})" if was is not None and was != value else ""
-        lines.append(f"- {d.title}: {said(d, value, people)}{before}")
+        lines.append(f"{d.title}: {said(d, value, people)}{before}")
     if other is not None and fresh is not None:
-        lines.append(f"- Adds “{fresh['name']}” ({other.title})")
+        lines.append(f"Adds “{fresh['name']}” ({other.title})")
     return lines
 
 

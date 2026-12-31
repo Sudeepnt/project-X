@@ -1,8 +1,10 @@
 /** How the business hangs together: the way from customer to money, what affects what, and what links to what. */
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Map as MapSign } from "lucide-react";
 import { useState } from "react";
-import { Loaded, Section } from "@/components/kit";
-import { Field, Select } from "@/components/ui";
+import { Loaded, Section, useParam } from "@/components/kit";
+import { MapEditor } from "@/components/map/editor";
+import { ownPath, useOwnMap } from "@/components/own/data";
+import { Button, Field, Select } from "@/components/ui";
 import { areaPath } from "@/hubs/registry";
 import { formatNumber } from "@/lib/format";
 import { bpath, useApi } from "@/lib/queries";
@@ -14,10 +16,69 @@ export function ConnectsTab({ bid }: { bid: string }) {
   const map = useApi<Ontology>(bpath(bid, "/twin/ontology"));
   const kinds = useApi<{ items: Kind[] }>(bpath(bid, "/twin/kinds")).data?.items;
   const words = useWords(bid);
+  const mine = useOwnMap(bid).data;
+  const [editing, setEditing] = useParam("map");
+  if (editing && mine?.may_edit_map) {
+    return (
+      <>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mb-3 -ms-2"
+          icon={<ArrowLeft className="size-4 rtl:rotate-180" />}
+          onClick={() => setEditing(null)}
+        >
+          How it connects
+        </Button>
+        <MapEditor
+          base={bpath(bid, "/map/edit")}
+          side="client"
+          bid={bid}
+          refresh={[bpath(bid, "/map"), bpath(bid, "/twin")]}
+          showVersions={editing === "versions"}
+        />
+      </>
+    );
+  }
   return (
     <Loaded query={map} rows={6}>
       {(m) => (
         <>
+          {mine?.kinds.length || mine?.may_edit_map ? (
+            <Section
+              title="What is yours"
+              subtitle="Things only your business works with, beside what comes with Project X"
+              action={
+                mine.may_edit_map ? (
+                  <Button size="sm" icon={<MapSign className="size-4" />} onClick={() => setEditing("edit")}>
+                    Change the map
+                  </Button>
+                ) : null
+              }
+            >
+              {mine.kinds.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {mine.kinds.map((k) => (
+                    <li key={k.key}>
+                      <Go
+                        to={ownPath(bid)}
+                        search={{ kind: k.key }}
+                        className="flex items-baseline gap-3 rounded-xl bg-muted px-4 py-2.5 text-sm font-medium hover:bg-accent hover:text-link"
+                      >
+                        {k.many}
+                        <span className="text-muted-foreground tabular">{formatNumber(k.count)}</span>
+                      </Go>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Nothing yet. A law firm adds cases and hearings, a studio its briefs and review rounds. The Project X
+                  team can do it with you.
+                </p>
+              )}
+            </Section>
+          ) : null}
           <Section title="From a customer to money" subtitle="Every sale walks this way. The numbers are yours, now.">
             <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
               {m.cash_loop.map((kind, i) => {

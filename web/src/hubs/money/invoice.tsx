@@ -3,6 +3,7 @@
 import { Download, Send } from "lucide-react";
 import { useState } from "react";
 import { Facts, Loaded, Section } from "@/components/kit";
+import { OwnOn } from "@/components/own/on";
 import { CardHere } from "@/components/review";
 import { Badge, Button, PageHeader } from "@/components/ui";
 import { ask } from "@/components/ui/confirm";
@@ -342,6 +343,9 @@ export function InvoicePage({ bid, id, info }: { bid: string; id: string; info: 
                     </Section>
                   ) : null}
 
+                  <div className="mb-4 flex flex-col gap-4 empty:hidden">
+                    <OwnOn bid={bid} kind="invoice" id={inv.id} name={inv.number} />
+                  </div>
                   {inv.contact_id ? <BillingBlock bid={bid} contactId={inv.contact_id} /> : null}
                 </div>
               </div>

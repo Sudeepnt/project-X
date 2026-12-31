@@ -14,6 +14,7 @@ there is a sign it is needed. The aim: anything on this list arriving is an addi
 | AI prices jump, or a model is withdrawn | Each kind of work has a rung with fallbacks, a daily limit per business and a known price | Change the setting |
 | An everyday tool everyone suddenly needs (a new file type, a new converter) | One list of functions; the page draws each form itself and the AI is told (`docs/TOOLBOX.md`) | One function in `spine/toolbox/tools/` |
 | A faster engine, or Rust instead of Python, for work that costs too much machine | A function is its key, version and inputs; what runs behind it is a separate process with a small contract | Swap the engine; nothing that calls it changes |
+| A company works with something we have no table for | Its own part of the map: things, details, links, actions, with versions (`docs/ONTOLOGY.md`) | Nothing in code: add it in the map editor |
 | Clients want their own programs on their data | The business as typed objects, links, actions and functions (`docs/ONTOLOGY.md`) | Nothing; a new table shows up by itself |
 | Models call tools through a new protocol | Functions are already a name, a description and a JSON Schema, the shape model APIs and MCP take | An adapter |
 | A tool comes out that does what a client sells | Found, weighed and told with their own figures (`spine/world/`) | A source or a kind of work: one entry |
@@ -55,6 +56,8 @@ there is a sign it is needed. The aim: anything on this list arriving is an addi
 - Two currencies inside one business's books: the first client who invoices in two.
 - E-invoicing with a tax office: only when the owner asks; the place for it is a country adapter.
 - An account above businesses (agency, franchise): the first agency.
+- A ready-made piece of the map made from one business's own (its shape, never its records) and offered to others: when three
+  companies of one trade ended up with nearly the same map.
 - More than one region at once: the first client whose law asks for it. Nothing reads another business's tables now.
 - Signing in with a phone code or a passkey: when clients without email appear.
 

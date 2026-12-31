@@ -34,7 +34,7 @@ from projectx.spine.policy.actions import ActionType, register_action
 from projectx.spine.policy.levels import Level
 from projectx.spine.tenancy.areas import AREAS
 
-PUBLISH = "spine.map.publish"
+PUBLISH = "spine.map.change_map"
 PAGE = "/business?tab=links&map=versions"  # where a notice about the map leads
 
 
@@ -150,7 +150,9 @@ def _built_in(now: Shape) -> list[dict[str, Any]]:
                 "department": t.kind.department,
                 "drawn": kind in drawn,
                 "links_to": sorted({x.to for x in objects.links() if x.source == kind and x.to in shape.built_in()}),
-                "details": [p.title for p in t.properties.values() if p.name not in ("id", "createdAt", "updatedAt")],
+                "details": [
+                    p.column for p in t.properties.values() if p.kind != "json" and not p.uuid and p.kind != "timestamp"
+                ],
             }
         )
     return sorted(out, key=lambda k: str(k["title"]))
@@ -374,7 +376,7 @@ async def _ask(
         decisions.Proposal(
             action_type=PUBLISH,
             title="A change to your map, prepared by the Project X team",
-            summary="\n".join(f"- {c.text}" for c in found),
+            summary="\n".join(c.text for c in found),
             why_now="It takes something with records out of sight, or lets more people see something, so it is yours "
             "to decide. Nothing is deleted.",
             if_no="The map stays as it is.",

@@ -1,5 +1,6 @@
 /** One record: what it says, what it belongs to, what hangs on it, and what happened to it. */
 import { Facts, Loaded, Section } from "@/components/kit";
+import { OwnOn } from "@/components/own/on";
 import { PageHeader } from "@/components/ui";
 import { bpath, useApi } from "@/lib/queries";
 import { BackLink, Go, homeOf, hubPath, plainValue, Status, useWords } from "./parts";
@@ -66,6 +67,7 @@ export function ThingPage({ bid, kind, id }: { bid: string; kind: string; id: st
                 <LooksAfter bid={bid} view={v} />
               </div>
               <div className="flex min-w-0 flex-col gap-5">
+                <OwnOn bid={bid} kind={v.kind} id={v.id} name={v.name} />
                 <LinkedOut bid={bid} links={apart(v.links.out)} />
                 <LinkedIn bid={bid} of={{ kind: v.kind, id: v.id }} groups={apart(v.links.in)} />
                 <div>

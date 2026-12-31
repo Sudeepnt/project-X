@@ -546,15 +546,30 @@ async def counts(look: Look) -> dict[str, int]:
 async def view(look: Look, record_id: uuid.UUID) -> dict[str, Any]:
     """One record, whole: what it says, what it leads to, what leads to it, and what can be done to it now."""
     from projectx.spine.map.acts import offered
+    from projectx.spine.tenancy.areas import may_decide
 
     r, kind = await get(look, record_id)
+    cards = await waiting(look, r)
     return {
         **_row(kind, r),
         "changed_at": r.updated_at.isoformat() if r.updated_at else None,
         "links": {"out": await _leading(look, r), "in": await _pointing(look, [r.kind], r.id)},
-        "actions": offered(look, kind, r) if look.may_change else [],
+        "actions": offered(look, kind, r, asked={key for _, _, key in cards}) if look.may_change else [],
+        "waiting": [str(i) for i, action, _ in cards if may_decide(list(look.areas), action, look.role)],
         "may_change": look.may_change,
     }
+
+
+async def waiting(look: Look, r: MapRecord) -> list[tuple[uuid.UUID, str, str]]:
+    """The cards about it that wait for a yes: each with its kind of action, and which own action it asks for."""
+    from projectx.spine.decisions.models import Decision
+
+    rows = await look.session.execute(
+        select(Decision.id, Decision.action_type, Decision.payload).where(
+            Decision.business_id == look.business_id, Decision.subject_id == r.id, Decision.status == "pending"
+        )
+    )
+    return [(i, str(action), str((payload or {}).get("action") or "")) for i, action, payload in rows.tuples()]
 
 
 async def gone(look: Look, kind_key: str) -> list[dict[str, Any]]:

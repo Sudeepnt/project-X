@@ -2,6 +2,7 @@
 import { CircleAlert, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Facts, Loaded, Section } from "@/components/kit";
+import { OwnOn } from "@/components/own/on";
 import { Button, PageHeader, Textarea } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
@@ -272,6 +273,9 @@ function DealView({ bid, d, info, refetch }: { bid: string; d: FullDeal; info: O
               </Button>
             ) : null}
           </Section>
+          <div className="mb-4 flex flex-col gap-4 empty:hidden">
+            <OwnOn bid={bid} kind="deal" id={d.id} name={d.title} />
+          </div>
           {d.made.length ? (
             <Section title="What came of it">
               <ul className="space-y-2.5 text-sm">

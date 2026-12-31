@@ -1,6 +1,7 @@
 /** What an answer brought back, as things to read and tap instead of one long sentence. */
 import { Download, Mail } from "lucide-react";
 import type { AskAnswer, AskLink } from "@/cockpit/ask";
+import { ownPath } from "@/components/own/data";
 import { sentence, timeAgo } from "@/lib/format";
 import { recordPath } from "../registry";
 import { dayTime, Go, mailPath } from "./parts";
@@ -126,6 +127,8 @@ export function Found({
                     <Mail className="mt-1 size-3.5 shrink-0" aria-hidden />
                     {h.title || "Open the email"}
                   </Go>
+                ) : h.own_id ? (
+                  <Go to={ownPath(bid, h.own_id)}>{h.title || "Open it"}</Go>
                 ) : (
                   h.title || "Untitled"
                 )}

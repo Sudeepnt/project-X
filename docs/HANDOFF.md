@@ -89,13 +89,26 @@ autonomous": humans gate money and clients. **The one number:** human minutes pe
 
 ## Where it stands (2026-12-31)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0078`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0079`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-31 **The map editor: each business's own map, without a developer** (`docs/ONTOLOGY.md`, "The map editor"; the owner:
+  "Build the map editor"). A law firm adds Case and Hearing, with details, links, a board and buttons; used the next minute.
+  - *Our employees* (Desk, Businesses, a client, "Their map"): the picture, or the same as a list. Add a thing, a detail, a link
+    (by form or by drawing it), an action, or a ready-made piece; see what will change and for how many records; publish.
+  - *Client*: a notice of each change with the way back; "Your own records" (list, board, one page each); own details and linked
+    records on the customer, deal, job and invoice; in search, in "Everything you have" and in the assistant's "find". The
+    same editor is under The whole business on one map, How it connects.
+  - *Rules*: one draft, numbered versions, one press back; nothing is lost by editing; ours see counts only; what hides records or
+    shows more waits for the owner's yes, which nobody of ours can give; own actions can't pay, publish, sign or write out.
+  - *Programs* see it through the Ontology SDK, per business and per person (`spine/ontology/own.py`).
+  - Code: `spine/map/`, migration 0079, `web/src/components/map/`, `components/own/`, `hubs/own/`. Tests: `test_map.py`,
+    `test_sdk_map.py`, `test_sdk_client.py` (the real SDK with an own type), `web/src/__tests__/map.test.tsx`.
+  - *Found and fixed on the way*: the list of work for people (`GET /help`, and one item) showed cards about pay to editors.
 - 2026-12-31 **The business as objects, for programs** (`docs/ONTOLOGY.md`; the owner asked for the open-source Ontology SDK at
   the core). That SDK is only the client half, so this is the server half: `@osdk/client` 2.107.0 works against us unchanged.
-  - 115 object types with properties and links both ways, made from `spine/twin/objects.py`; filters, sorting, pages, counts and
+  - 116 object types with properties and links both ways, made from `spine/twin/objects.py`; filters, sorting, pages, counts and
     sums; 16 actions through the same functions as our buttons; 57 toolbox functions. What isn't supported is refused.
   - *Screen*: Tools and extras, "Your own programs": make a key, see when it was last used, take it back.
   - *Who sees what*: `spine/twin/rows.py` (rows) and `Sight` in `spine/ontology/schema.py` (types, properties, links).
@@ -235,7 +248,7 @@ Built from the founder's mandate, newest first (details in the `docs/PLAN.md` st
     proposal, contract, project or invoice is made (`write_proposal`, `draft_contract`, `upload_contract`,
     `start_project`, `create_invoice`); `apply_payment` records the first invoice a payment settled. Milestone invoices
     name their project and deal.
-  - **Object types** `spine/twin/objects.py`: `TYPES` (110 kinds: department, tables, `on_cash_loop`), properties read
+  - **Object types** `spine/twin/objects.py`: `TYPES` (111 kinds: department, tables, `on_cash_loop`), properties read
     from columns (money/date/status/link marked; `id`, `business_id`, secrets, hashes, search vectors hidden), `links()`
     (foreign keys + `DECLARED` columns; a contact is a client on the money side, a person elsewhere), `ACTION_KIND`
     (every registered action → one kind), `PACK_KINDS` (every pack → its kinds). `tests/test_ontology.py` fails when a
@@ -274,9 +287,8 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
   answered a client's whole view in 84 to 127 ms, so no indexes were added; look again with real volumes.
 
 ### 1b. The ontology, next stages (`docs/ONTOLOGY.md`, "What comes next")
-A business adds its own object types without code, on a page of its own · the missing work objects: the client as a company
-with people and roles, a brief, a piece of work with versions, a review round, an extra request, a retainer, an estimate ·
-live updates · the same map for outside AI tools (MCP).
+A spreadsheet brought into an own thing, with what doesn't fit said row by row · the ready-made pieces corrected with three
+real companies · live updates · the same map for outside AI tools (MCP) · details worked out from others.
 
 ### 2. Open list (each waits on something code alone can't settle)
 - **46 connected apps without AI actions of their own**: 42 reached only through a hub (Zapier, Make, Pipedream, n8n)
@@ -299,6 +311,10 @@ books. All 38 steps pass. Add a step for each new flow.
 
 ## Tell the owner (not yet said)
 
+- The map editor's ready-made pieces (Project work, Monthly work, Client people, Cases) are our own reasoning from the research.
+  Sit with a real law firm and a real studio, and correct them there: that is what the editor is for.
+- An own action marked "ask for a yes" shows only to people who see the whole business; a member let into one department can ask
+  but doesn't see the card.
 - The toolbox needs three programs on the server: LibreOffice, FFmpeg and Tesseract. The Docker image now installs
   them, which makes it larger (LibreOffice is the big one). Without one, its tools show as "Not set up here yet".
 - Tesseract reads English out of the box. Hindi and other languages are one small package each
@@ -390,6 +406,15 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**The map editor (2026-12-31):** a business's own part is data, with versions; what is built in can't be changed or taken out ·
+only the owner, admins and our people who look after a business change its map, and an admin limited to some departments
+doesn't · ours publish at once with a notice, except what hides something with records, opens something to more people or
+loosens an action, which asks the owner · ours never see a record, only how many · a taken-away record can be put back for
+30 days, then it is gone · at most 60 own things, 60 details each, 50,000 records a business · an email address and a phone
+number always count as about a person, and are cleared when that person asks to be forgotten; the record itself stays · what
+is for the owner and admins only never reaches the assistant, even when the owner asks it, because the conversation is kept ·
+a customer and a person are the same record, so an own detail on either shows on both · ready-made pieces are called a starting
+point on the screen.
 **The ontology for programs (2026-12-31):** a key never sees pay or staff records and is never an admin, even when the owner
 made it · only the owner and admins make keys · a key lasts a week, 30 days, 90 days or a year, never for ever, and a
 business has at most 20 working ones · a program asks for one thing at a time and can't answer a card · lowering an ad's

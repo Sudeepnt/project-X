@@ -7,6 +7,8 @@ export interface Hit {
   snippet?: string;
   at?: string | null;
   mail_id?: string | null;
+  /** One of the business's own things. */
+  own_id?: string | null;
 }
 export interface Slot {
   starts_at: string;

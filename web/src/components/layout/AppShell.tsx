@@ -21,7 +21,7 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AskSheet } from "@/cockpit/AskBox";
 import { target } from "@/cockpit/go";
 import { NotYours } from "@/cockpit/Lost";
@@ -29,6 +29,7 @@ import { usePins } from "@/cockpit/pins";
 import { matchScore, placesOf, visibleAreas } from "@/cockpit/places";
 import { floorPath, type Pulse } from "@/components/floor/data";
 import { HiddenTabs } from "@/components/kit";
+import { ownPath, useOwnMap } from "@/components/own/data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/panelo/ui/popover";
 import { CardHere, useCard } from "@/components/review";
 import { Badge, Kbd, Meter } from "@/components/ui";
@@ -267,6 +268,16 @@ function CommandMenu({
     return () => clearTimeout(t);
   }, [typed]);
   const asking = typed.trim();
+  const map = useOwnMap(bid).data;
+  const looked = useDeferredValue(asking);
+  const own = useApi<{ items: { id: string; one: string; name: string }[] }>(
+    open && map?.kinds.length && looked.length >= 2
+      ? bpath(bid, `/map/search?q=${encodeURIComponent(looked.slice(0, 200))}`)
+      : null,
+    { keep: true },
+  ).data?.items;
+  // The group is kept for what the server found, so which kinds fit the words is worked out here.
+  const ownKinds = asking ? (map?.kinds.filter((k) => matchScore(k.many, asking, [k.title]) > 0) ?? []) : [];
   return (
     <Command.Dialog
       open={open}
@@ -323,6 +334,37 @@ function CommandMenu({
               );
             })}
         </Command.Group>
+        {ownKinds.length || (asking && own?.length) ? (
+          <Command.Group heading="Your own records" className={groupHeading} forceMount={!!own?.length}>
+            {ownKinds.map((k) => (
+              <Command.Item
+                key={k.key}
+                value={k.many}
+                keywords={[k.title]}
+                onSelect={() => go(`${ownPath(bid)}?kind=${k.key}`)}
+                className={commandItem}
+              >
+                <Shapes className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 truncate">{k.many}</span>
+              </Command.Item>
+            ))}
+            {asking.length >= 2
+              ? own?.map((r) => (
+                  <Command.Item
+                    key={r.id}
+                    forceMount
+                    value={`${r.name} ${r.id}`}
+                    onSelect={() => go(ownPath(bid, r.id))}
+                    className={commandItem}
+                  >
+                    <Shapes className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0 truncate">{r.name}</span>
+                    <span className="ms-auto shrink-0 text-[13px] font-normal text-muted-foreground">{r.one}</span>
+                  </Command.Item>
+                ))
+              : null}
+          </Command.Group>
+        ) : null}
         <Command.Group heading="Do" className={groupHeading}>
           {[
             ["goals/new", "Set a new goal"],

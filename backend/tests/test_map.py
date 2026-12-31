@@ -354,7 +354,10 @@ async def test_an_action_that_needs_a_yes_waits_for_one(
     assert (await founder.post(at, json={})).status_code == 422  # it asks for the court
     asked = (await founder.post(at, json={"values": {"court": "Pune"}})).json()
     assert asked["status"] == "waiting"
-    assert (await founder.get(m(cases, f"/thing/{made['id']}"))).json()["values"]["state"] == "open"
+    now = (await founder.get(m(cases, f"/thing/{made['id']}"))).json()
+    assert now["values"]["state"] == "open" and now["waiting"] == [asked["decision_id"]]
+    assert "closeTheCase" not in [a["key"] for a in now["actions"]]  # asked once is enough
+    assert (await founder.post(at, json={"values": {"court": "Pune"}})).status_code == 409
     card = (await founder.get(f"/api/v1/b/{cases['id']}/decisions/{asked['decision_id']}")).json()
     assert card["title"] == "Close the case: Rao v. Harbour" and "Court: Pune (now Mumbai)" in card["summary"]
 
@@ -538,6 +541,32 @@ async def test_taking_away_what_holds_records_asks_the_owner_when_ours_do_it(
     assert (await founder.get(m(cases))).json()["kinds"][0]["count"] == 1
 
 
+async def test_ours_cannot_open_something_by_bringing_it_back(
+    services: Services, app: Any, founder: Any, business: dict[str, Any]
+) -> None:
+    """Taken out while private, and back for the whole team: in one step that would be two changes said as one."""
+    secret = shape.read(CASES)
+    secret.kinds[0].private = True
+    await _edit(founder, m(business, "/edit"), lambda _: secret.model_dump(mode="json"))
+    await _publish(founder, m(business, "/edit"))
+    await _add(founder, business)
+    await _edit(founder, m(business, "/edit"), lambda s: {**s, "kinds": [], "links": []})
+    await _publish(founder, m(business, "/edit"))
+    staff = await _staff(app, services)
+    asha = await _operator(app, services, staff)
+    await _assign(staff, business, asha)
+
+    def back(s: dict[str, Any]) -> dict[str, Any]:
+        s["kinds"][0] |= {"hidden": False, "private": False}
+        return s
+
+    await _edit(asha, desk(business), back)
+    said = (await asha.get(desk(business, "/changes"))).json()
+    told = [c["text"] for c in said["changes"] if c["needs_owner"]]
+    assert said["asks_owner"] and len(told) == 2 and "can be seen by the whole team" in " ".join(told)
+    assert (await _publish(asha, desk(business)))["published"] is None
+
+
 # ---------------------------------------------------------------- who sees what
 
 
@@ -620,7 +649,11 @@ async def test_the_record_of_everything_holds_no_names_or_values(
     made = await _add(founder, cases, values={"court": "Mumbai"})
     await founder.delete(m(cases, f"/thing/{made['id']}"))
     async with services.db.tenant(uuid.UUID(cases["id"])) as s:
-        rows = (await s.scalars(select(LedgerEvent).where(LedgerEvent.type.startswith("spine.map.")))).all()
+        rows = (
+            await s.scalars(
+                select(LedgerEvent).where(LedgerEvent.type.startswith("spine.map.")).order_by(LedgerEvent.seq)
+            )
+        ).all()
         assert [r.data for r in rows if r.type == "spine.map.record"] == [
             {"kind": "own_case", "act": "added"},
             {"kind": "own_case", "act": "removed"},
