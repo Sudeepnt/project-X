@@ -20,7 +20,7 @@ from projectx.kernel.pagination import decode_cursor, encode_cursor
 from projectx.kernel.time import utcnow
 from projectx.spine.brain.words import NAMES
 from projectx.spine.tenancy.areas import without_pay
-from projectx.spine.twin import objects
+from projectx.spine.twin import objects, rows
 from projectx.spine.twin.object_view import LABELS, label, plain
 
 MONEY = ("total_minor", "amount_minor", "value_minor", "monthly_salary_minor")
@@ -75,10 +75,12 @@ def words() -> dict[str, dict[str, str]]:
     }
 
 
-async def kinds(session: AsyncSession, role: str) -> list[dict[str, Any]]:
+async def kinds(session: AsyncSession, business_id: uuid.UUID, role: str) -> list[dict[str, Any]]:
     """Every kind of thing the business has, with how many there are now. One question to the database."""
     counts = [
-        _of_kind(select(literal(t.kind).label("kind"), func.count().label("n")).select_from(objects.table(path)), t)
+        _of_kind(
+            select(literal(t.kind).label("kind"), func.count().label("n")).select_from(objects.model(path)), t
+        ).where(rows.allowed(objects.table(path).name, objects.model(path), business_id, role))
         for t in objects.TYPES
         for path in t.models
         if objects.may_see(objects.table(path).name, role)
@@ -140,6 +142,7 @@ def _item(t: objects.ObjectType, path: str, row: Any, role: str) -> dict[str, An
 
 async def listing(
     session: AsyncSession,
+    business_id: uuid.UUID,
     kind: str,
     *,
     q: str | None,
@@ -162,7 +165,7 @@ async def listing(
     paged: list[tuple[str, Any]] = []
     for path in paths:
         model, key = objects.model(path), objects.key_columns(path)[0]
-        stmt = _of_kind(select(model), t)
+        stmt = _of_kind(select(model), t).where(rows.allowed(objects.table(path).name, model, business_id, role))
         if of is not None:
             columns = _pointing(path, of[0])
             if not columns:
@@ -179,8 +182,8 @@ async def listing(
             continue
         if after is not None:
             stmt = stmt.where(key < after)
-        rows = (await session.execute(stmt.order_by(key.desc()).limit(limit + 1))).scalars()
-        paged += [(path, r) for r in rows]
+        page = (await session.execute(stmt.order_by(key.desc()).limit(limit + 1))).scalars()
+        paged += [(path, r) for r in page]
     paged.sort(key=lambda x: x[1].id.int, reverse=True)
     more, paged = len(paged) > limit, paged[:limit]
     return {

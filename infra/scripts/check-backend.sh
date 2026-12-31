@@ -8,4 +8,6 @@ unset PX_DATABASE_URL || true
 uv run ruff check src tests migrations
 uv run ruff format --check src tests migrations
 uv run mypy src
+# The Ontology SDK is tried for real where Node is there; without it that one test is skipped (CI never skips it).
+if command -v npm >/dev/null && [ ! -d tests/sdk/node_modules ]; then npm ci --no-audit --no-fund --prefix tests/sdk; fi
 uv run pytest -q "$@" < /dev/null

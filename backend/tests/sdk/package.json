@@ -1,0 +1,16 @@
+{
+  "name": "projectx-sdk-check",
+  "private": true,
+  "description": "Tries our ontology address with the open-source Ontology SDK (docs/ONTOLOGY.md). Used by tests/test_sdk_client.py only; no part of it ships in the product.",
+  "type": "module",
+  "scripts": {
+    "check": "node run.mjs"
+  },
+  "devDependencies": {
+    "@osdk/api": "2.107.0",
+    "@osdk/client": "2.107.0",
+    "@osdk/generator": "2.107.0",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

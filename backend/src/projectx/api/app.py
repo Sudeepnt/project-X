@@ -61,6 +61,8 @@ from projectx.spine.mailbox.bounce_webhooks import public_router as bounce_publi
 from projectx.spine.marketplace.api import business_router as marketplace_business_router
 from projectx.spine.marketplace.api import router as marketplace_router
 from projectx.spine.modules import load_modules
+from projectx.spine.ontology.api import keys_router as sdk_keys_router
+from projectx.spine.ontology.api import router as sdk_router
 from projectx.spine.open_questions_api import router as open_questions_router
 from projectx.spine.packs.api import router as packs_router
 from projectx.spine.playbooks_api import router as playbooks_router
@@ -187,6 +189,8 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app.include_router(floor_router)
     app.include_router(floor_desk_router)
     app.include_router(twin_router)
+    app.include_router(sdk_keys_router)
+    app.include_router(sdk_router)
     app.include_router(founder_channels_router)
     app.include_router(founder_webhooks)
     app.include_router(coordinator_router)

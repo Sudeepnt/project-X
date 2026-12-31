@@ -10,6 +10,7 @@ import { MovingTab } from "./moving";
 import { extrasPath } from "./parts";
 import { PlaceTab } from "./place";
 import { PracticeTab } from "./practice";
+import { ProgramsTab } from "./programs";
 import { PublicTab } from "./public-pages";
 import { SkillsTab } from "./skills";
 import type { Import, Install, Run } from "./types";
@@ -68,6 +69,7 @@ export function Page() {
         { id: "connections", label: "Connections", render: () => <ConnectionsTab bid={bid} /> },
         { id: "web-tasks", label: "Jobs on websites", render: () => <WebTasksTab bid={bid} /> },
         { id: "skills", label: "Extra skills", render: () => <SkillsTab bid={bid} /> },
+        { id: "programs", label: "Your own programs", render: () => <ProgramsTab bid={bid} /> },
         { id: "public", label: "Public pages", render: () => <PublicTab bid={bid} /> },
         { id: "moving", label: "Moving in", render: () => <MovingTab bid={bid} /> },
         { id: "ways", label: "Free or paid", render: () => <WaysTab bid={bid} /> },

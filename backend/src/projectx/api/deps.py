@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
 
@@ -104,11 +105,14 @@ class BusinessContext:
             raise Forbidden(NEEDS[minimum])
 
 
-async def business_context(
-    business_id: uuid.UUID, auth: AuthDep, services: ServicesDep, request: Request
+@asynccontextmanager
+async def opened(
+    services: Services, business_id: uuid.UUID, user: User, request: Request, *, present: bool = True
 ) -> AsyncIterator[BusinessContext]:
+    """One member's request to one business: are they in it, is this address theirs, and a transaction that sees only
+    this business. `present`: the person is at the screen, so the time counts as theirs (not for a program's key)."""
     async with services.db.sessionmaker() as session, session.begin():
-        membership = await get_membership(session, auth.user.id, business_id)
+        membership = await get_membership(session, user.id, business_id)
         business = await session.get(Business, business_id) if membership else None
         if membership is None or business is None or business.status == "deleted":
             raise NotFound("Business not found")
@@ -121,21 +125,28 @@ async def business_context(
             yield BusinessContext(
                 session=session,
                 business=business,
-                user=auth.user,
+                user=user,
                 role=membership.role,
                 services=services,
                 areas=membership.areas or None,
             )
             # (A route that commits by itself has ended the transaction, and nothing more can be written in it.)
-            background = request.headers.get("x-px-background") == "1"
+            background = not present or request.headers.get("x-px-background") == "1"
             if not background and session.in_transaction():  # founder minutes: time active in the product
                 from projectx.kernel.time import today_in
                 from projectx.spine.dashboard import touch
 
                 # Last, so a slow page doesn't hold this person's row and make their other requests wait for it.
-                await touch(session, business_id, auth.user.id, today_in(business.timezone))
+                await touch(session, business_id, user.id, today_in(business.timezone))
         finally:
             asked_by_person.reset(token)
+
+
+async def business_context(
+    business_id: uuid.UUID, auth: AuthDep, services: ServicesDep, request: Request
+) -> AsyncIterator[BusinessContext]:
+    async with opened(services, business_id, auth.user, request) as ctx:
+        yield ctx
 
 
 BusinessDep = Annotated[BusinessContext, Depends(business_context, scope="function")]

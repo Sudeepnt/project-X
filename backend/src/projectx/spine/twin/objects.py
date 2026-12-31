@@ -681,6 +681,7 @@ ADMINS_ONLY = frozenset(
         "fin_room_documents",
         "fin_investor_updates",
         "admin_backups",
+        "admin_access",
     }
 )
 

@@ -1,6 +1,6 @@
 # RESUME HERE: the handoff for every session, local or cloud
 
-Updated 2026-12-30. This file is the single place that says where the work stands and what comes next. Read it first,
+Updated 2026-12-31. This file is the single place that says where the work stands and what comes next. Read it first,
 then check it against `git log` and the code. At the end of every session, update it (state, next steps, what the
 owner must be told) and add the day's entry to the status log in `docs/PLAN.md`. `docs/STATUS.md` holds the
 14-component table with evidence; update it when a component changes.
@@ -87,12 +87,22 @@ leaves an SOP, template, test or code; no new pack until the last one runs clean
 autonomous": humans gate money and clients. **The one number:** human minutes per business per month
 (`/help/minutes`).
 
-## Where it stands (2026-12-30)
+## Where it stands (2026-12-31)
 
-`main` has every part of the product with a screen, on both sides; migrations `0001` to `0075`. Check the latest CI run
+`main` has every part of the product with a screen, on both sides; migrations `0001` to `0078`. Check the latest CI run
 first (`gh run list --limit 3`, or `gh api repos/<owner>/<repo>/actions/runs?per_page=3`).
 
 Built from the founder's mandate, newest first (details in the `docs/PLAN.md` status log):
+- 2026-12-31 **The business as objects, for programs** (`docs/ONTOLOGY.md`; the owner asked for the open-source Ontology SDK at
+  the core). That SDK is only the client half, so this is the server half: `@osdk/client` 2.107.0 works against us unchanged.
+  - 115 object types with properties and links both ways, made from `spine/twin/objects.py`; filters, sorting, pages, counts and
+    sums; 16 actions through the same functions as our buttons; 57 toolbox functions. What isn't supported is refused.
+  - *Screen*: Tools and extras, "Your own programs": make a key, see when it was last used, take it back.
+  - *Who sees what*: `spine/twin/rows.py` (rows) and `Sight` in `spine/ontology/schema.py` (types, properties, links).
+  - *Found and fixed on the way, in the Twin's own pages*: introductions between other businesses could be listed by anyone,
+    a job offer's card could be read by an editor, and who has access to what was not kept for admins.
+  - Code: `spine/ontology/`, migration 0078 (`sdk_keys`), `web/src/hubs/extras/programs.tsx`. Tests: `test_sdk.py`, and
+    `test_sdk_client.py` with the real SDK (needs `npm ci` in `backend/tests/sdk`; CI does it).
 - 2026-12-30 **The toolbox: 78 everyday tools, built in** (`docs/TOOLBOX.md`; the owner: "a page … PDF to another,
   conversion, these kind of tools … don't write this from scratch … our AI can just quickly access them … instead of
   AI doing it, it has to access the function"). One list of functions serves a person, the AI and our own code.
@@ -263,6 +273,11 @@ Everything in the 41-page blueprint was built before that (see `docs/STATUS.md` 
 - Incoming links on a much-linked object (a client) run one small query per linking column (about 40). The smoke run
   answered a client's whole view in 84 to 127 ms, so no indexes were added; look again with real volumes.
 
+### 1b. The ontology, next stages (`docs/ONTOLOGY.md`, "What comes next")
+A business adds its own object types without code, on a page of its own · the missing work objects: the client as a company
+with people and roles, a brief, a piece of work with versions, a review round, an extra request, a retainer, an estimate ·
+live updates · the same map for outside AI tools (MCP).
+
 ### 2. Open list (each waits on something code alone can't settle)
 - **46 connected apps without AI actions of their own**: 42 reached only through a hub (Zapier, Make, Pipedream, n8n)
   or the browser agent, 2 by a pasted MCP address (Zapier, Pipedream), 2 "custom". Giving one its own API means
@@ -375,6 +390,12 @@ price per human touch · real operators · lawyers per country · an independent
 (below) · deleting a business: how long its books and its ledger are kept, then what is removed.
 
 ## Decided by default (the owner can change any of these)
+**The ontology for programs (2026-12-31):** a key never sees pay or staff records and is never an admin, even when the owner
+made it · only the owner and admins make keys · a key lasts a week, 30 days, 90 days or a year, never for ever, and a
+business has at most 20 working ones · a program asks for one thing at a time and can't answer a card · lowering an ad's
+budget and replying to a customer are left out, because our screens do those at once · a person limited to some departments
+may use the address and sees only those · an editor no longer sees a card about pay in the Twin at all, as on the Decisions
+page.
 **Live (2026-12-28):** it is the fourth fixed place in a client's menu, after Home · nothing moves for show: a beat only while
 a job runs, a bar only where steps can be counted, so a quiet business looks quiet · what waits for a customer or a supplier
 is not counted as working · "say yes to several" offers only cards with nothing to pay, choose or write down, lists each one

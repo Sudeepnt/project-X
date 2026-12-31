@@ -20,6 +20,11 @@ export const hub: HubMeta = {
       keywords: ["browser", "robot", "website job", "script", "log in for me"],
     },
     { id: "skills", label: "Extra skills", keywords: ["add-on", "marketplace", "pack", "install", "plugin"] },
+    {
+      id: "programs",
+      label: "Your own programs",
+      keywords: ["key", "access key", "api", "developer", "sdk", "ontology", "program"],
+    },
     { id: "public", label: "Public pages", keywords: ["public numbers", "open dashboard", "share", "profile"] },
     { id: "moving", label: "Moving in", keywords: ["import", "upload", "spreadsheet", "csv", "history", "blog feed"] },
     { id: "ways", label: "Free or paid", keywords: ["cost", "options", "free way", "upgrade", "professional"] },

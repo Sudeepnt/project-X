@@ -155,6 +155,7 @@ NOT_WORK = (
     "spine.mailbox",
     "spine.history",
     "spine.reminder.sent",
+    "spine.sdk",
     "spine.shadow",
     "gtm.goal.paced",
     "gtm.pipeline.checked",

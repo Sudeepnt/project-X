@@ -67,6 +67,14 @@ Future modules (finance, legal, people…) plug in the same way.
 
 (Newest first.)
 
+- 2026-12-31 — The business as objects for programs, asked for by the owner: the server half for the open-source Ontology SDK
+  (`docs/ONTOLOGY.md`). New `spine/ontology/`: the map made from the Twin's registry and cut down to one person (`Sight`), object
+  sets compiled to one database condition, keyset pages, exact sums, 16 actions through the screens' own functions (validated
+  in a savepoint), the toolbox as functions, keys (hashed, read or ask, expiring, revocable, on the record), and errors in the
+  SDK's shape. Migration 0078. Row rules now live in `spine/twin/rows.py` and hold for the Twin's pages too, which closed two
+  leaks there (introductions between other businesses; cards about pay). Screen: "Your own programs". `test_sdk.py` fills every
+  column of all 115 types and follows every link; `test_sdk_client.py` generates a typed client with the SDK's own generator,
+  checks a program with TypeScript and runs it over a real connection, also in CI.
 - 2026-12-30 — The toolbox, asked for by the owner: the tools people look for in a browser, built in, on open-source
   code, callable by the AI as functions (`docs/TOOLBOX.md`). New `spine/toolbox/`: one registry (`@tool`, typed options,
   a version, the engine and its licence), a runner that opens outside files in a process of its own (clean environment,

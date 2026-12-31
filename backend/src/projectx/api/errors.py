@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from projectx.kernel.errors import AppError, RateLimited
 from projectx.spine.look import dead_link, message_page
+from projectx.spine.ontology import errors as sdk
 
 log = structlog.get_logger("api")
 
@@ -62,6 +63,8 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _app_error(request: Request, exc: AppError) -> Response:
         if exc.status >= 500:
             log.error("app_error", code=exc.code, detail=exc.detail, path=request.url.path)
+        if sdk.is_ours(request.url.path):
+            return sdk.of_app_error(exc)
         extra = dict(exc.extra)
         if isinstance(exc, RateLimited):
             extra["retry_after"] = exc.retry_after
@@ -76,6 +79,8 @@ def install_error_handlers(app: FastAPI) -> None:
             for err in exc.errors()
         ]
         first = errors[0]["message"] if errors else None
+        if sdk.is_ours(request.url.path):
+            return sdk.answer(400, "InvalidRequest", str(first or "The request can't be read"))
         return problem(422, "validation_failed", "Validation failed", first, errors=errors)
 
     @app.exception_handler(StarletteHTTPException)
@@ -84,11 +89,15 @@ def install_error_handlers(app: FastAPI) -> None:
             exc.status_code, "http_error"
         )
         title = str(exc.detail) if exc.detail else code.replace("_", " ").capitalize()
+        if sdk.is_ours(request.url.path):
+            return sdk.answer(exc.status_code, "NotSupported" if exc.status_code in (404, 405) else code, title)
         return _page(request, exc.status_code) or problem(exc.status_code, code, title)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> Response:
         log.exception("unhandled_error", path=request.url.path)
+        if sdk.is_ours(request.url.path):
+            return sdk.answer(500, "Internal", "Something went wrong on our side. The error was logged.")
         return _page(request, 500) or problem(
             500, "internal_error", "Something went wrong on our side", "The error was logged. Please try again."
         )

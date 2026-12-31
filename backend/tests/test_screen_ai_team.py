@@ -276,7 +276,6 @@ async def test_an_editor_never_reads_what_the_team_is_paid(
         "/twin/kinds",
         "/twin/objects/invoice",
         "/twin/objects/decision",
-        f"/twin/objects/decision/{offer}",
         f"/twin/objects/client/{ids['buyer']}",
         f"/twin/customers/{ids['buyer']}",
     ]
@@ -290,6 +289,7 @@ async def test_an_editor_never_reads_what_the_team_is_paid(
         assert res.status_code == 200, (page, res.text)
         assert "payroll_minor" not in res.text and "salary" not in res.text, page
         assert "7654321" not in res.text and "900000" not in res.text and "9,000.00" not in res.text, page
+    assert (await founder.get(card)).status_code == 404  # not theirs to see at all, as on the Decisions page
     assert (await founder.get(employee)).status_code == 403
     assert (await founder.get(b(business, "/twin/objects/employee"))).status_code == 403
 

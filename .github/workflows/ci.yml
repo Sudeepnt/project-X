@@ -47,6 +47,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends ffmpeg tesseract-ocr \
             libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The open-source Ontology SDK, to try our address with it (docs/ONTOLOGY.md)
+        run: npm ci --no-audit --no-fund --prefix tests/sdk
       - run: uv sync --frozen
       - run: uv run ruff check src tests migrations
       - run: uv run ruff format --check src tests migrations

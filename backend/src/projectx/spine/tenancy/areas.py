@@ -43,7 +43,7 @@ OF_ADDRESS: Final[dict[str, str]] = {
 
 # Open to every member: answers here hold only what the person may see (the routes filter), or nothing private.
 SHARED: Final[frozenset[str]] = frozenset(
-    {"", "ask-us", "cockpit", "decisions", "floor", "notifications", "reminders", "toolbox"}
+    {"", "ask-us", "cockpit", "decisions", "floor", "notifications", "reminders", "sdk", "toolbox"}
 )
 
 # For people who see the whole business.
@@ -53,7 +53,7 @@ WHOLE: Final[frozenset[str]] = frozenset(
         "desk", "executives", "export", "founder-channels", "founder-minutes", "help", "incidents",
         "incidents-settings", "integrations", "learning", "ledger", "loops", "mail", "mailboxes", "marketplace",
         "members", "money-style", "onboarding", "packs", "playbooks", "policy", "practice", "public-dashboard",
-        "public-profile", "region", "sops", "traces", "twin", "usage", "wallet", "ways",
+        "public-profile", "region", "sdk-keys", "sops", "traces", "twin", "usage", "wallet", "ways",
     }
 )  # fmt: skip
 

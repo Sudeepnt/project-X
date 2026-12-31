@@ -19,7 +19,7 @@ from projectx.kernel.errors import Forbidden, NotFound
 from projectx.kernel.money import format_money
 from projectx.spine.tenancy.areas import without_pay
 from projectx.spine.tenancy.models import Business
-from projectx.spine.twin import objects
+from projectx.spine.twin import objects, rows
 from projectx.spine.twin.cash_loop import PATH
 from projectx.spine.twin.objects import ObjectType
 
@@ -71,7 +71,9 @@ def label(t: ObjectType, row: Any) -> str:
     return f"{t.title}, {made.day} {made:%b %Y}" if isinstance(made, datetime) else t.title
 
 
-async def _find(session: AsyncSession, t: ObjectType, object_id: str) -> tuple[str, Any] | None:
+async def _find(
+    session: AsyncSession, business_id: uuid.UUID, t: ObjectType, object_id: str, role: str
+) -> tuple[str, Any] | None:
     for path in t.models:
         keys = objects.key_columns(path)
         if len(keys) != 1:
@@ -83,7 +85,8 @@ async def _find(session: AsyncSession, t: ObjectType, object_id: str) -> tuple[s
                 value = uuid.UUID(object_id)
             except ValueError:
                 continue
-        row = await session.scalar(select(objects.model(path)).where(key == value).limit(1))
+        mine = rows.allowed(objects.table(path).name, objects.model(path), business_id, role)
+        row = await session.scalar(select(objects.model(path)).where(key == value, mine).limit(1))
         if row is not None:
             return path, row
     return None
@@ -111,7 +114,9 @@ def _properties(path: str, row: Any, role: str) -> list[dict[str, Any]]:
     return out
 
 
-async def _links_out(session: AsyncSession, path: str, row: Any, role: str) -> list[dict[str, Any]]:
+async def _links_out(
+    session: AsyncSession, business_id: uuid.UUID, path: str, row: Any, role: str
+) -> list[dict[str, Any]]:
     out = []
     for link in objects.links():
         if link.model != path or not objects.may_see(link.to_table, role):
@@ -124,16 +129,18 @@ async def _links_out(session: AsyncSession, path: str, row: Any, role: str) -> l
         for target_path in target.models:
             if objects.table(target_path).name != link.to_table:
                 continue
-            found = await session.scalar(
-                select(objects.model(target_path)).where(objects.key_columns(target_path)[0] == value)
-            )
+            pointed = objects.model(target_path)
+            mine = rows.allowed(link.to_table, pointed, business_id, role)
+            found = await session.scalar(select(pointed).where(objects.key_columns(target_path)[0] == value, mine))
             if found is not None:
                 name = label(target, found)
         out.append({"via": link.column, "kind": link.to, "id": str(value), "name": name})
     return out
 
 
-async def _links_in(session: AsyncSession, path: str, row: Any, role: str) -> list[dict[str, Any]]:
+async def _links_in(
+    session: AsyncSession, business_id: uuid.UUID, path: str, row: Any, role: str
+) -> list[dict[str, Any]]:
     """Every object that points at this one, grouped by the column that points, newest first."""
     here = objects.table(path).name
     ident = getattr(row, "id", None)
@@ -145,7 +152,8 @@ async def _links_in(session: AsyncSession, path: str, row: Any, role: str) -> li
             continue
         source = objects.model(link.model)
         column = objects.table(link.model).columns[link.column]
-        q = select(source).where(column == ident)
+        mine = rows.allowed(objects.table(link.model).name, source, business_id, role)
+        q = select(source).where(column == ident, mine)
         if "created_at" in objects.table(link.model).columns:
             q = q.order_by(objects.table(link.model).columns["created_at"].desc())
         found = list((await session.execute(q.limit(LINKED_SHOWN + 1))).scalars())
@@ -366,7 +374,7 @@ async def view(session: AsyncSession, business: Business, kind: str, object_id: 
     t = objects.kind_of(kind)
     if t is None:
         raise NotFound(f"There is no kind of object called “{kind}”")
-    found = await _find(session, t, object_id)
+    found = await _find(session, business.id, t, object_id, role)
     if found is None:
         raise NotFound(f"No {t.title.lower()} with that id")
     path, row = found
@@ -374,7 +382,8 @@ async def view(session: AsyncSession, business: Business, kind: str, object_id: 
         raise Forbidden("Only the owner or an admin can see this.")
     ident = getattr(row, "id", None)
     decided = await _decisions(session, ident) if isinstance(ident, uuid.UUID) else []
-    out, into = await _links_out(session, path, row, role), await _links_in(session, path, row, role)
+    out = await _links_out(session, business.id, path, row, role)
+    into = await _links_in(session, business.id, path, row, role)
     actions, levels = await _actions(session, business.id, t.kind, decided)
     return {
         "kind": t.kind,

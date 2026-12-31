@@ -14,6 +14,7 @@ there is a sign it is needed. The aim: anything on this list arriving is an addi
 | AI prices jump, or a model is withdrawn | Each kind of work has a rung with fallbacks, a daily limit per business and a known price | Change the setting |
 | An everyday tool everyone suddenly needs (a new file type, a new converter) | One list of functions; the page draws each form itself and the AI is told (`docs/TOOLBOX.md`) | One function in `spine/toolbox/tools/` |
 | A faster engine, or Rust instead of Python, for work that costs too much machine | A function is its key, version and inputs; what runs behind it is a separate process with a small contract | Swap the engine; nothing that calls it changes |
+| Clients want their own programs on their data | The business as typed objects, links, actions and functions (`docs/ONTOLOGY.md`) | Nothing; a new table shows up by itself |
 | Models call tools through a new protocol | Functions are already a name, a description and a JSON Schema, the shape model APIs and MCP take | An adapter |
 | A tool comes out that does what a client sells | Found, weighed and told with their own figures (`spine/world/`) | A source or a kind of work: one entry |
 | A new country or tax | Rules are data and adapters, never typed into a screen | A rule set, a tax adapter |

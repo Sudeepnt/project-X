@@ -66,7 +66,9 @@ keys and declared columns, checked against the tables), the action map (every re
 the pack map (every pack names its kinds; tests fail on a gap). The cash loop Client → Deal → Proposal → Contract →
 Project → Invoice → Payment is one path, each object recording the one before it (migration 0062). Each object's view
 (`/twin/objects/{kind}/{id}`) shows its properties, links both ways, place on the loop, actions, owner and rules for
-this business, and its trace.
+this business, and its trace. Since 2026-12-31 programs outside can read it with the open-source Ontology SDK
+(`spine/ontology/`, `docs/ONTOLOGY.md`): 115 types, links, 16 actions that become cards, 57 functions, and keys. Open: object
+types a business adds itself, the missing work objects, live updates.
 
 **5. Closed Loops & Event Ledger.** Append-only ledger with registered event types and no personal details in it;
 row-level security on every tenant table (a test fails if one is missed); 12 loops and 83 packs, each with a verifier
@@ -158,5 +160,5 @@ business per month, by who and by pack, with the trend. Open: the top-up product
 **The toolbox (2026-12-30).** Outside the 14 components: 78 everyday functions (PDF, pictures, documents,
 spreadsheets, text, QR codes, numbers and dates, video, ZIP) on open-source libraries, used the same way by a person,
 the AI and our own code (`spine/toolbox/`, `docs/TOOLBOX.md`). Outside files are opened in a separate, limited process.
-Open: binding functions to the things of the business (waits for the ontology), and letting outside AI tools call them.
+Programs can call them through the ontology address (`docs/ONTOLOGY.md`). Open: letting outside AI tools call them (MCP).
 

@@ -36,7 +36,7 @@ async def words(ctx: BusinessDep) -> dict[str, dict[str, str]]:
 @router.get("/kinds")
 async def kinds(ctx: BusinessDep) -> dict[str, Any]:
     """Every kind of thing the business has, and how many of each there are now."""
-    return {"items": await browse.kinds(ctx.session, ctx.role)}
+    return {"items": await browse.kinds(ctx.session, ctx.business_id, ctx.role)}
 
 
 @router.get("/objects/{kind}")
@@ -53,6 +53,7 @@ async def of_one_kind(
     keeps those linked to one object (one customer's invoices)."""
     return await browse.listing(
         ctx.session,
+        ctx.business_id,
         kind,
         q=q,
         cursor=cursor,

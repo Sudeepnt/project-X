@@ -7,6 +7,7 @@ import uuid
 from datetime import date
 from typing import Any
 
+import httpx
 from sqlalchemy import select, update
 
 from projectx.modules.finance.models import Invoice
@@ -20,6 +21,7 @@ from projectx.spine.jobs.worker import Worker
 from projectx.spine.tenancy.models import Business
 from projectx.spine.twin.cash_loop import tie
 from projectx.spine.twin.models import Deal, Payment
+from tests.conftest import new_business, sign_up
 
 
 def url(business: dict[str, Any], path: str) -> str:
@@ -354,3 +356,44 @@ async def test_owner_and_rules_follow_the_activation_contract(
     assert packs["finance.collections"]["gate"] == {"agreed": True, "mode": "off"}  # not named: switched off
     rule = await founder.get(url(business, "/twin/objects/rule/finance.billing"))
     assert rule.status_code == 200 and rule.json()["name"] == "finance.billing" and rule.json()["trace"] is None
+
+
+async def test_the_map_keeps_what_the_departments_own_pages_keep(
+    services: Services, app: Any, founder: Any, business: dict[str, Any]
+) -> None:
+    """An introduction is shared by the three businesses it names and nobody else; a card that says what somebody is
+    paid is for the owner and admins; and so is who has access to what."""
+    from projectx.modules.network.referrals import VillageReferral
+    from projectx.spine.tenancy.models import Membership
+
+    others = [uuid.UUID((await new_business(founder))["id"]) for _ in range(3)]
+    bid = uuid.UUID(business["id"])
+    async with services.db.session() as s:
+        intro = VillageReferral(
+            referrer_business_id=others[0], to_business_id=others[1], introduced_business_id=others[2], note="private"
+        )
+        s.add(intro)
+        await s.flush()
+        intro_id = intro.id
+    assert (await founder.get(url(business, "/twin/objects/referral"))).json()["items"] == []
+    assert (await founder.get(url(business, f"/twin/objects/referral/{intro_id}"))).status_code == 404
+    named = (await founder.get(f"/api/v1/b/{others[1]}/twin/objects/referral")).json()["items"]
+    assert [x["id"] for x in named] == [str(intro_id)]
+
+    async with services.db.tenant(bid) as s:
+        offer = Decision(business_id=bid, action_type="people.send_offer", kind="approval", level=1,
+                         title="Offer Ira 77,700 a month", payload={}, requested_by="test")  # fmt: skip
+        s.add(offer)
+        await s.flush()
+        offer_id = offer.id
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as other:
+        editor = await sign_up(other)
+        async with services.db.session() as s:
+            s.add(Membership(user_id=uuid.UUID(editor.user["id"]), business_id=bid, role="editor"))
+        for who, sees in ((founder, [str(offer_id)]), (editor, [])):
+            cards = (await who.get(url(business, "/twin/objects/decision"))).json()["items"]
+            assert [c["id"] for c in cards] == sees
+            counted = {k["kind"]: k["count"] for k in (await who.get(url(business, "/twin/kinds"))).json()["items"]}
+            assert counted["decision"] == len(sees)
+        assert (await editor.get(url(business, f"/twin/objects/decision/{offer_id}"))).status_code == 404
+        assert (await editor.get(url(business, "/twin/objects/access"))).status_code == 403
